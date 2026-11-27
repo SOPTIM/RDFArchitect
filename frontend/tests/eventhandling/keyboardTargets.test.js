@@ -29,13 +29,13 @@ function inside(parentClass, childTag = "div") {
 }
 
 describe("ownsKeyboardInput", () => {
-    test("form controls type for themselves", () => {
+    test("ownsKeyboardInput_formControl_returnsTrue", () => {
         for (const tag of ["input", "textarea", "select"]) {
             expect(ownsKeyboardInput(document.createElement(tag))).toBe(true);
         }
     });
 
-    test("so does anything contenteditable", () => {
+    test("ownsKeyboardInput_contentEditable_returnsTrue", () => {
         const element = document.createElement("div");
         // jsdom never computes isContentEditable, so the browser's answer is stood in for.
         Object.defineProperty(element, "isContentEditable", { value: true });
@@ -43,30 +43,26 @@ describe("ownsKeyboardInput", () => {
         expect(ownsKeyboardInput(element)).toBe(true);
     });
 
-    test("a plain element does not", () => {
+    test("ownsKeyboardInput_plainElement_returnsFalse", () => {
         expect(ownsKeyboardInput(document.createElement("div"))).toBe(false);
         expect(ownsKeyboardInput(document.createElement("button"))).toBe(false);
     });
 
-    test("nothing at all does not", () => {
+    test("ownsKeyboardInput_noElement_returnsFalse", () => {
         expect(ownsKeyboardInput(null)).toBe(false);
         expect(ownsKeyboardInput(window)).toBe(false);
     });
 
-    /*
-     * The editor's focus host is a bare div when `editContext` is on, so only its place in the
-     * editor says that a key press there is someone typing rather than a shortcut. Getting this
-     * wrong meant Ctrl+C copied a class instead of the selected text — and because the browser,
-     * not Monaco, implements copy, the preventDefault that went with it lost the copy entirely.
-     */
-    test("Monaco's edit context does, wherever the browser puts the focus", () => {
+    // The editor's focus host is a bare div when `editContext` is on, so only its place in the
+    // editor shows that a key press there is typing rather than a shortcut.
+    test("ownsKeyboardInput_insideMonacoEditor_returnsTrue", () => {
         expect(ownsKeyboardInput(inside("monaco-editor vs"))).toBe(true);
         expect(ownsKeyboardInput(inside("monaco-editor", "textarea"))).toBe(
             true,
         );
     });
 
-    test("and so does its context menu, inside the editor or out of it", () => {
+    test("ownsKeyboardInput_monacoContextMenu_returnsTrue", () => {
         // Drawn in a shadow root hanging off the editor, the menu's key presses reach the page as
         // ones on that root's host.
         const host = inside("monaco-editor");

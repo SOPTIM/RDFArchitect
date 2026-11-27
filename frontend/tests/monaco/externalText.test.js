@@ -24,12 +24,7 @@ import {
 } from "../../src/lib/monaco/externalText.js";
 import { fake } from "./fakeMonaco.js";
 
-/**
- * Text written into the editor from outside it.
- *
- * The behaviour under test is what `setValue` took away: an undoable edit that leaves the view
- * where it was.
- */
+/** An editor holding `text`, as the fake Monaco creates it. */
 function editorWith(text) {
     return fake.api.editor.create(null, { value: text });
 }
@@ -55,8 +50,8 @@ function type(editor, text) {
     );
 }
 
-describe("pushing external text into the editor", () => {
-    test("replaces the text as one step that undo takes back", () => {
+describe("pushExternalText", () => {
+    test("pushExternalText_newText_replacesItAsOneUndoStep", () => {
         const editor = editorWith("before");
 
         expect(pushExternalText(editor, "after")).toBe(true);
@@ -66,7 +61,7 @@ describe("pushing external text into the editor", () => {
         expect(editor.getValue()).toBe("before");
     });
 
-    test("keeps what was typed before it out of that step", () => {
+    test("pushExternalText_afterTyping_keepsTypingOutOfItsUndoStep", () => {
         const editor = editorWith("typed");
         type(editor, " more");
 
@@ -76,7 +71,7 @@ describe("pushing external text into the editor", () => {
         expect(editor.getValue()).toBe("typed more");
     });
 
-    test("puts the scroll position and cursor back", () => {
+    test("pushExternalText_scrolledEditor_keepsScrollPositionAndCursor", () => {
         const editor = editorWith("one\ntwo\nthree");
         editor.setPosition({ lineNumber: 3, column: 2 });
         editor.setScrollPosition({ scrollTop: 40 });
@@ -87,7 +82,7 @@ describe("pushing external text into the editor", () => {
         expect(editor.getScrollTop()).toBe(40);
     });
 
-    test("leaves text the editor already holds alone", () => {
+    test("pushExternalText_heldText_changesNothing", () => {
         // A keystroke sets the bound value from the editor itself; pushing it back would move the
         // cursor on every character typed.
         const editor = editorWith("same");
@@ -98,7 +93,7 @@ describe("pushing external text into the editor", () => {
         expect(editor.getModel().getAlternativeVersionId()).toBe(version);
     });
 
-    test("leaves text alone that the editor holds with other line endings", () => {
+    test("pushExternalText_heldTextWithOtherLineEndings_changesNothing", () => {
         const editor = editorWith("a\r\nb\nc\n");
         const version = editor.getModel().getAlternativeVersionId();
 
@@ -107,7 +102,7 @@ describe("pushing external text into the editor", () => {
         expect(editor.getModel().getAlternativeVersionId()).toBe(version);
     });
 
-    test("does nothing before the editor exists", () => {
+    test("pushExternalText_noEditor_returnsFalse", () => {
         expect(pushExternalText(null, "anything")).toBe(false);
         expect(pushExternalText({ getModel: () => null }, "anything")).toBe(
             false,
@@ -115,8 +110,8 @@ describe("pushing external text into the editor", () => {
     });
 });
 
-describe("opening another document in the editor", () => {
-    test("starts a history of its own instead of an undoable edit", () => {
+describe("openText", () => {
+    test("openText_editedDocument_startsANewUndoHistory", () => {
         const editor = editorWith("the previous document");
         type(editor, ", edited");
 
@@ -128,7 +123,7 @@ describe("opening another document in the editor", () => {
         expect(editor.getValue()).toBe("the next document");
     });
 
-    test("starts at the top rather than where the previous one was scrolled to", () => {
+    test("openText_scrolledEditor_movesViewToTop", () => {
         const editor = editorWith("one\ntwo\nthree");
         editor.setPosition({ lineNumber: 3, column: 2 });
         editor.setScrollPosition({ scrollTop: 40 });
@@ -139,13 +134,13 @@ describe("opening another document in the editor", () => {
         expect(editor.getScrollTop()).toBe(0);
     });
 
-    test("does nothing before the editor exists", () => {
+    test("openText_noEditor_returnsFalse", () => {
         expect(openText(null, "anything")).toBe(false);
     });
 });
 
-describe("whether the editor holds a text", () => {
-    test("compares with the text as the editor would hold it", () => {
+describe("holdsText", () => {
+    test("holdsText_textWithByteOrderMarkAndMixedLineEndings_comparesAsMonacoHoldsIt", () => {
         const editor = editorWith("\uFEFFa\r\nb\nc\n");
 
         expect(editor.getValue()).toBe("a\nb\nc\n");
@@ -154,7 +149,7 @@ describe("whether the editor holds a text", () => {
         expect(holdsText(editor, "a\nb\nc")).toBe(false);
     });
 
-    test("is false before the editor exists", () => {
+    test("holdsText_noEditor_returnsFalse", () => {
         expect(holdsText(null, "")).toBe(false);
     });
 });

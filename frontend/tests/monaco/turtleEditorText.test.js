@@ -19,8 +19,8 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import TurtleEditor from "../../src/lib/monaco/TurtleEditor.svelte";
-import { reactiveProps } from "../shacl/reactiveProps.svelte.js";
 import { fake } from "./fakeMonaco.js";
+import { reactiveProps } from "./reactiveProps.svelte.js";
 
 let mounted;
 let target;
@@ -33,7 +33,7 @@ async function settle() {
 }
 
 async function showEditor(initial) {
-    const props = reactiveProps({ onchange: vi.fn(), ...initial });
+    const props = reactiveProps(initial);
     target = document.createElement("div");
     document.body.append(target);
     mounted = mount(TurtleEditor, { target, props });
@@ -75,14 +75,14 @@ afterEach(() => {
     target?.remove();
 });
 
-describe("a text the editor holds differently from how it was given", () => {
+describe("TurtleEditor with a text that Monaco holds differently", () => {
     const MIXED = "a\r\nb\nc\n";
     const MARKED = "\uFEFFa\nb\n";
 
     test.each([
-        ["mixed line endings", MIXED],
-        ["a byte order mark", MARKED],
-    ])("with %s stays as given when it is opened", async (_, text) => {
+        ["mixedLineEndings", MIXED],
+        ["byteOrderMark", MARKED],
+    ])("openDocument_%s_keepsValueAsGiven", async (_, text) => {
         const props = await showEditor({ value: "", documentKey: 1 });
 
         props.value = text;
@@ -91,26 +91,24 @@ describe("a text the editor holds differently from how it was given", () => {
 
         expect(fake.state.model.getValue()).not.toBe(text);
         expect(props.value).toBe(text);
-        expect(props.onchange).not.toHaveBeenCalled();
     });
 
-    test("stays as given when the editor opens with it", async () => {
+    test("mount_mixedLineEndings_keepsValueAsGiven", async () => {
         const props = await showEditor({ value: MIXED });
 
         expect(props.value).toBe(MIXED);
     });
 
-    test("stays as given when it arrives from outside within a document", async () => {
+    test("valueFromOutside_mixedLineEndingsWithinDocument_keepsValueAsGiven", async () => {
         const props = await showEditor({ value: "", documentKey: 1 });
 
         props.value = MIXED;
         await settle();
 
         expect(props.value).toBe(MIXED);
-        expect(props.onchange).not.toHaveBeenCalled();
     });
 
-    test("is written as the editor holds it once the user edits it", async () => {
+    test("type_afterOpeningMixedLineEndings_writesTextAsMonacoHoldsIt", async () => {
         const props = await showEditor({ value: "", documentKey: 1 });
         props.value = MIXED;
         props.documentKey = 2;
@@ -119,10 +117,9 @@ describe("a text the editor holds differently from how it was given", () => {
         await type("x");
 
         expect(props.value).toBe("xa\nb\nc\n");
-        expect(props.onchange).toHaveBeenCalledTimes(1);
     });
 
-    test("is as given again once the edits are undone", async () => {
+    test("undo_backToOpenedText_restoresValueAsGiven", async () => {
         const props = await showEditor({ value: "", documentKey: 1 });
         props.value = MARKED;
         props.documentKey = 2;
@@ -136,8 +133,8 @@ describe("a text the editor holds differently from how it was given", () => {
     });
 });
 
-describe("text from outside", () => {
-    test("is an edit undo takes back within one document", async () => {
+describe("TurtleEditor with text from outside", () => {
+    test("undo_afterTextFromOutsideWithinDocument_restoresPreviousText", async () => {
         const props = await showEditor({ value: "first\n", documentKey: 1 });
 
         props.value = "second\n";
@@ -147,7 +144,7 @@ describe("text from outside", () => {
         expect(props.value).toBe("first\n");
     });
 
-    test("with another key opens a document undo cannot leave", async () => {
+    test("undo_afterTextWithNewDocumentKey_keepsNewText", async () => {
         const props = await showEditor({ value: "one\n", documentKey: 1 });
 
         props.value = "two\n";
@@ -158,7 +155,7 @@ describe("text from outside", () => {
         expect(props.value).toBe("two\n");
     });
 
-    test("arriving after its key still opens the document", async () => {
+    test("undo_afterTextArrivingAfterItsKey_keepsNewText", async () => {
         const props = await showEditor({ value: "one\n", documentKey: 1 });
 
         props.documentKey = 2;
@@ -168,10 +165,9 @@ describe("text from outside", () => {
         await undo();
 
         expect(props.value).toBe("two\n");
-        expect(props.onchange).not.toHaveBeenCalled();
     });
 
-    test("arriving after the user typed under the new key is an edit again", async () => {
+    test("undo_afterTypingUnderNewKeyThenText_restoresTypedText", async () => {
         const props = await showEditor({ value: "one\n", documentKey: 1 });
 
         props.documentKey = 2;

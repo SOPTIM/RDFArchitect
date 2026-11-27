@@ -9,10 +9,8 @@ Both repositories are SOPTIM AG under Apache-2.0, so the copy carries no
 third-party obligation. They are original work, not derived from an upstream
 community grammar.
 
-Keeping them as copies rather than a shared package is deliberate: the extension
-and this editor version their grammars independently, and a copy of 13 KB of
-JSON is cheaper than a release pipeline for it. When highlighting drifts from
-CIMNotebook, re-copy the two files.
+The extension and this editor version their grammars independently. When
+highlighting drifts from CIMNotebook, re-copy the two files.
 
 The `meta.embedded.block.sparql` content scope in the Turtle grammar is what
 makes SPARQL inside `sh:select` highlight as SPARQL. It resolves through the

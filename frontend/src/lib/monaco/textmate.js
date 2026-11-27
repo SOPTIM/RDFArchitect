@@ -18,13 +18,12 @@
 /**
  * Bridges the TextMate grammars in `./syntaxes` to Monaco's tokenizer.
  *
- * Monaco's own grammar format (Monarch) cannot express one language embedded in another, so a
- * hand-written Turtle tokenizer would highlight the SPARQL inside `sh:select """..."""` as one
- * long string. TextMate can, and the grammars already exist — see `./syntaxes/README.md`.
+ * Monaco's own grammar format, Monarch, cannot embed one language in another, so the SPARQL inside
+ * `sh:select """..."""` would highlight as one long string. TextMate grammars can, see
+ * `./syntaxes/README.md`.
  *
- * The bridge is small because the two tokenizer interfaces line up almost exactly: TextMate's
- * rule stack already has the `clone()` and `equals()` that Monaco's `IState` asks for, so it is
- * handed straight back to Monaco as the line state.
+ * TextMate's rule stack has the `clone()` and `equals()` that Monaco's `IState` asks for, so it is
+ * handed to Monaco as the line state.
  */
 
 import { INITIAL, Registry } from "vscode-textmate";
@@ -82,6 +81,9 @@ let grammarPromise;
  * The stack is read from the deepest scope outwards, so the most specific rule that matched the
  * text wins. `meta.embedded.block.sparql` and the two `source.*` scopes carry no colour of their
  * own and fall through to whatever the enclosing scope says.
+ *
+ * @param {string[]} scopes the scopes of one token, outermost first
+ * @returns {string} the token name the theme rules are written against
  */
 export function tokenNameFor(scopes) {
     for (let i = scopes.length - 1; i >= 0; i--) {
@@ -125,8 +127,11 @@ async function createOnigLib() {
 /**
  * A registry holding both grammars.
  *
- * The regex engine is a parameter because it is the one piece that differs between the browser,
- * where the wasm is fetched as an asset, and a test, where it is read off disk.
+ * The regex engine is a parameter: the browser fetches its wasm as an asset, a test reads it from
+ * disk.
+ *
+ * @param {Promise<object>} onigLib the Oniguruma regex engine
+ * @returns {Registry} the registry
  */
 export function createRegistry(onigLib) {
     return new Registry({
@@ -135,6 +140,12 @@ export function createRegistry(onigLib) {
     });
 }
 
+/**
+ * Loads the Turtle grammar, with SPARQL embedded, from a registry.
+ *
+ * @param {Registry} registry a registry from `createRegistry`
+ * @returns {Promise<object>} the compiled grammar
+ */
 export async function loadGrammar(registry) {
     return registry.loadGrammar(TURTLE_SCOPE);
 }
@@ -142,8 +153,7 @@ export async function loadGrammar(registry) {
 /**
  * The compiled Turtle grammar, loaded once per page.
  *
- * A failure is not kept: `loadMonaco` lets the next editor try again, which only helps if this
- * does too, or the editor stays broken until a reload even after the connection is back.
+ * A failure is not kept, so the next call of `loadMonaco` can load it again.
  */
 function loadTurtleGrammar() {
     grammarPromise ??= loadGrammar(createRegistry(createOnigLib())).catch(
@@ -158,9 +168,11 @@ function loadTurtleGrammar() {
 /**
  * A Monaco tokens provider driven by the Turtle grammar.
  *
- * Tokenizing is synchronous in Monaco but loading the grammar is not, so this is awaited before
- * the language is registered rather than returning a provider that starts out empty — an editor
- * created against an empty provider keeps the unstyled tokens of its first render.
+ * Tokenizing is synchronous in Monaco but loading the grammar is not, so the grammar is loaded
+ * before the provider is returned. An editor created against an empty provider would keep the
+ * unstyled tokens of its first render.
+ *
+ * @returns {Promise<object>} the tokens provider
  */
 export async function createTurtleTokensProvider() {
     const grammar = await loadTurtleGrammar();

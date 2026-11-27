@@ -52,19 +52,19 @@ afterEach(() => {
     target?.remove();
 });
 
-test("an auto-growing editor fits the text it opens with", async () => {
+test("autoGrow_textOpenedWith_fitsItsHeight", async () => {
     const box = await showEditor(300);
 
     expect(box.style.height).toBe("300px");
 });
 
-test("an auto-growing editor stays within its limits", async () => {
+test("autoGrow_textTallerThanMaxHeight_staysAtMaxHeight", async () => {
     const box = await showEditor(5000);
 
     expect(box.style.height).toBe("480px");
 });
 
-test("an auto-growing editor follows the text as it changes", async () => {
+test("autoGrow_contentHeightChanges_followsIt", async () => {
     const box = await showEditor(300);
 
     fake.state.contentHeight = 200;

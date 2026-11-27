@@ -23,7 +23,7 @@ import { createTurtleTokensProvider } from "$lib/monaco/textmate.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
-test("a failed load of the grammar is tried again by the next editor", async () => {
+test("createTurtleTokensProvider_afterFailedLoads_loadsAgain", async () => {
     const wasm = fs.readFileSync(
         path.join("node_modules/vscode-oniguruma/release/onig.wasm"),
     );

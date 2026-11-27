@@ -26,22 +26,22 @@
 /**
  * Widgets that answer for their own keys, matched by class because they are not form controls.
  *
- * `.monaco-editor` covers the code editor and the widgets it renders inside itself — the
- * suggestion list, the find box, the hover, and the context menu, whose shadow root hangs off the
- * editor, so a key press in the menu reaches the page from inside the editor. `.monaco-menu` covers
- * the context menu where Monaco draws it without a shadow root, outside the editor, as on iOS.
+ * `.monaco-editor` covers the code editor and the widgets it renders inside itself: the
+ * suggestion list, the find box, and the context menu, whose shadow root hangs off the editor, so a
+ * key press in the menu reaches the page from inside the editor. `.monaco-menu` covers the context
+ * menu where Monaco draws it without a shadow root, outside the editor, as on iOS.
  */
 const SELF_HANDLING = ".monaco-editor, .monaco-menu";
 
 /**
  * Whether the event's target handles its own keyboard input.
  *
- * Monaco is on the list for two reasons that together produced a copy that copied a class.
- * With `editContext` enabled — the default since 0.56 — the focused element is a plain `div`,
- * so a tag-name test does not recognise it as somewhere text is being typed. And in a browser
- * Monaco deliberately registers no keybinding at all for cut, copy and paste, leaving them to
- * the native clipboard events; `preventDefault()` on Ctrl+C therefore does not merely shadow the
- * editor's copy, it stops the browser from ever raising the copy event.
+ * Monaco's focused element is a plain `div` when `editContext` is on, which is the default, so a
+ * tag-name test misses it. Monaco leaves cut, copy and paste to the browser's clipboard events,
+ * and `preventDefault()` on Ctrl+C would stop the browser from raising the copy event.
+ *
+ * @param {EventTarget | null} target the target of a keyboard event
+ * @returns {boolean} whether the key press belongs to the target rather than to a shortcut
  */
 export function ownsKeyboardInput(target) {
     if (!(target instanceof HTMLElement)) {

@@ -26,10 +26,9 @@
  * - Edits collect in one undo step until `pushStackElement` closes it; `setValue` starts a new
  *   history. The alternative version id comes back to the same number on undo, but only after the
  *   editor's content listeners have run: they see a new number, and the model's own see the old.
- * - Markers move down with lines inserted above them, and a text that is set drops them.
  *
  * A test file mocks `$lib/monaco/monaco.js` with `loadMonaco: () => Promise.resolve(fake.api)` and
- * reads `fake.state` for the editor, its model and the markers. Each test file gets its own.
+ * reads `fake.state` for the editor and its model. Each test file gets its own.
  */
 export const fake = createFakeMonaco();
 
@@ -37,33 +36,17 @@ function createFakeMonaco() {
     const state = {
         editor: null,
         model: null,
-        markers: [],
         contentHeight: 100,
         sizeListeners: [],
     };
 
     const api = {
-        KeyMod: { CtrlCmd: 0 },
-        KeyCode: { KeyS: 0 },
-        MarkerSeverity: { Error: 8, Warning: 4, Info: 2 },
         editor: {
             create: (_container, options) => {
-                state.markers = [];
                 state.sizeListeners = [];
-                state.model = createModel(state, options.value ?? "");
+                state.model = createModel(options.value ?? "");
                 state.editor = createEditor(state, state.model);
                 return state.editor;
-            },
-            setTheme: () => {},
-            setModelMarkers: (model, _owner, markers) => {
-                // Monaco keeps a marker only if its line exists in the text at the time.
-                state.markers = markers
-                    .filter(
-                        marker =>
-                            model.getValue() !== "" &&
-                            marker.startLineNumber <= model.getLineCount(),
-                    )
-                    .map(marker => ({ ...marker }));
             },
         },
     };
@@ -71,7 +54,7 @@ function createFakeMonaco() {
     return { state, api };
 }
 
-function createModel(state, initial) {
+function createModel(initial) {
     const listeners = new Set();
     const editorListeners = new Set();
     let text = "";
@@ -126,36 +109,10 @@ function createModel(state, initial) {
         );
     }
 
-    function moveMarkers(range, inserted) {
-        if (isWhole(range)) {
-            state.markers = [];
-            return;
-        }
-        const delta =
-            inserted.split(eol).length -
-            1 -
-            (range.endLineNumber - range.startLineNumber);
-        state.markers = state.markers.map(marker =>
-            marker.startLineNumber > range.endLineNumber ||
-            (marker.startLineNumber === range.endLineNumber &&
-                marker.startColumn >= range.endColumn)
-                ? {
-                      ...marker,
-                      startLineNumber: marker.startLineNumber + delta,
-                      endLineNumber: marker.endLineNumber + delta,
-                  }
-                : marker,
-        );
-    }
-
     const model = {
         getValue: (_eol, preserveBOM = false) =>
             (preserveBOM ? bom : "") + text,
         getEOL: () => eol,
-        getLineCount: () => lines().length,
-        getLineContent: line => lines()[line - 1],
-        getLineMaxColumn: line => lines()[line - 1].length + 1,
-        getWordAtPosition: () => null,
         getFullModelRange: () => ({
             startLineNumber: 1,
             startColumn: 1,
@@ -168,7 +125,6 @@ function createModel(state, initial) {
             undoStack = [];
             redoStack = [];
             openStep = false;
-            state.markers = [];
             changed({ whole: true });
         },
         pushStackElement: () => {
@@ -198,7 +154,6 @@ function createModel(state, initial) {
                         range.startColumn,
                     );
                     const end = offsetAt(range.endLineNumber, range.endColumn);
-                    moveMarkers(range, inserted);
                     text = text.slice(0, start) + inserted + text.slice(end);
                 });
             changed({ whole });
@@ -263,7 +218,6 @@ function createEditor(state, model) {
             return { dispose: () => {} };
         },
         getContentHeight: () => state.contentHeight,
-        addAction: () => ({ dispose: () => {} }),
         updateOptions: () => {},
         executeEdits: (_source, edits) => {
             edit(edits);
@@ -285,9 +239,6 @@ function createEditor(state, model) {
             position = view.position;
             scrollTop = view.scrollTop;
         },
-        focus: () => {},
-        layout: () => {},
-        revealPositionInCenterIfOutsideViewport: () => {},
         dispose: () => {},
     };
 }

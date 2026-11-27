@@ -17,7 +17,7 @@
 
 import { expect, test } from "vitest";
 
-import { DARK_THEME, LIGHT_THEME, THEMES } from "$lib/monaco/theme.js";
+import { THEME } from "$lib/monaco/theme.js";
 
 /** WCAG's minimum for text this size. */
 const READABLE = 4.5;
@@ -39,32 +39,24 @@ function contrast(a, b) {
     return (lighter + 0.05) / (darker + 0.05);
 }
 
-test.each([LIGHT_THEME, DARK_THEME])(
-    "every token of %s can be read on its background",
-    name => {
-        const theme = THEMES[name];
-        const background = theme.colors["editor.background"].slice(1);
-        const unreadable = theme.rules
-            .filter(rule => contrast(rule.foreground, background) < READABLE)
-            .map(rule => rule.token);
+test("rules_onEditorBackground_haveReadableContrast", () => {
+    const background = THEME.colors["editor.background"].slice(1);
+    const unreadable = THEME.rules
+        .filter(rule => contrast(rule.foreground, background) < READABLE)
+        .map(rule => rule.token);
 
-        expect(unreadable).toEqual([]);
-    },
-);
+    expect(unreadable).toEqual([]);
+});
 
-test.each([LIGHT_THEME, DARK_THEME])(
-    "the line numbers of %s can be read on the gutter",
-    name => {
-        const { colors } = THEMES[name];
-        const gutter = colors["editorGutter.background"].slice(1);
+test("lineNumbers_onGutter_haveReadableContrast", () => {
+    const gutter = THEME.colors["editorGutter.background"].slice(1);
 
-        for (const key of [
-            "editorLineNumber.foreground",
-            "editorLineNumber.activeForeground",
-        ]) {
-            expect(
-                contrast(colors[key].slice(1), gutter),
-            ).toBeGreaterThanOrEqual(READABLE);
-        }
-    },
-);
+    for (const key of [
+        "editorLineNumber.foreground",
+        "editorLineNumber.activeForeground",
+    ]) {
+        expect(
+            contrast(THEME.colors[key].slice(1), gutter),
+        ).toBeGreaterThanOrEqual(READABLE);
+    }
+});

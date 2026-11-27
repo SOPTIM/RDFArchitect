@@ -16,27 +16,26 @@
  */
 
 /**
- * Putting text into an editor that somebody else produced.
+ * Puts text from outside into a Monaco editor.
  *
- * Separate from the component so it can be tested without Monaco, which cannot be loaded in a
- * test environment.
+ * Separate from the component so it can be tested without Monaco, which does not load in a test
+ * environment.
  */
 
 /**
- * Replaces the editor's text with `next`, keeping the undo stack and the view.
+ * Replaces the editor's text with `next` as one undoable step, keeping the cursor and the scroll
+ * position.
  *
- * `setValue` is the obvious call and the wrong one: it discards the model's undo stack and scrolls
- * back to the top. Anything writing the buffer from outside the editor would then cost the reader
- * their Ctrl+Z and their place in the file.
+ * The replacement is an edit operation over the whole model, because `setValue` would discard the
+ * undo stack and scroll to the top. The stack elements around it keep it apart from what was typed
+ * before. Replacing every line moves the view, so the view state is put back afterwards.
  *
- * An edit operation over the whole model does the same replacement as part of the model's history.
- * The stack elements around it keep it as one undo step rather than merging it into what was typed
- * before; the view state is put back because replacing every line moves the cursor and the scroll
- * position with it.
+ * Text the editor already holds is left alone, so a keystroke, which sets the bound value from the
+ * editor itself, does not come back as an edit that moves the cursor. See `holdsText`.
  *
- * @returns whether the text was changed. Text the editor already holds is left alone, so a
- *     keystroke — which sets the bound value from the editor itself — does not bounce back as an
- *     edit that would move the cursor. See `holdsText`.
+ * @param {object | null} editor the Monaco editor
+ * @param {string} next the new text
+ * @returns {boolean} whether the text was changed
  */
 export function pushExternalText(editor, next) {
     const model = editor?.getModel?.();
@@ -60,18 +59,18 @@ export function pushExternalText(editor, next) {
 /**
  * Puts another document into the editor: its text, a history of its own, and the view at its top.
  *
- * The opposite of `pushExternalText`, on purpose. Opening a document is not an edit to the one
- * before it, so undo must not step back into that one's text, and its scroll position means
- * nothing here.
+ * Unlike `pushExternalText`, undo does not step back into the previous document's text.
  *
- * @returns whether there was an editor to put it in
+ * @param {object | null} editor the Monaco editor
+ * @param {string} next the text of the document
+ * @returns {boolean} whether there was an editor to put it in
  */
 export function openText(editor, next) {
     const model = editor?.getModel?.();
     if (!editor || !model) {
         return false;
     }
-    // A model's setValue starts a fresh undo stack, which an edit operation never does.
+    // Unlike an edit operation, setValue starts a new undo stack.
     model.setValue(next);
     editor.setScrollPosition({ scrollTop: 0, scrollLeft: 0 });
     editor.setPosition({ lineNumber: 1, column: 1 });
@@ -84,6 +83,10 @@ export function openText(editor, next) {
  * A model has one line ending throughout and keeps a leading byte order mark out of its text, so a
  * text with mixed line endings or a mark is held differently from how it was given. Putting it in
  * again would change nothing but add a step to undo.
+ *
+ * @param {object | null} editor the Monaco editor
+ * @param {string} text the text to compare with
+ * @returns {boolean} whether the editor's model holds `text`
  */
 export function holdsText(editor, text) {
     const model = editor?.getModel?.();

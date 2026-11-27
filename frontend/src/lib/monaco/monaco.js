@@ -18,32 +18,30 @@
 /**
  * Loads Monaco and teaches it Turtle.
  *
- * The import paths look short because monaco-editor's `exports` map already rewrites `./x.js` to
- * `./esm/vs/x.js`. Spelling the real path out — `monaco-editor/esm/vs/editor/editor.api.js`, as
- * every older example does — is resolved through that same map a second time and fails.
+ * The import paths look short because monaco-editor's `exports` map rewrites `./x.js` to
+ * `./esm/vs/x.js`. The full path, `monaco-editor/esm/vs/editor/editor.api.js`, goes through that
+ * map a second time and fails.
  *
- * Everything is behind one lazily-called function for two reasons. Monaco touches `self`,
- * `document` and `window` while it is being imported, so it cannot be evaluated during
- * server-side rendering; and it is by far the largest thing the app pulls in, so the pages that
- * do not edit constraints should not pay for it.
+ * Monaco touches `self`, `document` and `window` while it is imported, so it cannot run during
+ * server-side rendering. It is also the largest dependency of the app. Both are reasons to load it
+ * only when a page shows Turtle.
  *
- * The editor is assembled from `editor.api` plus a chosen list of contributions rather than
- * imported from `editor.main`, which registers Monarch grammars for around eighty languages this
- * app will never open a file in.
+ * The editor is assembled from `editor.api` and the contributions below. `editor.main` would also
+ * register Monarch grammars for about eighty other languages.
  */
 
-import { THEMES } from "./theme.js";
+import { THEME, THEME_NAME } from "./theme.js";
 
 export const TURTLE_LANGUAGE_ID = "turtle";
 
 let monacoPromise;
 
 /**
- * The Monaco namespace, with the Turtle language and this app's themes registered.
+ * Loads Monaco once, with the Turtle language and the editor theme registered.
  *
- * Safe to call from anywhere and as often as convenient: the work happens once and every caller
- * awaits the same promise. A failed load is not remembered — a chunk that did not arrive over a
- * flaky connection would otherwise leave every editor broken until the page is reloaded.
+ * Every caller gets the same promise. A failed load is not kept, so the next call tries again.
+ *
+ * @returns {Promise<object>} the Monaco namespace
  */
 export function loadMonaco() {
     monacoPromise ??= initialise().catch(error => {
@@ -54,9 +52,8 @@ export function loadMonaco() {
 }
 
 async function initialise() {
-    // The grammars pull in a TextMate engine of their own, so they are loaded here rather than
-    // imported by the component: a page that only shows a few lines of Turtle in a dialog should
-    // not download them until an editor is actually opened.
+    // Imported here, so that the TextMate engine and the grammars load with Monaco and not with
+    // every page that uses the editor component.
     const [monaco, { createTurtleTokensProvider }] = await Promise.all([
         import("monaco-editor/editor/editor.api.js"),
         import("./textmate.js"),
@@ -100,24 +97,13 @@ async function initialise() {
         await createTurtleTokensProvider(),
     );
 
-    for (const [name, theme] of Object.entries(THEMES)) {
-        monaco.editor.defineTheme(name, theme);
-    }
+    // Monaco's theme is global, so it is set once here for every editor.
+    monaco.editor.defineTheme(THEME_NAME, THEME);
+    monaco.editor.setTheme(THEME_NAME);
     return monaco;
 }
 
-/**
- * The editor features worth having in a constraints editor.
- *
- * `hover` and `gotoError` are the two that matter most: without them a validation marker is a
- * squiggle with no way to read the message, and F8 is how you walk a file's findings.
- *
- * `gotoSymbol` is listed as two entries on purpose. `goToCommands` is the F12 command and the
- * context-menu entry, which used to arrive only because `hoverActions` imports it; asking for it
- * explicitly is what stops a hover refactor upstream from silently removing go-to-definition.
- * `goToDefinitionAtPosition` is the separate contribution that makes ctrl+hover underline a term
- * and ctrl+click follow it — without it, following a term needs the context menu.
- */
+/** The editor features on top of `editor.api`, which has none of them. */
 function importContributions() {
     return Promise.all([
         import("monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js"),
@@ -127,15 +113,10 @@ function importContributions() {
         import("monaco-editor/editor/contrib/cursorUndo/browser/cursorUndo.js"),
         import("monaco-editor/editor/contrib/find/browser/findController.js"),
         import("monaco-editor/editor/contrib/folding/browser/folding.js"),
-        import("monaco-editor/editor/contrib/gotoError/browser/gotoError.js"),
-        import("monaco-editor/editor/contrib/gotoSymbol/browser/goToCommands.js"),
-        import("monaco-editor/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.js"),
-        import("monaco-editor/editor/contrib/hover/browser/hoverContribution.js"),
         import("monaco-editor/editor/contrib/indentation/browser/indentation.js"),
         import("monaco-editor/editor/contrib/lineSelection/browser/lineSelection.js"),
         import("monaco-editor/editor/contrib/linesOperations/browser/linesOperations.js"),
         import("monaco-editor/editor/contrib/multicursor/browser/multicursor.js"),
-        import("monaco-editor/editor/contrib/placeholderText/browser/placeholderText.contribution.js"),
         import("monaco-editor/editor/contrib/smartSelect/browser/smartSelect.js"),
         import("monaco-editor/editor/contrib/suggest/browser/suggestController.js"),
         import("monaco-editor/editor/contrib/tokenization/browser/tokenization.js"),
@@ -145,11 +126,8 @@ function importContributions() {
 }
 
 /**
- * Points Monaco at its web worker.
- *
- * Only the base editor worker is needed — it backs the word-based suggestions and link detection
- * that come with the contributions above. Monaco falls back to the main thread without one, but
- * warns on every editor it creates.
+ * Points Monaco at its base editor worker, which computes the word-based suggestions. Without a
+ * worker, Monaco runs on the main thread and warns for every editor it creates.
  */
 async function configureWorkers() {
     if (self.MonacoEnvironment?.getWorker) {
