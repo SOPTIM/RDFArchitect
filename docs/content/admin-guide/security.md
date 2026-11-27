@@ -1,35 +1,48 @@
 ---
 title: Security
-sidebar_position: 6
 ---
 
 # Security
 
-RDFArchitect is intended for small teams on intranet or otherwise trusted networks. It is not designed to be exposed directly to the public internet.
+Decide how to protect an RDFArchitect server, its snapshot links and its snapshot store.
 
-RDFArchitect 1.0.0 has no built-in user authentication or authorisation. Security vulnerabilities may exist in the application or in the surrounding deployment stack, so production instances should either run only on trusted internal networks or sit behind a reverse proxy that provides authentication.
+## Authentication and network {#authentication}
 
-Typical deployment patterns include:
+RDFArchitect has no login, no user management and no permissions. Anyone who can reach the server can use it, and each browser session has its own workspaces.
 
-- **OAuth2 Proxy** in front of the nginx gateway, authenticating against your organisation's identity provider.
-- **Traefik with forward-auth**, if Traefik is already part of your platform.
-- **Kubernetes Ingress** with OIDC authentication, commonly via an `oauth2-proxy` sidecar or middleware.
+- Run it only on a trusted network, for example an intranet. It is not designed to face the internet.
+- For more than a small trusted group, put a reverse proxy with authentication in front of the gateway, for example:
+  - OAuth2 Proxy against your identity provider;
+  - Traefik with forward-auth;
+  - a Kubernetes Ingress with OIDC, for example through `oauth2-proxy`.
+- Expose only the gateway or proxy. Keep the backend port (8080) and Fuseki (3030) unreachable from users.
+- Behind HTTPS, set the session cookie to `secure` and `http-only` ([Configuration](/admin-guide/configuration#session-cookie)).
 
-Keep Fuseki on a private network reachable only by the backend. Snapshot links load datasets as read-only by default, but that protection is enforced by the backend, not by Fuseki; a user with direct Fuseki access can still modify snapshot datasets.
+## Snapshot links {#snapshot-links}
 
-## Session ids handed to an embedding host
+Anyone who has a snapshot link can open the snapshot, without any login.
 
-The session id is a capability for a whole session: whoever holds it can read and change every
-workspace in it. `GET /api/session` returns it to the caller's own session, which is harmless in
-itself, but the embedded-session handshake hands it to whatever page embeds RDFArchitect — and a
-webview's origin cannot be allow-listed, so "whatever page" is literal.
+- Treat links to unreleased profiles as confidential.
+- The token in the link is random (16 bytes), so links cannot be guessed.
+- To revoke a link, delete the snapshot dataset in Fuseki ([Fuseki](/admin-guide/fuseki#delete-a-snapshot)).
+- To allow no snapshots at all, switch them off ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
 
-The handshake is therefore off unless `PUBLIC_EMBED_SESSION_HANDSHAKE=true` is set on the frontend
-(see [Configuration](/admin-guide/configuration#letting-the-host-read-the-session-live-workspaces)).
-Enable it only where you would also be comfortable with those users embedding the instance at all,
-and remember it composes with `same-site: none`: that already lets a foreign page make authenticated
-requests, and the handshake additionally lets it read the answers.
+## Fuseki
 
-## Snapshot links
+- Keep Fuseki on a private network that only the backend reaches. It is protected by network, not by login: the backend needs the admin endpoints and sends no credentials ([Fuseki](/admin-guide/fuseki#admin-endpoints)).
+- Snapshots are read-only only in RDFArchitect. Anyone with access to Fuseki can change or delete them ([Fuseki](/admin-guide/fuseki#read-only-snapshots)).
+- Anyone who can reach the API can write a schema into Fuseki through `writeToDatabase` ([Fuseki](/admin-guide/fuseki)). With `database.enabled`, it then appears in every new session.
 
-Snapshot URLs are capability tokens: anyone with the URL can view the snapshot. Treat them as sensitive, especially for profiles that have not been publicly released. If you need to revoke a snapshot, delete its Fuseki dataset directly; the dataset name follows the `snapshot-<base64>` convention.
+## Embedding
+
+Embedding RDFArchitect in another application weakens cookie protection and can hand the session id to the embedding page. Read [Embedding](/admin-guide/configuration#embedding) before you switch it on.
+
+## Desktop app
+
+- Listens on `127.0.0.1` only, so other computers cannot reach it.
+- Answers only requests addressed to `127.0.0.1` or `localhost`, and rejects changing requests from other origins. Web pages open in the user's browser cannot use it.
+- Swagger UI and the snapshot endpoints are off.
+
+## Reporting vulnerabilities
+
+See [`SECURITY.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/SECURITY.md).

@@ -1,128 +1,71 @@
 ---
 title: Installation
-sidebar_position: 2
 ---
 
 # Installation
 
-Three ways to get RDFArchitect running, in order of effort.
+Install RDFArchitect as a server with Docker. The desktop app needs no installation by an administrator: [Getting Started](/getting-started). Running from source: [Setup](/developer-guide/setup).
 
-1. [Docker Compose (recommended for evaluation and single-user use)](#1-docker-compose)
-2. [Local development setup](#2-local-development-setup)
-3. [Production deployment notes](#3-production-deployment-notes)
+## Requirements
 
-All three options assume that a **SPARQL 1.1-endpoint** is reachable from the backend. RDFArchitect is developed against **Apache Jena Fuseki** and that is the recommended choice.
+- Docker with Docker Compose.
+- Optional: Apache Jena Fuseki 5.1 or later as snapshot store ([quickstart](#fuseki-quickstart)). Running without it: [Fuseki](/admin-guide/fuseki).
 
-## 1. Docker Compose
+## Docker Compose
 
-The repository ships a `docker-compose.yaml` that builds the backend and frontend images and puts an nginx gateway in front of them.
-
-### Prerequisites
-
-- **Docker** and **Docker Compose** (any recent version).
-- A running **Apache Jena Fuseki** on the host at `http://localhost:3030`. The compose file expects this Fuseki to be reachable from inside the containers at `host.docker.internal:3030`. See [Fuseki quickstart](#fuseki-quickstart) below if you do not have one yet.
-
-### Starting
-
-From the repository root:
+`docker/docker-compose.yaml` builds the backend and frontend images from source and adds an nginx gateway:
 
 ```bash
-cd docker
+git clone https://github.com/SOPTIM/RDFArchitect.git
+cd RDFArchitect/docker
 docker compose up --build
 ```
 
-Open `http://localhost:3000` in your browser. The gateway routes:
+- Opens on `http://localhost:3000`.
+- The first start builds both images and takes a few minutes.
+- Expects Fuseki on the Docker host at port 3030 (`DATABASE_HTTP_ENDPOINT: http://host.docker.internal:3030`).
+- On Linux (Docker Engine), `host.docker.internal` does not resolve by default. Add `extra_hosts: ["host.docker.internal:host-gateway"]` to the backend service.
+- Without Fuseki, add `DATABASE_ENABLED: "false"` (and optionally `SNAPSHOTS_ENABLED: "false"`) under `backend.environment`.
+- Stop with `Ctrl+C`, then `docker compose down`.
 
-- `/` → the frontend (SvelteKit application)
-- `/api` → the backend (Spring Boot REST API)
+## Fuseki quickstart {#fuseki-quickstart}
 
-The first start takes a few minutes because the Spring Boot and SvelteKit images are built locally. Subsequent starts reuse the built images and are fast.
+A local Fuseki for evaluation and development, from the standalone distribution (needs Java 17 or later):
 
-### Stopping
+1. Download `apache-jena-fuseki-5.x.y.zip` (5.1 or later) from [jena.apache.org/download](https://jena.apache.org/download/) and unpack it.
+2. Start it once to create its run directory `run/`, then stop it:
 
-`Ctrl+C` in the terminal where compose is running, then:
+   ```bash
+   cd apache-jena-fuseki-5.x.y
+   ./fuseki-server
+   ```
 
-```bash
-docker compose down
-```
+   On Windows: `fuseki-server.bat`.
+3. Add the prefixes service to `run/templates/config-tdb2` ([Fuseki](/admin-guide/fuseki#prefixes-service)).
+4. If the backend runs on another machine or in Docker, open the admin endpoints in `run/shiro.ini` ([Fuseki](/admin-guide/fuseki#admin-endpoints)).
+5. Start `./fuseki-server` again. It listens on `http://localhost:3030`.
 
-### Fuseki quickstart
+Production setup and backups: [Fuseki](/admin-guide/fuseki).
 
-If you do not yet have Fuseki for snapshot storage, the simplest way to get one is:
+## Production notes {#production-notes}
 
-```bash
-docker run --rm -p 3030:3030 \
-  -e ADMIN_PASSWORD=admin \
-  stain/jena-fuseki
-```
+- Run backend, frontend, gateway and Fuseki as separate services. The compose file is a starting point.
+- Put a reverse proxy with authentication in front of the gateway ([Security](/admin-guide/security)).
+- Set the session cookie flags for HTTPS ([Configuration](/admin-guide/configuration#session-cookie)).
+- If users open the frontend on another origin than the API, set `FRONTEND_URL` on the backend to it (CORS).
+- Keep Fuseki's data on a persistent volume and back it up ([Fuseki](/admin-guide/fuseki#backups)).
 
-For a more durable setup, mount a volume under `/fuseki` in the Fuseki container so that snapshots survive restarts.
+### File upload size {#file-upload-size}
 
-## 2. Local development setup
+The backend accepts uploads up to 256 MB ([Configuration](/admin-guide/configuration#upload-size)). Every proxy in front of it must allow at least as much:
 
-Useful if you want to modify the source, build from a branch, or run without Docker.
+- nginx: `client_max_body_size`. The compose gateway sets `256m` in `docker/nginx.local.conf`; nginx's own default is 1 MB.
+- A request over a proxy's limit fails with `413 Payload Too Large` before it reaches the backend.
 
-### Prerequisites
+## Verify the installation {#verifying}
 
-- **Java 25** or higher
-- **Maven 3.9.9** or higher
-- **Node.js 24** or higher
-- **npm 11** or higher
-- A running **Apache Jena Fuseki** at `http://localhost:3030` for snapshot storage.
-
-### Backend
-
-From the repository root:
-
-```bash
-cd backend
-mvn spring-boot:run
-```
-
-The backend starts on port `8080`. Swagger UI is available at `http://localhost:8080/swagger-ui.html`.
-
-### Frontend
-
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run api:generate
-npm run dev
-```
-
-`npm run api:generate` is required before the first start: it generates the typed backend client into `frontend/src/lib/api/generated` from the committed `frontend/openapi.json`. That directory is git-ignored, so it is missing in a fresh checkout and after `npm run clean-install`. Rerun it whenever `frontend/openapi.json` changes.
-
-The frontend starts on port `1407` at `http://localhost:1407` and talks to the backend directly (no nginx in front).
-
-## 3. Production deployment notes
-
-RDFArchitect has no built-in authentication or authorisation. For a production deployment, the following pattern is typical:
-
-- Deploy backend, frontend, nginx, and Fuseki as four services (the compose file is a useful starting template).
-- Put an SSO-capable reverse proxy in front of the nginx gateway. OAuth2 Proxy, Traefik with forward-auth, or Kubernetes Ingress with an OIDC sidecar all work.
-- Configure Fuseki to persist to a mounted volume and include that volume in your snapshot backup policy.
-- Set the cookie flags in `application.yml` (`same-site`, `secure`, `http-only`) for a production environment — the defaults in the repository are development values.
-
-### File upload size
-
-Default max upload size is **256 MB**, which leaves headroom above the largest input the application takes: a full Enterprise Architect model export reaches 100 MB, while an ENTSO-E profile is a few MB. If you need larger uploads, raise all four:
-
-- `spring.servlet.multipart.max-file-size`
-- `spring.servlet.multipart.max-request-size`
-- `server.tomcat.max-http-form-post-size`
-- `server.tomcat.max-swallow-size`
-
-A reverse proxy in front of the backend caps the request on its own, so raise its limit too. The nginx gateway of the compose file does this with `client_max_body_size` in `docker/nginx.local.conf`.
-
-## Verifying the installation
-
-Once the application is up:
-
-1. Open the homepage at `http://localhost:3000` (Docker) or `http://localhost:1407` (local dev).
-2. Click **Open Editor**.
-3. Import a small test file (TTL or RDF/XML). If it shows up in the navigation tree, the in-memory backend path is working.
-4. Create a snapshot. If a snapshot link is returned, the backend is talking to Fuseki.
-
-If any of these steps fail, see [Troubleshooting](./troubleshooting) and the [FAQ](/reference/faq).
+1. Open `http://localhost:3000` (or your host) and click **Open Editor**.
+2. Import a small schema with **File > Import > Schema (RDFS)**. It appears in the navigation tree.
+3. Create a snapshot with **File > Share Snapshot** and open the link in a private browser window. If it opens, snapshots work.
+4. Check the backend log for `Primary snapshot store`. If it appears, the snapshot went to memory instead of Fuseki ([Troubleshooting](/admin-guide/troubleshooting)).
+5. Optional: Swagger UI documents the REST API at `http://<backend>:8080/swagger-ui.html`. The gateway forwards only `/api`, so in the compose setup publish the backend port to reach it (`ports: ["8080:8080"]`).
