@@ -1,143 +1,136 @@
 ---
-title: CIM Evaluation
-sidebar_position: 10
+title: CIM RDFS Vocabulary
 ---
 
-# CIM Evaluation
+# CIM RDFS Vocabulary
 
-## Defined IRIs in use
+Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writes for each element of a schema. Default namespaces: `schema.namespaces` in `backend/src/main/resources/application-schema.yml`, on top of Jena's standard prefixes (`rdf`, `rdfs`, `owl`, `xsd`, `dc`).
 
-### RDFS
+## Namespaces
 
-Namespace: `http://www.w3.org/2000/01/rdf-schema#`
+| Prefix | Namespace |
+| --- | --- |
+| `rdf` | `http://www.w3.org/1999/02/22-rdf-syntax-ns#` |
+| `rdfs` | `http://www.w3.org/2000/01/rdf-schema#` |
+| `cims` | `http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#` |
+| `uml` | `http://iec.ch/TC57/NonStandard/UML#` |
+| `dct` | `http://purl.org/dc/terms/` |
+| `dcat` | `http://www.w3.org/ns/dcat#` |
+| `owl` | `http://www.w3.org/2002/07/owl#` |
 
-- `rdfs:Class`
-    - Defines that a resource is a class.
-- `rdfs:subClassOf`
-    - Defines that the subject is a `subClassOf` the object
-- `rdfs:Literal`,  `rdfs:Datatype`, `rdf:langString`, `rdf:HTML`, `rdf:XMLLiteral`
-    - Can be used to define data format of Literal. (e.g. comments)
-- `rdf:type`
-    - Defines the type of a ressource, so whether it's a class, enumEntry or property (attribute/association).
-- `rdfs:domain`
-    - Defines the affiliation of a property (attribute/association) to a class.
-- `rdfs:range`
-    - Defines, the datatype of an attribute in case of an enum attribute or the target of an association.
-- `rdfs:label`
-    - Defines a label for ressource.
-- `rdfs:comment`
-    - Defines a comment for a ressource.
-    - The format of comments gets normalized to `xsd:string` on import.
+## RDF and RDFS terms
 
-### CIMS
+- `rdf:type`: whether a resource is a package, class, attribute, association or enum entry.
+- `rdfs:Class`: marks a class.
+- `rdf:Property`: marks an attribute or association.
+- `rdfs:subClassOf`: the super class of a class.
+- `rdfs:domain`: the class an attribute or association belongs to.
+- `rdfs:range`: the enum class of an enum-typed attribute, or the target class of an association.
+- `rdfs:label`: the name of a resource.
+- `rdfs:comment`: the comment of a resource. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
+- `rdfs:Literal`: wraps fixed and default values written as blank nodes.
 
-Namespace: `https://iec.ch/TC57/1999/rdf-schema-extensions-19990926#`
+## CIMS terms
 
-- `cims:belongsToCatgory`
-    - Defines the optional package that a class belongs to.
-- `cims:stereotype`
-    - Defines Metadata for a ressource, e.g. the wether or not a class is abstract, an datatype etc.
-- `cims:datatype`
-    - Defines the datatype of an attribute, in case that datatype is not a enum class.
-- `cims:mutlitplicity`
-    - Defines how often an attribute or association should be instantiated. Can either define a range (`M:0..1` meaning a number from 0 to 1) or a specific amount (`M:1..1` or `M:1` meaning exactly one). Ranges can also be open ended, for example `M:1..n` being one or more and `M:n` being any amount.
-- `cims:isDefault`
-    - Defines a default value for an attribute.
-    - can in some cases be specified in the form of a blank node.
-- `cims:isFixed`
-    - Defines one fixed value for an attribute.
-    - can in some cases be specified in the form of a blank node.
-- `cims:associationUsed`
-    - Defines wether or not an association should be instantiated in the given direction.
-- `cims:inverseRoleName`
-    - References the IRI of the inverse association.
+- `cims:ClassCategory`: type of a package.
+- `cims:belongsToCategory`: the package a class or package belongs to.
+- `cims:stereotype`: stereotypes of a class, attribute or enum entry, e.g. whether a class is concrete or an enumeration. A resource can have several.
+- `cims:dataType`: the datatype of an attribute that is not enum-typed.
+- `cims:multiplicity`: how often an attribute or association is instantiated, as an IRI in the `cims` namespace with the local name `M:<min>..<max>`, e.g. `cims:M:0..1`, `cims:M:1..1` or `cims:M:0..n`. `M:1` means exactly one, `M:n` any number.
+- `cims:isFixed`: the fixed value of an attribute, as a literal or as a blank node with `rdfs:Literal`.
+- `cims:isDefault`: the default value of an attribute, in the same two forms.
+- `cims:AssociationUsed`: `"Yes"` or `"No"`, whether the association is instantiated in this direction.
+- `cims:inverseRoleName`: the IRI of the inverse association end.
 
-## Ontology Header
+## Profile header terms
 
-Standard CGMES 3.0 entries used in the Ontology Header
+Properties of the profile header that RDFArchitect knows (`KnownOntologyFields`):
 
-- dct:conformsTo
-- dct:creator
-- dct:description
-- dct:identifier
-- dct:issued
-- dct:language
-- dct:modified
-- dct:publisher
-- dct:rights
-- dct:rightsHolder
-- dct:title
-- owl:backwardCompatibleWith
-- owl:incompatibleWith
-- owl:priorVersion
-- owl:versionIRI
-- owl:versionInfo
-- dcat:keyword
-- dcat:landingPage
-- dcat:theme
+- `dct:conformsTo`, `dct:creator`, `dct:description`, `dct:identifier`, `dct:issued`, `dct:language`, `dct:license`, `dct:modified`, `dct:publisher`, `dct:rights`, `dct:rightsHolder`, `dct:title`
+- `owl:backwardCompatibleWith`, `owl:incompatibleWith`, `owl:priorVersion`, `owl:versionIRI`, `owl:versionInfo`
+- `dcat:keyword`, `dcat:landingPage`, `dcat:theme`
 
-##  CIM Object structure
+Editing the header: [Profile Header](/user-guide/profile-header).
 
-- package:&lt;br&gt;
-  ``` 
-  pre:Package_{packageName}         rdf:type                cims:ClassCategory                                #required
-                                    rdfs:label              "{packageName}"@en                                #required
-                                    rdfs:comment            "{comment}"^^{format}                             #optional     
-  ```                           
-- #### class:&lt;br&gt;
-  ```                           
-  pre:{className}                   rdf:type                rdfs:Class                                        #required
-                                    rdfs:label              "{className}"@en                                  #required
-                                    rdfs:subClassOf         {superClassIRI}                                   #optional
-                                    rdfs:comment            "{comment}"^^{format}                             #optional
-                                    cims:belongsToCategory  {packageIRI}                                      #optional
-                                    cims:stereotype         {class stereotype}                                #optional
-  ```                   
-    - common `{class stereotypes}` :
-      `<http://iec.ch/TC57/NonStandard/UML#concrete> | <http://iec.ch/TC57/NonStandard/UML#enumeration> | "Primitive" | "CIMDatatype" | "Entsoe"`
-    - classes can have more than one stereotype
-- #### attribute:
-  ``` 
-  pre:{classLabel}.{attributeName}  rdf:type                rdf:Property                                      #required
-                                    rdfs:label              "{attributeName}"@en                              #required
-                                    rdfs:domain             {classIRI}                                        #required
-                                    (rdfs:range              {enumClassIRI}  |  cims:dataType {dataTypeIRI})  #required
-                                    rdfs:comment            "{comment}"^^{format}                             #optional
-                                    cims:stereotype         <http://iec.ch/TC57/NonStandard/UML#attribute>    #required
-                                    cims:multiplicity       cims:M:[0-9]+(..(n|[0-9]))                        #required
-                                    cims:isFixed            {value}^^{datatype} 
-                                                            | [ rdfs:Literal {value}^^{datatype}]             #optional
-                                    cims:isDefault          {value}^^                                      
-                                                            | [ rdfs:Literal {value}^^{datatype}]             #optional
-  ```
-    - prefix of the attribute does not have to be the same as class prefix
-    - multiplicity of attributes is most commonly either `M:0..1` or `M:1..1` to indicate optional or required attributes
-- #### association:
-  ``` 
-  pre:{classLabel}.{label}          rdf:type                rdf:Property                                      #required
-                                    rdfs:label              "{label}"@en                                      #required (is the {targetLabel} by default)          
-                                    rdfs:domain             {classIRI}                                        #required
-                                    rdfs:range              {targetIRI}                                       #required
-                                    rdfs:comment            "{comment}"^^{format}                             #optional
-                                    cims:AssociationUsed    "Yes" | "No"                                      #required
-                                    cims:inverseRoleName    {targetIRI}.{inverseLabel}                        #required
-                                    cims:multiplicity       cims:M:[0-9]+(..(n|[0-9]+))?                      #required
-  ```                   
-  ```                   
-  pre:{targetLabel}.{inverseLabel}  rdf:type                rdf:Property                                      #required
-                                    rdfs:label              "{inverselabel}"@en                               #required (is {classLabel} by default)               
-                                    rdfs:domain             {targetIRI}                                       #required
-                                    rdfs:range              {classIRI}                                        #required
-                                    rdfs:comment            "{inverseComment}"^^{format}                      #optional
-                                    cims:AssociationUsed    "Yes" | "No"                                      #required
-                                    cims:inverseRoleName    {classIRI}.{label}                                #required
-                                    cims:multiplicity       cims:M:[0-9]+(..(n|[0-9]+))?                      #required
-  ```   
-    - prefix of the association or inverse association does not have to be the same as domain or range prefix
-- #### enumEntry:
-  ``` 
-  pre:{classLabel}.{enumEntryName}  rdf:type                {enumClassIRI}                                    #required
-                                    rdfs:label              "{enumEntryName}"@en                              #required
-                                    rdfs:comment            "{comment}"^^{format}                             #optional
-                                    cims:stereotype         "enum"                                            #optional
-  ```
+## Triples per element
+
+`pre:` is the prefix of the schema. Values in braces are placeholders. `# required` triples are always there, `# optional` ones only in some cases.
+
+- `^^{format}` is `^^xsd:string` when the user setting **Normalize comments to xsd:string** is on. Otherwise the comment is written as a plain literal.
+- `^^{datatype}` on fixed and default values is only written when the value has a datatype.
+
+### Package
+
+```turtle
+pre:Package_{packageName}  rdf:type      cims:ClassCategory ;      # required
+                           rdfs:label    "{packageName}"@en ;      # required
+                           rdfs:comment  "{comment}"^^{format} .   # optional
+```
+
+### Class
+
+```turtle
+pre:{className}  rdf:type                rdfs:Class ;              # required
+                 rdfs:label              "{className}"@en ;        # required
+                 rdfs:subClassOf         {superClassIRI} ;         # optional
+                 rdfs:comment            "{comment}"^^{format} ;   # optional
+                 cims:belongsToCategory  {packageIRI} ;            # optional
+                 cims:stereotype         {stereotype} .            # optional
+```
+
+- Common stereotypes (`schema.stereotypes`): `uml:concrete`, `uml:enumeration`, `"Primitive"`, `"CIMDatatype"`, `"Entsoe"`.
+
+### Attribute
+
+```turtle
+pre:{classLabel}.{attributeName}  rdf:type           rdf:Property ;                         # required
+                                  rdfs:label         "{attributeName}"@en ;                 # required
+                                  rdfs:domain        {classIRI} ;                           # required
+                                  rdfs:range         {enumClassIRI} ;                       # required, or cims:dataType
+                                  cims:dataType      {dataTypeIRI} ;                        # required, or rdfs:range
+                                  rdfs:comment       "{comment}"^^{format} ;                # optional
+                                  cims:stereotype    uml:attribute ;                        # required
+                                  cims:multiplicity  cims:M:{min}..{max} ;                  # required
+                                  cims:isFixed       "{value}"^^{datatype} | [ rdfs:Literal "{value}"^^{datatype} ] ;  # optional
+                                  cims:isDefault     "{value}"^^{datatype} | [ rdfs:Literal "{value}"^^{datatype} ] .  # optional
+```
+
+- An attribute has either `rdfs:range` (enum-typed) or `cims:dataType`, not both.
+- The prefix of an attribute can differ from the prefix of its class.
+- The multiplicity is usually `M:0..1` (optional) or `M:1..1` (required).
+- Whether new fixed and default values are written as blank nodes: `attributes.newValuesBlankNode` in [Configuration](/admin-guide/configuration).
+
+### Association
+
+An association is two association ends, one per direction:
+
+```turtle
+pre:{classLabel}.{label}          rdf:type              rdf:Property ;                 # required
+                                  rdfs:label            "{label}"@en ;                 # required, the target label by default
+                                  rdfs:domain           {classIRI} ;                   # required
+                                  rdfs:range            {targetIRI} ;                  # required
+                                  rdfs:comment          "{comment}"^^{format} ;        # optional
+                                  cims:AssociationUsed  "Yes" | "No" ;                 # required
+                                  cims:inverseRoleName  pre:{targetLabel}.{inverseLabel} ;  # required
+                                  cims:multiplicity     cims:M:{min}..{max} .          # required
+
+pre:{targetLabel}.{inverseLabel}  rdf:type              rdf:Property ;                 # required
+                                  rdfs:label            "{inverseLabel}"@en ;          # required, the class label by default
+                                  rdfs:domain           {targetIRI} ;                  # required
+                                  rdfs:range            {classIRI} ;                   # required
+                                  rdfs:comment          "{inverseComment}"^^{format} ; # optional
+                                  cims:AssociationUsed  "Yes" | "No" ;                 # required
+                                  cims:inverseRoleName  pre:{classLabel}.{label} ;     # required
+                                  cims:multiplicity     cims:M:{min}..{max} .          # required
+```
+
+- The prefix of an association end can differ from the prefixes of its domain and range.
+
+### Enum entry
+
+```turtle
+pre:{classLabel}.{enumEntryName}  rdf:type         {enumClassIRI} ;          # required
+                                  rdfs:label       "{enumEntryName}"@en ;    # required
+                                  rdfs:comment     "{comment}"^^{format} ;   # optional
+                                  cims:stereotype  "enum" .                  # optional
+```

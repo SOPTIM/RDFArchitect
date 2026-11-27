@@ -1,70 +1,130 @@
 ---
-title: Diagram Layout Triples
-sidebar_position: 11
+title: Diagram Layout
 ---
 
-# Diagram Layout Triples
+# Diagram Layout
 
-RDFArchitect stores the layout of its diagrams as RDF triples that follow the Diagram Layout profile of CGMES 3.0. This page documents which layout resources RDFArchitect writes for each element of a diagram, which triples they consist of, and where they deviate from the profile. The profile itself, its classes and the parts RDFArchitect does not use are introduced in the Reference under [Diagram Layout (DL) Profile](/reference/diagram-layout).
+How RDFArchitect stores the layout of its diagrams as RDF following the Diagram Layout profile, and the code that reads and writes it. What the layout is, in short: [Concepts](/concepts#diagram-layout).
+
+## The profile {#the-profile}
+
+The Diagram Layout profile (DL, IEC 61970-453) is the CGMES profile for exchanging diagrams. Every drawn object is a `DiagramObject` with one or more points. It references the object of the model it represents, its domain object: in RDFArchitect a class or an association end.
+
+### Version {#version}
+
+- RDFArchitect follows the Diagram Layout profile of CGMES 3.0.
+- Namespace of its classes and properties: `http://iec.ch/TC57/CIM100#`.
+- Vocabulary: `external/entsoe-application-profiles-library/CGMES/CurrentRelease/RDFS/61970-600-2_DiagramLayout-AP-Voc-RDFS2020.rdf`.
+
+![The Diagram Layout profile of CGMES 3.0, drawn with RDFArchitect](/img/screenshots/diagram-layout-profile.png)
+
+### The classes RDFArchitect uses {#the-classes-rdfarchitect-uses}
+
+The profile defines every association in both directions but marks only one direction as used in an exchange. Only that direction is written as a triple and listed here. Multiplicities and datatypes are those of the profile.
+
+**`Diagram`**: the diagram being exchanged, with a Cartesian coordinate system.
+
+- `Diagram.orientation` (`OrientationKind`, 1..1): orientation of the coordinate system.
+
+**`OrientationKind`**: enumeration with two values.
+
+- `OrientationKind.positive`: x grows to the right, y upwards.
+- `OrientationKind.negative`: x grows to the right, y downwards. RDFArchitect always writes this value.
+
+**`DiagramObject`**: an object that defines one or more points. It can reference anything that specializes `IdentifiedObject`.
+
+- `DiagramObject.Diagram` (`Diagram`, 1..1): the diagram it is part of.
+- `DiagramObject.IdentifiedObject` (`IdentifiedObject`, 0..1): its domain object.
+- `DiagramObject.DiagramObjectStyle` (`DiagramObjectStyle`, 0..1): the style it is drawn with in the originating system.
+
+**`DiagramObjectPoint`**: a point with up to three coordinates, belonging to a diagram object. Coordinates may be negative; the origin does not have to be in a corner.
+
+- `DiagramObjectPoint.DiagramObject` (`DiagramObject`, 1..1): the diagram object it belongs to.
+- `DiagramObjectPoint.xPosition`, `yPosition` (`Float`, 1..1): x and y coordinate.
+- `DiagramObjectPoint.zPosition` (`Float`, 0..1): z coordinate.
+- `DiagramObjectPoint.sequenceNumber` (`Integer`, 0..1): position of the point in a polyline or polygon. The profile requires a positive value.
+- `DiagramObjectPoint.DiagramObjectGluePoint` (`DiagramObjectGluePoint`, 0..1): the glue point it belongs to.
+
+**`DiagramObjectGluePoint`**: groups points of different diagram objects that are glued together, even if their coordinates differ. It has no attributes; each grouped point references it.
+
+**`DiagramObjectStyle`**: a reference to a style of the originating system (line thickness, shape, colours). Only the reference is exchanged.
+
+**`IdentifiedObject`**: root class for identification and naming. `Diagram`, `DiagramObject` and `DiagramObjectStyle` specialize it.
+
+- `IdentifiedObject.mRID` (`String`, 1..1): master resource identifier, see [Identifiers](#identifiers).
+- `IdentifiedObject.name` (`String`, 1..1): free, human-readable name.
+
+### What RDFArchitect does not use {#what-rdfarchitect-does-not-use}
+
+Mostly because a class diagram has no need for them:
+
+- `DiagramStyle`: the style of a whole diagram, such as schematic or geographic. All diagrams of RDFArchitect are class diagrams.
+- `VisibilityLayer`: groups diagram objects to show or hide them, e.g. by zoom level. No use case yet.
+- `TextDiagramObject`: free text or text derived from the domain object. Labels are plain `DiagramObject`s, their text comes from the schema.
+- `Diagram.x1InitialView`, `x2InitialView`, `y1InitialView`, `y2InitialView`: the part shown first. The editor fits the view to the diagram instead.
+- `DiagramObject.drawingOrder`: drawing order of overlapping elements. RDFArchitect uses the `zPosition` of the class point instead.
+- `DiagramObject.isPolygon`: polygon or polyline. The style of a `DiagramObject` already says what it is.
+- `DiagramObject.offsetX`, `offsetY`: offset of an icon from its point. Not written, see [The point of a class is its top left corner](#the-point-of-a-class-is-its-top-left-corner).
+- `DiagramObject.rotation`: nothing in RDFArchitect is rotated.
+- `IdentifiedObject.description`: no use case yet.
 
 ## Namespaces
 
-The triples of the layout use three namespaces:
-
-| Prefix | Namespace                                     | Contains                                                                 |
-|--------|-----------------------------------------------|--------------------------------------------------------------------------|
-| `cim`  | `http://iec.ch/TC57/CIM100#`                  | the classes and properties of the profile, in their CGMES 3.0 version    |
-| `rdfa` | `https://rdf-architect.soptim.de#`            | `rdfa:DiagramObject.otherClass`, the one property RDFArchitect adds (see [Deviations from the profile](#rdfadiagramobjectotherclass)) |
-| `rdf`  | `http://www.w3.org/1999/02/22-rdf-syntax-ns#` | `rdf:type`                                                               |
+| Prefix | Namespace | Contains |
+| --- | --- | --- |
+| `cim` | `http://iec.ch/TC57/CIM100#` | the classes and properties of the profile, CGMES 3.0 version |
+| `rdfa` | `https://rdf-architect.soptim.de#` | `rdfa:DiagramObject.otherClass`, the one property RDFArchitect adds (see [Deviations from the profile](#rdfadiagramobjectotherclass)) |
+| `rdf` | `http://www.w3.org/1999/02/22-rdf-syntax-ns#` | `rdf:type` |
 
 ## Identifiers
 
-Every resource of the layout is identified by its **mRID** (master resource identifier), which RDFArchitect sets to a UUID, as the profile recommends. The IRI of the resource is that UUID with a leading underscore, for example `_0c5f2b8e-3c1d-4b8a-9f43-2d6e1a7b9c10`.
+Every resource of the layout is identified by its mRID, which RDFArchitect sets to a UUID, as the profile recommends. The IRI of the resource is that UUID with a leading underscore, e.g. `_0c5f2b8e-3c1d-4b8a-9f43-2d6e1a7b9c10`.
 
-References from the layout to a schema take the same form. `DiagramObject.IdentifiedObject` points to `_<uuid>`, where `<uuid>` is the UUID RDFArchitect gives every resource of a schema (`http://example.org#uuid`), and not the IRI of the class. That way a class keeps its layout when its IRI changes, for example when it is renamed. Workspace diagrams and the cross-profile diagram are the exception, see [Diagram types](#diagram-types).
+References from the layout to a schema take the same form. `DiagramObject.IdentifiedObject` points to `_<uuid>`, where `<uuid>` is the UUID RDFArchitect gives every resource of a schema (`http://example.org#uuid`), not the IRI of the class. A class therefore keeps its layout when its IRI changes, e.g. on a rename. Exception: workspace diagrams and the cross-profile diagram, see [Diagram types](#diagram-types).
 
 :::note Abbreviations in the code
 The code and the placeholders under [Triples per element](#triples-per-element) abbreviate the classes of the profile:
 
-| Abbreviation | Class                | Example in the code |
-|--------------|----------------------|---------------------|
-| DO           | `DiagramObject`      | `edgeDO`            |
-| DOP          | `DiagramObjectPoint` | `fetchDOPsForDO`    |
-| IO           | `IdentifiedObject`   | `ioMRID`            |
+| Abbreviation | Class | Example in the code |
+| --- | --- | --- |
+| DO | `DiagramObject` | `edgeDO` |
+| DOP | `DiagramObjectPoint` | `fetchDOPsForDO` |
+| IO | `IdentifiedObject` | `ioMRID` |
 :::
 
 ## Elements of a diagram
 
-Not everything a diagram shows has layout data. Classes, the edges between them and the labels at the ends of an association can be placed by hand, so each of them gets a `DiagramObject` of its own. Attributes and enum entries are drawn inside the box of their class and have no layout of their own. Texts, such as the label of a class or the multiplicity of an association end, are never stored in the layout, because they always come from the schema.
+Classes, edges and the labels at the ends of an association can be placed by hand, so each gets a `DiagramObject` of its own. Attributes and enum entries are drawn inside their class box and have no layout. Texts, such as class names or multiplicities, are never stored in the layout; they come from the schema.
 
 ### Overview
 
-The table lists the elements of a diagram that have layout data, the layout resources RDFArchitect writes for them and the style their `DiagramObject` gets. The style is what tells whether a `DiagramObject` is a class, an edge or a label.
+The style of a `DiagramObject` tells whether it is a class, an edge or a label.
 
-| Element in RDFArchitect | Layout resources                                                         | Style              |
-|-------------------------|--------------------------------------------------------------------------|--------------------|
-| Diagram                 | `Diagram`                                                                | –                  |
-| Class                   | `DiagramObject`, one `DiagramObjectPoint`, one `DiagramObjectGluePoint` | `class`            |
-| Inheritance edge        | `DiagramObject`, its edge points                                         | `inheritance`      |
-| Association edge        | `DiagramObject`, its edge points                                         | `association`      |
-| Association label       | `DiagramObject`, one `DiagramObjectPoint`                                | `associationLabel` |
-| Multiplicity label      | `DiagramObject`, one `DiagramObjectPoint`                                | `multiplicity`     |
+| Element in RDFArchitect | Layout resources | Style |
+| --- | --- | --- |
+| Diagram | `Diagram` | none |
+| Class | `DiagramObject`, one `DiagramObjectPoint`, one `DiagramObjectGluePoint` | `class` |
+| Inheritance edge | `DiagramObject`, its edge points | `inheritance` |
+| Association edge | `DiagramObject`, its edge points | `association` |
+| Association label | `DiagramObject`, one `DiagramObjectPoint` | `associationLabel` |
+| Multiplicity label | `DiagramObject`, one `DiagramObjectPoint` | `multiplicity` |
 
 ### Diagram types
 
-Every diagram RDFArchitect shows has a `Diagram` of its own. A class that is shown in several diagrams has a `DiagramObject` in each of them, so its layout is kept separately for every diagram.
+Every diagram has a `Diagram` of its own. A class shown in several diagrams has a `DiagramObject` in each, so its layout is kept per diagram.
 
-- **Package diagrams** show the classes of one package of a schema. The mRID of the `Diagram` is the UUID of the package. Classes without a package are shown in the diagram of the default package, whose `Diagram` has a UUID of its own. The layout is stored with the schema.
-- **Schema diagrams** show the classes of one schema that the user picked. The mRID of the `Diagram` is the UUID of the schema diagram, and the layout is stored with the schema.
-- **Workspace diagrams** and the **cross-profile diagram** show classes of several schemas, and their layout is stored with the workspace. Since one class can be defined in several schemas, these diagrams cannot reference classes and association ends by the UUID they have in one schema. They use a UUID derived from the IRI instead (a name-based UUID of the IRI), which is the same in every schema. The `Diagram` of the cross-profile diagram is named `CrossProfileDiagram`.
+- **Package diagrams** show the classes of one package. The mRID of the `Diagram` is the UUID of the package. Classes without a package are in the diagram of the default package, whose `Diagram` has a UUID of its own. Stored with the schema.
+- **Schema diagrams** show classes of one schema that the user picked. The mRID of the `Diagram` is the UUID of the schema diagram. Stored with the schema.
+- **Workspace diagrams** and the **cross-profile diagram** (the merged view in the editor) show classes of several schemas and are stored with the workspace. One class can be defined in several schemas, so these diagrams reference classes and association ends by a name-based UUID of their IRI, which is the same in every schema. The `Diagram` of the cross-profile diagram is named `CrossProfileDiagram`.
+- **Imported diagrams** from Enterprise Architect are schema diagrams, or workspace diagrams when they show classes of several schemas. The `Diagram` is named after the Enterprise Architect diagram.
 
 ### Bend points and docking points
 
-The [User Guide](/user-guide/workspace-and-importing) calls the points of an edge its **edge points**. **Bend points** are the corners of the edge between its two ends, and **docking points** pin an end of the edge to the border of its class. In the layout, every edge point is a `DiagramObjectPoint` of the `DiagramObject` of the edge. A docking point references the glue point of its class, while a bend point references no glue point at all.
+[Diagrams](/user-guide/diagrams) calls the points of an edge its **edge points**: **bend points** are the corners between the two ends, **docking points** pin an end to the border of its class. In the layout, every edge point is a `DiagramObjectPoint` of the edge's `DiagramObject`. A docking point references the glue point of its class; a bend point references no glue point.
 
 ## Triples per element
 
-The templates below show the triples RDFArchitect writes for each element. Values in braces are placeholders: `{…MRID}` stands for the mRID of a resource of the layout, and `{…UUID}` for the UUID of a resource of the schema. Triples marked `# required` are always written, triples marked `# optional` only in some cases.
+The templates below show the triples RDFArchitect writes for each element. Values in braces are placeholders: `{...MRID}` stands for the mRID of a resource of the layout, and `{...UUID}` for the UUID of a resource of the schema. Triples marked `# required` are always written, triples marked `# optional` only in some cases.
 
 ### Diagram
 
@@ -75,7 +135,7 @@ The templates below show the triples RDFArchitect writes for each element. Value
 ```
 
 - `{diagramMRID}` depends on the type of the diagram, see [Diagram types](#diagram-types).
-- `{diagramName}` is the label of the package, or `CrossProfileDiagram` for the cross-profile diagram.
+- `{diagramName}` is the package label when the package layout is created as a whole, the Enterprise Architect diagram name for imported diagrams, `CrossProfileDiagram` for the cross-profile diagram, and empty otherwise.
 - The orientation is always `negative`, so x grows to the right and y downwards, just like the coordinates of the editor.
 
 ### Diagram object styles
@@ -209,9 +269,18 @@ RDFArchitect gives every class a glue point, even when no docking point referenc
 
 The point of a class marks the top left corner of its box, and RDFArchitect writes no `offsetX` or `offsetY`. The profile, however, takes a single point as the centre of the icon, unless `offsetX` and `offsetY` say otherwise.
 
-## Further reading
+## Implementation {#implementation}
 
-- [Diagram Layout (DL) Profile](/reference/diagram-layout) introduces the profile and the parts of it RDFArchitect does not use.
-- [RDF, SHACL and SPARQL](./rdf-shacl-sparql#diagram-layout) describes the code that reads and writes the layout.
-- `backend/src/test/java/org/rdfarchitect/dl/testdata/diagramLayout.ttl` is a complete layout used by the tests. Jena cannot read relative IRIs from Turtle, so the resources in this file are written as `urn:mrid:<uuid>` and renamed when the file is loaded.
-- The official SHACL constraints of the profile are in `external/entsoe-application-profiles-library/CGMES/CurrentRelease/SHACL/RDF/`, in the files `61970-600-2_DiagramLayout-AP-Con-Simple-SHACL.rdf` and `61970-301_DiagramLayout-AP-Con-Complex-SHACL.rdf`.
+Package paths are relative to `backend/src/main/java/org/rdfarchitect/`. The frontend side: [Frontend](/developer-guide/architecture/frontend).
+
+- **Code.** The vocabulary is in `dl/rdf/`, queries and updates in `dl/queries/`, the services in `services/dl/`. Renderers read DTOs from `api/dto/rendering/` (`svelteflow/`, `mermaid/`); saving uses the DTOs in `api/dto/dl/`. A change to the layout schema touches the `dl/` model and every reader and writer, and this page.
+- **Edges.** The backend identifies an edge by its `dl.data.dto.relations.EdgeKey`: the style of its `DiagramObject`, the identified object and `rdfa:DiagramObject.otherClass`, with the two ends of an association always in the same order.
+- **Moving classes.** `UpdateClassLayoutService.shiftGluedEdgePoints` moves the docking points glued to moved classes by the same distance, and the bend points of an edge whose two classes moved by the same distance. Edges hidden by a filter, which the frontend does not send, stay attached that way.
+- **Lazy creation.** A class gets layout data when it is moved or laid out in a diagram for the first time. `EdgeLayoutSync` brings the edge diagram objects in line with the schema whenever classes get layout data. After a schema change, `SyncDiagramLayoutService` deletes the layout of classes a diagram no longer shows and syncs the edges. It runs inside the transaction of the change, so change and layout sync are one changelog entry and one undo step.
+- **Saving.** The frontend saves the full, ordered edge points of one edge (`PUT .../layout/{diagramUUID}/edges`), or the classes, edges and labels changed by one action (`PUT .../layout/{diagramUUID}`). The prefix is `/api/workspaces/{workspaceName}/schemas/{schemaName}` for package and schema diagrams, and `/api/workspaces/{workspaceName}` for workspace diagrams and the cross-profile diagram. A new point is stored under the UUID the frontend created it with. Every save the user caused is one changelog entry and one undo step. The first layout of a diagram and layouts the editor sends on its own (`automatic`, e.g. the default loop of a new self-association) get no history step.
+- **Performance.** Most `DLObjectFetcher` queries match IRIs with `FILTER(STR(?x) = "...")` and scan the whole layout model, which holds every diagram of the schema. A lookup that runs per edge or per class follows the model index instead (`listResourcesWithProperty`), like `fetchDOPsForDO`.
+
+## Test data and constraints {#further-reading}
+
+- `backend/src/test/java/org/rdfarchitect/dl/testdata/diagramLayout.ttl` is a complete layout used by the tests. Jena cannot read relative IRIs from Turtle, so its resources are written as `urn:mrid:<uuid>` and renamed on load.
+- The official SHACL constraints of the profile are in `external/entsoe-application-profiles-library/CGMES/CurrentRelease/SHACL/RDF/`, in the files `*DiagramLayout-AP-Con-*`, mainly `61970-600-2_DiagramLayout-AP-Con-Simple-SHACL.rdf` and `61970-301_DiagramLayout-AP-Con-Complex-SHACL.rdf`.
