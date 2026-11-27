@@ -1,45 +1,76 @@
 ---
 title: Testing
-sidebar_position: 6
 ---
 
 # Testing
 
+How to run the tests, where they live, and what to check by hand before a PR. CI runs the same commands: [Continuous Integration](/developer-guide/workflow/continuous-integration).
+
 ## Backend
 
-- **Unit tests** — `mvn -B test`. Surefire runs everything matching `*Test.java`.
-- **Integration tests** — `mvn -B verify`. Failsafe runs everything matching `*IT.java`. Integration tests typically spin up Spring with `@SpringBootTest`.
-- **Coverage** — JaCoCo runs as part of `verify`. The report is at `backend/target/site/jacoco/index.html`. There is no enforced threshold; aim for new code to be at least as well-covered as the area it sits in.
-- **Test resources** — RDF fixtures live under `src/test/resources/`. Tests that need a dataset store use `InMemoryDatabaseImpl`, which is fast and isolated.
+In `backend/`:
 
-The largest test suites today are around CIM-graph-to-DTO conversion (`cim/data/...`) and SHACL generation (`shacl/SHACLFromCIMGeneratorTest`); these are the canonical references for "what does a good RDFArchitect test look like".
+```bash
+mvn -B test                              # unit tests (Surefire, *Test.java)
+mvn -B verify                            # plus integration tests (Failsafe, *IT.java) and coverage
+mvn -B test -Dtest=ClassName             # one test class
+mvn -B test -Dtest=ClassName#methodName  # one test method
+```
+
+- Tests live in `src/test/java/`, in the package of the code they test. RDF fixtures sit next to them, e.g. `shacl/testdata/`.
+- Tests that need workspaces use the in-memory database (`InMemoryDatabaseImpl`). Integration tests start Spring with `@SpringBootTest`.
+- Good examples: `shacl/SHACLFromCIMGeneratorTest` and the conversion tests in `cim/data/`.
+
+### Test data {#test-data}
+
+- Realistic input comes from the public ENTSO-E profiles in the submodule `external/entsoe-application-profiles-library/`. Without the submodule, tests that read it fail. Cloning: [Setup](/developer-guide/setup).
+- Otherwise use small synthetic fixtures.
+- Never use internal or customer data, even as a starting point.
+- The XMI reproduction tests (`XmiReproducesReleaseIT`, `XmiGraphReproducesReleaseIT`) also need Enterprise Architect exports in `external/cgmes-xmi/`, which are not in the repository. Without them they are skipped.
+
+### Coverage
+
+JaCoCo runs with `mvn -B verify` and writes `backend/target/site/jacoco/index.html`. There is no enforced threshold; new code should be covered at least as well as the code around it.
 
 ## Frontend
 
-- **API client** — `npm run api:generate` before anything else. The generated client under `src/lib/api/generated` is git-ignored, so it is missing in a fresh checkout and stale after a branch changes `frontend/openapi.json`. CI generates it right after installing dependencies.
-- **Unit tests** — `npm run test` (Vitest, jsdom). Component-level and pure-function tests under `tests/`.
-- **Linting** — `npm run lint` runs Prettier check, ESLint, and a third-party-license consistency check.
-- **Build** — `npm run build` is run in CI; if it breaks, the lint did not catch the issue.
-
-There is no end-to-end browser test suite at the time of writing. The `.github/pull_request_template.md` includes a substantial **manual test checklist** that contributors are expected to walk through before requesting review — treat it as the de-facto integration test.
-
-## Running everything locally before a PR
+In `frontend/`, after `npm run api:generate` ([why](/developer-guide/setup#api-client)):
 
 ```bash
-# Backend
+npm run test                                      # all tests (Vitest, jsdom)
+npm run test -- tests/components/progressBar.test.js  # one file
+npx vitest                                        # watch mode
+```
+
+- Tests live in `frontend/tests/`, mirroring `src/lib/` and `src/routes/`.
+- `npm run build` also catches errors that tests and lint miss, e.g. a [stale API client](/developer-guide/setup#api-client).
+
+## Test names
+
+`<method>_<condition>_<expectedResult>` in camelCase:
+
+- backend: `void listSchemaNames_emptyCollection_returnsEmptyList()`
+- frontend: `test("listSchemaNames_emptyCollection_returnsEmptyList", ...)`
+
+A bug fix comes with a regression test that fails without the fix.
+
+## Before a PR
+
+```bash
 cd backend
-mvn -B spotless:apply             # auto-format
-mvn -B -Plint -DskipTests verify  # checkstyle, spotbugs, license headers
-mvn -B test
+mvn -B -Plint -DskipTests verify
 mvn -B verify
 
-# Frontend
 cd ../frontend
-npm run api:generate              # regenerate the typed API client
-npm run format                    # auto-format (prettier + eslint --fix)
 npm run lint
 npm run test
 npm run build
 ```
 
-CI runs all of the above on every PR. Running them locally first is much faster than waiting for the CI feedback loop.
+Formatting and lint details: [Code Style](/developer-guide/workflow/code-style). The pre-commit hooks run most of this automatically.
+
+## Manual checks
+
+There are no end-to-end browser tests.
+
+[`.github/FEATURE_CHECKLIST.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/FEATURE_CHECKLIST.md) lists the areas of the app to check by hand. Walk through those your change touches, and list them under **Testing Notes** in the PR.

@@ -58,6 +58,7 @@ const sidebars = {
       'developer-guide/architecture/overview',
       'developer-guide/architecture/backend',
       'developer-guide/architecture/frontend',
+      'developer-guide/architecture/desktop-app',
     ]),
     group('Formats and Mappings', [
       'developer-guide/mappings/vocabulary',
@@ -68,6 +69,7 @@ const sidebars = {
       'developer-guide/workflow/adding-a-feature',
       'developer-guide/workflow/testing',
       'developer-guide/workflow/code-style',
+      'developer-guide/workflow/continuous-integration',
       'developer-guide/workflow/releases',
     ]),
   ],

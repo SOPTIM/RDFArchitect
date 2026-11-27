@@ -1,13 +1,12 @@
 ---
-title: Adding a Feature End-to-End
-sidebar_position: 5
+title: Adding a Feature
 ---
 
-# Adding a Feature End-to-End
+# Adding a Feature
 
-A short worked example: suppose you want to add an endpoint that lists all *abstract* classes in a graph and surface them in the navigation tree with an italic style.
+The path of a change from backend to frontend. Example: an endpoint that lists the abstract classes of a schema, rendered in italics in the navigation tree.
 
-## Step 1 — Backend use case
+## 1. Use case
 
 ```java
 // services/select/ListAbstractClassesUseCase.java
@@ -16,61 +15,62 @@ public interface ListAbstractClassesUseCase {
 }
 ```
 
-## Step 2 — Service implementation
+Rules for use cases and services: [Backend](/developer-guide/architecture/backend).
 
-Either extend an existing service (if one already holds the same `DatabasePort` and is logically related — e.g. `QueryClassService`) or create a new `services/select/AbstractClassQueryService` that implements the use case and wires the `DatabasePort` via `@RequiredArgsConstructor`.
+## 2. Service
 
-## Step 3 — Controller endpoint
+Implement the use case in an existing service that uses the same ports and fits the topic (e.g. `services/select/QueryClassService`), or in a new one.
 
-Add a new `@GetMapping` to `AllClassesRESTController` (or a new controller if a new path tier is involved). Keep the controller thin — call the use case, log on receive and respond.
+## 3. Controller endpoint
 
-```java
-@GetMapping("/abstract")
-@Operation(summary = "list abstract classes", tags = {"class"})
-public List<ClassDTO> listAbstract(@PathVariable String workspaceName,
-                                    @PathVariable String schemaName,
-                                    @RequestHeader(...) String originURL) {
-    logger.info("Received GET request: \".../abstract\" from \"{}\".", originURL);
-    var result = listAbstractClassesUseCase.listAbstractClasses(...);
-    logger.info("Sending response to GET request: \".../abstract\" to \"{}\".", originURL);
-    return result;
-}
-```
+Add the endpoint, `GET .../abstract`, to the controller of its path tier, here `AllClassesRESTController` (`api/workspaces/{workspaceName}/schemas/{schemaName}/classes`). Keep it thin like the other endpoints there.
 
-## Step 4 — Tests
+Annotation conventions: [REST API](/developer-guide/architecture/overview#rest-api).
 
-- Unit-test the service against the in-memory database (`InMemoryDatabaseImpl`).
-- Integration-test the endpoint with `@SpringBootTest` + `MockMvc` if the routing or DTO shape is non-trivial.
+## 4. Backend tests
 
-## Step 5 — Frontend BackendConnection method
+Unit-test the service; add an integration test if routing or the DTO shape is not trivial: [Testing](/developer-guide/workflow/testing).
 
-Export the updated contract from the backend and regenerate the frontend client:
+## 5. Contract and client
 
 ```bash
 cd backend
-mvn exec:java@export-openapi   # writes ../frontend/openapi.json — commit the result
+mvn -B compile exec:java@export-openapi   # writes ../frontend/openapi.json, commit it
 cd ../frontend
-npm run api:generate           # writes src/lib/api/generated from ./openapi.json
+npm run api:generate                      # regenerates src/lib/api/generated
 ```
 
-This generates a function to call, based on the OpenAPI annotations on the controller in the backend. `frontend/openapi.json` is the committed contract and is checked by backend CI; the generated client itself is git-ignored, so every contributor regenerates it locally.
+Details: [The generated API client](/developer-guide/setup#api-client).
 
-Call the new endpoint either by adding a method to the relevant store or by directly calling the client in a component.
+## 6. Frontend
+
+Call the generated function from a store in `lib/stores/` or directly from a component:
 
 ```javascript
-const abstractClasses = listAbstract({
-    path = { workspaceName: workspaceName, schemaName: schemaName }
-})
+const { data, error } = await listAbstractClasses({
+    path: { workspaceName, schemaName },
+});
 ```
 
-## Step 6 — Reactive consumer
+For the navigation tree, add the flag to each class node in `routes/mainpage/packageNavigation/build-nav-object.js` and render it in `ClassEntry.svelte`. Patterns: [Frontend](/developer-guide/architecture/frontend).
 
-Either update the existing class-list reactive store or read on demand from a component. If the navigation tree needs to mark the abstract ones, extend `build-nav-object.js` to include the abstract flag on each class node, and update `ClassEntry.svelte` to render italic when the flag is set.
+## 7. Frontend tests and manual check
 
-## Step 7 — Tests
+- Vitest tests for new logic in `lib/`.
+- Check the feature in the UI, with a running Fuseki if it touches snapshots.
 
-Vitest unit tests for any new logic in `lib/`. Manual smoke test through the UI; include a live Fuseki instance when the feature touches snapshots.
+## 8. Pull request
 
-## Step 8 — PR
+- Squash commit format and checklist: [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md).
+- Changelog: [Releases](/developer-guide/workflow/releases#changelog).
+- Update the documentation in the same PR.
 
-Follow the squash commit format and the pre-merge checklist in [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md). The squash commit title becomes the changelog entry; do not edit `CHANGELOG.md` by hand.
+## Typical cases
+
+- **UI bug:** usually only `frontend/src/`. Add a Vitest test if the bug is in plain logic.
+- **New field on a class, attribute or association:** touches every layer, see [Frontend](/developer-guide/architecture/frontend#reactive-models). Keep it in one PR.
+- **SHACL generation:** backend only, see [SHACL Generation](/developer-guide/internals/shacl-generation).
+- **New migration pattern:** see [Migration](/developer-guide/internals/migration).
+- **Validation check:** see [Validation](/developer-guide/internals/validation).
+- **Workspace file content:** see [Workspace File](/developer-guide/internals/workspace-file).
+- **Documentation:** pages live in `docs/`, see [`docs/README.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/docs/README.md).

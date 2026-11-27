@@ -1,59 +1,96 @@
 ---
-title: CI, Releases, and Docker Images
-sidebar_position: 12
+title: Releases
 ---
 
-# CI, Releases, and Docker Images
+# Releases
 
-## Workflows
+Version numbers, breaking changes, the changelog, and how a release with Docker images and desktop downloads is made. The workflows involved: [Continuous Integration](/developer-guide/workflow/continuous-integration).
 
-Two GitHub Actions workflows run on every push and PR:
+## Version numbers {#version-numbers}
 
-- **`.github/workflows/backend-ci.yml`** — checkout, setup Java 25, resolve version, lint (`mvn -B -Plint -DskipTests verify`), unit tests (`mvn -B test`), integration tests (`mvn -B verify`), third-party license consistency check, build & push Docker image (only on `main` and tags).
-- **`.github/workflows/frontend-ci.yml`** — checkout, setup Node 24, install, lint, test, build, third-party license check, build & push Docker image (only on `main` and tags).
+Semantic Versioning, from git tags `vX.Y.Z`:
 
-Every Maven build of the backend fails in the `validate` phase when a test library (JUnit, Mockito, AssertJ, the Spring test modules and others) is in a scope other than `test`, because it would end up in the application jar. The rule is the enforcer execution `ban-test-libraries` in `backend/pom.xml`.
+- **Patch:** bug fixes, internal changes, no change in behaviour.
+- **Minor:** new features, backward-compatible API changes.
+- **Major:** breaking changes.
 
-A third workflow, **`publish-test-images.yml`**, builds preview images for PRs from trusted contributors.
+Every build gets its version from `.github/scripts/resolve_version.sh`:
 
-**`.github/workflows/desktop.yml`** builds the [desktop app](./desktop-app):
+- on a tag: `X.Y.Z`
+- after a tag: `X.Y.Z-<commits>-g<sha>`
+- without a tag in the history: `0.0.0-SNAPSHOT`
 
-- It runs for release tags, and for pushes to `main` and pull requests that change the desktop packaging, `backend/pom.xml` or the desktop-only backend code.
-- It builds the frontend once, then the app in one job per platform: Windows x64, macOS arm64 and x64, Linux x64. jpackage only builds for the system it runs on.
-- Each job builds the portable archive and the installer, then starts the app with `desktop/smoke-test.sh`. For a release tag, Windows builds no installer (see [Signing the Windows downloads](#signing-the-windows-downloads)).
-- Each job uploads what it built as a workflow artifact, also when the installer or the smoke test fails.
+## Breaking changes {#breaking-changes}
 
-## Releases
+Breaking:
 
-Releases are tag-driven:
+- removing a REST endpoint
+- removing a field from a request or response DTO
+- changing the type or meaning of an existing field
+- renaming a configuration property
+- anything that needs existing custom SHACL or stored data (such as `.rdfa` files) to be migrated
 
-1. Run the **`Update Changelog`** workflow (`.github/workflows/update-changelog.yml`) with the new version and merge the PR it opens. It generates the `## [X.Y.Z] - YYYY-MM-DD` section of `CHANGELOG.md` from the squash commit titles since the last tag.
-2. Push a tag of the form `vX.Y.Z` on `main`:
+Not breaking:
 
-   ```bash
-   git fetch origin
-   git tag vX.Y.Z origin/main
-   git push origin vX.Y.Z
-   ```
+- a new endpoint
+- a new optional field in a response
+- a new optional request parameter with a sensible default
+- internal refactoring that does not change the REST API
 
-   Do not create the release on GitHub's release page. That publishes it together with the tag, before it holds any download, and step 4 then fails.
-3. CI builds and publishes Docker images tagged `X.Y.Z`, `X.Y`, and `X` (with `X` suppressed for `0.x.y`) plus `latest` on the default branch.
-4. **Desktop App** creates a draft release `X.Y.Z`:
-   - Its notes are the tag's section of the changelog.
-   - It holds the portable archives of every platform and the macOS and Linux installers.
-   - Only people with write access to the repository see it.
-   - A run again for the tag attaches only the downloads the draft does not hold yet, so signed downloads stay. To replace a download, delete it from the draft first.
-   - The workflow fails when the release is published already.
-5. Sign the Windows downloads, as described below.
-6. Check the draft release (its notes and the eight downloads listed below) and publish it by hand: **Edit → Publish release**, or `gh release edit vX.Y.Z --repo SOPTIM/RDFArchitect --draft=false`.
+How to mark a breaking change in the commit: [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md#breaking-changes).
 
-### Signing the Windows downloads
+## Changelog {#changelog}
 
-The two Windows downloads have to be signed before the release is published:
+`CHANGELOG.md` is generated; never edit it by hand. The **Update Changelog** workflow builds it from the squash commit titles since the last tag (`.github/scripts/update_changelog.py`):
 
-- A release tag builds no `.msi`. The `.msi` is built from the signed portable archive, so that the program it installs is signed as well.
-- Set the repository variable `WINDOWS_SIGNER` (e.g. `SOPTIM AG`) before the first release. Without it, the installer workflow accepts any valid signature.
-- The steps use the [GitHub CLI](https://cli.github.com/). The release page works as well: **Edit** on the draft, delete the old file, add the new one.
+| Commit type | Section |
+| --- | --- |
+| any type with `!` in the header | Breaking Changes |
+| `feat` | Added |
+| `fix` | Fixed |
+| `perf`, `refactor`, `revert`, `style`, `build`, `ci`, `chore`, `docs`, `test` | Changed |
+
+- Commits with the scope `deps` or `deps-dev` are left out.
+- The documentation site shows the same file: [Changelog](/reference/changelog).
+
+## Making a release {#release-process}
+
+```mermaid
+flowchart TD
+    a["You: run Update Changelog with X.Y.Z"] --> b["You: merge the changelog PR"]
+    b --> c["You: push tag vX.Y.Z on main"]
+    c --> d(["CI: Backend CI and Frontend CI push the Docker images"])
+    c --> e(["CI: Desktop App builds on four platforms"])
+    e --> f(["CI: draft release X.Y.Z with notes and all downloads except the .msi"])
+    f --> g["You: sign RDFArchitect.exe, replace the windows-x64.zip"]
+    g --> h["You: run Desktop Windows Installer"]
+    h --> h2(["CI: checks the signature, attaches the .msi"])
+    h2 --> i["You: sign the .msi, replace it"]
+    i --> j["You: check notes and the eight downloads"]
+    j --> k["You: publish the release"]
+```
+
+1. Run **Actions > Update Changelog** with the new version (`X.Y.Z`). Merge the PR it opens.
+2. Push the tag `vX.Y.Z` on `main`.
+3. Backend CI and Frontend CI publish the Docker images ([below](#docker-images)).
+4. **Desktop App** creates a draft release `X.Y.Z` with the changelog section as notes and all downloads except the Windows installer.
+5. Sign the Windows downloads ([below](#signing-windows)).
+6. Check the draft (notes and the eight downloads listed below) and publish it.
+
+A finished release `X.Y.Z` holds:
+
+| Platform | Downloads |
+| --- | --- |
+| Windows x64 | `RDFArchitect-X.Y.Z-windows-x64.zip`, `.msi` (both signed) |
+| macOS arm64 | `RDFArchitect-X.Y.Z-mac-arm64.zip`, `.dmg` |
+| macOS x64 | `RDFArchitect-X.Y.Z-mac-x64.zip`, `.dmg` |
+| Linux x64 | `RDFArchitect-X.Y.Z-linux-x64.tar.gz`, `.deb` |
+
+The macOS downloads are not signed.
+
+### Signing the Windows downloads {#signing-windows}
+
+Both Windows downloads are signed before publishing. The `.msi` is built in between from the signed portable archive, so the program it installs is signed too; that is why a tag builds no `.msi` by itself. The steps use the [GitHub CLI](https://cli.github.com/).
 
 1. Download the portable archive from the draft:
 
@@ -61,28 +98,23 @@ The two Windows downloads have to be signed before the release is published:
    gh release download vX.Y.Z --repo SOPTIM/RDFArchitect --pattern "*-windows-x64.zip"
    ```
 
-2. Unpack it, sign `RDFArchitect\RDFArchitect.exe`, and pack the `RDFArchitect` folder into an archive of the same name again, for example with `tar -a -c -f RDFArchitect-X.Y.Z-windows-x64.zip RDFArchitect` (`tar` is part of Windows 10 and later) or **Send to → Compressed (zipped) folder**.
+2. Unpack it, sign `RDFArchitect\RDFArchitect.exe`, and pack the `RDFArchitect` folder into an archive of the same name, e.g. `tar -a -c -f RDFArchitect-X.Y.Z-windows-x64.zip RDFArchitect` (`tar` comes with Windows 10 and later).
 
-3. Replace the unsigned archive in the draft with the signed one:
+3. Replace the unsigned archive in the draft:
 
    ```bash
    gh release upload vX.Y.Z RDFArchitect-X.Y.Z-windows-x64.zip --clobber --repo SOPTIM/RDFArchitect
    ```
 
-4. Build the installer from it: run **Actions → Desktop Windows Installer** with the tag, or
+4. Build the installer: **Actions > Desktop Windows Installer** with the tag, or
 
    ```bash
    gh workflow run desktop-windows-installer.yml --repo SOPTIM/RDFArchitect -f tag=vX.Y.Z
    ```
 
-   The workflow:
-   - refuses a tag that is not `vX.Y.Z`, a published release, and a draft that holds an `.msi` already,
-   - refuses an archive whose `RDFArchitect.exe` is not validly signed, or not signed by the organization (`O=`) in `WINDOWS_SIGNER`,
-   - builds the `.msi`, checks the program inside it again, and attaches `RDFArchitect-X.Y.Z-windows-x64.msi` to the draft.
+   It refuses an archive whose `RDFArchitect.exe` is not validly signed, and with the repository variable `WINDOWS_SIGNER` set (e.g. `O=SOPTIM AG`) also checks who signed. It attaches the `.msi` to the draft. The input `allow-unsigned` skips the signature check, only to try the workflow.
 
-   Its `allow-unsigned` input is only for trying the workflow. To build the `.msi` again, delete it from the draft first.
-
-5. Download the `.msi`, sign it, and replace it in the draft the same way:
+5. Download the `.msi`, sign it, and replace it in the draft:
 
    ```bash
    gh release download vX.Y.Z --repo SOPTIM/RDFArchitect --pattern "*-windows-x64.msi"
@@ -90,15 +122,17 @@ The two Windows downloads have to be signed before the release is published:
    gh release upload vX.Y.Z RDFArchitect-X.Y.Z-windows-x64.msi --clobber --repo SOPTIM/RDFArchitect
    ```
 
-A finished release holds, for `X.Y.Z`: `RDFArchitect-X.Y.Z-windows-x64.zip` and `.msi` (both signed), `RDFArchitect-X.Y.Z-mac-arm64.zip` and `.dmg`, `RDFArchitect-X.Y.Z-mac-x64.zip` and `.dmg`, and `RDFArchitect-X.Y.Z-linux-x64.tar.gz` and `.deb`.
+## Docker images {#docker-images}
 
-The macOS downloads are not signed.
-
-## Docker images
-
-Images are published to **GHCR**:
+Published to GHCR on pushes to `main` and on tags:
 
 - `ghcr.io/soptim/rdfarchitect-backend`
 - `ghcr.io/soptim/rdfarchitect-frontend`
 
-The compose file in `docker/` builds them locally; you can substitute the published images by changing `build:` to `image:`.
+| Trigger | Tags |
+| --- | --- |
+| tag `vX.Y.Z` | `X.Y.Z`, `X.Y`, `X` (not for `0.y.z`), and `latest` |
+| push to `main` | `main` |
+| Publish Test Images (manual) | `test` |
+
+`latest` points at the last pushed tag.

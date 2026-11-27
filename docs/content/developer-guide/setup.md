@@ -1,67 +1,118 @@
 ---
-title: Overview & Setup
-sidebar_position: 1
+title: Setup
 ---
 
-# Developer Guide
+# Setup
 
-A guide for developers who want to **contribute** to RDFArchitect, **extend it**, or **integrate it** into other systems. If you only want to use the application, the [User Guide](/user-guide/overview) is the right place.
+Run the backend and the frontend from source. PR rules: [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md). Terms such as workspace and schema: [Concepts](/concepts).
 
-This guide complements [`.github/CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md), which is the authoritative source on PR rules, commit format, and review process. Read that first; this document fills in the *how* behind those rules.
+## Toolchain
 
-## Required toolchain
+| Tool | Version | Notes |
+| --- | --- | --- |
+| Git | any recent | The repository uses a submodule. |
+| Java | 25 | |
+| Maven | 3.9.9 or later | There is no Maven wrapper. |
+| Node.js | 24 or later | |
+| npm | 11 or later | |
+| Apache Jena Fuseki | 5.1 or later | Optional, see [Run the backend](#run-the-backend). |
+| Docker | any recent | Optional. |
 
-| Tool        | Minimum version | Notes                                                         |
-| ----------- | --------------- | ------------------------------------------------------------- |
-| Java        | 25              | Temurin is what CI uses; any compatible JDK works locally.    |
-| Maven       | 3.9.9           | The project does not use the Maven wrapper.                   |
-| Node.js     | 24              |                                                               |
-| npm         | 11              |                                                               |
-| Docker      | recent          | Optional, only needed for the Compose-based local stack.      |
-| Apache Jena Fuseki | 5.x      | Required for snapshot storage — see [Installation](/admin-guide/installation). |
-
-A working Fuseki at `http://localhost:3030` is the simplest way to develop snapshot flows locally. The [installation guide](/admin-guide/installation#fuseki-quickstart) has a one-line Docker invocation.
-
-## Clone, build, run
+## Clone
 
 ```bash
-git clone https://github.com/SOPTIM/RDFArchitect.git
-cd RDFArchitect
+git clone --recurse-submodules https://github.com/SOPTIM/RDFArchitect.git
+```
 
-# Backend (terminal 1)
+The submodule holds the ENTSO-E profiles used by the backend tests. In an existing clone:
+
+```bash
+git submodule update --init --recursive
+```
+
+## Run the backend
+
+```bash
 cd backend
+mvn clean install
 mvn spring-boot:run
+```
 
-# Frontend (terminal 2)
+- Runs on `http://localhost:8080`, Swagger UI at `/swagger-ui.html`.
+- Expects Fuseki at `http://localhost:3030` ([quickstart](/admin-guide/installation#fuseki-quickstart)). Fuseki needs the [prefixes service](/admin-guide/fuseki#prefixes-service), and in Docker also open [admin endpoints](/admin-guide/fuseki#admin-endpoints).
+- No hot reload: restart after changes. For quick feedback run single tests: `mvn -B test -Dtest=ClassName`.
+
+Without Fuseki:
+
+```bash
+DATABASE_ENABLED=false SNAPSHOTS_ENABLED=false mvn spring-boot:run
+```
+
+## Run the frontend
+
+```bash
 cd frontend
 npm install
 npm run api:generate
 npm run dev
 ```
 
-Open `http://localhost:1407`. Swagger UI for the backend is at `http://localhost:8080/swagger-ui.html`.
+- Runs on `http://localhost:1407` and calls the backend on port 8080 directly.
+- Hot reload on every change. After changing types in `.ts` files, reload the tab.
 
-### The generated API client
+## The generated API client {#api-client}
 
-`npm run api:generate` runs [`@hey-api/openapi-ts`](https://heyapi.dev/) over the committed `frontend/openapi.json` contract and writes the typed backend client to `frontend/src/lib/api/generated`. That directory is git-ignored, so it does not exist in a fresh checkout — running the frontend without generating it first fails.
+`npm run api:generate` generates the backend client from `frontend/openapi.json` into `frontend/src/lib/api/generated`. The output is not in git: without it the frontend does not start, and tests, lint and build fail.
 
 Run it:
 
-- after cloning, and after every `npm run clean-install`;
-- after switching to a branch that changes `frontend/openapi.json`;
-- before `npm run build` (a stale client fails the build with `[MISSING_EXPORT] ... is not exported by "src/lib/api/generated/index.ts"` while `npm run test` and `npm run lint` still pass).
+- after cloning or `npm run clean-install`
+- when `frontend/openapi.json` changes, e.g. after switching branches
 
-When you change backend routes or DTOs, regenerate the contract itself from the backend module with `mvn exec:java@export-openapi` and commit the updated `frontend/openapi.json`; backend CI fails if the committed contract has drifted from the controllers. See [Adding a feature](./adding-a-feature) for the end-to-end flow.
+A stale client fails only the build, tests and lint still pass: `[MISSING_EXPORT] ... is not exported by "src/lib/api/generated/index.ts"`.
 
-The contract covers the server and the desktop app: the export runs the backend with the `desktop` profile added and snapshots switched on. The endpoints only the desktop app has are tagged `desktop` and answer 404 on a server.
+After changing a backend route or DTO, regenerate the contract and commit it. The full flow: [Adding a Feature](/developer-guide/workflow/adding-a-feature).
 
-## IDE setup
+```bash
+cd backend
+mvn -B compile exec:java@export-openapi
+```
 
-- **IntelliJ IDEA** (Community works) for the backend. Import as a Maven project. Enable the Lombok plugin and "Annotation Processing" — Lombok and MapStruct both rely on it.
-- **VS Code** with the Svelte and ESLint extensions for the frontend. The repository ships with the lint config; no per-machine setup required.
-- **Pre-commit hook (optional)**: a quick `mvn -B spotless:apply && cd ../frontend && npm run format` before committing avoids most CI lint failures.
+## Run the desktop app from source
 
-## Hot reload
+```bash
+cd frontend && npm run build
+cd ../backend
+mvn -B compile
+mvn -B exec:java -Dexec.mainClass=org.rdfarchitect.desktop.DesktopLauncher \
+  -Dexec.args="--browser=none --desktop.user-interface=file:../frontend/build/"
+```
 
-- **Backend**: Spring Boot DevTools is *not* on the classpath. Restart Maven for changes. For tighter loops, run individual tests with `mvn -B test -Dtest=ClassName`.
-- **Frontend**: Vite hot-reloads on save. Type changes in `.ts` files require a tab refresh occasionally; component changes do not.
+Packaging: [Desktop App](/developer-guide/architecture/desktop-app).
+
+## Run the full stack with Docker
+
+```bash
+cd docker
+docker compose up --build
+```
+
+- Runs on `http://localhost:3000`.
+- Expects Fuseki on the host: [Docker Compose](/admin-guide/installation#docker-compose).
+
+## IDE
+
+- **IntelliJ IDEA:** import `backend/` as a Maven project, enable annotation processing (Lombok, MapStruct) and install the Lombok plugin.
+- **VS Code:** Svelte and ESLint extensions.
+
+Formatting and pre-commit hooks: [Code Style](/developer-guide/workflow/code-style).
+
+## Documentation site
+
+```bash
+cd docs
+npm install
+npm start
+```
+
+Details: [`docs/README.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/docs/README.md).
