@@ -6,9 +6,11 @@ Use the following channels depending on your need:
 
 - Bug reports: open an issue using the Bug Report template
 - Feature ideas: open an issue using the Feature Request template
+- Questions and discussion: start a thread in [GitHub Discussions](https://github.com/SOPTIM/RDFArchitect/discussions)
 - Security concerns: follow [SECURITY.md](SECURITY.md) for private reporting
+- Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md)
 
-If you are unsure where to start, open an issue and provide context, expected behavior, and environment details.
+If you are unsure where to start, start a discussion and provide context, expected behavior, and environment details.
 
 ## Community and Project Support
 
