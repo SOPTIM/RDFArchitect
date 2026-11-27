@@ -41,8 +41,7 @@
     let editor = $state(null);
     let failure = $state(null);
 
-    /** Height of the auto-growing box; ignored when the parent sizes the editor. */
-    let grownHeight = $state(minHeight);
+    let contentHeight = $state(0);
 
     /** Set while text from outside is put in, to tell it apart from a keystroke. */
     let applyingExternalChange = false;
@@ -66,6 +65,11 @@
      * changed just because it was opened.
      */
     let givenText = { version: undefined, text: undefined };
+
+    /** Height of the auto-growing box; ignored when the parent sizes the editor. */
+    const grownHeight = $derived(
+        Math.min(Math.max(contentHeight, minHeight), maxHeight),
+    );
 
     $effect(() => {
         if (!browser || !container) {
@@ -125,10 +129,7 @@
                 });
                 if (autoGrow) {
                     const grow = () => {
-                        grownHeight = Math.min(
-                            Math.max(created.getContentHeight(), minHeight),
-                            maxHeight,
-                        );
+                        contentHeight = created.getContentHeight();
                     };
                     created.onDidContentSizeChange(grow);
                     // The text it opened with was measured during create, before this listener.
