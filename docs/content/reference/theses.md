@@ -1,11 +1,10 @@
 ---
-title: Bachelor Theses
-sidebar_position: 5
+title: Theses
 ---
 
-# Bachelor Theses
+# Theses
 
-These bachelor theses contributed directly to RDFArchitect's feature set. The PDF documents are available in German.
+Theses written on RDFArchitect, with the part of the application each one contributed to. The PDF documents are in German.
 
 | Author | Thesis | RDFArchitect area | PDF |
 | ------ | ------ | ----------------- | --- |

@@ -58,6 +58,7 @@ const config = {
       {
         // Old page paths.
         redirects: [
+          { from: '/user-guide/overview', to: '/concepts' },
           { from: '/user-guide/organising-schemas', to: '/user-guide/structuring-schemas' },
           { from: '/user-guide/workspace-and-importing', to: '/user-guide/importing' },
           { from: '/user-guide/sharing-and-exporting', to: '/user-guide/sharing' },
@@ -65,6 +66,7 @@ const config = {
           { from: '/user-guide/search-and-tips', to: '/user-guide/keyboard-shortcuts' },
           { from: '/user-guide/read-only-mode', to: '/user-guide/structuring-schemas' },
           { from: '/reference/features', to: '/' },
+          { from: '/reference/cim-mapping', to: '/concepts' },
           { from: '/reference/diagram-layout', to: '/developer-guide/mappings/diagram-layout' },
           { from: '/reference/bachelor-theses', to: '/reference/theses' },
           { from: '/admin-guide/backups', to: '/admin-guide/fuseki' },

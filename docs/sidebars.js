@@ -8,6 +8,7 @@ const sidebars = {
   overviewSidebar: [
     'intro',
     'getting-started',
+    'concepts',
     'reference/changelog',
     'reference/theses',
     'reference/faq',
