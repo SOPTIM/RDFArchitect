@@ -19,7 +19,6 @@ package org.rdfarchitect.models.cim.queries.update;
 
 import lombok.experimental.UtilityClass;
 
-import org.apache.jena.datatypes.TypeMapper;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
@@ -219,13 +218,12 @@ public class AttributeFixedDefaultResolver {
     }
 
     private URI mapLabelToXsd(String label) {
-        if (label == null || label.isBlank()) {
+        if (label == null) {
             return defaultXsdString();
         }
-        var rdfDatatype = XSDDatatypeMapper.classLabelToDatatype(label);
-        if (TypeMapper.getInstance().getTypeByName(rdfDatatype.getURI()) == null) {
-            return defaultXsdString();
-        }
+        var rdfDatatype =
+                XSDDatatypeMapper.datatypeForUntaggedValue(
+                        XSDDatatypeMapper.classLabelToDatatype(label));
         return new URI(rdfDatatype.getURI());
     }
 

@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.attributes.AttributeDTO;
 import org.rdfarchitect.api.dto.attributes.AttributeMapper;
@@ -141,6 +143,26 @@ class AttributeMapperTest {
 
     @Nested
     class toCIMObjectTests {
+
+        @ParameterizedTest
+        @CsvSource({
+            "Float, http://www.w3.org/2001/XMLSchema#float",
+            "MonthDay, http://www.w3.org/2001/XMLSchema#gMonthDay",
+            "LangString, http://www.w3.org/2001/XMLSchema#string",
+            "AssetCode, http://www.w3.org/2001/XMLSchema#string"
+        })
+        void toCIMObject_fixedValueOnPrimitive_typesValueWithMappedDatatype(
+                String primitiveLabel, String expectedDatatype) {
+            attributeDTO.setDataType(
+                    new DataTypeDTO(
+                            primitiveLabel, "http://example.org#", DataTypeDTO.Type.PRIMITIVE));
+            attributeDTO.setFixedValue("FixedValue");
+
+            var mappedCIMAttribute = attributeMapper.toCIMObject(attributeDTO);
+
+            assertThat(mappedCIMAttribute.getFixedValue().getDataType())
+                    .isEqualTo(new URI(expectedDatatype));
+        }
 
         @Test
         void toCIMObject_minimalAttribute() {

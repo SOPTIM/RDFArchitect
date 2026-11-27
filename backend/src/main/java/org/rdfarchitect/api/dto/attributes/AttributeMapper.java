@@ -17,7 +17,6 @@
 
 package org.rdfarchitect.api.dto.attributes;
 
-import org.apache.jena.datatypes.TypeMapper;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
@@ -127,10 +126,14 @@ public interface AttributeMapper {
     }
 
     /**
-     * Resolves the canonical XSD datatype URI for an attribute fixed/default value. Only primitive
-     * datatypes map to an XSD URI; for non-primitive types (or unknown labels) the value is
-     * persisted without a typed datatype, leaving the type to be resolved server-side by {@link
+     * Resolves the datatype URI for an attribute fixed/default value. A primitive maps to the
+     * datatype {@link XSDDatatypeMapper} gives a value without a language tag, which is {@code
+     * xsd:string} for a primitive it does not know. For non-primitive types the value is persisted
+     * without a typed datatype, leaving the type to be resolved server-side by {@link
      * org.rdfarchitect.models.cim.queries.update.AttributeFixedDefaultResolver}.
+     *
+     * @param dto the attribute the value belongs to
+     * @return the datatype URI, or {@code null} if the attribute has no primitive datatype
      */
     private static URI buildXsdDatatype(AttributeDTO dto) {
         if (dto.getDataType() == null || dto.getDataType().getLabel() == null) {
@@ -139,10 +142,9 @@ public interface AttributeMapper {
         if (dto.getDataType().getType() != DataTypeDTO.Type.PRIMITIVE) {
             return null;
         }
-        var datatype = XSDDatatypeMapper.classLabelToDatatype(dto.getDataType().getLabel());
-        if (TypeMapper.getInstance().getTypeByName(datatype.getURI()) == null) {
-            return null;
-        }
+        var datatype =
+                XSDDatatypeMapper.datatypeForUntaggedValue(
+                        XSDDatatypeMapper.classLabelToDatatype(dto.getDataType().getLabel()));
         return new URI(datatype.getURI());
     }
 }
