@@ -173,7 +173,7 @@
 
 ### monaco-editor
 - **Package:** monaco-editor
-- **Version:** 0.56.0
+- **Version:** 0.58.0
 - **License:** MIT
 - **URL:** [https://github.com/microsoft/monaco-editor](https://github.com/microsoft/monaco-editor)
 
