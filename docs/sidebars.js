@@ -60,6 +60,16 @@ const sidebars = {
       'developer-guide/architecture/frontend',
       'developer-guide/architecture/desktop-app',
     ]),
+    group('Feature Internals', [
+      'developer-guide/internals/change-history',
+      'developer-guide/internals/validation',
+      'developer-guide/internals/shacl-generation',
+      'developer-guide/internals/schema-comparison',
+      'developer-guide/internals/migration',
+      'developer-guide/internals/workspace-file',
+      'developer-guide/internals/snapshots',
+      'developer-guide/internals/documentation-export',
+    ]),
     group('Formats and Mappings', [
       'developer-guide/mappings/vocabulary',
       'developer-guide/mappings/diagram-layout',
