@@ -16,7 +16,7 @@
  */
 
 /**
- * Enough of Monaco to run the editor component in jsdom, where the real one cannot load.
+ * Enough of Monaco to run the editor components in jsdom, where the real one cannot load.
  *
  * Where the component depends on Monaco's behaviour, the fake behaves the same way:
  *
@@ -48,6 +48,14 @@ function createFakeMonaco() {
                 state.editor = createEditor(state, state.model);
                 return state.editor;
             },
+            colorize: async text =>
+                text
+                    .split("\n")
+                    .map(
+                        line =>
+                            `<span class="mtk1">${line.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</span><br/>`,
+                    )
+                    .join(""),
         },
     };
 

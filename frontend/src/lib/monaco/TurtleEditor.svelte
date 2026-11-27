@@ -97,7 +97,10 @@
                     // Spaces, as in the documents the backend writes, so that editing does not
                     // mix tabs into them.
                     insertSpaces: true,
-                    fixedOverflowWidgets: true,
+                    // Widgets such as the suggestion list stay positioned inside the editor. With
+                    // fixed positioning they would be off by the dialog's offset, because the
+                    // dialogs are centred with a CSS translate.
+                    fixedOverflowWidgets: false,
                 });
                 givenText = {
                     version: created.getModel().getAlternativeVersionId(),
@@ -207,7 +210,7 @@
 {:else}
     <div
         bind:this={container}
-        class="border-border h-full w-full overflow-hidden border"
+        class="border-border h-full w-full border"
         style={autoGrow ? `height: ${grownHeight}px` : undefined}
     ></div>
 {/if}

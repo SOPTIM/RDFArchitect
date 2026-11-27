@@ -31,7 +31,7 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 
 ## Viewing SHACL at graph level
 
-**View → View Constraints (SHACL)** opens the full-view dialog. Two tabs: **Generated** (read-only TTL output) and **Custom** (editable TTL). The custom tab has inline TTL syntax highlighting and can be saved after editing.
+**View → View Constraints (SHACL)** opens the full-view dialog. Two tabs: **Generated** (read-only TTL output) and **Custom** (editable TTL). The custom tab can be saved after editing.
 
 ## Viewing SHACL at class level
 
@@ -43,6 +43,15 @@ A similar dialog exists at the class level to inspect the NodeShapes and the Pro
 - The shapes within a group are sorted by their `sh:order`.
 - Fractional values such as `0.1` are kept. A missing or non-numeric `sh:order` counts as 0.
 - Derived PropertyShapes are sorted the same way within each superclass.
+
+## Editing Turtle
+
+The constraints (SHACL) dialogs show Turtle in a code editor:
+
+- Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
+- The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and word completion (Ctrl+Space).
+- In the class and property dialogs, each editable shape has its own editor, which grows with its text.
+- Read-only shapes in these dialogs, such as generated and inherited shapes, are shown as highlighted text without an editor.
 
 ## Importing custom SHACL
 
