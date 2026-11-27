@@ -13,7 +13,7 @@ sidebar_position: 4
 - **bits-ui** for headless dialog, menubar, and dropdown primitives, wrapped in project-local components under `src/lib/components/bitsui/`.
 - **SvelteFlow** for diagram rendering, with **elkjs** for auto-layout.
 - **Mermaid** for the deprecated alternative renderer, which is no longer developed.
-- **CodeMirror 6** with `codemirror-lang-turtle` for the TTL editors.
+- **Monaco Editor** with TextMate grammars (`vscode-textmate`, `vscode-oniguruma`) for the Turtle editors, see [Turtle editor](#turtle-editor).
 - **Asciidoctor.js** for rendering class comments.
 - **Vitest** for unit tests, **jsdom** for the DOM environment.
 
@@ -80,6 +80,20 @@ A property opened from the diagram is requested through `lib/propertyEditorReque
 To identify a property, the rendering DTOs carry the UUID of every attribute, association end, and enum entry, and every edge label carries `associationEndUUID`. That one differs from `identifiedObjectUUID`, the key label positions are stored under, in merged diagrams. The owning class is resolved to the schema a property lives in, so merged class UUIDs work as well.
 
 Edges are drawn as polylines through their edge points (`components/edge/PolylineEdge.svelte`, geometry in `edgeUtils.ts`): the docking points that pin the ends of an edge to the class border, and the bend points in between. The backend delivers the stored edge points of every edge, which `diagram/diagramElements.js` flattens. The edge points are edited by `interaction/edgePoints.svelte.js` (context menu, Ctrl+Q and Ctrl+Shift+Q) and by the handles in `EdgePointHandles.svelte`; pure point operations live in `interaction/edgePointOperations.js`. `interaction/edgeLayoutPersistence.js` saves an edge once it is deselected, holds edges back while a class or a point is dragged, sends the requests of one edge one after another, and flushes unsaved edges on `pagehide`. The automatic layout in `layout/elkLayout.js` (ELK Layered, in a web worker) runs only when every class sits at (0,0) or when **Reset Layout** is clicked.
+
+## Turtle editor
+
+`lib/monaco/` holds the Turtle editor:
+
+- `TurtleEditor.svelte` is a Monaco editor bound to `value`. It fills its parent, or grows with its text when `autoGrow` is set. A new `documentKey` opens `value` as another document, with an undo history of its own.
+- `TurtleSnippet.svelte` shows read-only Turtle highlighted with `monaco.editor.colorize`, without an editor instance. Use it where a view lists many shapes at once.
+- `monaco.js` loads Monaco once, on first use, with the Turtle language, the editor contributions and the theme. Monaco cannot run during server-side rendering.
+- `textmate.js` and `syntaxes/` highlight Turtle, and the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`, with TextMate grammars (`vscode-textmate`, `vscode-oniguruma`).
+- `theme.js` holds the editor colours, copied from the palette in `src/app.css`.
+
+`lib/eventhandling/keyboardTargets.js` tells the global shortcut handler in `+layout.svelte` which elements handle their own keys, Monaco included.
+
+Monaco does not load in jsdom. Tests mock `$lib/monaco/monaco.js` with the fake in `tests/monaco/fakeMonaco.js`.
 
 ## Svelte script ordering
 

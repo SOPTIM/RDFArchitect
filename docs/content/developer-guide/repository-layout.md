@@ -35,7 +35,7 @@ sidebar_position: 2
 │           ├── models/       # DTO types and reactive wrappers ($state-backed)
 │           ├── rendering/    # SvelteFlow + Mermaid diagram renderers
 │           ├── dialog/       # Generic dialog scaffolding
-│           ├── ttl/          # CodeMirror-based TTL editor with validation
+│           ├── monaco/       # Monaco-based Turtle editor and highlighting
 │           ├── rdf-syntax-grammar/  # IRI/prefix/NCName validation rules
 │           └── sharedState.svelte.js # Cross-component reactive state
 │
