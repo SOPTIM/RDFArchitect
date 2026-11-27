@@ -36,7 +36,7 @@ async function showEditor(contentHeight) {
         await Promise.resolve();
         flushSync();
     }
-    return target.querySelector("div");
+    return target.querySelector(":scope > div > div");
 }
 
 vi.mock("$app/environment", () => ({ browser: true }));
@@ -62,6 +62,14 @@ test("autoGrow_textTallerThanMaxHeight_staysAtMaxHeight", async () => {
     const box = await showEditor(5000);
 
     expect(box.style.height).toBe("480px");
+});
+
+test("autoGrow_heightBox_isInsideTheBorderOfABoxThatDoesNotShrink", async () => {
+    const box = await showEditor(300);
+
+    expect(box.classList.contains("border")).toBe(false);
+    expect(box.parentElement.classList.contains("border")).toBe(true);
+    expect(box.parentElement.classList.contains("shrink-0")).toBe(true);
 });
 
 test("autoGrow_contentHeightChanges_followsIt", async () => {

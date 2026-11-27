@@ -209,9 +209,15 @@
         {failure}
     </div>
 {:else}
-    <div
-        bind:this={container}
-        class="border-border h-full w-full border"
-        style={autoGrow ? `height: ${grownHeight}px` : undefined}
-    ></div>
+    <!--
+      The border sits on the outer box, so the inner box gets the whole content height. Monaco
+      draws absolutely positioned, so a flex parent could shrink an auto-growing editor to nothing.
+    -->
+    <div class="border-border w-full border {autoGrow ? 'shrink-0' : 'h-full'}">
+        <div
+            bind:this={container}
+            class={autoGrow ? "w-full" : "h-full w-full"}
+            style={autoGrow ? `height: ${grownHeight}px` : undefined}
+        ></div>
+    </div>
 {/if}
