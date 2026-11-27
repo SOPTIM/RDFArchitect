@@ -1,98 +1,70 @@
 ---
-title: Sharing and Exporting
-sidebar_position: 12
+title: Sharing
 ---
 
-# Sharing and Exporting
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
-## Exporting a schema
+# Sharing
 
-**File → Export → Schema (RDFS)** exports the currently selected graph to a file. The dialog includes:
+Give others a workspace, or link straight to a class.
 
-- **Format** — RDF/XML (`.rdf`), Turtle (`.ttl`), or N-Triples (`.nt`). RDF/XML is the default for CGMES/ENTSO-E compatibility.
-- **Namespaces** — the exported file uses the active namespace table for its prefixes.
-- **Profile header** — whether to emit the ontology block first (matching the ENTSO-E release convention) and, if so, whether to auto-generate any missing standard entries from the graph metadata.
+A workspace is shared by sending its [workspace file](/user-guide/saving-workspaces#workspace-files) (`.rdfa`). On a server, a snapshot link works too. Deep links open a specific diagram or class in the editor.
 
-The exported file is self-contained: it can be re-imported into RDFArchitect, loaded into any SPARQL engine, or handed to downstream CIM tooling.
+## Share a workspace {#share-a-workspace}
 
-## Exporting SHACL
+<Tabs groupId="platform" queryString>
+<TabItem value="desktop" label="Desktop app" default>
 
-See [SHACL — Exporting](./shacl#exporting-shacl). TTL by default.
+Save the workspace and send the `.rdfa` file. The recipient opens it in the desktop app or imports it on a server ([Saving Workspaces](/user-guide/saving-workspaces#save-and-open)).
 
-## Exporting documentation
+Snapshots are not available in the desktop app.
 
-**File → Export → Documentation (HTML, AsciiDoc)** exports documentation for the currently selected graph. The dialog includes:
+</TabItem>
+<TabItem value="server" label="Server">
 
-- **Document → Format** — HTML (`.html`) or AsciiDoc (`.adoc`). Both describe the same content.
-- **Package diagrams → File type** — PNG or SVG.
-- **Package diagrams → Shown as** — *Link*, so a class only links to the diagram of its package, or *Picture in the document*, so the diagram is shown inline. A package diagram appears once per class of that package, so showing the pictures makes for a considerably longer document.
+**Share Snapshot** is in the **File** menu and in the context menu of the workspace. It creates a read-only copy of the workspace and a link of the form `https://<host>/?snapshot=<token>`. If the entry is missing, snapshots are switched off on this server ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
 
-The generated ZIP file contains the document plus an `images/` folder with one diagram per package; the diagram files are named after their package. The documentation lists all classes, categorized by stereotype, followed by the concrete classes, the abstract classes and the enumerations. Each class comes with its package diagram, comment, native members, inherited members and — for enumerations — its values.
+- Anyone who opens the link gets the schemas and namespaces as they were when the snapshot was taken, in their own session.
+- The link is the only access control: anyone who has it can open the snapshot.
+- The recipient needs network access to the same RDFArchitect instance. The snapshot is a link, not a file.
+- The snapshot opens read-only. **Enable Editing** makes the opened copy editable; the stored snapshot does not change ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
+- Snapshots are kept in the server's snapshot store. If it is not available, they are kept in memory and stop working when the server restarts ([Snapshot Store](/admin-guide/fuseki)).
 
-Every package diagram is rendered in the browser, so a large profile can take a while. The dialog shows the progress per package while it works and can be stopped with **Cancel**; nothing is downloaded then. If a diagram cannot be rendered, the export finishes without it and names the affected packages.
+A workspace file can also be exported and sent, as in the desktop app.
 
-### AsciiDoc output
+</TabItem>
+</Tabs>
 
-The AsciiDoc export is meant for documentation toolchains (Asciidoctor, Antora, DocBook or PDF conversion):
+## Link to a class or diagram {#deep-links}
 
-- Sections start at level 1 (`==`), so the file renders as a standalone document. To place it deeper inside a larger document, include it with an offset:
+:::note Server only
 
-  ```asciidoc
-  include::EQ.adoc[leveloffset=+1]
-  ```
+Deep links are supported on a server, not in the desktop app.
 
-- Every class gets an anchor prefixed with the name of the exported graph, for example `[[EQ_BoundaryPoint]]`. This keeps anchors unique when several profiles are included in the same document, and lets you reference a class from your own text with `xref:EQ_BoundaryPoint[]`.
-- Types and super classes are cross-referenced (`xref:`) when the referenced class is part of the same export; classes outside the export are written as plain text so that no reference dangles.
-- Package diagrams are referenced as `link:images/<package>.<png|svg>[<package>]`, or as an `image::` block when the dialog is set to show them in the document. Keep the `images/` folder next to the `.adoc` file, or point Asciidoctor at it with `:imagesdir:`.
+:::
 
-
-## Share snapshot
-
-**File → Share Snapshot** creates an immutable snapshot of the currently selected workspace and returns a link of the form `https://<host>/?snapshot=<token>`. Anyone opening that link loads the workspace as it was at the moment the snapshot was taken — packages, classes, associations, SHACL, everything — and can navigate the schema exactly like the author did, without needing to install anything.
-
-![Share snapshot](/img/screenshots/share-snapshot.png)
-
-This is the feature to use when you want reviewers to look at a profile without sending RDF files around. Snapshots are stored in Fuseki and persist until the snapshot dataset is deleted from Fuseki. When no Fuseki server is reachable, snapshots fall back to the backend's memory: the links still work across sessions, but they do not survive a backend restart.
-
-Three things to be aware of:
-
-- The snapshot link is *the* access control. Anyone with the link can view.
-- Snapshot links load read-only workspaces by default. The loaded workspace can be made editable, but the stored snapshot is not modified.
-- In the current version, snapshots cannot be deleted via the UI.
-
-## Deep links
-
-The editor page accepts URL parameters that select a model on load, so external tools (for
-example the [CIMNotebook](https://opencgmes.soptim.de/cimnotebook/overview) IDE extensions) can
-link straight to a diagram or class:
+The editor accepts URL parameters that open a diagram or a class. External tools use them to link into RDFArchitect, for example the [CIMNotebook](https://opencgmes.soptim.de/cimnotebook/overview) IDE extensions.
 
 ```
 https://<host>/mainpage?workspace=<name>&schema=<name>&package=<uuid|iri|default>&class=<iri|uuid>
 ```
 
-- `workspace`, `schema`, `package` — open the given package diagram. `schema` is the name of the
-  schema. `package` accepts a package UUID, a package IRI, or `default` for the default package.
-- `class` — select a schema term and open the package diagram containing it. `workspace` and `schema`
-  narrow where it is looked for; either works on its own, and without both, every schema in the
-  session is searched until the term is found.
+- `workspace`, `schema`, `package`: open a package diagram. `package` is a package UUID, a package IRI, or `default` for the default package. **Copy Link to Package** in the package's context menu creates such a link.
+- `class`: a full IRI or a class UUID. Opens the package diagram that contains the term. `workspace` and `schema` narrow the search; without them every schema in the session is searched.
+- Encode IRIs in the URL (`#` as `%23`), otherwise everything after `#` is lost.
 
-Despite its name, `class` accepts any term of the model:
+`class` accepts any term, not only classes:
 
-| The IRI names an…                     | What the editor opens                                       |
-| ------------------------------------- | ----------------------------------------------------------- |
-| class (also accepted as a UUID)       | the class, selected in its package diagram                   |
-| attribute, association or enum entry  | the class **declaring** it, with that row revealed and briefly highlighted |
+- A class opens selected in its package diagram.
+- An attribute, association or enum entry opens the class that declares it, with that row highlighted. `?class=http%3A%2F%2Fiec.ch%2FTC57%2FCIM100%23ACLineSegment.r` opens `ACLineSegment` and points at its attribute `r`. An inherited attribute opens the superclass that declares it.
+- A CIM term is often declared in several schemas. Without `schema` the first match opens.
+- A term that no schema in the session contains shows **Not found**.
 
-So `?class=cim:ACLineSegment.r` opens `ACLineSegment` and points at its `r` attribute. Note that a
-term is declared once: deep-linking an inherited attribute opens the superclass that declares it,
-not the class you happened to read it on. A term that no schema in the session contains — including
-one whose class was deleted — reports "Not found".
+Deep links work on the workspaces of your own browser session. Combined with a snapshot link, the snapshot is loaded first and then the term is opened: `/?snapshot=<token>&class=<iri>`.
 
-A CIM term is usually declared in **several profiles**, and an unqualified `class` link opens
-whichever graph the term is found in first. Add `schema` to say which profile you mean —
-`?class=<iri>&schema=<schema name>` — which is what the CIMNotebook IDE extensions send when you
-pick a profile there.
+## Limitations
 
-All parameters refer to the browser session's own workspaces. They can be combined with a
-snapshot link — `/?snapshot=<token>&class=<iri>` first loads the snapshot, then navigates to
-the term.
+- Snapshots cannot be deleted from the user interface. An administrator can delete them in the snapshot store ([Snapshot Store](/admin-guide/fuseki#delete-a-snapshot)).
+- Snapshots cannot be updated. To share a newer state, create a new snapshot.
+- A snapshot contains the schemas and namespaces only. Custom SHACL, custom diagrams and saved diagram layout are not included; send the workspace file when they matter.

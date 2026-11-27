@@ -1,54 +1,63 @@
 ---
-title: Organising a Schema
-sidebar_position: 3
+title: Structuring Schemas
 ---
 
-# Organising a Schema: Workspaces, Graphs, Packages
+# Structuring Schemas
 
-## Creating a package
+Create, rename and delete workspaces, schemas, packages and classes.
 
-With a graph selected, choose **Edit → New → Package**. You provide a label and a URI namespace. Packages can be edited (**Edit → Edit → Package**) and deleted (**Edit → Delete → Package**) from the same menu.
+A workspace holds schemas, a schema holds packages, and a package holds classes ([Concepts](/concepts)). Every action is in the **Edit** or **File** menu and in the context menu of the element. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
-The `default` package is reserved — it represents classes that have not been assigned to any explicit package. It cannot be renamed or deleted.
+## Workspaces
 
-![Add package](/img/screenshots/add-package.png)
+- A workspace is a tab above the navigation tree. Create one with **+** next to the tabs.
+- **From XMI...** in the create dialog imports an Enterprise Architect model into the new workspace ([Importing](/user-guide/importing#xmi-import)).
+- A workspace name must be unique and must not contain `/`, `\`, `?` or `#`.
+- Deleting a workspace deletes all its schemas and cannot be undone.
 
-## External vs. internal packages
+### Read-only workspaces {#read-only}
 
-A graph usually contains two categories of packages:
+In a read-only workspace nothing can be changed. Dialogs only show their content, and diagrams cannot be rearranged.
 
-- **Internal packages** — defined in the schema itself; fully editable.
-- **External packages** — referenced by the schema but not defined in that schema. They are visible for navigation and class assignment but not editable from the current graph.
+A workspace starts read-only when it is:
 
-The navigation tree marks these two categories separately, and the editing menus disable editing actions for external packages automatically.
+- loaded from a [snapshot link](/user-guide/sharing)
+- loaded from the server's database at the start of a session, if the administrator set this up ([Configuration](/admin-guide/configuration))
+- opened from a workspace file that was saved while it was read-only
 
-## Creating a class
+**Enable Editing** in the toolbar, or **Edit > Enable Editing**, makes it editable. On a workspace loaded from a snapshot, this changes only your copy; the stored snapshot stays as it is.
 
-From **Edit → New → Class** you pick the target workspace, graph, package, and a URI namespace for the new class. The combination of label and URI namespace must be unique within the graph; the editor validates this before allowing save. On save, the class opens immediately in the class editor on the right.
+## Schemas {#manage-schemas}
 
-![New class](/img/screenshots/add-class.png)
+- A schema usually comes from an [import](/user-guide/importing). **Edit > New > Schema** creates an empty one, for example for a small extension profile.
+- A schema name must be unique in its workspace, at most 200 characters long, and must not contain `\ / : * ? " < > | ;` or be a name the file system reserves.
+- If the profile header names the schema, the navigation tree shows that name ([Profile Header](/user-guide/profile-header#how-the-header-names-the-schema)).
+- A deleted schema can be restored with undo until the workspace is reloaded.
 
-## Copying and pasting classes
+## Packages
 
-**Edit → Copy Class** (Ctrl+C) puts the selected classes on the clipboard. **Edit → Paste** offers four variants, also available from the context menu of a package or of the diagram background, which decides the target package:
+- A new package's label gets the prefix `Package_`, as in CGMES. The editor shows labels without it; [**File > Settings**](/user-guide/editor#settings) can show it.
+- Label and namespace together must not be the IRI of an existing class or package.
+- **default** holds the classes that belong to no package. It cannot be edited or deleted.
+- Packages marked **External** belong to another schema that classes of this schema refer to. They cannot be edited or deleted here.
 
-- **Paste** (Ctrl+V) — the class with its attributes, enum entries, associations, and super class.
-- **Paste without Attributes/Enum Entries** (Ctrl+Shift+V)
-- **Paste without Associations** (Ctrl+Alt+V)
-- **Paste Bare** (Ctrl+Shift+Alt+V) — the class on its own, as an abstract class.
+## Classes {#manage-classes}
 
-A pasted class keeps its label, unless the target schema already uses it: then it becomes `MyClass-Copy`, and `MyClass-Copy(1)`, `MyClass-Copy(2)`, … for further copies. Classes pasted together keep pointing at each other: when one of them is renamed this way, the others refer to the renamed class, not to the one they were copied from.
+- A class created from the diagram background is placed where you clicked. It opens in the [class editor](/user-guide/editing-classes).
+- **Paste** has four variants: with everything, without attributes and enum entries, without associations, or the class alone as an abstract class (**Paste Bare**). The package or diagram you paste into is the target.
+- If the target schema lacks data types, association targets or superclasses that the copied classes need, a dialog offers to copy them along.
+- A pasted class gets the suffix `-Copy` if its label is taken.
+- Copy and paste are not available in the merged view and in workspace diagrams.
 
-A paste is all or nothing. If one of the copied classes is gone by the time it is pasted — deleted in the meantime, or in a schema that was deleted — nothing is pasted and the paste reports a failure.
+## Delete dialog {#delete-classes-and-packages}
 
-### Classes the copy points at
+Deleting classes, a package or the [profile header](/user-guide/profile-header) first lists what else is affected. For each entry you choose what happens:
 
-A class usually refers to other classes: the data types of its attributes, the target classes of its associations, and its super class. When the target schema does not contain some of them, a dialog lists what is missing before the paste runs, grouped by kind and with the attribute or class that uses it. Everything is preselected — clear whatever should stay out.
+| Affected | Choices | Default |
+| --- | --- | --- |
+| Class in a deleted package | **Delete**, **Keep**, **Move to default** | Delete |
+| Association to a deleted class | **Delete**, **Keep** | Keep |
+| Attribute with a deleted class as data type | **Delete**, **Keep** | Keep |
+| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** | Keep |
 
-Association targets and super classes are copied as stubs: label and URI only, without attributes or associations. Data types are copied with their attributes, including the data types those attributes need in turn; such a follow-up data type is checked and locked in the list, labelled with the entry that requires it.
-
-The dialog only covers what the chosen variant actually copies — after **Paste without Associations** it never asks about association targets, and **Paste Bare** never opens it at all. A super class that is left behind stays on the pasted class as a reference: the class editor shows it under **Derived from** even though the schema does not define it.
-
-## Deleting
-
-Every destructive action (delete schema, delete workspace, delete package, delete class) goes through a confirmation dialog that states what will be removed. Deletions participate in undo/redo like any other edit (see [Reviewing changes](./history)).
+**Keep** leaves the reference in place although its target is gone. These deletions can be undone ([History](/user-guide/history)).

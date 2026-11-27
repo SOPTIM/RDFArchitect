@@ -16,6 +16,7 @@ const sidebars = {
 
   userSidebar: [
     group('Basics', [
+      'user-guide/editor',
       'user-guide/importing',
       'user-guide/saving-workspaces',
       'user-guide/keyboard-shortcuts',
@@ -25,6 +26,8 @@ const sidebars = {
       'user-guide/editing-classes',
       'user-guide/namespaces',
       'user-guide/profile-header',
+      'user-guide/working-across-schemas',
+      'user-guide/diagrams',
       'user-guide/shacl',
       'user-guide/validation',
     ]),
@@ -34,6 +37,7 @@ const sidebars = {
       'user-guide/migration',
     ]),
     group('Sharing', [
+      'user-guide/exporting',
       'user-guide/sharing',
     ]),
   ],
