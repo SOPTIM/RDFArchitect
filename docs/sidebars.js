@@ -1,58 +1,40 @@
 // @ts-check
 
+/** @param {string} label @param {any[]} items */
+const group = (label, items) => ({type: 'category', label, collapsed: false, items});
+
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 const sidebars = {
   overviewSidebar: [
     'intro',
     'getting-started',
-    {
-      type: 'category',
-      label: 'Reference',
-      items: [
-        'reference/features',
-        'reference/cim-mapping',
-        'reference/diagram-layout',
-        'reference/faq',
-        'reference/bachelor-theses',
-        'reference/changelog',
-      ],
-    },
+    'reference/changelog',
+    'reference/theses',
+    'reference/faq',
   ],
 
   userSidebar: [
-    'user-guide/overview',
-    'user-guide/desktop-app',
-    'user-guide/workspace-and-importing',
-    'user-guide/organising-schemas',
-    'user-guide/editing-classes',
-    'user-guide/namespaces',
-    'user-guide/profile-header',
-    'user-guide/shacl',
-    'user-guide/validation',
-    'user-guide/history',
-    'user-guide/comparing-schemas',
-    'user-guide/migration',
-    'user-guide/sharing-and-exporting',
-    'user-guide/read-only-mode',
-    'user-guide/search-and-tips',
-  ],
-
-  developerSidebar: [
-    'developer-guide/overview',
-    'developer-guide/repository-layout',
-    'developer-guide/backend-architecture',
-    'developer-guide/frontend-architecture',
-    'developer-guide/adding-a-feature',
-    'developer-guide/testing',
-    'developer-guide/code-style',
-    'developer-guide/api-stability',
-    'developer-guide/rdf-shacl-sparql',
-    'developer-guide/cim-evaluation',
-    'developer-guide/xmi-import-mapping',
-    'developer-guide/diagram-layout-triples',
-    'developer-guide/ci-and-releases',
-    'developer-guide/desktop-app',
-    'developer-guide/contribution-scenarios',
+    group('Basics', [
+      'user-guide/importing',
+      'user-guide/saving-workspaces',
+      'user-guide/keyboard-shortcuts',
+    ]),
+    group('Modelling', [
+      'user-guide/structuring-schemas',
+      'user-guide/editing-classes',
+      'user-guide/namespaces',
+      'user-guide/profile-header',
+      'user-guide/shacl',
+      'user-guide/validation',
+    ]),
+    group('Versions', [
+      'user-guide/history',
+      'user-guide/comparing-schemas',
+      'user-guide/migration',
+    ]),
+    group('Sharing', [
+      'user-guide/sharing',
+    ]),
   ],
 
   adminSidebar: [
@@ -63,6 +45,26 @@ const sidebars = {
     'admin-guide/security',
     'admin-guide/upgrading',
     'admin-guide/troubleshooting',
+  ],
+
+  developerSidebar: [
+    'developer-guide/setup',
+    group('Architecture', [
+      'developer-guide/architecture/overview',
+      'developer-guide/architecture/backend',
+      'developer-guide/architecture/frontend',
+    ]),
+    group('Formats and Mappings', [
+      'developer-guide/mappings/vocabulary',
+      'developer-guide/mappings/diagram-layout',
+      'developer-guide/mappings/xmi-import-mapping',
+    ]),
+    group('Workflow', [
+      'developer-guide/workflow/adding-a-feature',
+      'developer-guide/workflow/testing',
+      'developer-guide/workflow/code-style',
+      'developer-guide/workflow/releases',
+    ]),
   ],
 };
 
