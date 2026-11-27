@@ -45,3 +45,9 @@
 .markdown h2 + p {
   color: var(--ifm-color-emphasis-700);
 }
+
+/* Marks the extent of a tab group with a line on the left. */
+.markdown .tabs-container {
+  border-left: 2px solid var(--ifm-color-emphasis-300);
+  padding-left: 1rem;
+}

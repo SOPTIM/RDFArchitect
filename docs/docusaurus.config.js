@@ -17,6 +17,10 @@ const config = {
   onBrokenLinks: 'warn',
   onBrokenMarkdownLinks: 'warn',
 
+  markdown: {
+    mermaid: true,
+  },
+
   i18n: {
     defaultLocale: 'en',
     locales: ['en'],
@@ -41,6 +45,9 @@ const config = {
       }),
     ],
   ],
+
+  themes: ['@docusaurus/theme-mermaid'],
+  clientModules: ['./src/clientModules/d3Transition.js'],
 
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
