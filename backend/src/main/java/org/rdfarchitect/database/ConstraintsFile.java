@@ -83,7 +83,7 @@ public final class ConstraintsFile {
      */
     public ConstraintsFile(UUID id, String name, String text) {
         var bytes = text.getBytes(StandardCharsets.UTF_8);
-        this(id, SchemaNames.validate(name), sha256Hex(bytes), parse(text), deflate(bytes));
+        this(id, SchemaNames.validate(name), sha256Hex(bytes), parse(bytes), deflate(bytes));
     }
 
     /**
@@ -107,9 +107,11 @@ public final class ConstraintsFile {
         }
     }
 
-    private static ParseError parse(String text) {
+    /** Reads bytes rather than a string, because Jena skips a byte order mark only there. */
+    private static ParseError parse(byte[] text) {
         try {
-            RDFParser.fromString(text, Lang.TURTLE)
+            RDFParser.source(new ByteArrayInputStream(text))
+                    .lang(Lang.TURTLE)
                     .resolveURIs(false)
                     .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
                     .parse(StreamRDFLib.sinkNull());

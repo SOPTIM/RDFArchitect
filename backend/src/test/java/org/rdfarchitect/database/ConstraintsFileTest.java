@@ -33,14 +33,15 @@ class ConstraintsFileTest {
     private static final UUID ID = UUID.randomUUID();
 
     @Test
-    void constructor_textWithByteOrderMarkAndCrlf_keepsTextAndHashesItsUtf8Bytes() {
-        var text = "﻿# ä\r\n";
+    void constructor_turtleWithByteOrderMarkAndCrlf_keepsTextHashesItsUtf8BytesAndParses() {
+        var text = "\uFEFF@prefix ex: <http://example.org/> .\r\nex:ä ex:b ex:c .\r\n";
 
         var file = new ConstraintsFile(ID, "EQ.ttl", text);
 
         assertThat(file.text()).isEqualTo(text);
+        assertThat(file.getParseError()).isNull();
         assertThat(file.getRevision())
-                .isEqualTo("164a4a1bf14a01a0e98e79d101330defaf4d1b8533b6c5bb941d3d49b2113eca");
+                .isEqualTo("f9024f376f91b0d5cb90fab1a3f7339a1c0e6a9b2d7647e1485df080bb11a691");
     }
 
     static Stream<Arguments> texts() {
