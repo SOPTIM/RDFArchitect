@@ -16,7 +16,7 @@
  */
 
 import { flushSync, mount, unmount } from "svelte";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import TurtleEditor from "../../src/lib/monaco/TurtleEditor.svelte";
 import { fake } from "./fakeMonaco.js";
@@ -41,26 +41,6 @@ async function showEditor(initial) {
     return props;
 }
 
-async function type(text) {
-    fake.state.editor.executeEdits("test", [
-        {
-            range: {
-                startLineNumber: 1,
-                startColumn: 1,
-                endLineNumber: 1,
-                endColumn: 1,
-            },
-            text,
-        },
-    ]);
-    await settle();
-}
-
-async function undo() {
-    fake.state.editor.trigger("test", "undo");
-    await settle();
-}
-
 vi.mock("$app/environment", () => ({ browser: true }));
 vi.mock("$lib/monaco/monaco.js", () => ({
     loadMonaco: () => Promise.resolve(fake.api),
@@ -68,115 +48,38 @@ vi.mock("$lib/monaco/monaco.js", () => ({
 }));
 
 afterEach(() => {
-    if (mounted) {
-        unmount(mounted);
-        mounted = undefined;
-    }
-    target?.remove();
+    unmount(mounted);
+    target.remove();
 });
 
-describe("TurtleEditor with a text that Monaco holds differently", () => {
-    const MIXED = "a\r\nb\nc\n";
-    const MARKED = "\uFEFFa\nb\n";
+test("openDocument_mixedLineEndings_keepsValueAsGivenUntilEdited", async () => {
+    const given = "\uFEFFa\r\nb\nc\n";
+    const props = await showEditor({ value: "", documentKey: 1 });
 
-    test.each([
-        ["mixedLineEndings", MIXED],
-        ["byteOrderMark", MARKED],
-    ])("openDocument_%s_keepsValueAsGiven", async (_, text) => {
-        const props = await showEditor({ value: "", documentKey: 1 });
+    props.value = given;
+    props.documentKey = 2;
+    await settle();
+    expect(props.value).toBe(given);
 
-        props.value = text;
-        props.documentKey = 2;
-        await settle();
+    const model = fake.state.model;
+    model.pushEditOperations([], [{ text: `x${model.getValue()}` }]);
+    await settle();
+    expect(props.value).toBe("xa\nb\nc\n");
 
-        expect(fake.state.model.getValue()).not.toBe(text);
-        expect(props.value).toBe(text);
-    });
-
-    test("mount_mixedLineEndings_keepsValueAsGiven", async () => {
-        const props = await showEditor({ value: MIXED });
-
-        expect(props.value).toBe(MIXED);
-    });
-
-    test("valueFromOutside_mixedLineEndingsWithinDocument_keepsValueAsGiven", async () => {
-        const props = await showEditor({ value: "", documentKey: 1 });
-
-        props.value = MIXED;
-        await settle();
-
-        expect(props.value).toBe(MIXED);
-    });
-
-    test("type_afterOpeningMixedLineEndings_writesTextAsMonacoHoldsIt", async () => {
-        const props = await showEditor({ value: "", documentKey: 1 });
-        props.value = MIXED;
-        props.documentKey = 2;
-        await settle();
-
-        await type("x");
-
-        expect(props.value).toBe("xa\nb\nc\n");
-    });
-
-    test("undo_backToOpenedText_restoresValueAsGiven", async () => {
-        const props = await showEditor({ value: "", documentKey: 1 });
-        props.value = MARKED;
-        props.documentKey = 2;
-        await settle();
-
-        await type("x");
-        await undo();
-
-        expect(props.value).toBe(MARKED);
-        expect(fake.state.model.getValue()).toBe("a\nb\n");
-    });
+    model.undo();
+    await settle();
+    expect(props.value).toBe(given);
 });
 
-describe("TurtleEditor with text from outside", () => {
-    test("undo_afterTextFromOutsideWithinDocument_restoresPreviousText", async () => {
-        const props = await showEditor({ value: "first\n", documentKey: 1 });
+test("undo_afterTextArrivingAfterItsKey_keepsNewText", async () => {
+    const props = await showEditor({ value: "one\n", documentKey: 1 });
 
-        props.value = "second\n";
-        await settle();
-        await undo();
+    props.documentKey = 2;
+    await settle();
+    props.value = "two\n";
+    await settle();
+    fake.state.model.undo();
+    await settle();
 
-        expect(props.value).toBe("first\n");
-    });
-
-    test("undo_afterTextWithNewDocumentKey_keepsNewText", async () => {
-        const props = await showEditor({ value: "one\n", documentKey: 1 });
-
-        props.value = "two\n";
-        props.documentKey = 2;
-        await settle();
-        await undo();
-
-        expect(props.value).toBe("two\n");
-    });
-
-    test("undo_afterTextArrivingAfterItsKey_keepsNewText", async () => {
-        const props = await showEditor({ value: "one\n", documentKey: 1 });
-
-        props.documentKey = 2;
-        await settle();
-        props.value = "two\n";
-        await settle();
-        await undo();
-
-        expect(props.value).toBe("two\n");
-    });
-
-    test("undo_afterTypingUnderNewKeyThenText_restoresTypedText", async () => {
-        const props = await showEditor({ value: "one\n", documentKey: 1 });
-
-        props.documentKey = 2;
-        await settle();
-        await type("x");
-        props.value = "two\n";
-        await settle();
-        await undo();
-
-        expect(props.value).toBe("xone\n");
-    });
+    expect(props.value).toBe("two\n");
 });

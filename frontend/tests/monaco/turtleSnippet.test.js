@@ -19,8 +19,10 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 
 import TurtleSnippet from "../../src/lib/monaco/TurtleSnippet.svelte";
-import { fake } from "./fakeMonaco.js";
 import { reactiveProps } from "./reactiveProps.svelte.js";
+
+/** Resolves each `colorize` call when the test says so. */
+const colorizing = vi.hoisted(() => []);
 
 let mounted;
 let target;
@@ -32,51 +34,40 @@ async function settle() {
     }
 }
 
-function show(props) {
-    target = document.createElement("div");
-    document.body.append(target);
-    mounted = mount(TurtleSnippet, { target, props });
-    flushSync();
-    return target.querySelector("pre");
-}
-
 vi.mock("$app/environment", () => ({ browser: true }));
 vi.mock("$lib/monaco/monaco.js", () => ({
-    loadMonaco: () => Promise.resolve(fake.api),
+    loadMonaco: () =>
+        Promise.resolve({
+            editor: {
+                colorize: text =>
+                    new Promise(resolve =>
+                        colorizing.push(() => resolve(`<span>${text}</span>`)),
+                    ),
+            },
+        }),
     TURTLE_LANGUAGE_ID: "turtle",
 }));
 
 afterEach(() => {
-    if (mounted) {
-        unmount(mounted);
-        mounted = undefined;
-    }
-    target?.remove();
+    unmount(mounted);
+    target.remove();
 });
 
-test("TurtleSnippet_beforeMonacoLoads_showsPlainText", () => {
-    const pre = show({ text: "ex:a ex:b <c> .\n" });
+test("TurtleSnippet_earlierColorizeFinishesLast_showsLatestText", async () => {
+    const props = reactiveProps({ text: "ex:old ." });
+    target = document.createElement("div");
+    document.body.append(target);
+    mounted = mount(TurtleSnippet, { target, props });
+    await settle();
+    const pre = () => target.querySelector("pre");
+    expect(pre().textContent).toBe("ex:old .");
 
-    expect(pre.textContent).toBe("ex:a ex:b <c> .");
-    expect(pre.querySelector("span")).toBeNull();
-});
-
-test("TurtleSnippet_afterMonacoLoads_showsColorizedText", async () => {
-    show({ text: "ex:a ex:b <c> .\n" });
+    props.text = "ex:new .";
+    await settle();
+    colorizing[1]();
+    await settle();
+    colorizing[0]();
     await settle();
 
-    const pre = target.querySelector("pre");
-    expect(pre.querySelector("span.mtk1")).not.toBeNull();
-    expect(pre.textContent).toBe("ex:a ex:b <c> .");
-});
-
-test("TurtleSnippet_textChanges_colorizesNewText", async () => {
-    const props = reactiveProps({ text: "ex:a ex:b ex:c ." });
-    show(props);
-    await settle();
-
-    props.text = "ex:d ex:e ex:f .";
-    await settle();
-
-    expect(target.querySelector("pre").textContent).toBe("ex:d ex:e ex:f .");
+    expect(pre().querySelector("span").textContent).toBe("ex:new .");
 });

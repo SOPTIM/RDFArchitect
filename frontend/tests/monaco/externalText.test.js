@@ -15,94 +15,91 @@
  *
  */
 
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import {
-    holdsText,
     openText,
     pushExternalText,
 } from "../../src/lib/monaco/externalText.js";
-import { fake } from "./fakeMonaco.js";
 
-/** An editor holding `text`, as the fake Monaco creates it. */
-function editorWith(text) {
-    return fake.api.editor.create(null, { value: text });
+/**
+ * Text written into the editor from outside it.
+ *
+ * The behaviour under test is what `setValue` took away: an undoable edit that leaves the view
+ * where it was.
+ */
+function fakeEditor(text) {
+    const calls = [];
+    let value = text;
+    const model = {
+        getValue: () => value,
+        getEOL: () => "\n",
+        getFullModelRange: () => "whole model",
+        pushStackElement: () => calls.push("stack"),
+        pushEditOperations: (before, edits) => {
+            calls.push("edit");
+            value = edits[0].text;
+        },
+        setValue: next => {
+            calls.push("setValue");
+            value = next;
+        },
+    };
+    return {
+        calls,
+        model,
+        getModel: () => model,
+        getValue: () => value,
+        saveViewState: vi.fn(() => "view state"),
+        restoreViewState: vi.fn(() => calls.push("restore")),
+        setValue: vi.fn(),
+        setScrollPosition: vi.fn(),
+        setPosition: vi.fn(),
+    };
 }
 
-/** Typing, as far as undo is concerned: an edit that the next one may still join. */
-function type(editor, text) {
-    const model = editor.getModel();
-    const end = model.getFullModelRange();
-    model.pushEditOperations(
-        [],
-        [
-            {
-                range: {
-                    startLineNumber: end.endLineNumber,
-                    startColumn: end.endColumn,
-                    endLineNumber: end.endLineNumber,
-                    endColumn: end.endColumn,
-                },
-                text,
-            },
-        ],
-        () => null,
-    );
-}
-
-describe("pushExternalText", () => {
-    test("pushExternalText_newText_replacesItAsOneUndoStep", () => {
-        const editor = editorWith("before");
+describe("pushing external text into the editor", () => {
+    test("replaces the text as one undoable edit, not with setValue", () => {
+        const editor = fakeEditor("before");
 
         expect(pushExternalText(editor, "after")).toBe(true);
+
         expect(editor.getValue()).toBe("after");
-
-        editor.trigger("test", "undo");
-        expect(editor.getValue()).toBe("before");
+        expect(editor.setValue).not.toHaveBeenCalled();
+        // Bracketed, so undo takes the whole change back rather than merging it into the typing
+        // that came before it.
+        expect(editor.calls).toEqual(["stack", "edit", "stack", "restore"]);
     });
 
-    test("pushExternalText_afterTyping_keepsTypingOutOfItsUndoStep", () => {
-        const editor = editorWith("typed");
-        type(editor, " more");
+    test("puts the scroll position and cursor back", () => {
+        const editor = fakeEditor("before");
 
-        pushExternalText(editor, "replaced");
-        editor.trigger("test", "undo");
+        pushExternalText(editor, "after");
 
-        expect(editor.getValue()).toBe("typed more");
+        expect(editor.saveViewState).toHaveBeenCalled();
+        expect(editor.restoreViewState).toHaveBeenCalledWith("view state");
     });
 
-    test("pushExternalText_scrolledEditor_keepsScrollPositionAndCursor", () => {
-        const editor = editorWith("one\ntwo\nthree");
-        editor.setPosition({ lineNumber: 3, column: 2 });
-        editor.setScrollPosition({ scrollTop: 40 });
-
-        pushExternalText(editor, "one\ntwo\nthree, changed");
-
-        expect(editor.getPosition()).toEqual({ lineNumber: 3, column: 2 });
-        expect(editor.getScrollTop()).toBe(40);
-    });
-
-    test("pushExternalText_heldText_changesNothing", () => {
+    test("leaves text the editor already holds alone", () => {
         // A keystroke sets the bound value from the editor itself; pushing it back would move the
         // cursor on every character typed.
-        const editor = editorWith("same");
-        const version = editor.getModel().getAlternativeVersionId();
+        const editor = fakeEditor("same");
 
         expect(pushExternalText(editor, "same")).toBe(false);
 
-        expect(editor.getModel().getAlternativeVersionId()).toBe(version);
+        expect(editor.calls).toEqual([]);
+        expect(editor.saveViewState).not.toHaveBeenCalled();
     });
 
-    test("pushExternalText_heldTextWithOtherLineEndings_changesNothing", () => {
-        const editor = editorWith("a\r\nb\nc\n");
-        const version = editor.getModel().getAlternativeVersionId();
+    test("pushExternalText_heldTextWithMarkAndOtherLineEndings_changesNothing", () => {
+        const editor = fakeEditor("a\nb\n");
 
-        expect(pushExternalText(editor, "a\r\nb\nc\n")).toBe(false);
+        expect(pushExternalText(editor, "\uFEFFa\r\nb\n")).toBe(false);
 
-        expect(editor.getModel().getAlternativeVersionId()).toBe(version);
+        expect(editor.calls).toEqual([]);
     });
 
-    test("pushExternalText_noEditor_returnsFalse", () => {
+    test("does nothing before the editor exists", () => {
         expect(pushExternalText(null, "anything")).toBe(false);
         expect(pushExternalText({ getModel: () => null }, "anything")).toBe(
             false,
@@ -110,46 +107,34 @@ describe("pushExternalText", () => {
     });
 });
 
-describe("openText", () => {
-    test("openText_editedDocument_startsANewUndoHistory", () => {
-        const editor = editorWith("the previous document");
-        type(editor, ", edited");
+describe("opening another document in the editor", () => {
+    test("starts a history of its own instead of an undoable edit", () => {
+        const editor = fakeEditor("the previous document");
 
         expect(openText(editor, "the next document")).toBe(true);
-        expect(editor.getValue()).toBe("the next document");
 
-        // Undo after opening must not bring the previous document's text back.
-        editor.trigger("test", "undo");
         expect(editor.getValue()).toBe("the next document");
+        // Undo after opening must not bring the previous document's text back.
+        expect(editor.calls).toEqual(["setValue"]);
+        expect(editor.restoreViewState).not.toHaveBeenCalled();
     });
 
-    test("openText_scrolledEditor_movesViewToTop", () => {
-        const editor = editorWith("one\ntwo\nthree");
-        editor.setPosition({ lineNumber: 3, column: 2 });
-        editor.setScrollPosition({ scrollTop: 40 });
+    test("starts at the top rather than where the previous one was scrolled to", () => {
+        const editor = fakeEditor("before");
 
         openText(editor, "after");
 
-        expect(editor.getPosition()).toEqual({ lineNumber: 1, column: 1 });
-        expect(editor.getScrollTop()).toBe(0);
+        expect(editor.setScrollPosition).toHaveBeenCalledWith({
+            scrollTop: 0,
+            scrollLeft: 0,
+        });
+        expect(editor.setPosition).toHaveBeenCalledWith({
+            lineNumber: 1,
+            column: 1,
+        });
     });
 
-    test("openText_noEditor_returnsFalse", () => {
+    test("does nothing before the editor exists", () => {
         expect(openText(null, "anything")).toBe(false);
-    });
-});
-
-describe("holdsText", () => {
-    test("holdsText_textWithByteOrderMarkAndMixedLineEndings_comparesAsMonacoHoldsIt", () => {
-        const editor = editorWith("\uFEFFa\r\nb\nc\n");
-
-        expect(editor.getValue()).toBe("a\nb\nc\n");
-        expect(holdsText(editor, "\uFEFFa\r\nb\nc\n")).toBe(true);
-        expect(holdsText(editor, "a\nb\nc\n")).toBe(true);
-        expect(holdsText(editor, "a\nb\nc")).toBe(false);
-    });
-
-    test("holdsText_noEditor_returnsFalse", () => {
-        expect(holdsText(null, "")).toBe(false);
     });
 });

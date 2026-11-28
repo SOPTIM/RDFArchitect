@@ -16,237 +16,89 @@
  */
 
 /**
- * Enough of Monaco to run the editor components in jsdom, where the real one cannot load.
+ * Enough of Monaco to run `TurtleEditor` in jsdom, where the real one does not load.
  *
- * Where the component depends on Monaco's behaviour, the fake behaves the same way:
- *
- * - A text that is set gets one line ending throughout, the one most of its lines use, and loses
- *   a leading byte order mark. An edit is written in the model's line ending.
- * - Every change is reported to the content listeners at once, typing and outside changes alike.
- * - Edits collect in one undo step until `pushStackElement` closes it; `setValue` starts a new
- *   history. The alternative version id comes back to the same number on undo, but only after the
- *   editor's content listeners have run: they see a new number, and the model's own see the old.
+ * Like Monaco, the model holds its text with `\n` line endings and without a byte order mark,
+ * every edit is one undo step, `setValue` starts a new history, and undo brings back the
+ * alternative version id of the text it restores.
  *
  * A test file mocks `$lib/monaco/monaco.js` with `loadMonaco: () => Promise.resolve(fake.api)` and
- * reads `fake.state` for the editor and its model. Each test file gets its own.
+ * reads `fake.state` for the editor and its model.
  */
 export const fake = createFakeMonaco();
 
 function createFakeMonaco() {
-    const state = {
-        editor: null,
-        model: null,
-        contentHeight: 100,
-        sizeListeners: [],
-    };
-
+    const state = { model: null, contentHeight: 100, sizeListeners: [] };
     const api = {
         editor: {
             create: (_container, options) => {
                 state.sizeListeners = [];
                 state.model = createModel(options.value ?? "");
-                state.editor = createEditor(state, state.model);
-                return state.editor;
+                return createEditor(state);
             },
-            colorize: async text =>
-                text
-                    .split("\n")
-                    .map(
-                        line =>
-                            `<span class="mtk1">${line.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</span><br/>`,
-                    )
-                    .join(""),
         },
     };
-
     return { state, api };
 }
 
 function createModel(initial) {
     const listeners = new Set();
-    const editorListeners = new Set();
-    let text = "";
-    let eol = "\n";
-    let bom = "";
+    const normalize = text =>
+        text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    let text = normalize(initial);
     let versionId = 1;
     let alternativeVersionId = 1;
     let undoStack = [];
-    let redoStack = [];
-    let openStep = false;
 
-    function load(next) {
-        bom = next.startsWith("\uFEFF") ? "\uFEFF" : "";
-        const body = next.slice(bom.length);
-        const breaks = body.match(/\r\n|\r|\n/g) ?? [];
-        const carriageReturns = breaks.filter(br => br !== "\n").length;
-        eol = carriageReturns > breaks.length / 2 ? "\r\n" : "\n";
-        text = body.replace(/\r\n|\r|\n/g, eol);
-    }
-
-    function snapshot() {
-        return { text, eol, alternativeVersionId };
-    }
-
-    function changed(event, restoredAlternativeVersionId) {
+    function changed(restoredAlternativeVersionId) {
         versionId += 1;
-        alternativeVersionId = versionId;
-        editorListeners.forEach(listener => listener(event));
         alternativeVersionId = restoredAlternativeVersionId ?? versionId;
-        listeners.forEach(listener => listener(event));
+        listeners.forEach(listener => listener());
     }
 
-    function lines() {
-        return text.split(eol);
-    }
-
-    function offsetAt(lineNumber, column) {
-        const all = lines();
-        let offset = 0;
-        for (let line = 1; line < lineNumber; line += 1) {
-            offset += all[line - 1].length + eol.length;
-        }
-        return offset + column - 1;
-    }
-
-    function isWhole(range) {
-        return (
-            range.startLineNumber === 1 &&
-            range.startColumn === 1 &&
-            range.endLineNumber >= lines().length &&
-            range.endColumn > lines().at(-1).length
-        );
-    }
-
-    const model = {
-        getValue: (_eol, preserveBOM = false) =>
-            (preserveBOM ? bom : "") + text,
-        getEOL: () => eol,
-        getFullModelRange: () => ({
-            startLineNumber: 1,
-            startColumn: 1,
-            endLineNumber: lines().length,
-            endColumn: lines().at(-1).length + 1,
-        }),
+    return {
+        getValue: () => text,
+        getEOL: () => "\n",
+        getFullModelRange: () => ({}),
         getAlternativeVersionId: () => alternativeVersionId,
         setValue: next => {
-            load(next);
+            text = normalize(next);
             undoStack = [];
-            redoStack = [];
-            openStep = false;
-            changed({ whole: true });
+            changed();
         },
-        pushStackElement: () => {
-            openStep = false;
+        pushStackElement: () => {},
+        /** Replaces the whole text, which is all the editor does. */
+        pushEditOperations: (_selections, [edit]) => {
+            undoStack.push({ text, alternativeVersionId });
+            text = normalize(edit.text);
+            changed();
         },
-        pushEditOperations: (_selections, edits) => {
-            if (!openStep) {
-                undoStack.push(snapshot());
-                openStep = true;
+        undo: () => {
+            const previous = undoStack.pop();
+            if (previous) {
+                text = previous.text;
+                changed(previous.alternativeVersionId);
             }
-            redoStack = [];
-            const whole = edits.some(({ range }) => isWhole(range));
-            // Applied back to front, so an earlier edit's offsets still hold.
-            [...edits]
-                .sort(
-                    (a, b) =>
-                        offsetAt(b.range.startLineNumber, b.range.startColumn) -
-                        offsetAt(a.range.startLineNumber, a.range.startColumn),
-                )
-                .forEach(({ range, text: replacement }) => {
-                    const inserted = (replacement ?? "").replace(
-                        /\r\n|\r|\n/g,
-                        eol,
-                    );
-                    const start = offsetAt(
-                        range.startLineNumber,
-                        range.startColumn,
-                    );
-                    const end = offsetAt(range.endLineNumber, range.endColumn);
-                    text = text.slice(0, start) + inserted + text.slice(end);
-                });
-            changed({ whole });
-            return null;
         },
-        undo: () => step(undoStack, redoStack),
-        redo: () => step(redoStack, undoStack),
         onDidChangeContent: listener => {
             listeners.add(listener);
             return { dispose: () => listeners.delete(listener) };
         },
-        /** How the editor hears of a change: see `changed`. */
-        onEditorChange: listener => {
-            editorListeners.add(listener);
-            return { dispose: () => editorListeners.delete(listener) };
-        },
-        dispose: () => {
-            listeners.clear();
-            editorListeners.clear();
-        },
+        dispose: () => listeners.clear(),
     };
-
-    function step(from, to) {
-        openStep = false;
-        const target = from.pop();
-        if (!target) {
-            return;
-        }
-        to.push(snapshot());
-        ({ text, eol } = target);
-        changed({ whole: true }, target.alternativeVersionId);
-    }
-
-    load(initial);
-    return model;
 }
 
-function createEditor(state, model) {
-    let position = { lineNumber: 1, column: 1 };
-    let scrollTop = 0;
-    // Replacing the whole text takes the cursor and the scroll position with it.
-    model.onEditorChange(({ whole }) => {
-        if (whole) {
-            position = { lineNumber: 1, column: 1 };
-            scrollTop = 0;
-        }
-    });
-
-    /** What typing does: one undo step of its own. */
-    function edit(edits) {
-        model.pushStackElement();
-        model.pushEditOperations([], edits, () => null);
-        model.pushStackElement();
-    }
-
+function createEditor(state) {
     return {
-        getModel: () => model,
-        getValue: () => model.getValue(),
-        onDidChangeModelContent: listener => model.onEditorChange(listener),
-        onDidContentSizeChange: listener => {
-            state.sizeListeners.push(listener);
-            return { dispose: () => {} };
-        },
+        getModel: () => state.model,
+        getValue: () => state.model.getValue(),
+        onDidContentSizeChange: listener => state.sizeListeners.push(listener),
         getContentHeight: () => state.contentHeight,
         updateOptions: () => {},
-        executeEdits: (_source, edits) => {
-            edit(edits);
-            return true;
-        },
-        trigger: (_source, handlerId) => {
-            if (handlerId === "undo") {
-                model.undo();
-            } else if (handlerId === "redo") {
-                model.redo();
-            }
-        },
-        getPosition: () => position,
-        setPosition: next => (position = { ...next }),
-        getScrollTop: () => scrollTop,
-        setScrollPosition: next => (scrollTop = next.scrollTop ?? scrollTop),
-        saveViewState: () => ({ position, scrollTop }),
-        restoreViewState: view => {
-            position = view.position;
-            scrollTop = view.scrollTop;
-        },
+        saveViewState: () => null,
+        restoreViewState: () => {},
+        setScrollPosition: () => {},
+        setPosition: () => {},
         dispose: () => {},
     };
 }

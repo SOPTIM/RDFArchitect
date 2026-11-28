@@ -88,8 +88,8 @@ beforeAll(async () => {
     );
 });
 
-describe("Turtle grammar", () => {
-    test("tokenizeLine_turtleConstructs_namesThemeTokens", () => {
+describe("Turtle highlighting", () => {
+    test("names the Turtle constructs the theme colours", () => {
         const tokens = tokenize(SHAPE);
 
         // A prefixed name is three tokens — namespace, colon, local name — so the assertions
@@ -102,7 +102,7 @@ describe("Turtle grammar", () => {
         expect(find(tokens, "<http://www.w3.org/ns/shacl#>").token).toBe("iri");
     });
 
-    test("tokenizeLine_sparqlInsideShSelect_usesSparqlGrammar", () => {
+    test("tokenizes the SPARQL inside sh:select with the SPARQL grammar", () => {
         const tokens = tokenize(SHAPE);
 
         const select = find(tokens, "SELECT");
@@ -114,7 +114,7 @@ describe("Turtle grammar", () => {
         expect(find(tokens, "sh:select").token).toBe("shaclQuery");
     });
 
-    test("tokenizeLine_afterEmbeddedSparql_returnsToTurtle", () => {
+    test("returns to Turtle after the embedded block ends", () => {
         const tokens = tokenize(SHAPE);
 
         // "path" only occurs in the property shape after the embedded block.
@@ -124,7 +124,7 @@ describe("Turtle grammar", () => {
         expect(find(tokens, "minCount").token).toBe("localName");
     });
 
-    test("tokenizeLine_comment_coversWholeLine", () => {
+    test("carries a comment across the whole line", () => {
         const tokens = tokenize(
             "# a note about the shape\ncim:X a sh:NodeShape .",
         );
@@ -136,7 +136,7 @@ describe("Turtle grammar", () => {
 });
 
 describe("tokenNameFor", () => {
-    test("tokenNameFor_severalMappedScopes_prefersInnermost", () => {
+    test("prefers the innermost scope that has a colour", () => {
         expect(
             tokenNameFor([
                 "source.turtle",
@@ -147,7 +147,7 @@ describe("tokenNameFor", () => {
         ).toBe("sparqlKeyword");
     });
 
-    test("tokenNameFor_innermostScopeUnmapped_usesEnclosingScope", () => {
+    test("falls back to an enclosing scope when the innermost has no colour", () => {
         expect(
             tokenNameFor([
                 "source.turtle",
@@ -157,7 +157,7 @@ describe("tokenNameFor", () => {
         ).toBe("string");
     });
 
-    test("tokenNameFor_noMappedScope_returnsEmptyString", () => {
+    test("leaves text unstyled when nothing in the stack maps", () => {
         expect(tokenNameFor(["source.turtle"])).toBe("");
         expect(tokenNameFor([])).toBe("");
     });
