@@ -1,0 +1,71 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.database;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.rdfarchitect.database.ConstraintsFile.ParseError;
+
+import java.util.UUID;
+import java.util.stream.Stream;
+
+class ConstraintsFileTest {
+
+    private static final UUID ID = UUID.randomUUID();
+
+    @Test
+    void constructor_textWithByteOrderMarkAndCrlf_keepsTextAndHashesItsUtf8Bytes() {
+        var text = "﻿# ä\r\n";
+
+        var file = new ConstraintsFile(ID, "EQ.ttl", text);
+
+        assertThat(file.text()).isEqualTo(text);
+        assertThat(file.getRevision())
+                .isEqualTo("164a4a1bf14a01a0e98e79d101330defaf4d1b8533b6c5bb941d3d49b2113eca");
+    }
+
+    static Stream<Arguments> texts() {
+        return Stream.of(
+                Arguments.of("@prefix ex: <http://example.org/> .\nex:a ex:b ex:c .\n", null),
+                Arguments.of("ex:a ex:b ex:c .", new ParseError(1, 1, "Undefined prefix: ex")),
+                Arguments.of(
+                        "@prefix ex: <http://example.org/> .\nex:a ex:b .\n",
+                        new ParseError(2, 11, "Unrecognized (expected an RDF Term): [DOT]")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("texts")
+    void constructor_text_reportsWhereItStopsParsing(String text, ParseError expected) {
+        assertThat(new ConstraintsFile(ID, "EQ.ttl", text).getParseError()).isEqualTo(expected);
+    }
+
+    @Test
+    void withName_newName_sharesTextButDiffersFromTheOriginal() {
+        var file = new ConstraintsFile(ID, "a.ttl", "# a");
+
+        var renamed = file.withName("b.ttl");
+
+        assertThat(renamed.getRevision()).isEqualTo(file.getRevision());
+        assertThat(renamed.text()).isEqualTo("# a");
+        assertThat(renamed).isNotEqualTo(file).isEqualTo(new ConstraintsFile(ID, "b.ttl", "# a"));
+    }
+}
