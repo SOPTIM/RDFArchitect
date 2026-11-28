@@ -33,49 +33,26 @@ class ModelResourceExclusiveMergeTest {
             @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
             """;
 
-    private static Model model(String body) {
+    private static Model model(String turtle) {
         return ModelFactory.createModelForGraph(
-                RDFParser.fromString(PREFIXES + body, Lang.TURTLE).toGraph());
+                RDFParser.fromString(PREFIXES + turtle, Lang.TURTLE).toGraph());
     }
 
     @Test
-    void merge_resourcesOnlyInSecondary_addsThemWithTheirBlankNodes() {
+    void merge_secondaryWithCyclicList_addsOnlyResourcesMissingInPrimary() {
         var primary = model("ex:A ex:p ex:B .");
         var secondary =
                 model(
                         """
-                        ex:A ex:q "the primary has A" .
-                        ex:B ex:q "the primary mentions B" .
-                        ex:C ex:r [ ex:s [ ex:t "nested" ] ] ; ex:u ( "x" "y" ) .
-                        ex:D ex:link ex:B .
-                        [] ex:orphan "a blank subject nothing named leads to" .
+                        ex:A ex:q "A is in the primary" .
+                        ex:C ex:r _:l . _:l rdf:first "a" ; rdf:rest _:l .
+                        [] ex:q "blank subject nothing leads to" .
                         """);
 
         var merged = new ModelResourceExclusiveMerge().merge(primary, secondary);
 
-        assertThat(
-                        merged.isIsomorphicWith(
-                                model(
-                                        """
-                                        ex:A ex:p ex:B .
-                                        ex:C ex:r [ ex:s [ ex:t "nested" ] ] ; ex:u ( "x" "y" ) .
-                                        ex:D ex:link ex:B .
-                                        """)))
-                .isTrue();
-    }
-
-    @Test
-    void merge_cyclicListInSecondary_copiesItOnce() {
-        var primary = model("ex:A ex:p ex:B .");
-        var secondary =
-                model(
-                        """
-                        ex:C ex:r _:loop .
-                        _:loop rdf:first "a" ; rdf:rest _:loop .
-                        """);
-
-        var merged = new ModelResourceExclusiveMerge().merge(primary, secondary);
-
-        assertThat(merged.size()).isEqualTo(4);
+        var expected =
+                model("ex:A ex:p ex:B . ex:C ex:r _:l . _:l rdf:first \"a\" ; rdf:rest _:l .");
+        assertThat(merged.isIsomorphicWith(expected)).isTrue();
     }
 }

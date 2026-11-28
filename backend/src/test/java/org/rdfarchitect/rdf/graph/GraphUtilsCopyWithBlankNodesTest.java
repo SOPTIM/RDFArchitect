@@ -30,58 +30,41 @@ import java.util.Set;
 
 class GraphUtilsCopyWithBlankNodesTest {
 
-    private static final String PREFIXES =
-            """
-            @prefix sh: <http://www.w3.org/ns/shacl#> .
-            @prefix ex: <http://example.org/> .
-            @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-            """;
-
     private static Model model(String body) {
+        var prefixes =
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix ex: <http://example.org/> .
+                @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                """;
         return ModelFactory.createModelForGraph(
-                RDFParser.fromString(PREFIXES + body, Lang.TURTLE).toGraph());
+                RDFParser.fromString(prefixes + body, Lang.TURTLE).toGraph());
     }
 
-    /** Copies {@code ex:Shape}, following {@code sh:sparql} to named objects. */
     private static Model copyOfShape(Model source) {
         var target = ModelFactory.createDefaultModel();
-        GraphUtils.copyWithBlankNodes(
-                source,
-                target,
-                source.createResource("http://example.org/Shape"),
-                Set.of(SHACLM.sparql));
+        var shape = source.createResource("http://example.org/Shape");
+        GraphUtils.copyWithBlankNodes(source, target, shape, Set.of(SHACLM.sparql));
         return target;
     }
 
     @Test
-    void copyWithBlankNodes_blankAndNamedObjects_copiesBlankNodesAndFollowedNamedObjects() {
+    void copyWithBlankNodes_nestedBlankNodes_copiesThemAndFollowedNamedObjectsOnly() {
         var shape =
                 """
-                ex:Shape sh:property [ sh:path ex:value ; sh:or ( [ sh:minCount 1 ] ) ] ;
-                    sh:sparql ex:Query ;
+                ex:Shape sh:property [ sh:or ( [ sh:minCount 1 ] ) ] ;
+                    sh:sparql ex:Query , "a literal is not followed" ;
                     sh:node ex:Neighbour .
                 ex:Query sh:select "SELECT ?this WHERE { }" .
                 """;
-        var source = model(shape + "ex:Neighbour sh:name \"left out\" .");
+        var source = model(shape + "ex:Neighbour sh:name \"not copied\" .");
 
         assertThat(copyOfShape(source).isIsomorphicWith(model(shape))).isTrue();
     }
 
     @Test
-    void copyWithBlankNodes_literalOfFollowedProperty_copiesOnlyTheStatement() {
-        var source = model("ex:Shape sh:sparql \"not a constraint\" .");
-
-        assertThat(copyOfShape(source).isIsomorphicWith(source)).isTrue();
-    }
-
-    @Test
     void copyWithBlankNodes_cyclicList_copiesTheList() {
-        var source =
-                model(
-                        """
-                        ex:Shape sh:in _:loop .
-                        _:loop rdf:first "a" ; rdf:rest _:loop .
-                        """);
+        var source = model("ex:Shape sh:in _:l . _:l rdf:first \"a\" ; rdf:rest _:l .");
 
         assertThat(copyOfShape(source).isIsomorphicWith(source)).isTrue();
     }
