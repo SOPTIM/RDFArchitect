@@ -63,6 +63,14 @@ public interface WorkspaceTransaction extends AutoCloseable {
     Map<UUID, CustomDiagram> diagrams();
 
     /**
+     * Returns the constraints files of the workspace. Changes to the map in a write transaction are
+     * recorded; putting a file equal to the one it replaces records nothing.
+     *
+     * @return the constraints files by id
+     */
+    Map<UUID, ConstraintsFile> constraintsFiles();
+
+    /**
      * Returns the layout of the workspace's own diagrams.
      *
      * @return the workspace diagram layout
