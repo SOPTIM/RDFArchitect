@@ -86,8 +86,9 @@ public final class ConstraintsFilesPart
                 valid = false;
             } else {
                 var text = in.readText(path);
-                valid &= text != null;
-                if (text != null) {
+                if (text == null) {
+                    valid = false;
+                } else {
                     files.add(new ConstraintsFile(entry.id(), entry.name(), text));
                 }
             }
