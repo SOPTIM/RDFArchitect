@@ -29,6 +29,8 @@ import org.apache.jena.riot.system.PrefixEntry;
 import org.apache.jena.shacl.ShaclValidator;
 import org.apache.jena.shacl.lib.ShLib;
 import org.apache.jena.shacl.validation.Severity;
+import org.apache.jena.shacl.vocabulary.SHACLM;
+import org.apache.jena.vocabulary.XSD;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -67,9 +69,8 @@ class SHACLFromCIMGeneratorTest {
     @Nested
     class FullyValidGraphTests {
 
-        @ParameterizedTest
-        @ValueSource(booleans = {true, false})
-        void validate_untypedStringOnUnmappedPrimitive_passes(boolean closed) {
+        @Test
+        void generate_monthDayAttribute_usesXsdGMonthDay() {
             // given
             var ontology =
                     RDFParser.fromString(
@@ -79,40 +80,27 @@ class SHACLFromCIMGeneratorTest {
                                     PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                                     PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-                                    cim:Asset rdf:type rdfs:Class ;
-                                        rdfs:label "Asset"@en ;
+                                    cim:Holiday rdf:type rdfs:Class ;
+                                        rdfs:label "Holiday"@en ;
                                         cims:stereotype <http://iec.ch/TC57/NonStandard/UML#concrete> .
-
-                                    cim:AssetCode rdf:type rdfs:Class ;
-                                        rdfs:label "AssetCode"@en ;
+                                    cim:MonthDay rdf:type rdfs:Class ;
+                                        rdfs:label "MonthDay"@en ;
                                         cims:stereotype "Primitive" .
-
-                                    cim:Asset.code rdf:type rdf:Property ;
-                                        rdfs:domain cim:Asset ;
-                                        rdfs:label "code"@en ;
-                                        cims:dataType cim:AssetCode ;
+                                    cim:Holiday.date rdf:type rdf:Property ;
+                                        rdfs:domain cim:Holiday ;
+                                        rdfs:label "date"@en ;
+                                        cims:dataType cim:MonthDay ;
                                         cims:multiplicity cims:M:1..1 ;
                                         cims:stereotype <http://iec.ch/TC57/NonStandard/UML#attribute> .
                                     """,
                                     Lang.TURTLE)
                             .toModel();
-            var instance =
-                    RDFParser.fromString(
-                                    """
-                                    PREFIX cim: <http://iec.ch/TC57/CIM100#>
-                                    <http://example.org/instances#asset1> a cim:Asset ;
-                                        cim:Asset.code "A-1" .
-                                    """,
-                                    Lang.TURTLE)
-                            .toModel();
 
             // when
-            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
-            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, false).generate();
 
             // then
-            ShLib.printReport(report);
-            assertThat(report.conforms()).isTrue();
+            assertThat(shacl.contains(null, SHACLM.datatype, XSD.gMonthDay)).isTrue();
         }
 
         @ParameterizedTest

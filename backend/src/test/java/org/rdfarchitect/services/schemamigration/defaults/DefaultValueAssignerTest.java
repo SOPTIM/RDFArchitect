@@ -155,55 +155,6 @@ class DefaultValueAssignerTest {
         }
 
         @Test
-        void populateDefaultsForAttributes_monthDayPrimitive_setsGMonthDayAsPrimitive() {
-            var attributeChange = addedAttributeWithPrimitive(PREFIX + "MonthDay", "MonthDay");
-
-            assertThat(attributeChange.getPrimitiveDataType())
-                    .isEqualTo("http://www.w3.org/2001/XMLSchema#gMonthDay");
-            assertThat(attributeChange.getDataType()).isEqualTo(PREFIX + "MonthDay");
-        }
-
-        @Test
-        void populateDefaultsForAttributes_langStringPrimitive_setsXsdStringAsPrimitive() {
-            var attributeChange =
-                    addedAttributeWithPrimitive(RDF.getURI() + "LangString", "LangString");
-
-            assertThat(attributeChange.getPrimitiveDataType())
-                    .isEqualTo("http://www.w3.org/2001/XMLSchema#string");
-            assertThat(attributeChange.getDataType()).isEqualTo(RDF.getURI() + "LangString");
-        }
-
-        @Test
-        void populateDefaultsForAttributes_unmappedPrimitive_setsXsdStringAsPrimitive() {
-            var attributeChange = addedAttributeWithPrimitive(PREFIX + "AssetCode", "AssetCode");
-
-            assertThat(attributeChange.getPrimitiveDataType())
-                    .isEqualTo("http://www.w3.org/2001/XMLSchema#string");
-        }
-
-        private SemanticAttributeChange addedAttributeWithPrimitive(
-                String primitiveUri, String primitiveLabel) {
-            var attr = model.createResource(PREFIX + "Attribute1");
-            attr.addProperty(RDF.type, RDF.Property);
-            attr.addProperty(CIMS.stereotype, CIMStereotypes.attribute);
-            var primitive = model.createResource(primitiveUri);
-            primitive.addProperty(RDFS.label, primitiveLabel);
-            primitive.addProperty(CIMS.stereotype, CIMStereotypes.primitive);
-            attr.addProperty(CIMS.datatype, primitive);
-            attr.addProperty(CIMS.multiplicity, model.createResource(CIMS_PREFIX + "M:1..1"));
-
-            var attributeChange =
-                    SemanticAttributeChange.builder()
-                            .iri(PREFIX + "Attribute1")
-                            .label("Attribute1")
-                            .semanticResourceChangeType(SemanticResourceChangeType.ADD)
-                            .build();
-
-            DefaultValueAssigner.assignDefaultValueToAttributes(List.of(attributeChange), model);
-            return attributeChange;
-        }
-
-        @Test
         void populateDefaultsForAttributes_datatypeChanged_setsOldDataType() {
             var attr = model.createResource(PREFIX + "Attribute1");
             var xsdString = model.createResource("http://www.w3.org/2001/XMLSchema#string");

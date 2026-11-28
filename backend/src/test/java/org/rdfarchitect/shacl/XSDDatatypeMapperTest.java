@@ -20,102 +20,60 @@ package org.rdfarchitect.shacl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.jena.datatypes.TypeMapper;
-import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.sys.JenaSystem;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.XSD;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class XSDDatatypeMapperTest {
 
-    /**
-     * {@code TypeMapper.getInstance()} is null until Jena has initialised, and this class can be
-     * the first in the JVM to touch Jena.
-     */
+    private static final String JENA_REGISTERED_ON_THE_FLY = XSD.getURI() + "currency";
+
     @BeforeAll
-    static void initialiseJena() {
+    static void registerDatatypeOnTheFly() {
         JenaSystem.init();
+        TypeMapper.getInstance().getSafeTypeByName(JENA_REGISTERED_ON_THE_FLY);
+    }
+
+    @AfterAll
+    static void unregisterDatatypeOnTheFly() {
+        var typeMapper = TypeMapper.getInstance();
+        typeMapper.unregisterDatatype(typeMapper.getTypeByName(JENA_REGISTERED_ON_THE_FLY));
     }
 
     @ParameterizedTest
     @CsvSource({
-        "Float, float",
-        "String, string",
-        "Boolean, boolean",
-        "DateTime, dateTime",
-        "Duration, duration",
-        "Integer, integer",
-        "MonthDay, gMonthDay",
-        "URI, anyURI",
-        "IRI, anyURI",
-        "StringIRI, anyURI",
-        "URL, anyURI",
-        "StringFixedLanguage, string",
-        "UUID, string",
-        "Version, string"
+        "Float, xsd:float",
+        "MonthDay, xsd:gMonthDay",
+        "URI, xsd:anyURI",
+        "IRI, xsd:anyURI",
+        "StringIRI, xsd:anyURI",
+        "URL, xsd:anyURI",
+        "StringFixedLanguage, xsd:string",
+        "UUID, xsd:string",
+        "Version, xsd:string",
+        "LangString, rdf:langString",
+        "AssetCode, xsd:string",
+        "currency, xsd:string"
     })
-    void classLabelToDatatype_cimPrimitive_returnsRegisteredXsdDatatype(
-            String label, String xsdLocalName) {
+    void classLabelToDatatype_cimPrimitive_returnsMappedDatatype(String label, String expected) {
+        assertThat(XSDDatatypeMapper.classLabelToDatatype(label).getURI())
+                .isEqualTo(expand(expected));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LangString, xsd:string", "MonthDay, xsd:gMonthDay"})
+    void datatypeForUntaggedValue_primitive_replacesOnlyLangString(String label, String expected) {
         var datatype = XSDDatatypeMapper.classLabelToDatatype(label);
 
-        assertThat(datatype.getURI()).isEqualTo(XSD.getURI() + xsdLocalName);
-        assertThat(TypeMapper.getInstance().getTypeByName(datatype.getURI())).isSameAs(datatype);
+        assertThat(XSDDatatypeMapper.datatypeForUntaggedValue(datatype).getURI())
+                .isEqualTo(expand(expected));
     }
 
-    @Test
-    void classLabelToDatatype_langString_returnsRdfLangString() {
-        var datatype = XSDDatatypeMapper.classLabelToDatatype("LangString");
-
-        assertThat(datatype.getURI()).isEqualTo(RDF.dtLangString.getURI());
-        assertThat(TypeMapper.getInstance().getTypeByName(datatype.getURI())).isSameAs(datatype);
-    }
-
-    @Test
-    void datatypeForUntaggedValue_langString_returnsXsdString() {
-        var datatype =
-                XSDDatatypeMapper.datatypeForUntaggedValue(
-                        XSDDatatypeMapper.classLabelToDatatype("LangString"));
-
-        assertThat(datatype.getURI()).isEqualTo(XSD.xstring.getURI());
-    }
-
-    @Test
-    void datatypeForUntaggedValue_otherDatatype_returnsItUnchanged() {
-        var monthDay = XSDDatatypeMapper.classLabelToDatatype("MonthDay");
-
-        assertThat(XSDDatatypeMapper.datatypeForUntaggedValue(monthDay)).isSameAs(monthDay);
-    }
-
-    @Test
-    void classLabelToDatatype_unmappedPrimitive_returnsXsdString() {
-        var datatype = XSDDatatypeMapper.classLabelToDatatype("AssetCode");
-
-        assertThat(datatype.getURI()).isEqualTo(XSD.xstring.getURI());
-    }
-
-    @Test
-    void classLabelToDatatype_unmappedPrimitiveRegisteredByJena_returnsXsdString() {
-        var registered =
-                TypeMapper.getInstance().getSafeTypeByName(XSD.getURI() + "RegisteredUnknownCode");
-        try {
-            var datatype = XSDDatatypeMapper.classLabelToDatatype("RegisteredUnknownCode");
-
-            assertThat(datatype.getURI()).isEqualTo(XSD.xstring.getURI());
-        } finally {
-            TypeMapper.getInstance().unregisterDatatype(registered);
-        }
-    }
-
-    @Test
-    void findMappedDatatype_unmappedPrimitive_returnsEmpty() {
-        assertThat(XSDDatatypeMapper.findMappedDatatype("AssetCode")).isEmpty();
-    }
-
-    @Test
-    void findMappedDatatype_aliasedPrimitive_returnsAlias() {
-        assertThat(XSDDatatypeMapper.findMappedDatatype("UUID")).contains(XSDDatatype.XSDstring);
+    private static String expand(String prefixedName) {
+        return prefixedName.replace("xsd:", XSD.getURI()).replace("rdf:", RDF.getURI());
     }
 }

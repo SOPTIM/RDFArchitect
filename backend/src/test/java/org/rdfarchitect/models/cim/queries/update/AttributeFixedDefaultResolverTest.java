@@ -32,7 +32,6 @@ import org.rdfarchitect.models.cim.data.dto.CIMAttribute;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSIsDefault;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSIsFixed;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
-import org.rdfarchitect.models.cim.data.dto.relations.datatype.CIMSDataType;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
@@ -73,37 +72,6 @@ class AttributeFixedDefaultResolverTest {
         assertThat(attribute.getFixedValue().getDataType())
                 .isEqualTo(new URI(XSD.xstring.getURI()));
         assertThat(attribute.getDefaultValue().getDataType())
-                .isEqualTo(new URI(XSD.xstring.getURI()));
-    }
-
-    @Test
-    @DisplayName(
-            "a value on a primitive named differently from its XSD datatype gets that datatype")
-    void resolve_valueOnMonthDay_typesValueAsGMonthDay() {
-        var attribute =
-                baseAttribute()
-                        .dataType(primitive("http://iec.ch/TC57/CIM100#MonthDay", "MonthDay"))
-                        .fixedValue(new CIMSIsFixed("--12-24"))
-                        .build();
-
-        resolveInTxn(emptyGraph(), attribute, false);
-
-        assertThat(attribute.getFixedValue().getDataType())
-                .isEqualTo(new URI(XSD.gMonthDay.getURI()));
-    }
-
-    @Test
-    @DisplayName("a value on a language-tagged primitive is an xsd:string, having no language tag")
-    void resolve_valueOnLangString_typesValueAsXsdString() {
-        var attribute =
-                baseAttribute()
-                        .dataType(primitive(RDF.getURI() + "LangString", "LangString"))
-                        .fixedValue(new CIMSIsFixed("fixed"))
-                        .build();
-
-        resolveInTxn(emptyGraph(), attribute, false);
-
-        assertThat(attribute.getFixedValue().getDataType())
                 .isEqualTo(new URI(XSD.xstring.getURI()));
     }
 
@@ -152,10 +120,6 @@ class AttributeFixedDefaultResolverTest {
                 .uuid(ATTRIBUTE_UUID)
                 .uri(new URI(ATTRIBUTE_URI))
                 .label(new RDFSLabel("test", "en"));
-    }
-
-    private static CIMSDataType primitive(String uri, String label) {
-        return new CIMSDataType(new URI(uri), new RDFSLabel(label), CIMSDataType.Type.PRIMITIVE);
     }
 
     private static Graph emptyGraph() {

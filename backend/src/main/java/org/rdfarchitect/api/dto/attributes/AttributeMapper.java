@@ -127,9 +127,9 @@ public interface AttributeMapper {
 
     /**
      * Resolves the datatype URI for an attribute fixed/default value. A primitive maps to the
-     * datatype {@link XSDDatatypeMapper} gives a value without a language tag, which is {@code
-     * xsd:string} for a primitive it does not know. For non-primitive types the value is persisted
-     * without a typed datatype, leaving the type to be resolved server-side by {@link
+     * datatype {@link XSDDatatypeMapper#datatypeForUntaggedValue} returns; unknown primitives map
+     * to {@code xsd:string}. For non-primitive types the value is persisted without a typed
+     * datatype, leaving the type to be resolved server-side by {@link
      * org.rdfarchitect.models.cim.queries.update.AttributeFixedDefaultResolver}.
      *
      * @param dto the attribute the value belongs to
