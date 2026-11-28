@@ -34,6 +34,9 @@ import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -111,6 +114,32 @@ public final class PartReader {
             problem(name, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * @return the text, {@code null} if the file is missing or not UTF-8
+     */
+    public String readText(String name) {
+        var content = entry(name);
+        if (content == null) {
+            return null;
+        }
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
+        } catch (CharacterCodingException _) {
+            problem(name, "the file is not valid UTF-8.");
+            return null;
+        }
+    }
+
+    /** Returns whether the file is there, for a part that files of an older version lack. */
+    public boolean has(String name) {
+        return entries.containsKey(path(name));
+    }
+
+    /** Returns the names of the files below a folder of the top level. */
+    public List<String> filesIn(String folder) {
+        return entries.keySet().stream().filter(name -> name.startsWith(folder)).toList();
     }
 
     /**

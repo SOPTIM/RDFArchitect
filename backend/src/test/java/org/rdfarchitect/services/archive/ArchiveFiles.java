@@ -99,7 +99,12 @@ public final class ArchiveFiles {
             Map<String, String> expected, Map<String, String> actual) {
         assertThat(actual).containsKeys(expected.keySet().toArray(String[]::new));
         for (var path : expected.keySet()) {
-            if (path.endsWith(".ttl")) {
+            if (path.startsWith(WorkspaceArchiveFormat.CONSTRAINTS_FILES)
+                    && path.endsWith(".ttl")) {
+                assertThat(actual.get(path))
+                        .as("%s keeps its text", path)
+                        .isEqualTo(expected.get(path));
+            } else if (path.endsWith(".ttl")) {
                 assertThat(turtle(actual.get(path)).isIsomorphicWith(turtle(expected.get(path))))
                         .as("%s is the same graph", path)
                         .isTrue();
