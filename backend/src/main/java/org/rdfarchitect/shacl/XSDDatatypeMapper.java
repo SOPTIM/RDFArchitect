@@ -26,7 +26,6 @@ import org.apache.jena.datatypes.xsd.impl.RDFLangString;
 import org.apache.jena.vocabulary.XSD;
 
 import java.util.Map;
-import java.util.Optional;
 
 @UtilityClass
 public class XSDDatatypeMapper {
@@ -52,21 +51,9 @@ public class XSDDatatypeMapper {
      * @return the mapped datatype, or {@code xsd:string} if there is none
      */
     public RDFDatatype classLabelToDatatype(String primitiveDatatypeClassLabel) {
-        return findMappedDatatype(primitiveDatatypeClassLabel).orElse(XSDDatatype.XSDstring);
-    }
-
-    /**
-     * Returns the datatype a CIM primitive is mapped to by an alias or by the name of an XSD
-     * datatype built into Jena, compared case-insensitively.
-     *
-     * @param primitiveDatatypeClassLabel the label of the primitive class
-     * @return the mapped datatype, or empty if {@link #classLabelToDatatype} falls back to {@code
-     *     xsd:string}
-     */
-    Optional<RDFDatatype> findMappedDatatype(String primitiveDatatypeClassLabel) {
         var alias = CIM_PRIMITIVE_ALIASES.get(primitiveDatatypeClassLabel);
         if (alias != null) {
-            return Optional.of(alias);
+            return alias;
         }
         var xsdUri = XSD.getURI() + primitiveDatatypeClassLabel;
         var typeListIterator = TypeMapper.getInstance().listTypes();
@@ -74,10 +61,10 @@ public class XSDDatatypeMapper {
             var dt = typeListIterator.next();
             // Skips the datatypes Jena registers on the fly for unknown datatype IRIs.
             if (dt instanceof XSDDatatype && dt.getURI().equalsIgnoreCase(xsdUri)) {
-                return Optional.of(dt);
+                return dt;
             }
         }
-        return Optional.empty();
+        return XSDDatatype.XSDstring;
     }
 
     /**
