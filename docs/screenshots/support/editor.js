@@ -12,6 +12,17 @@ export const SHORTCUTS = {
 };
 
 /**
+ * Opens a workspace with a deep link, without a diagram, and waits for its tab.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} workspace name of the workspace
+ * @returns {Promise<void>}
+ */
+export async function openWorkspace(page, workspace) {
+  await page.goto(`/mainpage?${new URLSearchParams({ workspace })}`);
+  await page.getByRole('tab', { name: workspace }).waitFor();
+}
+
+/**
  * Opens the diagram of a package with a deep link and waits until it is drawn.
  * @param {import('@playwright/test').Page} page the page
  * @param {{workspace: string, schema: string, packageIri: string}} target package to open

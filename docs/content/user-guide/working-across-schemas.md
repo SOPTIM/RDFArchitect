@@ -38,6 +38,8 @@ Every action is in the context menu of the schema, class or **Merged View**. Sho
 
 **Merged View** below the schemas in the navigation tree shows all classes of the workspace in one diagram. It appears once the workspace has classes in more than one package.
 
+![The class IdentifiedObject in the merged view, with its properties grouped and colored by the schemas EQ, SSH and TP](/img/screenshots/merged-view.png)
+
 - Each class is one node, however many schemas define it. Its properties are grouped by schema, and it shows the stereotypes of all schemas.
 - Clicking a class opens it in the class editor with the [schema picker](#edit-a-class-in-another-schema).
 - The diagram can be [arranged](/user-guide/diagrams#arrange-a-diagram) like any other. Copy, paste and delete are not available here.

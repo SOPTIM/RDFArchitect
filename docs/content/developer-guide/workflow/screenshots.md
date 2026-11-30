@@ -59,5 +59,6 @@ npm run screenshots -- scenes/namespaces   # scenes whose file path matches
 | `support/backend.js` | Calls to the backend REST API |
 | `support/editor.js` | Actions in the schema editor and its diagrams |
 | `support/class-editor.js` | Actions in the class editor |
+| `support/viewport.js` | Moving and zooming the diagram view |
 | `support/search.js` | Actions in the search |
 | `support/screenshot.js` | Writing images to `docs/static/img/screenshots/` |

@@ -112,6 +112,31 @@ export async function saveElementScreenshot(
   });
 }
 
+/**
+ * Writes a screenshot of a fixed-size area around an element, e.g. a class and its neighbors in a
+ * diagram, to docs/static/img/screenshots/<name>.png.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {import('@playwright/test').Locator} element the element in the middle of the area
+ * @param {{width: number, height: number}} size size of the area in CSS pixels
+ * @param {string} name file name without extension, as used by the docs pages
+ * @returns {Promise<void>}
+ */
+export async function saveAreaScreenshot(page, element, { width, height }, name) {
+  await settlePage(page);
+  const box = await element.boundingBox();
+  if (!box) {
+    throw new Error(`${element} is not visible`);
+  }
+  const clip = {
+    x: box.x + box.width / 2 - width / 2,
+    y: box.y + box.height / 2 - height / 2,
+    width,
+    height,
+  };
+  assertInWindow(page, clip, name);
+  await page.screenshot({ path: outputPath(name), clip });
+}
+
 /** Playwright cuts a screenshot silently at the edge of the window, so this check fails instead. */
 function assertInWindow(page, area, name) {
   const viewport = page.viewportSize();

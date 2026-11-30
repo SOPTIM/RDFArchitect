@@ -35,6 +35,24 @@ export async function importSchemas(request, workspace, schemas) {
   }
 }
 
+/**
+ * Sets the schema colors of a workspace, so that the colors of a screenshot do not depend on the
+ * random colors the editor assigns.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change
+ *   lands in the session of the page
+ * @param {string} workspace name of the workspace
+ * @param {Record<string, string>} schemaColors schema name -> color as `#RRGGBB`
+ * @returns {Promise<void>}
+ */
+export async function setSchemaColors(request, workspace, schemaColors) {
+  await ensureOk(
+    request.put(`${workspaceUrl(workspace)}/crossprofilediagramColors`, {
+      data: { schemaColors },
+    }),
+    'Schema colors not set',
+  );
+}
+
 async function waitForJobEnd(request, jobUrl) {
   const deadline = Date.now() + IMPORT_TIMEOUT_MS;
   while (Date.now() < deadline) {
