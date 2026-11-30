@@ -17,10 +17,8 @@
 
 <script>
     import "../app.css";
-    import { faLock } from "@fortawesome/free-solid-svg-icons";
     import { Tooltip } from "bits-ui";
     import { onMount } from "svelte";
-    import { Fa } from "svelte-fa";
 
     import {
         installBackendFetchInterceptor,
@@ -342,62 +340,69 @@
     >
         {#if page.url.pathname !== "/"}
             <nav
-                class="toolbar-surface toolbar-layout text-default-text relative h-12 min-h-12 w-full {pageTitle
+                class="toolbar-surface text-default-text flex h-12 min-h-12 w-full items-center {pageTitle
                     ? 'toolbar-surface--named'
                     : ''}"
             >
-                <div class="flex items-center">
-                    <BrandLogo class="toolbar-brand" onclick={navigateHome} />
+                <!-- Left -->
+                <div class="w-1/3">
+                    <div class="flex min-w-0 flex-1 items-center">
+                        <BrandLogo
+                            class="toolbar-brand"
+                            onclick={navigateHome}
+                        />
 
-                    {#if page.url.pathname !== "/"}
-                        <Menubar.Root
-                            bind:value={menubarValue}
-                            class="toolbar-menubar"
-                        >
-                            <File {isWorkspaceReadOnly} />
-                            <Edit
-                                {canRedo}
-                                {canUndo}
-                                {isWorkspaceReadOnly}
-                                {reload}
-                            />
-                            <View />
-                            <Help />
-                        </Menubar.Root>
-                    {/if}
+                        {#if page.url.pathname !== "/"}
+                            <Menubar.Root
+                                bind:value={menubarValue}
+                                class="toolbar-menubar"
+                            >
+                                <File {isWorkspaceReadOnly} />
+                                <Edit
+                                    {canRedo}
+                                    {canUndo}
+                                    {isWorkspaceReadOnly}
+                                    {reload}
+                                />
+                                <View />
+                                <Help />
+                            </Menubar.Root>
+                        {/if}
+                    </div>
                 </div>
 
-                <div class="min-w-0">
+                <!-- Center -->
+                <div class="w-1/3">
                     {#if page.url.pathname === "/mainpage"}
-                        <Searchbar />
+                        <div class="w-full">
+                            <Searchbar />
+                        </div>
                     {:else if pageTitle}
-                        <div class="truncate text-center text-sm font-semibold">
+                        <div class="w-full text-center text-sm font-semibold">
                             {pageTitle}
                         </div>
                     {/if}
                 </div>
 
-                <div class="flex items-center justify-end gap-2 pr-2">
-                    {#if PUBLIC_DESKTOP}
-                        <UnsavedIndicator workspaceName={selectedWorkspace} />
-                    {/if}
-                    {#if isWorkspaceReadOnly}
-                        <!-- ButtonControl fills its parent; this one is as wide as the button. -->
-                        <div class="shrink-0">
+                <!-- Right -->
+                <div class="w-1/3">
+                    <div
+                        class="mr-2 ml-auto flex max-w-35 flex-1 justify-end space-x-2"
+                    >
+                        {#if PUBLIC_DESKTOP}
+                            <UnsavedIndicator
+                                workspaceName={selectedWorkspace}
+                            />
+                        {/if}
+                        {#if isWorkspaceReadOnly}
                             <ButtonControl
                                 callOnClick={requestEnableEditing}
                                 height={9}
-                                title="The workspace is read-only. Enable editing"
                             >
-                                <span class="flex items-center gap-2">
-                                    <Fa icon={faLock} />
-                                    <span class="max-lg:sr-only">
-                                        Enable Editing
-                                    </span>
-                                </span>
+                                Enable Editing
                             </ButtonControl>
-                        </div>
-                    {/if}
+                        {/if}
+                    </div>
                 </div>
             </nav>
         {/if}
