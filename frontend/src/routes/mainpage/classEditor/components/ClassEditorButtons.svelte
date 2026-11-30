@@ -88,7 +88,6 @@
                 "saveClass",
                 ["ctrl", "s"],
                 () => saveFromShortcut(),
-                false,
                 {
                     isActive: () =>
                         !readonly &&

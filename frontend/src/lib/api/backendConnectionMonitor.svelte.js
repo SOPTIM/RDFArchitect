@@ -41,11 +41,11 @@ let offlineToastId = null;
 let installed = false;
 
 /**
- * Calls `listener` with the URL of every request that may have changed something on the backend,
- * once it has been answered, successfully or not.
+ * Registers a listener that is called with the URL of every backend request other than GET, HEAD
+ * and OPTIONS, once it has been answered. Uploads through XMLHttpRequest are not seen.
  *
  * @param {(url: string) => void} listener
- * @returns {() => void} removes the listener again
+ * @returns {() => void} removes the listener
  */
 export function onBackendWrite(listener) {
     writeListeners.add(listener);
@@ -91,7 +91,7 @@ function isBackendUrl(url) {
     if (PUBLIC_BACKEND_URL) {
         return url.startsWith(PUBLIC_BACKEND_URL);
     }
-    // Served from the backend's own origin, as in the desktop app or behind the gateway.
+    // Served from the backend's origin, as in the desktop app or behind the gateway.
     return (
         url.startsWith("/api/") ||
         (typeof window !== "undefined" &&

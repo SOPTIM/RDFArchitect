@@ -38,9 +38,8 @@ export const PUBLIC_EMBED_SESSION_HANDSHAKE =
     readPublicValue("PUBLIC_EMBED_SESSION_HANDSHAKE").toLowerCase() === "true";
 
 /**
- * Whether this is the desktop app: the backend runs on the user's own machine, serves this page
- * and stops when its last window closes, so unsaved work is lost on closing. Set by the backend's
- * own `/env.js` (see `RuntimeConfigController`).
+ * Whether this is the desktop app, whose local backend serves this page and stops when its last
+ * window closes. Set by the backend's `/env.js` (see `RuntimeConfigController`).
  */
 export const PUBLIC_DESKTOP =
     readPublicValue("PUBLIC_DESKTOP").toLowerCase() === "true";
@@ -52,8 +51,8 @@ export const PUBLIC_DESKTOP_HEARTBEAT_SECONDS = readPositiveNumber(
 );
 
 /**
- * Whether Share Snapshot is offered. On unless the deployment switches it off, which it does
- * together with the backend's `snapshots.enabled`.
+ * Whether Share Snapshot is offered. On unless set to `false`, together with the backend's
+ * `snapshots.enabled`.
  */
 export const PUBLIC_SHARE_SNAPSHOT_ENABLED =
     readPublicValue("PUBLIC_SHARE_SNAPSHOT_ENABLED").toLowerCase() !== "false";

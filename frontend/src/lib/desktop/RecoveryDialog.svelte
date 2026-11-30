@@ -19,7 +19,6 @@
     import { onMount } from "svelte";
 
     import ButtonControl from "$lib/components/ButtonControl.svelte";
-    import { PUBLIC_DESKTOP } from "$lib/config/runtime";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -38,17 +37,12 @@
         timeStyle: "short",
     });
 
-    /** Offers the workspaces the desktop app kept when it last stopped with unsaved changes. */
-
     let showDialog = $state(false);
     let recovered = $state([]);
     /** The id of the kept workspace being restored or discarded right now. */
     let busy = $state(null);
 
     onMount(async () => {
-        if (!PUBLIC_DESKTOP) {
-            return;
-        }
         try {
             recovered = await listRecoveredWorkspaces();
             showDialog = recovered.length > 0;

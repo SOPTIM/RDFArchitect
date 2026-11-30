@@ -112,8 +112,8 @@
         await fetchUndoRedo();
     });
 
-    // Imports upload with XMLHttpRequest, which the fetch interceptor does not see; they all end
-    // in a reload of the editor, after which the desktop app asks again what is unsaved.
+    // Imports upload with XMLHttpRequest, which the fetch interceptor does not see, and end in a
+    // reload of the editor.
     $effect(() => {
         forceReloadTrigger.subscribe();
         void refreshDesktopStatus();
@@ -390,9 +390,7 @@
                         class="mr-2 ml-auto flex max-w-35 flex-1 justify-end space-x-2"
                     >
                         {#if PUBLIC_DESKTOP}
-                            <UnsavedIndicator
-                                workspaceName={selectedWorkspace}
-                            />
+                            <UnsavedIndicator />
                         {/if}
                         {#if isWorkspaceReadOnly}
                             <ButtonControl
@@ -412,8 +410,8 @@
         </div>
     </div>
     <ToastContainer />
-    <DesktopStoppedOverlay />
     {#if PUBLIC_DESKTOP}
+        <DesktopStoppedOverlay />
         <RecoveryDialog />
         <DesktopOpenRequests />
     {/if}

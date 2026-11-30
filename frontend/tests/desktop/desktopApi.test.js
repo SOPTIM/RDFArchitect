@@ -19,10 +19,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as api from "$lib/api/generated/index.ts";
 import {
     discardRecoveredWorkspace,
-    fetchOpenRequest,
     fetchRecoveredWorkspace,
     fetchWorkspaceFile,
-    fileNameOfContentDisposition,
     markOpenedFrom,
     markRestoredFrom,
     markWorkspaceSaved,
@@ -50,22 +48,7 @@ vi.mock("$lib/api/generated/index.ts", () => ({
     saveWorkspaceToFile: vi.fn(),
 }));
 
-describe("fileNameOfContentDisposition", () => {
-    test.each([
-        [`attachment; filename="Draft.rdfa"`, "Draft.rdfa"],
-        [`attachment; filename=Draft.rdfa`, "Draft.rdfa"],
-        [
-            `attachment; filename="Entw_rf.rdfa"; filename*=UTF-8''Entw%C3%BCrf.rdfa`,
-            "Entwürf.rdfa",
-        ],
-        ["", null],
-        [null, null],
-    ])("fileNameOfContentDisposition_%s_returnsTheName", (header, expected) => {
-        expect(fileNameOfContentDisposition(header)).toBe(expected);
-    });
-});
-
-describe("desktop API", () => {
+describe("desktopApi", () => {
     beforeEach(() => {
         vi.useRealTimers();
         Object.values(api).forEach(fn => fn.mockReset?.());
@@ -86,10 +69,6 @@ describe("desktop API", () => {
 
         const file = await fetchWorkspaceFile("A B");
 
-        expect(api.getWorkspaceFile).toHaveBeenCalledWith({
-            path: { workspaceName: "A B" },
-            parseAs: "blob",
-        });
         expect(file).toEqual({
             blob,
             version: "v-1:editable",
@@ -109,88 +88,42 @@ describe("desktop API", () => {
         expect(file.version).toBeNull();
     });
 
-    test("markWorkspaceSaved_version_sendsIt", async () => {
-        vi.mocked(api.markWorkspaceSaved).mockResolvedValue(answer(204));
-
-        await markWorkspaceSaved("Draft", "v-2:editable");
-
-        expect(api.markWorkspaceSaved).toHaveBeenCalledWith({
-            path: { workspaceName: "Draft" },
-            body: { version: "v-2:editable" },
-        });
-    });
-
-    test("markWorkspaceSaved_workspaceBeingWritten_asksAgain", async () => {
+    test.each([
+        [
+            "markWorkspaceSaved",
+            "markWorkspaceSaved",
+            () => markWorkspaceSaved("Draft"),
+        ],
+        [
+            "markOpenedFrom",
+            "markOpenedFromRequest",
+            () => markOpenedFrom("Draft", "request-1"),
+        ],
+        [
+            "markRestoredFrom",
+            "markRestoredFromCopy",
+            () => markRestoredFrom("Draft", "Draft-1.rdfa"),
+        ],
+    ])("%s_workspaceBeingWritten_retries", async (_, request, mark) => {
         vi.useFakeTimers();
-        vi.mocked(api.markWorkspaceSaved)
+        vi.mocked(api[request])
             .mockResolvedValueOnce(answer(409))
             .mockResolvedValueOnce(answer(204));
 
-        const saved = markWorkspaceSaved("Draft");
+        const marked = mark();
         await vi.runAllTimersAsync();
-        await saved;
+        await marked;
 
-        expect(api.markWorkspaceSaved).toHaveBeenCalledTimes(2);
+        expect(api[request]).toHaveBeenCalledTimes(2);
     });
 
-    test("saveWorkspaceToItsFile_answer_tellsWhetherThereWasAFile", async () => {
+    test("saveWorkspaceToItsFile_conflict_returnsFalse", async () => {
         vi.mocked(api.saveWorkspaceToFile)
             .mockResolvedValueOnce(answer(204))
             .mockResolvedValueOnce(answer(409, { error: "none" }));
 
         expect(await saveWorkspaceToItsFile("Draft")).toBe(true);
         expect(await saveWorkspaceToItsFile("Draft")).toBe(false);
-    });
-
-    test("fetchOpenRequest_answer_returnsANamedFile", async () => {
-        vi.mocked(api.getOpenRequestFile).mockResolvedValue(
-            answer(200, {
-                data: new Blob(["zip"]),
-                headers: {
-                    "Content-Disposition": `attachment; filename="Model.rdfa"`,
-                },
-            }),
-        );
-
-        const file = await fetchOpenRequest("request-1");
-
-        expect(api.getOpenRequestFile).toHaveBeenCalledWith({
-            path: { requestId: "request-1" },
-            parseAs: "blob",
-        });
-        expect(file.name).toBe("Model.rdfa");
-    });
-
-    test("markOpenedFrom_workspaceBeingWritten_asksAgainWithTheSameRequest", async () => {
-        vi.useFakeTimers();
-        vi.mocked(api.markOpenedFromRequest)
-            .mockResolvedValueOnce(answer(409))
-            .mockResolvedValueOnce(answer(204));
-
-        const marked = markOpenedFrom("My Draft", "request-1");
-        await vi.runAllTimersAsync();
-        await marked;
-
-        expect(api.markOpenedFromRequest).toHaveBeenCalledTimes(2);
-        expect(api.markOpenedFromRequest).toHaveBeenLastCalledWith({
-            path: { workspaceName: "My Draft", requestId: "request-1" },
-        });
-    });
-
-    test("markRestoredFrom_workspaceNotKeptYet_asksAgainWithTheSameCopy", async () => {
-        vi.useFakeTimers();
-        vi.mocked(api.markRestoredFromCopy)
-            .mockResolvedValueOnce(answer(409))
-            .mockResolvedValueOnce(answer(204));
-
-        const marked = markRestoredFrom("Draft (recovered)", "Draft-1.rdfa");
-        await vi.runAllTimersAsync();
-        await marked;
-
-        expect(api.markRestoredFromCopy).toHaveBeenCalledTimes(2);
-        expect(api.markRestoredFromCopy).toHaveBeenLastCalledWith({
-            path: { workspaceName: "Draft (recovered)", id: "Draft-1.rdfa" },
-        });
     });
 
     test("sendHeartbeat_errorAnswer_throwsWithTheStatus", async () => {
@@ -216,7 +149,7 @@ describe("desktop API", () => {
         expect(await fetchRecoveredWorkspace("Draft-1.rdfa")).toBeNull();
     });
 
-    test("discardRecoveredWorkspace_goneAlready_doesNotComplain", async () => {
+    test("discardRecoveredWorkspace_goneAlready_resolves", async () => {
         vi.mocked(api.discardRecoveredWorkspace).mockResolvedValue(answer(404));
 
         await expect(

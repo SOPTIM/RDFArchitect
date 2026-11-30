@@ -14,6 +14,12 @@
  *    limitations under the License.
  */
 
+/**
+ * Calls of the desktop-only API (tag `desktop`) through the generated client. Each function
+ * throws on failure: a `TypeError` when the backend cannot be reached, a {@link DesktopApiError}
+ * when it answers with an error status.
+ */
+
 import {
     discardRecoveredWorkspace as requestDiscardRecoveredWorkspace,
     getOpenRequestFile,
@@ -27,20 +33,12 @@ import {
     reportWindowOpen,
     saveWorkspaceToFile,
 } from "$lib/api/generated/index.ts";
+import { filenameFromContentDisposition } from "$lib/utils/fileUtils";
 
-/**
- * The part of the API only the desktop app has (tag `desktop`), through the generated client.
- * Each function throws on failure: a `TypeError` when the backend cannot be reached, a
- * {@link DesktopApiError} when it answers with an error.
- */
+const WORKSPACE_VERSION_HEADER = "X-Workspace-Version";
+const WORKSPACE_ID_HEADER = "X-Workspace-Id";
 
-/** Names the version of the workspace a workspace file holds. */
-export const WORKSPACE_VERSION_HEADER = "X-Workspace-Version";
-
-/** Names the workspace a workspace file holds, by an id that stays through renames. */
-export const WORKSPACE_ID_HEADER = "X-Workspace-Id";
-
-/** How often to ask again while the backend answers that the workspace is being written to. */
+/** Retries while the backend answers 409 because the workspace is being written to. */
 const BUSY_RETRIES = 10;
 const BUSY_RETRY_DELAY_MS = 200;
 
@@ -70,11 +68,20 @@ async function retryWhileBusy(send) {
     }
 }
 
+function fileNameOf(response, fallback) {
+    return (
+        filenameFromContentDisposition(
+            response.headers.get("Content-Disposition"),
+        ) ?? fallback
+    );
+}
+
 /**
- * Tells the backend the window is still open.
+ * Tells the backend that the window is still open.
  *
  * @param {string} windowId
  * @returns {Promise<{instanceId?: string, unsavedWorkspaces?: string[], workspacesWithFile?: string[], workspaceIds?: Record<string, string>}>}
+ *     the backend's desktop status
  */
 export async function sendHeartbeat(windowId) {
     const { data } = await call(reportWindowOpen({ path: { windowId } }));
@@ -82,7 +89,7 @@ export async function sendHeartbeat(windowId) {
 }
 
 /**
- * Tells the backend the window is closing. The request outlives the page, which is unloading.
+ * Tells the backend that the window is closing. Uses `keepalive`, so the request outlives the page.
  *
  * @param {string} windowId
  */
@@ -104,19 +111,16 @@ export async function fetchWorkspaceFile(workspaceName) {
         blob: data,
         version: response.headers.get(WORKSPACE_VERSION_HEADER),
         workspaceId: response.headers.get(WORKSPACE_ID_HEADER),
-        fileName:
-            fileNameOfContentDisposition(
-                response.headers.get("Content-Disposition"),
-            ) ?? `${workspaceName}.rdfa`,
+        fileName: fileNameOf(response, `${workspaceName}.rdfa`),
     };
 }
 
 /**
- * Records that the workspace was written to a file. Without a version, asks again for a moment
- * while the workspace is being written to.
+ * Records that the workspace was written to a file. Retries while the workspace is being written to.
  *
  * @param {string} workspaceName
- * @param {string | null} [version] the version the file holds, `null` for the one it stands on
+ * @param {string | null} [version] the version the file holds, `null` for the current one
+ * @returns {Promise<void>}
  */
 export async function markWorkspaceSaved(workspaceName, version = null) {
     await retryWhileBusy(() =>
@@ -130,10 +134,10 @@ export async function markWorkspaceSaved(workspaceName, version = null) {
 }
 
 /**
- * Saves the workspace to the file the backend knows for it, one the operating system handed over.
+ * Lets the backend save the workspace to the file the operating system handed over for it.
  *
  * @param {string} workspaceName
- * @returns {Promise<boolean>} whether it had such a file
+ * @returns {Promise<boolean>} whether the backend knows such a file
  */
 export async function saveWorkspaceToItsFile(workspaceName) {
     try {
@@ -148,7 +152,7 @@ export async function saveWorkspaceToItsFile(workspaceName) {
 }
 
 /**
- * Reads a workspace file the operating system asked the app to open.
+ * Reads the workspace file of an open request from the operating system.
  *
  * @param {string} requestId
  * @returns {Promise<File>}
@@ -157,19 +161,18 @@ export async function fetchOpenRequest(requestId) {
     const { data, response } = await call(
         getOpenRequestFile({ path: { requestId }, parseAs: "blob" }),
     );
-    const fileName =
-        fileNameOfContentDisposition(
-            response.headers.get("Content-Disposition"),
-        ) ?? "workspace.rdfa";
-    return new File([data], fileName, { type: "application/zip" });
+    return new File([data], fileNameOf(response, "workspace.rdfa"), {
+        type: "application/zip",
+    });
 }
 
 /**
- * Records that the workspace was opened from the file of an open request. Asks again for a
- * moment while the workspace is being written to.
+ * Records that the workspace was opened from the file of an open request. Retries while the
+ * workspace is being written to.
  *
  * @param {string} workspaceName
  * @param {string} requestId
+ * @returns {Promise<void>}
  */
 export async function markOpenedFrom(workspaceName, requestId) {
     await retryWhileBusy(() =>
@@ -178,7 +181,7 @@ export async function markOpenedFrom(workspaceName, requestId) {
 }
 
 /**
- * The workspaces kept from the previous run, newest first.
+ * Lists the workspaces kept from the previous run, newest first.
  *
  * @returns {Promise<{id: string, workspaceName: string, savedAt: string}[]>}
  */
@@ -191,7 +194,7 @@ export async function listRecoveredWorkspaces() {
  * Reads the workspace file of a workspace kept from the previous run.
  *
  * @param {string} id
- * @returns {Promise<Blob | null>} `null` if there is no such copy any more
+ * @returns {Promise<Blob | null>} `null` if the copy is gone
  */
 export async function fetchRecoveredWorkspace(id) {
     try {
@@ -208,11 +211,12 @@ export async function fetchRecoveredWorkspace(id) {
 }
 
 /**
- * Records that the workspace was restored from a kept copy. The copy is removed once the backend
- * keeps the restored workspace itself; asks again for a moment while it cannot.
+ * Records that the workspace was restored from a kept copy, so the backend removes the copy.
+ * Retries while the backend does not hold the restored workspace yet.
  *
  * @param {string} workspaceName
- * @param {string} id the copy
+ * @param {string} id the id of the copy
+ * @returns {Promise<void>}
  */
 export async function markRestoredFrom(workspaceName, id) {
     await retryWhileBusy(() =>
@@ -221,10 +225,10 @@ export async function markRestoredFrom(workspaceName, id) {
 }
 
 /**
- * Removes a workspace kept from the previous run for good. One that is gone already counts as
- * removed.
+ * Deletes a workspace kept from the previous run. A copy that is already gone counts as deleted.
  *
  * @param {string} id
+ * @returns {Promise<void>}
  */
 export async function discardRecoveredWorkspace(id) {
     try {
@@ -236,38 +240,11 @@ export async function discardRecoveredWorkspace(id) {
     }
 }
 
-/**
- * The file name a `Content-Disposition` header names, preferring its UTF-8 form.
- *
- * @param {string | null} header
- * @returns {string | null}
- */
-export function fileNameOfContentDisposition(header) {
-    if (!header) {
-        return null;
-    }
-    const extended = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
-    if (extended) {
-        try {
-            return decodeURIComponent(extended[1].trim());
-        } catch {
-            // Fall back to the plain form.
-        }
-    }
-    const plain = /filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;]+)/i.exec(
-        header,
-    );
-    if (plain) {
-        return (plain[1] ?? plain[2]).trim();
-    }
-    return null;
-}
-
-/** An error answer of the desktop backend. */
+/** An error status from the desktop backend. */
 export class DesktopApiError extends Error {
     /**
      * @param {Response | undefined} response
-     * @param {unknown} detail the body of the answer
+     * @param {unknown} detail the response body
      */
     constructor(response, detail) {
         const text =

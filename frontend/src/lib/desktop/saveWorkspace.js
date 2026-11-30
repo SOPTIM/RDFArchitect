@@ -29,7 +29,7 @@ import {
 } from "./desktopSession.svelte.js";
 import { workspaceFiles } from "./workspaceFiles.js";
 
-/** What the file pickers offer, and the directory they remember between uses. */
+/** The `id` makes the pickers remember their directory between uses. */
 const PICKER_OPTIONS = {
     id: "rdfarchitect-workspace",
     types: [
@@ -44,12 +44,12 @@ const PICKER_OPTIONS = {
 
 const UNSAFE_FILE_NAME_CHARACTERS = '\\/:*?"<>|';
 
-/** The save under way, so that a second one, such as a held Ctrl+S, does not start alongside. */
+/** The running save; a second save, such as from a held Ctrl+S, does not start alongside. */
 let saving = null;
 
 /**
- * Whether the browser lets the page choose a file and write to it again later (the File System
- * Access API, Chromium only). Elsewhere a save is a download.
+ * Returns whether the browser has the File System Access API (Chromium only). Elsewhere a save is
+ * a download.
  *
  * @returns {boolean}
  */
@@ -62,7 +62,9 @@ export function canChooseFiles() {
 }
 
 /**
- * The file name the backend suggests for a workspace, see `WorkspaceArchiveFormat.fileNameFor`.
+ * Returns the file name the backend suggests for a workspace, see
+ * `WorkspaceArchiveFormat.fileNameFor`. The save picker opens before the file is fetched, so the
+ * name is computed here.
  *
  * @param {string} workspaceName
  * @returns {string}
@@ -82,14 +84,9 @@ export function suggestedFileName(workspaceName) {
 
 /**
  * Saves the workspace to a workspace file: to the file it was opened from or last saved to, or
- * to one the user chooses first for Save As and for a workspace that has none. A file the
- * operating system handed over (a double-clicked one) is written by the backend, which knows where
- * it is; the browser only can write files it chose itself.
- *
- * The picker has to open first, while the click or key press that asked for it still counts as
- * the user's: browsers refuse it otherwise.
- *
- * One save runs at a time; asking for another while one is under way does nothing.
+ * to one the user chooses for Save As or when there is none. The backend writes a file the
+ * operating system handed over; the browser can only write files it chose itself. One save runs
+ * at a time.
  *
  * @param {string} workspaceName
  * @param {{saveAs?: boolean}} [options]
@@ -128,6 +125,7 @@ async function save(workspaceName, saveAs) {
             return "saved";
         }
         if (canChooseFiles()) {
+            // Browsers only open a picker while the user's click or key press still counts.
             if (!handle) {
                 handle = await window.showSaveFilePicker({
                     ...PICKER_OPTIONS,
@@ -137,7 +135,7 @@ async function save(workspaceName, saveAs) {
         }
         const file = await fetchWorkspaceFile(workspaceName);
         if (handle && !saveAs && file.workspaceId !== workspaceId) {
-            // Deleted and created anew under its name since the last heartbeat.
+            // Deleted and created again under the same name since the last heartbeat.
             throw new Error(
                 "The workspace was replaced by another of the same name. Save it again.",
             );
@@ -174,7 +172,7 @@ async function save(workspaceName, saveAs) {
 }
 
 /**
- * Lets the user choose a workspace file to open, keeping hold of it so Save can write to it.
+ * Lets the user choose a workspace file to open. The handle lets Save write to it later.
  *
  * @returns {Promise<{file: File, handle: FileSystemFileHandle} | null>} `null` if cancelled
  */
@@ -194,8 +192,7 @@ export async function chooseWorkspaceFile() {
 }
 
 /**
- * Records that a workspace was just opened from a file: it holds nothing the file does not, and
- * Save writes back to that file when there is a handle on it.
+ * Marks a workspace just opened from a file as saved and remembers the file for Save.
  *
  * @param {string} workspaceName
  * @param {FileSystemFileHandle | null} handle
@@ -215,11 +212,11 @@ export async function workspaceOpenedFromFile(workspaceName, handle) {
 }
 
 /**
- * Records that a workspace was just opened from a file the operating system handed over: it holds
- * nothing the file does not, and Save writes back to that file.
+ * Marks a workspace just opened from a file the operating system handed over as saved, so that
+ * Save writes back to that file.
  *
  * @param {string} workspaceName
- * @param {string} requestId the open request the file came with
+ * @param {string} requestId the open request of the file
  * @returns {Promise<void>}
  */
 export async function workspaceOpenedFromRequest(workspaceName, requestId) {

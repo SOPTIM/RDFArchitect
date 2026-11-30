@@ -71,7 +71,6 @@ function offered() {
 
 vi.mock("$lib/config/runtime", () => ({
     PUBLIC_BACKEND_URL: "",
-    PUBLIC_DESKTOP: true,
 }));
 vi.mock("$lib/desktop/desktopApi.js", () => ({
     discardRecoveredWorkspace: vi.fn(),
@@ -105,7 +104,7 @@ afterEach(() => {
 });
 
 describe("RecoveryDialog", () => {
-    test("restore_copyGone_saysSoAndDropsItFromTheList", async () => {
+    test("restoreButton_copyGone_dropsItFromTheList", async () => {
         vi.mocked(restoreRecoveredWorkspace).mockRejectedValue(
             new RecoveredWorkspaceGoneError(),
         );
@@ -117,7 +116,7 @@ describe("RecoveryDialog", () => {
         expect(offered()).toEqual(["Other"]);
     });
 
-    test("restore_importFails_keepsItInTheList", async () => {
+    test("restoreButton_importFails_keepsItInTheList", async () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         vi.mocked(restoreRecoveredWorkspace).mockRejectedValue(
             new Error("broken file"),

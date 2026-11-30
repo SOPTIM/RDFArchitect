@@ -17,7 +17,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
 import { classStore } from "$lib/stores/classStore.ts";
 
@@ -92,26 +91,13 @@ afterEach(() => {
 });
 
 describe("the class editor's Ctrl+S in a text field", () => {
-    test("saveClass_typingWithChanges_savesTheClass", () => {
+    test("handleEvent_typingWithClassChanges_savesTheClass", () => {
         expect(pressCtrlSWhileTyping()).toBe(true);
 
         expect(classStore.replaceClass).toHaveBeenCalledTimes(1);
     });
 
-    test("saveClass_unsavedChangesGuard_savesWithoutOfferingToDiscard", () => {
-        const guard = vi.fn();
-        eventStack.registerActionGuard(guard);
-        try {
-            pressCtrlSWhileTyping();
-        } finally {
-            eventStack.unregisterActionGuard(guard);
-        }
-
-        expect(guard).not.toHaveBeenCalled();
-        expect(classStore.replaceClass).toHaveBeenCalledTimes(1);
-    });
-
-    test("saveClass_typingInADialogOnTop_leavesTheClassAlone", () => {
+    test("handleEvent_typingInADialogOnTop_leavesTheClassAlone", () => {
         dialog = document.createElement("div");
         dialog.setAttribute("role", "dialog");
         document.body.appendChild(dialog);

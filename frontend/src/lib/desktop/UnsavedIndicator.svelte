@@ -19,13 +19,14 @@
     import { faCircle, faFloppyDisk } from "@fortawesome/free-solid-svg-icons";
     import { Fa } from "svelte-fa";
 
+    import { editorState } from "$lib/sharedState.svelte.js";
+
     import { desktopSession } from "./desktopSession.svelte.js";
     import { saveWorkspace } from "./saveWorkspace.js";
 
-    /** Whether the workspace shown in the editor has changes no file has, with a way to save it. */
-    let { workspaceName } = $props();
     let saving = $state(false);
 
+    let workspaceName = $derived(editorState.selectedWorkspace.getValue());
     let unsaved = $derived(
         !!workspaceName &&
             desktopSession.unsavedWorkspaces.includes(workspaceName),
@@ -50,7 +51,6 @@
         onclick={save}
     >
         <Fa icon={faCircle} class="text-orange" size="xs" />
-        <!-- The dot says it on narrow windows, where the toolbar has no room for the word. -->
         <span class="max-lg:sr-only">Unsaved</span>
         <Fa icon={faFloppyDisk} />
     </button>

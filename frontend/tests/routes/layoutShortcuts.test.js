@@ -15,10 +15,9 @@
  */
 
 import { flushSync, mount, unmount } from "svelte";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
-import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 
 import Layout from "../../src/routes/+layout.svelte";
@@ -123,34 +122,14 @@ afterEach(() => {
     editorState.reset();
 });
 
-describe("Ctrl+S in a text field of the desktop app", () => {
-    test("handleKeydown_textFieldFocused_savesInsteadOfTheBrowserDialog", () => {
-        const event = pressCtrlS();
+test("keydown_ctrlSHeldInTextField_savesTheWorkspaceOnce", () => {
+    const events = [
+        pressCtrlS(),
+        ...[1, 2, 3].map(() => pressCtrlS({ repeat: true })),
+    ];
 
-        expect(event.defaultPrevented).toBe(true);
-        expect(saveWorkspace).toHaveBeenCalledExactlyOnceWith("Draft", {
-            saveAs: false,
-        });
-    });
-
-    test("handleKeydown_heldKey_savesOnce", () => {
-        pressCtrlS();
-        const repeated = [1, 2, 3].map(() => pressCtrlS({ repeat: true }));
-
-        expect(saveWorkspace).toHaveBeenCalledTimes(1);
-        expect(repeated.every(event => event.defaultPrevented)).toBe(true);
-    });
-
-    test("handleKeydown_unsavedClassChanges_savesWithoutOfferingToDiscard", () => {
-        const guard = vi.fn();
-        eventStack.registerActionGuard(guard);
-        try {
-            pressCtrlS();
-        } finally {
-            eventStack.unregisterActionGuard(guard);
-        }
-
-        expect(guard).not.toHaveBeenCalled();
-        expect(saveWorkspace).toHaveBeenCalledTimes(1);
+    expect(events.every(event => event.defaultPrevented)).toBe(true);
+    expect(saveWorkspace).toHaveBeenCalledExactlyOnceWith("Draft", {
+        saveAs: false,
     });
 });

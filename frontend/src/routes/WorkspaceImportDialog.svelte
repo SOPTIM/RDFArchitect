@@ -43,10 +43,7 @@
     } from "$lib/utils/importJob.svelte.js";
     import { JobState } from "$lib/utils/importProgress.svelte.js";
 
-    /**
-     * `initialArchive` preselects a file, and `openRequestId` names the open request it came from
-     * when the operating system handed it over (desktop app).
-     */
+    /** `openRequestId` is the open request `initialArchive` came from, in the desktop app. */
     let {
         showDialog = $bindable(),
         initialArchive = null,
@@ -58,12 +55,10 @@
     const fileInputId = `workspaceArchiveFile-${uniqueId}`;
     const job = new ImportJobRunner();
 
-    // In the desktop app a workspace file is opened, and saved back to later; elsewhere a
-    // workspace is imported into the session.
     const verb = PUBLIC_DESKTOP ? "Open" : "Import";
 
     let archive = $state(null);
-    /** The file the archive was read from, when the browser lets Save write to it again. */
+    /** The File System Access handle of the archive, if the browser has the API. */
     let archiveHandle = null;
     let rejectedFileName = $state(null);
     let workspaceName = $state("");

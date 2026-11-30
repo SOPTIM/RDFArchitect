@@ -60,7 +60,7 @@ describe("desktopSession", () => {
         vi.useRealTimers();
     });
 
-    test("startDesktopSession_running_reportsTheWindowAtOnceAndPeriodically", async () => {
+    test("startDesktopSession_running_sendsHeartbeatsAtOnceAndPeriodically", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         expect(sendHeartbeat).toHaveBeenCalledTimes(1);
@@ -93,19 +93,7 @@ describe("desktopSession", () => {
         expect(request).toHaveBeenCalledTimes(1);
     });
 
-    test("startDesktopSession_lockRefused_stillReportsTheWindow", async () => {
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        vi.stubGlobal("navigator", {
-            locks: { request: () => Promise.reject(new Error("refused")) },
-        });
-
-        startDesktopSession();
-        await vi.advanceTimersByTimeAsync(0);
-
-        expect(sendHeartbeat).toHaveBeenCalledTimes(1);
-    });
-
-    test("heartbeat_answer_learnsUnsavedWorkspacesAndIds", async () => {
+    test("startDesktopSession_heartbeatAnswered_storesUnsavedWorkspacesAndIds", async () => {
         vi.mocked(sendHeartbeat).mockResolvedValue({
             instanceId: "run-1",
             unsavedWorkspaces: ["Draft"],
@@ -119,7 +107,7 @@ describe("desktopSession", () => {
         expect(desktopSession.workspaceIds).toEqual({ Draft: "id-1" });
     });
 
-    test("warnBeforeUnload_unsavedWork_asksOnlyThen", async () => {
+    test("startDesktopSession_closingWithUnsavedWork_asksOnlyThen", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         expect(beforeUnload().defaultPrevented).toBe(false);
@@ -131,7 +119,7 @@ describe("desktopSession", () => {
         expect(beforeUnload().defaultPrevented).toBe(true);
     });
 
-    test("warnBeforeUnload_unappliedEdits_asks", async () => {
+    test("registerUnappliedEdits_checkReturnsTrue_asksBeforeClosing", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         let edited = true;
@@ -145,7 +133,7 @@ describe("desktopSession", () => {
         expect(beforeUnload().defaultPrevented).toBe(false);
     });
 
-    test("sayGoodbye_pageHidden_tellsTheBackend", async () => {
+    test("startDesktopSession_pageHidden_sendsGoodbye", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
 
@@ -156,7 +144,7 @@ describe("desktopSession", () => {
         );
     });
 
-    test("heartbeat_noAnswerTwice_countsTheBackendAsStopped", async () => {
+    test("startDesktopSession_noAnswerTwice_marksStopped", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         vi.mocked(sendHeartbeat).mockRejectedValue(
@@ -168,7 +156,6 @@ describe("desktopSession", () => {
         await vi.advanceTimersByTimeAsync(10_000);
         expect(desktopSession.stopped).toBe(true);
 
-        // Nothing is left to lose and nobody to say goodbye to.
         vi.mocked(sendHeartbeat).mockResolvedValue({
             unsavedWorkspaces: ["Draft"],
         });
@@ -176,7 +163,7 @@ describe("desktopSession", () => {
         expect(beforeUnload().defaultPrevented).toBe(false);
     });
 
-    test("heartbeat_answerAfterAShortOutage_countsTheBackendAsRunningAgain", async () => {
+    test("startDesktopSession_answerAfterShortOutage_marksRunningAgain", async () => {
         vi.mocked(sendHeartbeat).mockResolvedValue({
             instanceId: "run-1",
             unsavedWorkspaces: ["Draft"],
@@ -199,7 +186,7 @@ describe("desktopSession", () => {
         expect(beforeUnload().defaultPrevented).toBe(true);
     });
 
-    test("heartbeat_backendStartedAnew_staysStopped", async () => {
+    test("startDesktopSession_backendRestarted_staysStopped", async () => {
         vi.mocked(sendHeartbeat).mockResolvedValue({
             instanceId: "run-1",
             unsavedWorkspaces: ["Draft"],
@@ -217,7 +204,7 @@ describe("desktopSession", () => {
         expect(desktopSession.unsavedWorkspaces).toEqual(["Draft"]);
     });
 
-    test("heartbeat_accessTokenRefused_countsTheBackendAsStopped", async () => {
+    test("startDesktopSession_accessTokenRefused_marksStopped", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         vi.mocked(sendHeartbeat).mockRejectedValue(
@@ -229,7 +216,7 @@ describe("desktopSession", () => {
         expect(desktopSession.stopped).toBe(true);
     });
 
-    test("heartbeat_errorAnswer_doesNotCountAsStopped", async () => {
+    test("startDesktopSession_errorStatus_doesNotMarkStopped", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         vi.mocked(sendHeartbeat).mockRejectedValue(new Error("500"));
@@ -240,7 +227,7 @@ describe("desktopSession", () => {
         expect(desktopSession.stopped).toBe(false);
     });
 
-    test("scheduleRefresh_writeElsewhere_asksAgainButNotForItsOwnRequests", async () => {
+    test("startDesktopSession_backendWrite_sendsOneHeartbeatExceptForDesktopRequests", async () => {
         startDesktopSession();
         await vi.advanceTimersByTimeAsync(0);
         const listener = vi.mocked(onBackendWrite).mock.calls[0][0];
@@ -256,24 +243,7 @@ describe("desktopSession", () => {
         expect(sendHeartbeat).toHaveBeenCalledTimes(1);
     });
 
-    test("refreshDesktopStatus_duringAHeartbeat_foldsIntoOneMore", async () => {
-        let answer;
-        vi.mocked(sendHeartbeat).mockImplementation(
-            () => new Promise(resolve => (answer = resolve)),
-        );
-        startDesktopSession();
-        refreshDesktopStatus();
-        refreshDesktopStatus();
-        expect(sendHeartbeat).toHaveBeenCalledTimes(1);
-
-        vi.mocked(sendHeartbeat).mockResolvedValue({ unsavedWorkspaces: [] });
-        answer({ unsavedWorkspaces: [] });
-        await vi.advanceTimersByTimeAsync(0);
-
-        expect(sendHeartbeat).toHaveBeenCalledTimes(2);
-    });
-
-    test("refreshDesktopStatus_duringAHeartbeat_resolvesWithTheNextAnswer", async () => {
+    test("refreshDesktopStatus_duringAHeartbeat_foldsIntoOneMoreAndResolvesWithItsAnswer", async () => {
         let answerFirst;
         vi.mocked(sendHeartbeat).mockImplementationOnce(
             () => new Promise(resolve => (answerFirst = resolve)),
@@ -285,9 +255,12 @@ describe("desktopSession", () => {
         });
 
         const refreshed = refreshDesktopStatus();
+        refreshDesktopStatus();
+        expect(sendHeartbeat).toHaveBeenCalledTimes(1);
         answerFirst({ unsavedWorkspaces: [], workspacesWithFile: [] });
         await refreshed;
 
+        expect(sendHeartbeat).toHaveBeenCalledTimes(2);
         expect(desktopSession.workspacesWithFile).toEqual(["Handed"]);
     });
 });

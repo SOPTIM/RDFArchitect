@@ -69,7 +69,7 @@ describe("shortcutStore", () => {
         const editor = vi.fn();
         let classChanged = false;
         register("saveWorkspace", ["ctrl", "s"], global);
-        register("saveClass", ["ctrl", "s"], editor, false, {
+        register("saveClass", ["ctrl", "s"], editor, {
             isActive: () => classChanged,
         });
 
@@ -84,7 +84,7 @@ describe("shortcutStore", () => {
     });
 
     test("handleEvent_claimedKeysNobodyTakes_keepsTheBrowserActionFromRunning", () => {
-        register("saveClass", ["ctrl", "s"], vi.fn(), false, {
+        register("saveClass", ["ctrl", "s"], vi.fn(), {
             isActive: () => false,
         });
 
@@ -116,7 +116,7 @@ describe("shortcutStore", () => {
 
     test("handleEvent_typingAndShortcutWorksWhileTyping_runsItInsteadOfTheBrowserAction", () => {
         const save = vi.fn();
-        register("saveWorkspace", ["ctrl", "s"], save, false, {
+        register("saveWorkspace", ["ctrl", "s"], save, {
             whileTyping: true,
         });
 
@@ -141,7 +141,7 @@ describe("shortcutStore", () => {
     test("handleEvent_typingAndTheWinnerDoesNotWorkWhileTyping_runsNothing", () => {
         const saveWorkspace = vi.fn();
         const saveClass = vi.fn();
-        register("saveWorkspace", ["ctrl", "s"], saveWorkspace, false, {
+        register("saveWorkspace", ["ctrl", "s"], saveWorkspace, {
             whileTyping: true,
         });
         register("saveClass", ["ctrl", "s"], saveClass);
@@ -157,7 +157,7 @@ describe("shortcutStore", () => {
     test("handleEvent_typingAndWhileTypingDependsOnTheState_followsIt", () => {
         const saveClass = vi.fn();
         let dialogOpen = true;
-        register("saveClass", ["ctrl", "s"], saveClass, false, {
+        register("saveClass", ["ctrl", "s"], saveClass, {
             whileTyping: () => !dialogOpen,
         });
 
@@ -176,7 +176,7 @@ describe("shortcutStore", () => {
         try {
             const save = vi.fn();
             const open = vi.fn();
-            register("save", ["ctrl", "s"], save, false, { keepsEdits: true });
+            register("save", ["ctrl", "s"], save, { keepsEdits: true });
             register("open", ["ctrl", "o"], open);
 
             press("s", { ctrl: true });

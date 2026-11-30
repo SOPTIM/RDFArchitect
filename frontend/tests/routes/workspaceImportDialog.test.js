@@ -102,7 +102,7 @@ afterEach(() => {
     target.remove();
 });
 
-test("selectArchive_anotherFileRefused_keepsFileOfChosenWorkspace", async () => {
+test("selectFile_anotherFileRefused_keepsHandleOfChosenFile", async () => {
     vi.mocked(chooseWorkspaceFile)
         .mockResolvedValueOnce({
             file: new File(["zip"], "Draft.rdfa"),

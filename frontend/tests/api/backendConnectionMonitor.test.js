@@ -47,7 +47,7 @@ describe("backendConnectionMonitor on the backend's own origin", () => {
         backendConnection.isOffline = false;
     });
 
-    test("installBackendFetchInterceptor_requestMayChangeSomething_reportsIt", async () => {
+    test("onBackendWrite_writingBackendRequest_isCalledWithItsUrl", async () => {
         await window.fetch("/api/workspaces/Draft/undo", { method: "POST" });
         await window.fetch("/api/workspaces/Draft", {
             method: "delete",
@@ -65,7 +65,7 @@ describe("backendConnectionMonitor on the backend's own origin", () => {
         ]);
     });
 
-    test("installBackendFetchInterceptor_readOrRequestElsewhere_doesNotReportIt", async () => {
+    test("onBackendWrite_readOrOtherUrl_isNotCalled", async () => {
         await window.fetch("/api/workspaces");
         await window.fetch("/env.js", { method: "POST" });
         await window.fetch("https://example.org/api/x", { method: "POST" });

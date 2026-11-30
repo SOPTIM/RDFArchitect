@@ -25,36 +25,30 @@ import { sendGoodbye, sendHeartbeat } from "./desktopApi.js";
 /** Heartbeats that may fail in a row before the backend counts as stopped. */
 const MISSED_HEARTBEATS_UNTIL_STOPPED = 2;
 
-/** How long to wait after a change before asking again, so a burst of requests asks once. */
+/** Delay after a write before the next heartbeat, so a burst of writes causes one. */
 const REFRESH_DELAY_MS = 200;
 
 const unappliedEditChecks = new Set();
 
 /**
- * What this window of the desktop app knows about its backend.
- *
- * The desktop backend keeps every workspace in memory and stops when its last window closes (see
- * `ClientPresence`), so this window reports that it is open, and learns in return which
- * workspaces hold changes no file has — the ones closing the window would lose.
+ * The desktop backend's status as of the last heartbeat. The backend stops when its last window
+ * closes (see `ClientPresence`), so each window sends heartbeats and learns which workspaces have
+ * unsaved changes.
  */
 export const desktopSession = $state({
-    /** Whether this window takes part, i.e. this is the desktop app. */
+    /** Whether the session runs, i.e. this is the desktop app. */
     active: false,
-    /** The workspaces with unsaved changes, as of the last heartbeat. */
+    /** The workspaces with changes that no file holds. */
     unsavedWorkspaces: [],
-    /** The workspaces whose file the backend writes on Save, as of the last heartbeat. */
+    /** The workspaces whose file the backend writes on Save. */
     workspacesWithFile: [],
     /**
-     * The id of each workspace by its name, as of the last heartbeat. An id stays through renames
-     * and is never given to a workspace created anew under an old name.
+     * The id of each workspace by name. An id stays through renames and is never reused.
      *
      * @type {Record<string, string>}
      */
     workspaceIds: {},
-    /**
-     * Whether the backend has stopped answering, or a backend started anew answers instead, which
-     * leaves this window without its data.
-     */
+    /** Whether the backend stopped or was restarted, which leaves this window without its data. */
     stopped: false,
 });
 
@@ -63,18 +57,18 @@ let timer = null;
 let inFlight = null;
 let queued = null;
 let missedHeartbeats = 0;
-/** The run of the backend this window started with, see `DesktopStatusDTO.instanceId`. */
+/** The backend run this window started with, see `DesktopStatusDTO.instanceId`. */
 let instanceId = null;
 let refreshTimer = null;
 let stopListeningToWrites = () => {};
 let releaseWindowLock = () => {};
 
 /**
- * Registers a check for edits this window holds that no request has sent yet, such as those of
- * an open class editor. Closing the window asks first while one of them answers true.
+ * Registers a check for edits not sent to the backend yet, such as those of an open class editor.
+ * Closing the window asks first while a check returns true.
  *
  * @param {() => boolean} check
- * @returns {() => void} removes the check again
+ * @returns {() => void} removes the check
  */
 export function registerUnappliedEdits(check) {
     unappliedEditChecks.add(check);
@@ -86,9 +80,9 @@ function holdsUnappliedEdits() {
 }
 
 /**
- * Starts reporting this window to the desktop backend. Does nothing outside the desktop app.
+ * Starts sending heartbeats to the desktop backend. Does nothing outside the desktop app.
  *
- * @returns {() => void} stops reporting again
+ * @returns {() => void} stops the session
  */
 export function startDesktopSession() {
     if (!PUBLIC_DESKTOP || desktopSession.active) {
@@ -111,11 +105,8 @@ export function startDesktopSession() {
 }
 
 /**
- * Holds a Web Lock for as long as the window reports itself. Browsers do not freeze a hidden page
- * that holds one, and a frozen page sends no heartbeats.
- *
- * @param {string} id the window
- * @returns {() => void} releases the lock
+ * Holds a Web Lock while the session runs. Browsers do not freeze a hidden page that holds one,
+ * and a frozen page sends no heartbeats.
  */
 function holdWindowLock(id) {
     if (!navigator.locks) {
@@ -133,7 +124,7 @@ function holdWindowLock(id) {
     return release;
 }
 
-/** Stops reporting this window to the desktop backend and says goodbye to it. */
+/** Stops the heartbeats and tells the backend that the window closed. */
 export function stopDesktopSession() {
     if (!desktopSession.active) {
         return;
@@ -158,9 +149,8 @@ export function stopDesktopSession() {
 }
 
 /**
- * Asks the backend again which workspaces are unsaved, after something may have changed one.
- * Calls arriving while a heartbeat is under way are folded into one more after it, and resolve
- * once that one has answered, so the answer covers what changed before the call.
+ * Sends a heartbeat now, to learn which workspaces are unsaved after a change. Calls during a
+ * running heartbeat are folded into one more after it and resolve with its answer.
  *
  * @returns {Promise<void>}
  */
@@ -199,7 +189,7 @@ async function sendOneHeartbeat() {
         missedHeartbeats = 0;
         instanceId ??= status?.instanceId ?? null;
         if (status?.instanceId && status.instanceId !== instanceId) {
-            // Started anew since: none of what this window shows exists there.
+            // Restarted: nothing this window shows exists there.
             desktopSession.stopped = true;
             return;
         }
@@ -208,9 +198,8 @@ async function sendOneHeartbeat() {
         desktopSession.workspacesWithFile = status?.workspacesWithFile ?? [];
         desktopSession.workspaceIds = status?.workspaceIds ?? {};
     } catch (error) {
-        // A network error means nobody listens any more, and 401 a backend that does not know
-        // this window's access token, one started anew. Other error statuses come from the
-        // backend this window belongs to.
+        // A network error means the backend is gone; 401 means a restarted backend that does
+        // not know this window's access token.
         if (error?.status === 401) {
             desktopSession.stopped = true;
         } else if (error instanceof TypeError) {
@@ -236,10 +225,6 @@ function sayGoodbye() {
     }
 }
 
-/**
- * Asks before closing a window that would take unsaved work with it. Browsers show a text of
- * their own; the page only decides whether to ask.
- */
 function warnBeforeUnload(event) {
     if (
         desktopSession.stopped ||
@@ -249,6 +234,6 @@ function warnBeforeUnload(event) {
         return;
     }
     event.preventDefault();
-    // Still needed by some browsers to show the question at all.
+    // Some browsers only ask when returnValue is set.
     event.returnValue = "";
 }

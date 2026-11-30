@@ -18,16 +18,10 @@ import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceArchiveMediaType } from "$lib/utils/fileUtils";
 import { openImportedWorkspace } from "$lib/utils/importJob.svelte.js";
 import { JobState } from "$lib/utils/importProgress.svelte.js";
+import { ImportStatusPoller } from "$lib/utils/importStatusPoller.js";
 
 import { fetchRecoveredWorkspace, markRestoredFrom } from "./desktopApi.js";
 
-/**
- * Restoring the workspaces the desktop app kept when it stopped with unsaved changes (see
- * `WorkspaceRecovery`). A kept workspace is a workspace file, restored through the same import as
- * one the user opens.
- */
-
-const POLL_INTERVAL_MS = 300;
 const FINISHED = new Set([
     JobState.COMPLETED,
     JobState.CANCELLED,
@@ -35,10 +29,10 @@ const FINISHED = new Set([
 ]);
 
 /**
- * A name for the restored workspace that none of the existing ones has.
+ * Returns a name for the restored workspace that no existing workspace has.
  *
  * @param {string} workspaceName the name the workspace had
- * @param {string[]} existingNames the names of the workspaces there are
+ * @param {string[]} existingNames the names of the existing workspaces
  * @returns {string}
  */
 export function restoredName(workspaceName, existingNames) {
@@ -58,14 +52,13 @@ export function restoredName(workspaceName, existingNames) {
 }
 
 /**
- * Restores a kept workspace as a new workspace and has the copy removed once the app keeps the
- * restored one. The workspace stays unsaved: no file of the user's holds it. A copy that cannot be
- * removed is offered again at the next start.
+ * Imports a workspace kept from the previous run as a new, unsaved workspace and lets the backend
+ * remove the copy. A copy that cannot be removed is offered again at the next start.
  *
  * @param {{id: string, workspaceName: string}} recovered
- * @param {string[]} existingNames the workspaces there are, so the restored one gets a name of its own
- * @returns {Promise<string>} the name the workspace was restored under
- * @throws {RecoveredWorkspaceGoneError} if the copy is gone, restored or discarded in another window
+ * @param {string[]} existingNames the names of the existing workspaces
+ * @returns {Promise<string>} the name of the restored workspace
+ * @throws {RecoveredWorkspaceGoneError} if the copy was restored or discarded in another window
  */
 export async function restoreRecoveredWorkspace(recovered, existingNames) {
     const content = await fetchRecoveredWorkspace(recovered.id);
@@ -103,28 +96,37 @@ export async function restoreRecoveredWorkspace(recovered, existingNames) {
     return name;
 }
 
-async function awaitImport(workspaceName, jobId) {
-    for (;;) {
-        await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
-        const { data, error } = await graphStore.getImportStatus(
-            workspaceName,
-            jobId,
+/**
+ * Follows the import job until it ends. Cancels a job that waits for a prefix decision: nobody is
+ * there to answer it.
+ */
+function awaitImport(workspaceName, jobId) {
+    return new Promise((resolve, reject) => {
+        const failWith = message => {
+            void graphStore.cancelImport(workspaceName, jobId);
+            reject(new Error(message));
+        };
+        const tracker = {
+            finished: false,
+            apply(status) {
+                if (status.state === JobState.AWAITING_PREFIX_RESOLUTION) {
+                    this.finished = true;
+                    failWith("The import asked about namespace prefixes.");
+                } else if (FINISHED.has(status.state)) {
+                    this.finished = true;
+                    resolve(status);
+                }
+            },
+            fail: failWith,
+        };
+        new ImportStatusPoller().follow(
+            () => graphStore.getImportStatus(workspaceName, jobId),
+            tracker,
         );
-        if (error) {
-            throw error;
-        }
-        if (FINISHED.has(data.state)) {
-            return data;
-        }
-        if (data.state === JobState.AWAITING_PREFIX_RESOLUTION) {
-            // A workspace of its own has no prefixes to clash with; nobody is here to answer.
-            await graphStore.cancelImport(workspaceName, jobId);
-            throw new Error("The import asked about namespace prefixes.");
-        }
-    }
+    });
 }
 
-/** Thrown when a kept workspace is gone, restored or discarded in another window. */
+/** Thrown when a kept workspace was restored or discarded in another window. */
 export class RecoveredWorkspaceGoneError extends Error {
     constructor() {
         super("The kept workspace is gone.");

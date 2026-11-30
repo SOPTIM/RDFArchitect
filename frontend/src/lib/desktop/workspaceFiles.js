@@ -15,19 +15,15 @@
  */
 
 /**
- * The file each workspace was opened from or last saved to, as a File System Access handle, so
- * Save can write to it again without asking. Only where the browser has that API (Chromium); kept
- * in memory, so a reload asks once more.
- *
- * Kept by the workspace's id from the backend (`desktopSession.workspaceIds`), not its name: the
- * id stays through renames, and a workspace deleted and created anew under the same name, in this
- * window or another, gets a new one and so never inherits the file of the one before.
+ * The File System Access handle of the file each workspace was opened from or last saved to, so
+ * Save writes to it without asking. Kept in memory, by workspace id rather than name: the id stays
+ * through renames and is never reused.
  */
 const handles = new Map();
 
 export const workspaceFiles = {
     /**
-     * Returns the file of the workspace.
+     * Returns the file handle of the workspace.
      *
      * @param {string | null | undefined} workspaceId
      * @returns {FileSystemFileHandle | undefined}
@@ -37,7 +33,7 @@ export const workspaceFiles = {
     },
 
     /**
-     * Records the file the workspace was opened from or saved to.
+     * Remembers the file handle of the workspace.
      *
      * @param {string | null | undefined} workspaceId
      * @param {FileSystemFileHandle | null} handle

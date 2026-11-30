@@ -22,28 +22,31 @@ import {
 
 export const shortcutStore = {
     /**
+     * Registers a keyboard shortcut. Of several shortcuts for the same keys, the one registered
+     * last wins.
+     *
      * @param {string} id - unique identifier
      * @param {string[] | string[][]} keys - e.g. ["ctrl", "s"] or [["ctrl", "s"], ["ctrl", "shift", "s"]]
      * @param {(event: KeyboardEvent) => void} handler - receives the keydown event, e.g. to tell a held key by event.repeat
-     * @param closeDialogs define if the shortcut should close open dialogs (default: false). If true, all open dialogs will be closed before executing the handler.
      * @param {object} [options]
-     * @param {() => boolean} [options.isActive] whether the shortcut applies right now. One that
-     *     does not still keeps the browser's own action for the keys from running, but leaves them
-     *     to the next shortcut registered for the same keys, e.g. the class editor's Ctrl+S, which
-     *     only saves a class that was changed, to the desktop app's Save.
-     * @param {boolean | (() => boolean)} [options.whileTyping] whether the shortcut also works while
-     *     the focus is in a text field, like Save in a desktop app. Others leave the keys to the
-     *     field there.
-     * @param {boolean} [options.keepsEdits] whether the shortcut leaves edits that are not saved yet
-     *     alone, as saving does. Others ask first whether to discard them.
-     * @returns {() => void} unregisters the shortcut again
+     * @param {boolean} [options.closeDialogs] closes all open dialogs before the handler runs
+     * @param {() => boolean} [options.isActive] whether the shortcut applies right now. An inactive
+     *     shortcut leaves the keys to the next shortcut registered for them.
+     * @param {boolean | (() => boolean)} [options.whileTyping] whether the shortcut also works
+     *     while the focus is in a text field
+     * @param {boolean} [options.keepsEdits] skips the unsaved-changes check, e.g. for saving
+     * @returns {() => void} unregisters the shortcut
      */
     register(
         id,
         keys,
         handler,
-        closeDialogs = false,
-        { isActive = null, whileTyping = false, keepsEdits = false } = {},
+        {
+            closeDialogs = false,
+            isActive = null,
+            whileTyping = false,
+            keepsEdits = false,
+        } = {},
     ) {
         // Normalize to an array of key-combinations
         if (registry[id]) {
@@ -53,7 +56,7 @@ export const shortcutStore = {
         }
         const combinations = Array.isArray(keys[0]) ? keys : [keys];
         const normalizedCombos = combinations.map(normalizeCombo);
-        // Re-added rather than overwritten, so that it counts as registered last.
+        // Deleted first, so that it counts as registered last.
         delete registry[id];
         registry[id] = {
             combos: normalizedCombos,
@@ -71,17 +74,13 @@ export const shortcutStore = {
     },
 
     /**
-     * Called from the global keydown handler in +layout.svelte
-     * Returns true if a handler was executed
-     *
-     * Of several shortcuts for the same keys, the one registered last wins: it belongs to the
-     * part of the page that opened most recently. While typing, the keys go to the text field
-     * unless a shortcut for them works while typing; if the shortcut that wins does not, nothing
-     * happens, not even the browser's own action.
+     * Runs the shortcut for the keys of a keydown event; called from the global keydown handler
+     * in +layout.svelte. While typing, only shortcuts that work while typing take the keys. Keys
+     * that a shortcut claims are kept from the browser, even when no shortcut runs.
      *
      * @param {KeyboardEvent} event
      * @param {{typing?: boolean}} [options] whether the focus is in a text field
-     * @returns {boolean}
+     * @returns {boolean} whether a shortcut ran
      */
     handleEvent(event, { typing = false } = {}) {
         const normalized = normalizeEvent(event);

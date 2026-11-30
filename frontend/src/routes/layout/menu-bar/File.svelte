@@ -89,47 +89,47 @@
                 "import",
                 ["ctrl", "i"],
                 () => (showImportDialog = true),
-                true,
+                { closeDialogs: true },
             ),
             shortcutStore.register(
                 "export",
                 ["ctrl", "e"],
                 () => (showExportDialog = true),
-                true,
+                { closeDialogs: true },
             ),
             shortcutStore.register(
                 "shaclImport",
                 ["ctrl", "shift", "i"],
                 () => (showSHACLUploadDialog = true),
-                true,
+                { closeDialogs: true },
             ),
             shortcutStore.register(
                 "shaclExport",
                 ["ctrl", "shift", "e"],
                 () => (showSHACLExportDialog = true),
-                true,
+                { closeDialogs: true },
             ),
             shortcutStore.register(
                 "settings",
                 ["ctrl", "alt", "s"],
                 () => (showUserSettingDialog = true),
-                true,
+                { closeDialogs: true },
             ),
             shortcutStore.register(
                 "htmlExport",
                 ["ctrl", "alt", "h"],
                 () => (showDocumentationExportDialog = true),
-                true,
+                { closeDialogs: true },
             ),
         );
-        // The desktop app has no snapshots, and gives their keys to Save As.
+        // The desktop app uses Ctrl+Shift+S for Save As.
         if (PUBLIC_SHARE_SNAPSHOT_ENABLED && !PUBLIC_DESKTOP) {
             shortcutsUnregister.push(
                 shortcutStore.register(
                     "snapshot",
                     ["ctrl", "shift", "s"],
                     () => (showSnapshotDialog = true),
-                    true,
+                    { closeDialogs: true },
                 ),
             );
         }
@@ -139,21 +139,18 @@
                     "openWorkspace",
                     ["ctrl", "o"],
                     () => (showWorkspaceImportDialog = true),
-                    true,
-                    { whileTyping: true },
+                    { closeDialogs: true, whileTyping: true },
                 ),
                 shortcutStore.register(
                     "saveWorkspace",
                     ["ctrl", "s"],
                     event => saveFromShortcut(event, false),
-                    false,
                     { whileTyping: true, keepsEdits: true },
                 ),
                 shortcutStore.register(
                     "saveWorkspaceAs",
                     ["ctrl", "shift", "s"],
                     event => saveFromShortcut(event, true),
-                    false,
                     { whileTyping: true, keepsEdits: true },
                 ),
             );

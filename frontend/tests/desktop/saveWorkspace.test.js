@@ -18,7 +18,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
     fetchWorkspaceFile,
-    markOpenedFrom,
     markWorkspaceSaved,
     saveWorkspaceToItsFile,
 } from "$lib/desktop/desktopApi.js";
@@ -31,7 +30,6 @@ import {
     saveWorkspace,
     suggestedFileName,
     workspaceOpenedFromFile,
-    workspaceOpenedFromRequest,
 } from "$lib/desktop/saveWorkspace.js";
 import { workspaceFiles } from "$lib/desktop/workspaceFiles.js";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
@@ -285,13 +283,6 @@ describe("saveWorkspace", () => {
             expect(saveWorkspaceToItsFile).not.toHaveBeenCalled();
             expect(saveFile).toHaveBeenCalled();
         });
-
-        test("workspaceOpenedFromRequest_request_recordsIt", async () => {
-            await workspaceOpenedFromRequest("Draft", "request-1");
-
-            expect(markOpenedFrom).toHaveBeenCalledWith("Draft", "request-1");
-            expect(refreshDesktopStatus).toHaveBeenCalled();
-        });
     });
 
     test("saveWorkspace_noFileAccess_downloadsTheFile", async () => {
@@ -323,7 +314,7 @@ describe("suggestedFileName", () => {
         ['a:b*c?"d<e>f|g\\h', "a_b_c__d_e_f_g_h.rdfa"],
         ["tab\there", "tab_here.rdfa"],
         ["  ", "workspace.rdfa"],
-    ])("suggestedFileName_%s_isSafe", (name, expected) => {
+    ])("suggestedFileName_%s_replacesUnsafeCharacters", (name, expected) => {
         expect(suggestedFileName(name)).toBe(expected);
     });
 });

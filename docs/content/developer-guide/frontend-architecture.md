@@ -71,6 +71,31 @@ The generated client and store methods that mutate objects return a `Response` o
 
 Use these instead of inventing per-component prop drilling for global selections.
 
+## Keyboard shortcuts
+
+`lib/eventhandling/shortcutStore.svelte.js` holds the global shortcuts. `+layout.svelte` passes every keydown to `shortcutStore.handleEvent`.
+
+- `shortcutStore.register(id, keys, handler, options)` returns a function that unregisters the shortcut.
+- Of several shortcuts for the same keys, the one registered last wins.
+- Options:
+  - `closeDialogs`: closes open dialogs before the handler runs.
+  - `isActive()`: an inactive shortcut leaves its keys to the next one registered for them.
+  - `whileTyping` (boolean or function): the shortcut also works while a text field has the focus. Other shortcuts leave the keys to the field.
+  - `keepsEdits`: skips the unsaved-changes check of the class editor, e.g. for saving.
+- Keys claimed by a shortcut never reach the browser, even when no shortcut runs.
+
+## Desktop app
+
+`lib/desktop/` holds the code that only runs when `PUBLIC_DESKTOP` is `true`. Components that use it are rendered behind `{#if PUBLIC_DESKTOP}`.
+
+- `desktopApi.js` wraps the generated client for the `desktop` endpoints. Unlike the stores, its functions throw: a `TypeError` when the backend cannot be reached, a `DesktopApiError` with `status` otherwise. Callers tell these cases apart, e.g. a restarted backend (401) from a busy workspace (409).
+- `desktopSession.svelte.js` sends heartbeats and holds the backend's status: unsaved workspaces, workspace ids and whether the backend stopped. A heartbeat also follows:
+  - every write request seen by the fetch interceptor (`onBackendWrite` in `lib/api/backendConnectionMonitor.svelte.js`),
+  - every `forceReloadTrigger`, which covers imports uploaded with XMLHttpRequest.
+- `registerUnappliedEdits(check)` lets a component report edits not sent yet, such as the class editor's. Closing the window asks first while a check returns true.
+- `saveWorkspace.js` saves a workspace to a file: through the File System Access API where the browser has it, as a download elsewhere, or by the backend for a file the operating system handed over. `workspaceFiles.js` keeps the file handles by workspace id.
+- `recovery.js` and `RecoveryDialog.svelte` restore the workspaces kept from the previous run through the workspace import.
+
 ## Diagram interaction
 
 The SvelteFlow diagram lives in `lib/rendering/svelteflow/`. Its node and edge components are rendered by SvelteFlow and receive no props from the diagram, so state they share with it is kept in small modules under `interaction/` instead, for example `labelHighlight.svelte.js` or `propertyInteraction.svelte.js` (the marked property, the property context menu, and the modifier keys that make properties unclickable).

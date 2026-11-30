@@ -23,11 +23,8 @@
     import { afterNavigate, replaceState } from "$app/navigation";
     import { page } from "$app/state";
 
-    /**
-     * Opens the workspace files the operating system handed to the desktop app, by a double-click
-     * on an `.rdfa` file: the app opens a window at `/mainpage?open=<ids>`, and each file is shown
-     * in the Open dialog in turn.
-     */
+    // Shows each workspace file of `?open=<ids>` in the Open dialog in turn. The desktop app opens
+    // that URL when the user double-clicks an `.rdfa` file.
 
     let queue = [];
     let current = $state(null);
@@ -65,8 +62,7 @@
         showDialog = current !== null;
     }
 
-    // Not onMount: the address can only be changed once the router has started, which it has by
-    // the time the first navigation is reported.
+    // Not onMount: replaceState only works once the router has started.
     afterNavigate(() => {
         const ids = (page.url.searchParams.get("open") ?? "")
             .split(",")
