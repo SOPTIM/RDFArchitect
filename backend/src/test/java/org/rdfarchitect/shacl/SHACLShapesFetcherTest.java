@@ -19,8 +19,10 @@ package org.rdfarchitect.shacl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -42,6 +44,25 @@ class SHACLShapesFetcherTest {
                         .formatted(SHAPE_URI, order);
         return new SHACLShapesFetcher(
                 RDFParser.fromString(turtle, Lang.TURTLE).checking(false).toModel());
+    }
+
+    @Test
+    void getPropertyShape_shapeWithCyclicList_returnsTheShape() {
+        var shapes =
+                ModelFactory.createModelForGraph(
+                        RDFParser.fromString(
+                                        """
+                                        @prefix sh: <http://www.w3.org/ns/shacl#> .
+                                        @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                                        <urn:Shape> a sh:PropertyShape ; sh:in _:l .
+                                        _:l rdf:first "a" ; rdf:rest _:l .
+                                        """,
+                                        Lang.TURTLE)
+                                .toGraph());
+
+        var shape = new SHACLShapesFetcher(shapes).getPropertyShape("urn:Shape");
+
+        assertThat(shape.getTriples()).contains("rdf:rest").contains("\"a\"");
     }
 
     @ParameterizedTest
