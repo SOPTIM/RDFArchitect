@@ -53,6 +53,43 @@ export async function setSchemaColors(request, workspace, schemaColors) {
   );
 }
 
+/**
+ * Replaces fields of a class, e.g. its comment, and keeps the other fields.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change
+ *   lands in the session of the page
+ * @param {{workspace: string, schema: string, label: string}} target the class
+ * @param {object} changes fields of the class to replace
+ * @returns {Promise<void>}
+ */
+export async function updateClass(request, target, changes) {
+  const url = await classUrl(request, target);
+  const current = await (await ensureOk(request.get(url), 'Class not loaded')).json();
+  await ensureOk(request.put(url, { data: { ...current, ...changes } }), 'Class not updated');
+}
+
+/**
+ * Adds an attribute to a class.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change
+ *   lands in the session of the page
+ * @param {{workspace: string, schema: string, label: string}} target the class
+ * @param {object} attribute the attribute as the REST API expects it
+ * @returns {Promise<void>}
+ */
+export async function addAttribute(request, target, attribute) {
+  const url = await classUrl(request, target);
+  await ensureOk(request.post(`${url}/attributes`, { data: attribute }), 'Attribute not added');
+}
+
+async function classUrl(request, { workspace, schema, label }) {
+  const schemaUrl = `${workspaceUrl(workspace)}/schemas/${encodeURIComponent(schema)}`;
+  const response = await ensureOk(request.get(`${schemaUrl}/classes`), 'Classes not loaded');
+  const found = (await response.json()).find(c => c.label === label);
+  if (!found) {
+    throw new Error(`Class ${label} not found in ${workspace}/${schema}`);
+  }
+  return `${schemaUrl}/classes/${found.uuid}`;
+}
+
 async function waitForJobEnd(request, jobUrl) {
   const deadline = Date.now() + IMPORT_TIMEOUT_MS;
   while (Date.now() < deadline) {
