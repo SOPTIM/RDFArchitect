@@ -66,6 +66,68 @@ export async function savePageScreenshot(page, name) {
   await page.screenshot({ path: outputPath(name) });
 }
 
+/**
+ * Writes a screenshot of the area one or more elements take up, e.g. a dialog or the parts of a
+ * report, with a narrow margin to docs/static/img/screenshots/<name>.png. Diagrams on the page
+ * are hidden first, unless the image is meant to show them.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {import('@playwright/test').Locator} elements locator that matches the elements
+ * @param {string} name file name without extension, as used by the docs pages
+ * @param {{margin?: number, hideDiagrams?: boolean}} [options] `margin` around the elements in
+ *   CSS pixels, 0 for panels whose surroundings would only show parts of the app;
+ *   `hideDiagrams: false` keeps diagrams visible, e.g. behind a dropdown shown in its context
+ * @returns {Promise<void>}
+ */
+export async function saveElementScreenshot(
+  page,
+  elements,
+  name,
+  { margin = MARGIN_PX, hideDiagrams = true } = {},
+) {
+  await settlePage(page);
+  if (hideDiagrams) {
+    // A diagram behind a dialog or a dropdown would show through the margin.
+    await page
+      .locator('.svelte-flow')
+      .evaluateAll(diagrams => diagrams.forEach(diagram => (diagram.style.opacity = '0')));
+  }
+  const box = await elements.evaluateAll(nodes => {
+    const rects = nodes.map(node => node.getBoundingClientRect());
+    const left = Math.min(...rects.map(rect => rect.left));
+    const top = Math.min(...rects.map(rect => rect.top));
+    const right = Math.max(...rects.map(rect => rect.right));
+    const bottom = Math.max(...rects.map(rect => rect.bottom));
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  });
+  assertInWindow(page, box, name);
+  // Playwright cuts the margin at the edge of the window.
+  await page.screenshot({
+    path: outputPath(name),
+    clip: {
+      x: box.x - margin,
+      y: box.y - margin,
+      width: box.width + 2 * margin,
+      height: box.height + 2 * margin,
+    },
+  });
+}
+
+/** Playwright cuts a screenshot silently at the edge of the window, so this check fails instead. */
+function assertInWindow(page, area, name) {
+  const viewport = page.viewportSize();
+  const fits =
+    area.x >= 0 &&
+    area.y >= 0 &&
+    area.x + area.width <= viewport.width &&
+    area.y + area.height <= viewport.height;
+  if (!fits) {
+    throw new Error(
+      `Screenshot ${name} does not fit into the window: ${JSON.stringify(area)}, ` +
+        `window ${viewport.width}x${viewport.height}`,
+    );
+  }
+}
+
 function outputPath(name) {
   return path.join(OUTPUT_DIR, `${name}.png`);
 }
