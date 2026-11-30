@@ -8,6 +8,8 @@ Manage the prefixes and namespaces of a workspace.
 
 Every workspace has one list of namespaces, each with a prefix such as `cim:` and an IRI such as `http://iec.ch/TC57/CIM100#`. All schemas of the workspace share it. Wherever the app asks for a namespace, you pick one from this list. **Edit Namespaces** is in the **Edit** menu and in the context menu of the workspace. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
+![The Edit Namespaces dialog of a workspace with the CGMES 3.0 Equipment and Diagram Layout profiles](/img/screenshots/namespaces.png)
+
 ## Defaults and rules
 
 - A new workspace starts with `rdf`, `rdfs`, `owl`, `xsd` and `dc`, plus the ones the administrator configured ([Configuration](/admin-guide/configuration)).

@@ -11,6 +11,7 @@ const cgmesRdfs = path.join(
  * CGMES 3.0 RDFS files from the ENTSO-E submodule, keyed by the schema name the scenes give them.
  */
 export const CGMES = {
+  DiagramLayout: path.join(cgmesRdfs, '61970-600-2_DiagramLayout-AP-Voc-RDFS2020.rdf'),
   Equipment: path.join(cgmesRdfs, '61970-600-2_Equipment-AP-Voc-RDFS2020.rdf'),
   GeographicalLocation: path.join(
     cgmesRdfs,
