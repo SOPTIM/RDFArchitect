@@ -22,3 +22,16 @@ export const CGMES = {
     '61970-600-2_SteadyStateHypothesis-AP-Voc-RDFS2020.rdf',
   ),
 };
+
+const cgmes2415Rdfs = path.join(
+  repoRoot,
+  'external/entsoe-application-profiles-library/CGMES/PastReleases/v2-4/Original/RDFS',
+);
+
+/**
+ * CGMES 2.4.15 RDFS files from the ENTSO-E submodule, keyed by the schema name the scenes give
+ * them.
+ */
+export const CGMES_2_4_15 = {
+  Equipment: path.join(cgmes2415Rdfs, 'EquipmentProfileCoreRDFSAugmented-v2_4_15-4Sep2020.rdf'),
+};

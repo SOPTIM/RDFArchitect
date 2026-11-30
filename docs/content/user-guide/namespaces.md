@@ -20,6 +20,8 @@ Every workspace has one list of namespaces, each with a prefix such as `cim:` an
 
 If a schema file uses a prefix that the workspace, or another file of the same [import](/user-guide/importing), uses for a different namespace, the import stops before anything is stored. A dialog lists each conflicting prefix with the namespaces that claim it and where they come from.
 
+![The import dialog asking how to resolve the prefix cim, claimed by the CIM100 namespace of the workspace and the CIM16 namespace of a CGMES 2.4.15 file](/img/screenshots/prefix-conflicts.png)
+
 For each namespace you can:
 
 - keep the prefix (only one namespace per prefix can)
