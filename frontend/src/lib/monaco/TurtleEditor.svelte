@@ -26,7 +26,6 @@
         readOnly = false,
         autoGrow = false,
         minHeight = 90,
-        maxHeight = 480,
         /**
          * Which document `value` belongs to. A change opens the new text with a history of its
          * own; without one, every new value is an undoable edit to the text before it. When the key
@@ -67,9 +66,7 @@
     let givenText = { version: undefined, text: undefined };
 
     /** Height of the auto-growing box; ignored when the parent sizes the editor. */
-    const grownHeight = $derived(
-        Math.min(Math.max(contentHeight, minHeight), maxHeight),
-    );
+    const grownHeight = $derived(Math.max(contentHeight, minHeight));
 
     $effect(() => {
         if (!browser || !container) {
@@ -93,8 +90,14 @@
                     lineNumbers: "on",
                     renderLineHighlight: autoGrow ? "none" : "line",
                     scrollBeyondLastLine: !autoGrow,
+                    // An auto-growing editor shows all of its lines, so the page around it is
+                    // the only thing that scrolls vertically.
                     scrollbar: autoGrow
-                        ? { alwaysConsumeMouseWheel: false }
+                        ? {
+                              vertical: "hidden",
+                              verticalScrollbarSize: 0,
+                              alwaysConsumeMouseWheel: false,
+                          }
                         : {},
                     wordWrap: "off",
                     tabSize: 4,
@@ -198,8 +201,8 @@
   @component
   A Monaco editor for Turtle, bound to `value`.
 
-  By default it fills its parent. With `autoGrow` it grows with its text between `minHeight` and
-  `maxHeight`, for a few lines of a single shape.
+  By default it fills its parent. With `autoGrow` it is as tall as its text, at least `minHeight`,
+  and leaves vertical scrolling to the page, for lists of shapes.
 -->
 
 {#if failure}

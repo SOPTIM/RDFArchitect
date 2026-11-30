@@ -58,10 +58,10 @@ test("autoGrow_textOpenedWith_fitsItsHeight", async () => {
     expect(box.style.height).toBe("300px");
 });
 
-test("autoGrow_textTallerThanMaxHeight_staysAtMaxHeight", async () => {
+test("autoGrow_longText_showsAllOfItWithoutScrollingItself", async () => {
     const box = await showEditor(5000);
 
-    expect(box.style.height).toBe("480px");
+    expect(box.style.height).toBe("5000px");
 });
 
 test("autoGrow_heightBox_isInsideTheBorderOfABoxThatDoesNotShrink", async () => {

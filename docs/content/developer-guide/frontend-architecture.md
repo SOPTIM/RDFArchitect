@@ -85,7 +85,7 @@ Edges are drawn as polylines through their edge points (`components/edge/Polylin
 
 `lib/monaco/` holds the Turtle editor:
 
-- `TurtleEditor.svelte` is a Monaco editor bound to `value`. It fills its parent, or grows with its text when `autoGrow` is set. A new `documentKey` opens `value` as another document, with an undo history of its own.
+- `TurtleEditor.svelte` is a Monaco editor bound to `value`. It fills its parent, or, with `autoGrow`, is as tall as its text and leaves vertical scrolling to the page. A new `documentKey` opens `value` as another document, with an undo history of its own.
 - `TurtleSnippet.svelte` shows read-only Turtle highlighted with `monaco.editor.colorize`, without an editor instance. Use it where a view lists many shapes at once.
 - `monaco.js` loads Monaco once, on first use, with the Turtle language, the editor contributions and the theme. Monaco cannot run during server-side rendering.
 - `textmate.js` and `syntaxes/` highlight Turtle, and the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`, with TextMate grammars (`vscode-textmate`, `vscode-oniguruma`).
