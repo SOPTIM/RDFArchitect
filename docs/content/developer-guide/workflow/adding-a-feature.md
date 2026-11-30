@@ -63,7 +63,7 @@ For the navigation tree, add the flag to each class node in `routes/mainpage/pac
 
 - Squash commit format and checklist: [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md).
 - Changelog: [Releases](/developer-guide/workflow/releases#changelog).
-- Update the documentation in the same PR.
+- Update the documentation and affected [screenshots](/developer-guide/workflow/screenshots) in the same PR.
 
 ## Typical cases
 

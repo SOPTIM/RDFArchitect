@@ -35,6 +35,7 @@ Deployment is handled by [`.github/workflows/deploy-docs.yml`](../.github/workfl
 | `static/` | Static assets served at the root (images, CNAME, robots, etc.). |
 | `src/css/custom.css` | Theme overrides. |
 | `src/clientModules/d3Transition.js` | Loads `d3-transition`, which Mermaid diagram tooltips need. |
+| `screenshots/` | Playwright scenes that create the screenshots in `static/img/screenshots/`, see [Documentation Screenshots](https://rdfarchitect.soptim.de/developer-guide/workflow/screenshots). |
 
 ## Editing docs
 

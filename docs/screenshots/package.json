@@ -1,0 +1,12 @@
+{
+  "name": "rdfarchitect-docs-screenshots",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "screenshots": "playwright test",
+    "install-browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}
