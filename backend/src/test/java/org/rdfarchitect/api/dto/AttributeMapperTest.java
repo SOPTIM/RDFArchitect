@@ -143,6 +143,19 @@ class AttributeMapperTest {
     class toCIMObjectTests {
 
         @Test
+        void toCIMObject_fixedValueOnLangString_typesValueAsXsdString() {
+            attributeDTO.setDataType(
+                    new DataTypeDTO(
+                            "LangString", "http://example.org#", DataTypeDTO.Type.PRIMITIVE));
+            attributeDTO.setFixedValue("FixedValue");
+
+            var mappedCIMAttribute = attributeMapper.toCIMObject(attributeDTO);
+
+            assertThat(mappedCIMAttribute.getFixedValue().getDataType())
+                    .isEqualTo(new URI("http://www.w3.org/2001/XMLSchema#string"));
+        }
+
+        @Test
         void toCIMObject_minimalAttribute() {
             var mappedCIMAttribute = attributeMapper.toCIMObject(attributeDTO);
 

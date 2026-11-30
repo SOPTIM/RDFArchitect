@@ -18,6 +18,17 @@ RDFArchitect distinguishes two kinds of shapes and stores them separately:
 
 When you view SHACL for a graph, both sets are shown and clearly labelled.
 
+### Datatypes of attributes
+
+Generated SHACL, fixed and default values, and migrations type an attribute with a CIM primitive as follows:
+
+- Most primitives map to the XSD datatype of the same name, for example `Float` to `xsd:float`.
+- `MonthDay` maps to `xsd:gMonthDay`.
+- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`.
+- `StringFixedLanguage`, `UUID` and `Version` map to `xsd:string`.
+- `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
+- Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
+
 ## Viewing SHACL at graph level
 
 **View → View Constraints (SHACL)** opens the full-view dialog. Two tabs: **Generated** (read-only TTL output) and **Custom** (editable TTL). The custom tab has inline TTL syntax highlighting and can be saved after editing.
