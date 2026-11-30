@@ -3,6 +3,18 @@ import { waitUntilStable } from './screenshot.js';
 const DIAGRAM_TIMEOUT_MS = 60_000;
 
 /**
+ * Opens the diagram of a package with a deep link and waits until it is drawn.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {{workspace: string, schema: string, packageIri: string}} target package to open
+ * @returns {Promise<import('@playwright/test').Locator>} the diagram
+ */
+export async function openPackage(page, { workspace, schema, packageIri }) {
+  const query = new URLSearchParams({ workspace, schema, package: packageIri });
+  await page.goto(`/mainpage?${query}`);
+  return waitForDiagram(page);
+}
+
+/**
  * Waits until the diagram has drawn its classes, is no longer loading or laid out, and its classes
  * have stopped moving. Throws if that does not happen in time.
  * @param {import('@playwright/test').Page} page the page

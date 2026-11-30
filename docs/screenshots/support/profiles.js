@@ -16,4 +16,5 @@ export const CGMES = {
     cgmesRdfs,
     '61970-600-2_GeographicalLocation-AP-Voc-RDFS2020.rdf',
   ),
+  Topology: path.join(cgmesRdfs, '61970-600-2_Topology-AP-Voc-RDFS2020.rdf'),
 };

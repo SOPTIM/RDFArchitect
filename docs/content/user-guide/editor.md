@@ -63,6 +63,8 @@ The search field finds classes, attributes, associations, enum entries and packa
 - A result for an attribute, association or enum entry opens its class.
 - Results from external packages are marked **[external]**.
 
+![Search results for "Terminal" across the CGMES 3.0 Equipment and Topology schemas of a workspace](/img/screenshots/search.png)
+
 ## The desktop app window {#desktop-app-window}
 
 :::note Desktop app only
