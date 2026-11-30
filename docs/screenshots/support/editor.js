@@ -1,0 +1,55 @@
+import { waitUntilStable } from './screenshot.js';
+
+const DIAGRAM_TIMEOUT_MS = 60_000;
+
+/**
+ * Waits until the diagram has drawn its classes, is no longer loading or laid out, and its classes
+ * have stopped moving. Throws if that does not happen in time.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} [classLabel] label of a class the diagram must show, so that a diagram of the
+ *   previous view does not count
+ * @returns {Promise<import('@playwright/test').Locator>} the diagram
+ */
+export async function waitForDiagram(page, classLabel) {
+  const diagram = page.locator('.svelte-flow');
+  const nodes = diagram.locator('.svelte-flow__node');
+  await (classLabel ? classNode(page, classLabel) : nodes.first()).waitFor({
+    timeout: DIAGRAM_TIMEOUT_MS,
+  });
+  // The spinner is not up all the time: the nodes are drawn before the layout starts.
+  await waitUntilStable(page, nodes, {
+    busy: page.getByLabel('Loading diagram'),
+    timeout: DIAGRAM_TIMEOUT_MS,
+  });
+  return diagram;
+}
+
+/**
+ * Returns the node of a class in the diagram, found by the label in its header. Labels of
+ * associations and the superclass lines inside other classes do not match.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} label label of the class
+ * @returns {import('@playwright/test').Locator} the class node
+ */
+export function classNode(page, label) {
+  // The header is the part above the divider; superclass lines below it show class labels too.
+  const header = page.locator('.class-node-shell > div:has(+ .class-node-divider)');
+  return page
+    .locator('.svelte-flow__node-class')
+    .filter({ has: header.getByText(label, { exact: true }) });
+}
+
+/**
+ * Hides classes of the diagram in the browser only; the workspace is not changed. Meant for
+ * classes without edges, such as data types, that would only take up space in a screenshot.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string[]} labels labels of the classes to hide
+ * @returns {Promise<void>}
+ */
+export async function hideClasses(page, labels) {
+  for (const label of labels) {
+    await classNode(page, label).evaluateAll(nodes =>
+      nodes.forEach(node => (node.style.display = 'none')),
+    );
+  }
+}

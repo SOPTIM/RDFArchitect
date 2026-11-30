@@ -20,6 +20,8 @@ This guide applies to the desktop app and the server alike. Where they differ, t
 
 The borders between navigation tree, diagram and class editor can be dragged.
 
+![The editor with workspace tab, navigation tree, the diagram of the CGMES 3.0 Geographical Location package and the class editor for PositionPoint](/img/screenshots/editor.png)
+
 :::danger Reset Session discards your work
 **Help > Reset Session** removes all workspaces of your session, including their history. Anything not saved or exported is lost. Use it only if the application stops responding correctly.
 :::

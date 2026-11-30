@@ -7,6 +7,8 @@ title: Introduction
 
 RDFArchitect is an open-source editor for RDFS schemas with CIM extensions, as used in CGMES and the ENTSO-E Network Code Profiles, together with their SHACL constraints.
 
+![The RDFArchitect editor with the CGMES 3.0 Geographical Location profile: navigation tree, package diagram and the class editor showing PositionPoint](/img/screenshots/editor.png)
+
 It runs in two ways:
 
 - **Desktop app:** on your own computer, without a server. [Getting Started](/getting-started) has the download.

@@ -55,3 +55,8 @@ npm run screenshots -- scenes/namespaces   # scenes whose file path matches
 | `playwright.config.js` | Browser settings and the servers that Playwright starts |
 | `support/servers.js` | Addresses of backend and frontend |
 | `support/global-setup.js` | Check before the scenes run that port 1407 serves a build, not the dev server |
+| `support/profiles.js` | Profile files that scenes can load |
+| `support/backend.js` | Calls to the backend REST API |
+| `support/editor.js` | Actions in the schema editor and its diagrams |
+| `support/class-editor.js` | Actions in the class editor |
+| `support/screenshot.js` | Writing images to `docs/static/img/screenshots/` |
