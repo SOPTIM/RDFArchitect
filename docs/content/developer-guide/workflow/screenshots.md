@@ -61,4 +61,5 @@ npm run screenshots -- scenes/namespaces   # scenes whose file path matches
 | `support/class-editor.js` | Actions in the class editor |
 | `support/viewport.js` | Moving and zooming the diagram view |
 | `support/search.js` | Actions in the search |
+| `support/compare.js` | Actions in the schema comparison |
 | `support/screenshot.js` | Writing images to `docs/static/img/screenshots/` |
