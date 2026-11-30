@@ -32,6 +32,8 @@ A custom diagram shows classes you choose. It holds references, not copies: a ch
 
 ## Shape edges
 
+![A selected association edge with a blue bend point, a green docking point and faint circles for adding more points](/img/screenshots/edge-points.png)
+
 The course of an edge is set by its edge points:
 
 - **Bend points** (blue) are the corners of the edge.

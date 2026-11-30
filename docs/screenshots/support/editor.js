@@ -35,6 +35,31 @@ export async function openPackage(page, { workspace, schema, packageIri }) {
 }
 
 /**
+ * Switches a diagram filter on or off, as in **Filters** above the diagram.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} label label of the filter, e.g. `Enum Entries`
+ * @returns {Promise<import('@playwright/test').Locator>} the diagram
+ */
+export async function toggleFilter(page, label) {
+  await page.locator('[data-dropdown-menu-trigger]', { hasText: 'Filters' }).click();
+  await page.getByRole('menuitem').filter({ hasText: label }).click();
+  await page.keyboard.press('Escape');
+  return waitForDiagram(page);
+}
+
+/**
+ * Lays the diagram out anew and fits it into the window (**Reset Layout**, **Reset View**).
+ * @param {import('@playwright/test').Page} page the page
+ * @returns {Promise<import('@playwright/test').Locator>} the diagram
+ */
+export async function rearrangeDiagram(page) {
+  await page.getByTitle('Reset Layout').click();
+  await waitForDiagram(page);
+  await page.getByTitle('Reset View').click();
+  return waitForDiagram(page);
+}
+
+/**
  * Waits until the diagram has drawn its classes, is no longer loading or laid out, and its classes
  * have stopped moving. Throws if that does not happen in time.
  * @param {import('@playwright/test').Page} page the page
@@ -69,6 +94,36 @@ export function classNode(page, label) {
   return page
     .locator('.svelte-flow__node-class')
     .filter({ has: header.getByText(label, { exact: true }) });
+}
+
+/**
+ * Returns the edge of an association between two classes of the diagram.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} fromLabel label of the class the edge starts at
+ * @param {string} toLabel label of the class the edge ends at
+ * @returns {Promise<import('@playwright/test').Locator>} the edge
+ */
+export async function associationEdge(page, fromLabel, toLabel) {
+  const fromId = await classNode(page, fromLabel).getAttribute('data-id');
+  const toId = await classNode(page, toLabel).getAttribute('data-id');
+  return page.locator(`.svelte-flow__edge[aria-label="Edge from ${fromId} to ${toId}"]`);
+}
+
+/**
+ * Clicks a point on the line of an edge, which selects the edge.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {import('@playwright/test').Locator} edge the edge
+ * @param {number} fraction where to click, as a fraction of the line length from its start
+ * @returns {Promise<void>}
+ */
+export async function clickEdge(page, edge, fraction) {
+  const point = await edge.evaluate((element, share) => {
+    const line = element.querySelector('path');
+    const { x, y } = line.getPointAtLength(line.getTotalLength() * share);
+    const toScreen = line.getScreenCTM();
+    return { x: x * toScreen.a + toScreen.e, y: y * toScreen.d + toScreen.f };
+  }, fraction);
+  await page.mouse.click(point.x, point.y);
 }
 
 /**
