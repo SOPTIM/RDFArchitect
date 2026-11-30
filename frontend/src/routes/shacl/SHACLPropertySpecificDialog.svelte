@@ -31,7 +31,6 @@
     import { ReactiveAssociation } from "$lib/models/reactive/models/reactive-association.svelte.js";
     import { ReactiveAttribute } from "$lib/models/reactive/models/reactive-attribute.svelte.js";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
-    import TurtleSnippet from "$lib/monaco/TurtleSnippet.svelte";
     import { editorState } from "$lib/sharedState.svelte.js";
 
     let {
@@ -294,15 +293,21 @@
                             </button>
                         {/if}
                         {#if showGeneratedNamespaces}
-                            <TurtleSnippet text={generatedShacl.namespaces} />
+                            <TurtleEditor
+                                autoGrow
+                                readOnly
+                                value={generatedShacl.namespaces}
+                            />
                         {/if}
                         <div class="my-2 space-y-2">
                             {#if generatedShacl.propertyShapes.length === 0}
                                 <p class="">No Constraints (SHACL) found.</p>
                             {/if}
                             {#each generatedShacl.propertyShapes as propertyShape}
-                                <TurtleSnippet
-                                    text={propertyShape.triples.trim()}
+                                <TurtleEditor
+                                    autoGrow
+                                    readOnly
+                                    value={propertyShape.triples.trim()}
                                 />
                             {/each}
                         </div>

@@ -50,8 +50,8 @@ The constraints (SHACL) dialogs show Turtle in a code editor:
 
 - Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
 - The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and word completion (Ctrl+Space).
-- In the class and property dialogs, each editable shape has its own editor, which is as tall as its text. Only the dialog scrolls vertically.
-- Read-only shapes in these dialogs, such as generated and inherited shapes, are shown as highlighted text without an editor.
+- In the class and property dialogs, each shape has its own editor, which is as tall as its text. Only the dialog scrolls vertically.
+- Generated and inherited shapes are shown in read-only editors.
 
 ## Importing custom SHACL
 

@@ -23,7 +23,6 @@
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
-    import TurtleSnippet from "$lib/monaco/TurtleSnippet.svelte";
     import { editorState } from "$lib/sharedState.svelte.js";
 
     import SHACLNodeShapeEditor from "./editors/SHACLNodeShapeEditor.svelte";
@@ -183,11 +182,11 @@
                 namespaces:
             </button>
             {#if showNamespaces}
-                {#if readOnly}
-                    <TurtleSnippet text={localNamespaces} />
-                {:else}
-                    <TurtleEditor autoGrow bind:value={localNamespaces} />
-                {/if}
+                <TurtleEditor
+                    autoGrow
+                    {readOnly}
+                    bind:value={localNamespaces}
+                />
             {/if}
         {:else}
             <p class="text-default-text font-semibold">No namespaces found</p>

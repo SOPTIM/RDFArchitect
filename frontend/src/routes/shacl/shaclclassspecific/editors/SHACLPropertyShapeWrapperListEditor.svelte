@@ -16,7 +16,6 @@
   -->
 <script>
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
-    import TurtleSnippet from "$lib/monaco/TurtleSnippet.svelte";
 
     let {
         propertyShapesWrapperList = $bindable(),
@@ -44,14 +43,11 @@
         <div class="space-y-4">
             {#if showPropertyShapes[i]}
                 {#each shapesWrapper.propertyShapes as propertyShape}
-                    {#if readOnly}
-                        <TurtleSnippet text={propertyShape.triples} />
-                    {:else}
-                        <TurtleEditor
-                            autoGrow
-                            bind:value={propertyShape.triples}
-                        />
-                    {/if}
+                    <TurtleEditor
+                        autoGrow
+                        {readOnly}
+                        bind:value={propertyShape.triples}
+                    />
                 {/each}
             {/if}
         </div>

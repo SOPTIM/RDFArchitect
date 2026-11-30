@@ -97,7 +97,7 @@ async function initialise() {
         await createTurtleTokensProvider(),
     );
 
-    // Monaco's theme is global, so it is set once here for every editor and for colorize.
+    // Monaco's theme is global, so it is set once here for every editor.
     monaco.editor.defineTheme(THEME_NAME, THEME);
     monaco.editor.setTheme(THEME_NAME);
     return monaco;

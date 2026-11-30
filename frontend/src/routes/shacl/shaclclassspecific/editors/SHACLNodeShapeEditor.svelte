@@ -17,7 +17,6 @@
 <script>
     import { URI } from "$lib/models/dto/index.ts";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
-    import TurtleSnippet from "$lib/monaco/TurtleSnippet.svelte";
 
     let {
         nodeShapesList = $bindable(),
@@ -41,11 +40,7 @@
             </button>
         </div>
         {#if showNodeShapes[i]}
-            {#if readOnly}
-                <TurtleSnippet text={nodeShape.triples} />
-            {:else}
-                <TurtleEditor autoGrow bind:value={nodeShape.triples} />
-            {/if}
+            <TurtleEditor autoGrow {readOnly} bind:value={nodeShape.triples} />
         {/if}
     {/each}
 {/if}
