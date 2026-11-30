@@ -2,6 +2,15 @@ import { waitUntilStable } from './screenshot.js';
 
 const DIAGRAM_TIMEOUT_MS = 60_000;
 
+/** Keyboard shortcuts of dialogs, as listed on the Keyboard Shortcuts page. */
+export const SHORTCUTS = {
+  compareSchemas: 'Control+Shift+C',
+  editNamespaces: 'Control+Shift+A',
+  editProfileHeader: 'Control+Alt+P',
+  importSchema: 'Control+I',
+  shareSnapshot: 'Control+Shift+S',
+};
+
 /**
  * Opens the diagram of a package with a deep link and waits until it is drawn.
  * @param {import('@playwright/test').Page} page the page
@@ -64,4 +73,28 @@ export async function hideClasses(page, labels) {
       nodes.forEach(node => (node.style.display = 'none')),
     );
   }
+}
+
+/**
+ * Opens a dialog with its keyboard shortcut.
+ * @param {import('@playwright/test').Page} page the page
+ * @param {string} keys Playwright key combination, one of {@link SHORTCUTS}
+ * @returns {Promise<import('@playwright/test').Locator>} the dialog
+ */
+export async function openDialogByShortcut(page, keys) {
+  await page.keyboard.press(keys);
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  return dialog;
+}
+
+/**
+ * Hides the page below the menu bar in the browser only, e.g. so that it does not show in the
+ * margin around a dialog.
+ * @param {import('@playwright/test').Page} page the page
+ * @returns {Promise<void>}
+ */
+export async function hidePageContent(page) {
+  // The page content is the sibling of the menu bar; dialogs are rendered outside of both.
+  await page.locator('nav + div').evaluate(content => (content.style.visibility = 'hidden'));
 }

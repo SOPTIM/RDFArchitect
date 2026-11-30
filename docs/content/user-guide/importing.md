@@ -12,6 +12,8 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 ## Import a schema (RDFS) {#rdfs-import}
 
+![The Import Schema (RDFS) dialog after importing three CGMES 3.0 files, each marked as imported](/img/screenshots/import-schema.png)
+
 **Files:**
 
 - RDF/XML (`.rdf`), Turtle (`.ttl`), N-Triples (`.nt`). CGMES and ENTSO-E releases ship as RDF/XML and import as they are.
