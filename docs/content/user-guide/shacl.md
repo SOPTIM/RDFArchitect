@@ -24,6 +24,8 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
+![The generated SHACL of the class ACLineSegment, with its node shape, the property shapes of bch and the classes referring to it](/img/screenshots/shacl.png)
+
 ### Turtle editor {#turtle-editor}
 
 - Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
