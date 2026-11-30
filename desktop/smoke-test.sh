@@ -57,6 +57,7 @@ fail() {
   exit 1
 }
 
+# shellcheck disable=SC2329 # Called by the trap below.
 stop() {
   if [[ -n "$pid" ]] && kill -0 "$pid" 2> /dev/null; then
     kill "$pid" 2> /dev/null || true

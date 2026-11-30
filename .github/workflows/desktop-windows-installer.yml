@@ -1,9 +1,8 @@
 name: Desktop Windows Installer
 run-name: Windows installer for ${{ inputs.tag }}
 
-# Builds the .msi of a release from its portable archive once RDFArchitect.exe in it is signed and
-# the archive uploaded to the draft release again, so that the program the installer puts on a
-# computer is signed too. The .msi is signed after it; see "Releases" in the developer guide.
+# Builds the .msi of a release from its signed portable archive, so that the RDFArchitect.exe it
+# installs is signed too. See "Releases" in the developer guide.
 on:
   workflow_dispatch:
     inputs:
@@ -17,6 +16,9 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+
 permissions:
   contents: read
 
@@ -26,19 +28,38 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
       ALLOW_UNSIGNED: ${{ inputs.allow-unsigned }}
-      # Optional repository variable, e.g. "SOPTIM AG": the organization (O=) that signs the exe.
+      # The organization (O=) that signs the exe, e.g. "SOPTIM AG". Optional, but without it any
+      # validly signed exe passes.
       EXPECTED_SIGNER: ${{ vars.WINDOWS_SIGNER }}
     steps:
+      - name: Check the release
+        # A signed .msi in the draft is never replaced; delete it from the draft to build it again.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag must look like vX.Y.Z, not $TAG."
+            exit 1
+          fi
+          release="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets)"
+          if [[ "$(jq .isDraft <<< "$release")" != true ]]; then
+            echo "::error::Release $TAG is published already."
+            exit 1
+          fi
+          if jq -e '.assets[].name | select(endswith(".msi"))' <<< "$release" > /dev/null; then
+            echo "::error::The draft of $TAG holds an .msi already. Delete it from the draft to build it again."
+            exit 1
+          fi
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag }}
-          fetch-depth: 0
+          persist-credentials: false
       - name: Setup Java
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: "25"
@@ -48,6 +69,8 @@ jobs:
         run: if ($env:WIX) { Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:WIX "bin") }
       - name: Download the portable archive
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $download = Join-Path $env:RUNNER_TEMP "download"
           gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern "*-windows-x64.zip" --dir $download
@@ -81,4 +104,6 @@ jobs:
           & desktop/check-signature.ps1 -Path $exe.FullName -ExpectedSigner $env:EXPECTED_SIGNER -AllowUnsigned:($env:ALLOW_UNSIGNED -eq 'true')
       - name: Attach the installer to the release
         shell: bash
-        run: gh release upload "$TAG" desktop/dist/*.msi --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" desktop/dist/*.msi --repo "$GITHUB_REPOSITORY"

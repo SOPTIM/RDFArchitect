@@ -1,19 +1,17 @@
 name: Desktop App
 
-# Builds the desktop app for Windows, macOS and Linux. jpackage only builds for the system it runs
-# on, hence one job per platform. A release tag (vX.Y.Z) puts the builds into a draft release, where
-# the Windows ones are signed before the release is published, the .msi built in between by
-# desktop-windows-installer.yml (see "Releases" in the developer guide). Pushes and pull requests
-# build the app when they change the packaging, backend/pom.xml or the desktop-only backend code.
+# Builds the desktop app, one job per platform, because jpackage only builds for the system it runs
+# on. A release tag (vX.Y.Z) attaches the builds to a draft release; see "Releases" in the
+# developer guide.
 on:
   workflow_dispatch:
   push:
     branches:
-      - "**"
-    # Tag pushes run whatever the paths below say.
+      - main
+    # Tag pushes ignore the paths below.
     tags:
       - "v*.*.*"
-    paths:
+    paths: &desktop-paths
       - "desktop/**"
       - ".github/workflows/desktop.yml"
       - ".github/scripts/resolve_version.sh"
@@ -22,22 +20,16 @@ on:
       - "backend/src/main/java/org/rdfarchitect/desktop/**"
       - "backend/src/main/java/org/rdfarchitect/api/controller/desktop/**"
       - "backend/src/main/java/org/rdfarchitect/api/dto/desktop/**"
+      - "backend/src/main/java/org/rdfarchitect/exception/desktop/**"
       - "backend/src/main/java/org/rdfarchitect/services/desktop/**"
       - "backend/src/main/resources/application-desktop.yml"
       - "backend/src/main/resources/log4j2-desktop.yaml"
   pull_request:
-    paths:
-      - "desktop/**"
-      - ".github/workflows/desktop.yml"
-      - ".github/scripts/resolve_version.sh"
-      - "backend/pom.xml"
-      - "backend/src/desktop/**"
-      - "backend/src/main/java/org/rdfarchitect/desktop/**"
-      - "backend/src/main/java/org/rdfarchitect/api/controller/desktop/**"
-      - "backend/src/main/java/org/rdfarchitect/api/dto/desktop/**"
-      - "backend/src/main/java/org/rdfarchitect/services/desktop/**"
-      - "backend/src/main/resources/application-desktop.yml"
-      - "backend/src/main/resources/log4j2-desktop.yaml"
+    paths: *desktop-paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -102,7 +94,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Setup Java
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "temurin"
           java-version: "25"
@@ -119,19 +111,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: if ($env:WIX) { Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:WIX "bin") }
-      - name: Build portable app
-        id: portable
-        run: desktop/build.sh --skip-frontend --version "$APP_VERSION"
+      - name: Build app
+        # A release builds its .msi later, from the signed RDFArchitect.exe
+        # (desktop-windows-installer.yml).
+        run: |
+          options=(--skip-frontend --version "$APP_VERSION")
+          if [[ "$RUNNER_OS" != Windows || "$GITHUB_REF_TYPE" != tag ]]; then
+            options+=(--installer)
+          fi
+          desktop/build.sh "${options[@]}"
       - name: Start the app
         run: desktop/smoke-test.sh
-      - name: Build installer
-        # A release builds its .msi only once RDFArchitect.exe is signed
-        # (desktop-windows-installer.yml), so that the program it installs is signed as well.
-        if: runner.os != 'Windows' || github.ref_type != 'tag'
-        run: desktop/build.sh --skip-frontend --skip-backend --installer --version "$APP_VERSION"
       - name: Check the signature check
-        # desktop-windows-installer.yml relies on it and runs for releases only, so it is tried
-        # here on the unsigned build. Its messages are kept out of the log, being expected.
+        # desktop-windows-installer.yml relies on it to refuse unsigned programs, and only runs for
+        # releases. Its expected messages are kept out of the log.
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -141,8 +134,8 @@ jobs:
           $null = & desktop/check-signature.ps1 -Path $exe -AllowUnsigned *>&1
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::check-signature.ps1 -AllowUnsigned refused an unsigned program."; exit 1 }
       - name: Upload app
-        # Also after a failed installer, so that the portable archive is there while the job fails.
-        if: ${{ !cancelled() && steps.portable.outcome == 'success' }}
+        # Also after a failed installer or smoke test, to keep what was built for a look.
+        if: ${{ !cancelled() && hashFiles('desktop/dist/*') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.platform }}
@@ -161,6 +154,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download apps
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

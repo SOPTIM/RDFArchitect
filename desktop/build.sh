@@ -14,9 +14,8 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 #
-# Builds the RDFArchitect desktop app for the operating system this runs on (jpackage cannot
-# build for another one): the user interface, the desktop jar, a Java runtime trimmed to what the
-# app needs, and the app itself, packed as a portable archive and optionally as an installer.
+# Builds the RDFArchitect desktop app for the operating system this runs on: the user interface,
+# the desktop jar, a trimmed Java runtime, a portable archive and optionally an installer.
 #
 # Usage: desktop/build.sh [options]
 #   --version <v>           version to build, default: from git (.github/scripts/resolve_version.sh)
@@ -44,13 +43,14 @@ COPYRIGHT="Copyright (c) 2024-2026 SOPTIM AG"
 # Keeps an installed version replaceable by the next one; never change it.
 WINDOWS_UPGRADE_UUID="5d8f5b4e-0d0c-4d3a-9a57-3f1f2a6c8b21"
 
-# The Java SE API as a whole, plus the JDK modules libraries reach for at runtime. jdeps finds
-# fewer (java.base, java.desktop, java.sql, java.naming, ...), but a module missing at runtime only
-# shows when the code needing it runs, so the margin is worth its few megabytes.
-JAVA_MODULES="${DESKTOP_JAVA_MODULES:-java.se,jdk.unsupported,jdk.unsupported.desktop,jdk.jfr,jdk.crypto.ec,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.management,jdk.net,jdk.naming.dns}"
+# More than jdeps finds: libraries load some modules reflectively, and a missing one only shows
+# when the code that needs it runs.
+JAVA_MODULES="java.se,jdk.unsupported,jdk.jfr,jdk.zipfs,jdk.charsets,jdk.localedata,jdk.management,jdk.net,jdk.naming.dns"
+# The jpackage launcher expands $APPDIR at start.
+# shellcheck disable=SC2016
 JAVA_OPTIONS=('-XX:MaxRAMPercentage=50' '-splash:$APPDIR/splash.png')
 
-usage() { sed -n '17,31p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '/^# Builds/,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; }
 
 # Stops with the usage when the option in $1 comes without a value.
 require_value() {
@@ -110,10 +110,8 @@ if [[ -z "$version" ]]; then
 fi
 # jpackage takes numbers only, and macOS refuses a version starting with 0.
 numeric_version="$(sed -E 's/^([0-9]+(\.[0-9]+){0,2}).*/\1/' <<<"$version")"
-if [[ ! "$numeric_version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-  numeric_version="1.0.0"
-fi
-if [[ "$os" == mac && "$numeric_version" == 0* ]]; then
+if [[ ! "$numeric_version" =~ ^[0-9]+(\.[0-9]+){0,2}$ || ( "$os" == mac && "$numeric_version" == 0* ) ]]; then
+  echo "Warning: $version is no valid package version here; the packages get 1.0.0." >&2
   numeric_version="1.0.0"
 fi
 artifact="$APP_NAME-$version-$os-$arch"
@@ -153,7 +151,7 @@ fi
 
 rm -rf "$WORK" && mkdir -p "$WORK" "$DIST"
 
-# What describes the app wherever jpackage builds something: the app itself or an installer.
+# Options for the app image and the installer alike.
 package_options=(
   --name "$APP_NAME"
   --app-version "$numeric_version"
@@ -162,9 +160,8 @@ package_options=(
   --copyright "$COPYRIGHT"
 )
 
-# Installers register .rdfa files: double-clicking one opens it in the app. The icon is copied
-# under a name of its own: jpackage puts it next to the app icon, which it names after the app,
-# and on a case-insensitive file system rdfarchitect.icns and RDFArchitect.icns are one file.
+# Lets installers register .rdfa files. The icon gets a name of its own because jpackage puts it
+# next to the app icon RDFArchitect.<ext>, which is the same file on a case-insensitive file system.
 write_file_association() {
   cat > "$WORK/rdfa-association.properties" <<EOF
 extension=rdfa
@@ -181,8 +178,8 @@ EOF
 case "$os" in
   windows)
     package_options+=(--icon "$DESKTOP/icons/rdfarchitect.ico")
-    # Without an icon of its own: jpackage 25 references the icon of a file association in the
-    # .msi without installing it, and light.exe stops with LGHT0094 (unresolved File symbol).
+    # No icon: jpackage 25 references a file association's icon in the .msi without installing
+    # it, and light.exe stops with LGHT0094.
     write_file_association
     installer_type=msi
     installer_options=(
@@ -237,7 +234,7 @@ if [[ -z "$installer_from" ]]; then
     --compress=zip-6 \
     --output "$WORK/runtime"
 
-  # What only the app itself is built from; an installer made from an app takes it from there.
+  # Options for building from the jar and the runtime.
   launcher_options=(
     --input "$WORK/input"
     --main-jar rdfarchitect-desktop.jar
@@ -269,8 +266,7 @@ fi
 if $installer; then
   log "Installer ($installer_type)"
   if [[ "$os" == windows ]]; then
-    # Always made from a finished app, so that the RDFArchitect.exe it installs can be signed
-    # before the installer is built: by the signing flow (--installer-from), or not at all.
+    # Built from an app image, so that a signed RDFArchitect.exe (--installer-from) goes into it.
     app_image="${installer_from:-$WORK/image}/$APP_NAME"
     if [[ ! -f "$app_image/$APP_NAME.exe" ]]; then
       echo "No $APP_NAME.exe in $app_image" >&2
@@ -280,8 +276,7 @@ if $installer; then
   else
     source_options=("${launcher_options[@]}")
   fi
-  # Verbose, because the installer tools' own messages are only shown that way; the temporary
-  # files are kept in the build directory for a look after a failure.
+  # --verbose shows the messages of the installer tools; --temp keeps their files after a failure.
   "$JAVA_BIN/jpackage" --type "$installer_type" --dest "$WORK/installer" --verbose \
     --temp "$WORK/installer-temp" \
     "${package_options[@]}" "${source_options[@]}" "${installer_options[@]}"
