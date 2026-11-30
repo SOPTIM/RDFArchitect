@@ -23,8 +23,28 @@ import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SHACLShapesFetcherTest {
+
+    private static final String SHAPE_URI = "http://ex.org/shapes#Line.length-datatype";
+
+    private static SHACLShapesFetcher fetcherForShapeWithOrder(String order) {
+        var turtle =
+                """
+                PREFIX sh:  <http://www.w3.org/ns/shacl#>
+                PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+                <%s> a sh:PropertyShape;
+                    sh:path <http://ex.org/cim#Line.length>;
+                    sh:order %s .
+                """
+                        .formatted(SHAPE_URI, order);
+        return new SHACLShapesFetcher(
+                RDFParser.fromString(turtle, Lang.TURTLE).checking(false).toModel());
+    }
 
     @Test
     void getPropertyShape_shapeWithCyclicList_returnsTheShape() {
@@ -43,5 +63,21 @@ class SHACLShapesFetcherTest {
         var shape = new SHACLShapesFetcher(shapes).getPropertyShape("urn:Shape");
 
         assertThat(shape.getTriples()).contains("rdf:rest").contains("\"a\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0.1, 0.1", "3, 3.0"})
+    void getPropertyShape_numericOrder_returnsItsValue(String order, double expected) {
+        var propertyShape = fetcherForShapeWithOrder(order).getPropertyShape(SHAPE_URI);
+
+        assertThat(propertyShape.getOrder()).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"first\"", "\"abc\"^^xsd:decimal", "<http://ex.org/order>"})
+    void getPropertyShape_invalidOrder_returnsZero(String order) {
+        var propertyShape = fetcherForShapeWithOrder(order).getPropertyShape(SHAPE_URI);
+
+        assertThat(propertyShape.getOrder()).isZero();
     }
 }
