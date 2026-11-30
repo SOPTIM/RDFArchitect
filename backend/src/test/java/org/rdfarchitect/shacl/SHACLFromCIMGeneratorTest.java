@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFLanguages;
@@ -30,7 +31,6 @@ import org.apache.jena.shacl.ShaclValidator;
 import org.apache.jena.shacl.lib.ShLib;
 import org.apache.jena.shacl.validation.Severity;
 import org.apache.jena.shacl.vocabulary.SHACLM;
-import org.apache.jena.vocabulary.XSD;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,10 +41,18 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 class SHACLFromCIMGeneratorTest {
 
     private static final String TEST_DATA_DIR = "src/test/java/org/rdfarchitect/shacl/testdata/";
+
+    private static final String ENTSOE_CURRENT_RELEASE =
+            "../external/entsoe-application-profiles-library/CGMES/CurrentRelease/";
+    private static final String EQUIPMENT_RDFS = "61970-600-2_Equipment-AP-Voc-RDFS2020.rdf";
+    private static final String EQUIPMENT_SHACL = "61970-600-2_Equipment-AP-Con-Simple-SHACL.ttl";
+    private static final String SEASON_START_DATE = "http://iec.ch/TC57/CIM100#Season.startDate";
 
     private static final PrefixEntry PREFIX_ENTRY =
             PrefixEntry.create("rdfash", "https://example.com/shacl#");
@@ -70,37 +78,37 @@ class SHACLFromCIMGeneratorTest {
     class FullyValidGraphTests {
 
         @Test
-        void generate_monthDayAttribute_usesXsdGMonthDay() {
+        void generate_entsoeEquipmentProfile_datatypesMatchOfficialSimpleShacl() {
             // given
-            var ontology =
-                    RDFParser.fromString(
-                                    """
-                                    PREFIX cim:  <http://iec.ch/TC57/CIM100#>
-                                    PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
-                                    PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                                    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-
-                                    cim:Holiday rdf:type rdfs:Class ;
-                                        rdfs:label "Holiday"@en ;
-                                        cims:stereotype <http://iec.ch/TC57/NonStandard/UML#concrete> .
-                                    cim:MonthDay rdf:type rdfs:Class ;
-                                        rdfs:label "MonthDay"@en ;
-                                        cims:stereotype "Primitive" .
-                                    cim:Holiday.date rdf:type rdf:Property ;
-                                        rdfs:domain cim:Holiday ;
-                                        rdfs:label "date"@en ;
-                                        cims:dataType cim:MonthDay ;
-                                        cims:multiplicity cims:M:1..1 ;
-                                        cims:stereotype <http://iec.ch/TC57/NonStandard/UML#attribute> .
-                                    """,
-                                    Lang.TURTLE)
-                            .toModel();
+            var ontology = ModelFactory.createDefaultModel();
+            RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "RDFS/" + EQUIPMENT_RDFS))
+                    .parse(ontology);
+            var official = ModelFactory.createDefaultModel();
+            RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "SHACL/TTL/" + EQUIPMENT_SHACL))
+                    .parse(official);
 
             // when
-            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, false).generate();
+            var generated = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, false).generate();
 
             // then
-            assertThat(shacl.contains(null, SHACLM.datatype, XSD.gMonthDay)).isTrue();
+            var expected = datatypesByPath(official);
+            assertThat(expected).containsKey(SEASON_START_DATE);
+            assertThat(datatypesByPath(generated)).containsAllEntriesOf(expected);
+        }
+
+        private static Map<String, String> datatypesByPath(Model shacl) {
+            var datatypes = new HashMap<String, String>();
+            shacl.listStatements(null, SHACLM.datatype, (RDFNode) null)
+                    .forEach(
+                            statement -> {
+                                var shape = statement.getSubject();
+                                datatypes.put(
+                                        shape.getRequiredProperty(SHACLM.path)
+                                                .getResource()
+                                                .getURI(),
+                                        statement.getResource().getURI());
+                            });
+            return datatypes;
         }
 
         @ParameterizedTest
