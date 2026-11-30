@@ -27,13 +27,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The secret that lets only the user who started the desktop app use it.
- *
- * <p>The backend listens on the loopback interface, which every user of the computer can reach. So
- * every run draws a random token, which its API asks for (see {@link DesktopAccessFilter}). Only
- * files in the user's data directory hold it: the page that takes a browser window into the app
- * (see {@link LaunchPages}) and the file that tells a later start where the app runs (see {@link
- * RunningInstance}).
+ * The random secret of a run that lets only the user who started the desktop app use it, see {@link
+ * DesktopAccessFilter}. Only files in the user's data directory hold it.
  */
 public final class DesktopAccessToken {
 
@@ -52,12 +47,10 @@ public final class DesktopAccessToken {
         this.value = value;
     }
 
-    /** Draws a new token. */
     static DesktopAccessToken generate() {
         return new DesktopAccessToken(randomString(TOKEN_BYTES));
     }
 
-    /** Draws a challenge for {@link #proof}, a new one for every check. */
     static String challenge() {
         return randomString(CHALLENGE_BYTES);
     }
@@ -66,17 +59,12 @@ public final class DesktopAccessToken {
         return value;
     }
 
-    /** Whether the candidate is this token. Takes the same time wherever the two differ. */
+    /** Compares in constant time, so the answer time does not give the token away. */
     boolean matches(String candidate) {
         return candidate != null && MessageDigest.isEqual(bytes(value), bytes(candidate));
     }
 
-    /**
-     * Answers a challenge in a way only a holder of the token can, without giving the token away.
-     *
-     * @param challenge the challenge
-     * @return the HMAC-SHA256 of the challenge, keyed with the token, base64url-encoded
-     */
+    /** Returns the HMAC-SHA256 of the challenge keyed with the token, base64url-encoded. */
     String proof(String challenge) {
         try {
             var mac = Mac.getInstance(PROOF_ALGORITHM);
@@ -90,7 +78,6 @@ public final class DesktopAccessToken {
         }
     }
 
-    /** Whether the proof answers the challenge for this token. */
     boolean isProof(String challenge, String proof) {
         return proof != null && MessageDigest.isEqual(bytes(proof(challenge)), bytes(proof));
     }

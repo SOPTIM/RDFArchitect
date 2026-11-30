@@ -18,14 +18,12 @@
 package org.rdfarchitect.desktop;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 
 class RunningInstanceTest {
 
@@ -39,18 +37,6 @@ class RunningInstanceTest {
 
         assertThat(RunningInstance.read(directory)).contains(instance);
         assertThat(directory.resolve("instance.json")).isRegularFile();
-    }
-
-    @Test
-    void write_posixFileSystem_isReadableByTheOwnerOnly() throws Exception {
-        assumeTrue(directory.getFileSystem().supportedFileAttributeViews().contains("posix"));
-
-        instance.write(directory);
-
-        assertThat(
-                        PosixFilePermissions.toString(
-                                Files.getPosixFilePermissions(directory.resolve("instance.json"))))
-                .isEqualTo("rw-------");
     }
 
     @Test

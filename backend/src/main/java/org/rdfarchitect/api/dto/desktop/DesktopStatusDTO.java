@@ -30,24 +30,15 @@ import java.util.Map;
 @AllArgsConstructor
 public class DesktopStatusDTO {
 
-    /**
-     * Names this run of the desktop app. A window that gets another one talks to a backend that was
-     * started anew, without the workspaces it showed.
-     */
+    /** Changes when the backend restarts, which loses the workspaces a window showed. */
     private String instanceId;
 
     /** The workspaces holding changes that no file has, sorted by name. */
     private List<String> unsavedWorkspaces;
 
-    /**
-     * The workspaces whose file the backend writes itself on Save, because it was handed over by
-     * the operating system rather than chosen in the browser. Sorted by name.
-     */
+    /** The workspaces whose file the backend writes itself on Save, sorted by name. */
     private List<String> workspacesWithFile;
 
-    /**
-     * The id of each workspace by its name. An id stays through renames and is never given to
-     * another workspace, so a window can tell a workspace from one created anew under its name.
-     */
+    /** The id of each workspace by its name; it stays through renames. */
     private Map<String, String> workspaceIds;
 }

@@ -52,7 +52,6 @@ final class LocalPorts {
         return "http://" + LOOPBACK + ":" + port;
     }
 
-    /** Whether nothing listens on the port yet. */
     static boolean isFree(int port) {
         try (var _ = new ServerSocket(port, 1, InetAddress.getByName(LOOPBACK))) {
             return true;
@@ -61,21 +60,13 @@ final class LocalPorts {
         }
     }
 
-    /** Returns a port nothing listens on. */
     static int anyFreePort() throws IOException {
         try (var socket = new ServerSocket(0, 1, InetAddress.getByName(LOOPBACK))) {
             return socket.getLocalPort();
         }
     }
 
-    /**
-     * Asks the desktop app listening on the port to open a workspace file.
-     *
-     * @param port the port of the app
-     * @param token the access token of the app
-     * @param file the file to open
-     * @return the id of the request, for the window to name
-     */
+    /** Asks the desktop app on the port to open a workspace file and returns the request id. */
     static Optional<String> requestOpen(int port, DesktopAccessToken token, Path file) {
         var client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
         try {
@@ -106,13 +97,9 @@ final class LocalPorts {
     }
 
     /**
-     * Returns the version of the desktop app listening on the port, if it proves to hold the token.
-     * Sends the token only after that: whatever listens on the port may be another user's program,
+     * Returns the version of the desktop app on the port if it proves to hold the token. Sends the
+     * token only after that, because whatever listens on the port may be another user's program
      * waiting for it.
-     *
-     * @param port the port to ask
-     * @param token the access token the app has to hold
-     * @return its version, empty if something else listens there or nothing answers
      */
     static Optional<String> provenVersion(int port, DesktopAccessToken token) {
         var client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();

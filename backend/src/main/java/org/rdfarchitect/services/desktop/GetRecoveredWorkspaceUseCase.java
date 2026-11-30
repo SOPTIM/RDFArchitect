@@ -17,8 +17,6 @@
 
 package org.rdfarchitect.services.desktop;
 
-import java.util.Optional;
-
 /** Reads a workspace the desktop app kept from its previous run. */
 public interface GetRecoveredWorkspaceUseCase {
 
@@ -26,7 +24,9 @@ public interface GetRecoveredWorkspaceUseCase {
      * Reads the workspace file of a kept workspace.
      *
      * @param id the id {@link ListRecoveredWorkspacesUseCase} names it by
-     * @return the workspace file, empty if there is no such copy
+     * @return the workspace file
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
+     *     copy or it cannot be read
      */
-    Optional<byte[]> getRecoveredWorkspace(String id);
+    byte[] getRecoveredWorkspace(String id);
 }

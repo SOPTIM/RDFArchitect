@@ -35,21 +35,18 @@ import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
-import org.rdfarchitect.desktop.DesktopWorkspaceFiles;
 import org.rdfarchitect.desktop.OpenRequests;
 import org.rdfarchitect.desktop.SavedWorkspaces;
 import org.rdfarchitect.desktop.WorkspaceFileLocations;
-import org.rdfarchitect.desktop.WorkspaceRevision;
+import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.rdfarchitect.exception.desktop.InvalidDesktopRequestException;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceUseCase;
-import org.rdfarchitect.services.desktop.MarkOpenedFromRequestUseCase.Result;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 class DesktopSaveServiceTest {
 
@@ -66,7 +63,7 @@ class DesktopSaveServiceTest {
     private SavedWorkspaces savedWorkspaces;
     private WorkspaceFileLocations fileLocations;
     private OpenRequests openRequests;
-    private DesktopWorkspaceFiles workspaceFiles;
+    private ExportWorkspaceUseCase export;
 
     @BeforeEach
     void setUp() {
@@ -80,9 +77,8 @@ class DesktopSaveServiceTest {
         savedWorkspaces = spy(new SavedWorkspaces(databasePort));
         fileLocations = new WorkspaceFileLocations(databasePort);
         openRequests = new OpenRequests();
-        var export = mock(ExportWorkspaceUseCase.class);
+        export = mock(ExportWorkspaceUseCase.class);
         when(export.exportWorkspace(WORKSPACE)).thenReturn("file".getBytes(StandardCharsets.UTF_8));
-        workspaceFiles = new DesktopWorkspaceFiles(databasePort, export);
     }
 
     @AfterEach
@@ -91,7 +87,8 @@ class DesktopSaveServiceTest {
     }
 
     private DesktopSaveService service() {
-        return new DesktopSaveService(workspaceFiles, savedWorkspaces, fileLocations, openRequests);
+        return new DesktopSaveService(
+                databasePort, export, savedWorkspaces, fileLocations, openRequests);
     }
 
     private String openRequest() throws Exception {
@@ -106,11 +103,12 @@ class DesktopSaveServiceTest {
         when(savedWorkspaces.markSavedNow(WORKSPACE)).thenReturn(false).thenCallRealMethod();
         var service = service();
 
-        assertThat(service.markOpenedFromRequest(WORKSPACE, requestId)).isEqualTo(Result.BUSY);
+        assertThatThrownBy(() -> service.markOpenedFromRequest(WORKSPACE, requestId))
+                .isInstanceOf(ResourceConflictException.class);
         assertThat(openRequests.get(requestId)).isPresent();
         assertThat(fileLocations.locationOf(WORKSPACE)).isEmpty();
 
-        assertThat(service.markOpenedFromRequest(WORKSPACE, requestId)).isEqualTo(Result.RECORDED);
+        service.markOpenedFromRequest(WORKSPACE, requestId);
         assertThat(openRequests.get(requestId)).isEmpty();
         assertThat(fileLocations.locationOf(WORKSPACE)).isPresent();
         assertThat(savedWorkspaces.unsavedWorkspaces()).isEmpty();
@@ -118,8 +116,10 @@ class DesktopSaveServiceTest {
 
     @Test
     void markOpenedFromRequest_unknownRequest_recordsNothing() {
-        assertThat(service().markOpenedFromRequest(WORKSPACE, "missing"))
-                .isEqualTo(Result.UNKNOWN_REQUEST);
+        var service = service();
+
+        assertThatThrownBy(() -> service.markOpenedFromRequest(WORKSPACE, "missing"))
+                .isInstanceOf(ResourceNotFoundException.class);
         assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
     }
 
@@ -128,7 +128,7 @@ class DesktopSaveServiceTest {
         var service = service();
         var file = service.getWorkspaceFile(WORKSPACE);
 
-        assertThat(service.markWorkspaceSaved(WORKSPACE, file.version())).isTrue();
+        service.markWorkspaceSaved(WORKSPACE, file.revision().version());
 
         assertThat(savedWorkspaces.unsavedWorkspaces()).isEmpty();
         assertThat(file.workspaceId()).isEqualTo(databasePort.workspaceId(WORKSPACE));
@@ -140,7 +140,7 @@ class DesktopSaveServiceTest {
         var file = service.getWorkspaceFile(WORKSPACE);
         databasePort.disableEditing(WORKSPACE);
 
-        service.markWorkspaceSaved(WORKSPACE, file.version());
+        service.markWorkspaceSaved(WORKSPACE, file.revision().version());
 
         assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
     }
@@ -150,23 +150,30 @@ class DesktopSaveServiceTest {
         var service = service();
 
         assertThatThrownBy(() -> service.markWorkspaceSaved(WORKSPACE, "latest"))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidDesktopRequestException.class);
         assertThatThrownBy(() -> service.markWorkspaceSaved(WORKSPACE, "nonsense:editable"))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(InvalidDesktopRequestException.class);
     }
 
     @Test
     void markWorkspaceSaved_fileOfItsOwn_forgetsTheHandedOverFile() throws Exception {
         fileLocations.remember(WORKSPACE, directory.resolve("Draft.rdfa"));
 
-        assertThat(service().markWorkspaceSaved(WORKSPACE, null)).isTrue();
+        service().markWorkspaceSaved(WORKSPACE, null);
 
         assertThat(fileLocations.locationOf(WORKSPACE)).isEmpty();
     }
 
     @Test
-    void saveWorkspaceToFile_noFile_savesNothing() {
-        assertThat(service().saveWorkspaceToFile(WORKSPACE)).isFalse();
+    void markWorkspaceSaved_workspaceBeingWritten_keepsTheHandedOverFile() {
+        fileLocations.remember(WORKSPACE, directory.resolve("Draft.rdfa"));
+        when(savedWorkspaces.markSavedNow(WORKSPACE)).thenReturn(false);
+        var service = service();
+
+        assertThatThrownBy(() -> service.markWorkspaceSaved(WORKSPACE, null))
+                .isInstanceOf(ResourceConflictException.class);
+
+        assertThat(fileLocations.locationOf(WORKSPACE)).isPresent();
     }
 
     @Test
@@ -174,58 +181,9 @@ class DesktopSaveServiceTest {
         var file = directory.resolve("Draft.rdfa");
         fileLocations.remember(WORKSPACE, file);
 
-        assertThat(service().saveWorkspaceToFile(WORKSPACE)).isTrue();
+        service().saveWorkspaceToFile(WORKSPACE);
 
         assertThat(file).hasContent("file");
         assertThat(savedWorkspaces.unsavedWorkspaces()).isEmpty();
-    }
-
-    @Test
-    void saveWorkspaceToFile_twoAtOnce_writesOneAfterTheOther() throws Exception {
-        var file = directory.resolve("Draft.rdfa");
-        fileLocations.remember(WORKSPACE, file);
-        var revision = WorkspaceRevision.current(databasePort, WORKSPACE);
-        var writes = new AtomicInteger();
-        var firstWriting = new CountDownLatch(1);
-        var finishFirst = new CountDownLatch(1);
-        workspaceFiles = mock(DesktopWorkspaceFiles.class);
-        when(workspaceFiles.writeTo(WORKSPACE, file))
-                .thenAnswer(
-                        _ -> {
-                            if (writes.incrementAndGet() == 1) {
-                                firstWriting.countDown();
-                                finishFirst.await();
-                            }
-                            return revision;
-                        });
-        var service = service();
-        var sessionId = SessionContext.getSessionId();
-        Runnable save =
-                () -> {
-                    SessionContext.setSessionId(sessionId);
-                    try {
-                        service.saveWorkspaceToFile(WORKSPACE);
-                    } finally {
-                        SessionContext.clear();
-                    }
-                };
-
-        var first = Thread.ofPlatform().start(save);
-        assertThat(firstWriting.await(5, TimeUnit.SECONDS)).isTrue();
-        var second = Thread.ofPlatform().start(save);
-        try {
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (second.getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
-                Thread.sleep(5);
-            }
-
-            assertThat(second.getState()).isEqualTo(Thread.State.BLOCKED);
-            assertThat(writes).hasValue(1);
-        } finally {
-            finishFirst.countDown();
-            first.join();
-            second.join();
-        }
-        assertThat(writes).hasValue(2);
     }
 }

@@ -28,5 +28,5 @@ public interface GetWorkspaceFileUseCase {
      * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
      *     workspace
      */
-    WorkspaceFileDownload getWorkspaceFile(String workspaceName);
+    WorkspaceFile getWorkspaceFile(String workspaceName);
 }

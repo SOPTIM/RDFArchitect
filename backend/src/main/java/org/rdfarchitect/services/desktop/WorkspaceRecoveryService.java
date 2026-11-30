@@ -19,15 +19,13 @@ package org.rdfarchitect.services.desktop;
 
 import org.rdfarchitect.api.dto.desktop.RecoveredWorkspaceDTO;
 import org.rdfarchitect.desktop.WorkspaceRecovery;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 
-/**
- * The unsaved workspaces the desktop app kept when it last stopped, see {@link WorkspaceRecovery}.
- */
+/** The unsaved workspaces the desktop app kept when it last stopped. */
 @Service
 @Profile("desktop")
 public class WorkspaceRecoveryService
@@ -53,21 +51,23 @@ public class WorkspaceRecoveryService
     }
 
     @Override
-    public Optional<byte[]> getRecoveredWorkspace(String id) {
-        return workspaceRecovery.read(id);
+    public byte[] getRecoveredWorkspace(String id) {
+        return workspaceRecovery.read(id).orElseThrow(WorkspaceRecoveryService::noSuchCopy);
     }
 
     @Override
-    public boolean discardRecoveredWorkspace(String id) {
-        return workspaceRecovery.discard(id);
+    public void discardRecoveredWorkspace(String id) {
+        if (!workspaceRecovery.discard(id)) {
+            throw noSuchCopy();
+        }
     }
 
     @Override
-    public Result markRestoredFromCopy(String workspaceName, String id) {
-        return switch (workspaceRecovery.removeRestored(id, workspaceName)) {
-            case REMOVED -> Result.REMOVED;
-            case UNKNOWN -> Result.UNKNOWN_COPY;
-            case STILL_NEEDED -> Result.STILL_NEEDED;
-        };
+    public void markRestoredFromCopy(String workspaceName, String id) {
+        workspaceRecovery.removeRestored(id, workspaceName);
+    }
+
+    private static ResourceNotFoundException noSuchCopy() {
+        return new ResourceNotFoundException("No such kept workspace.");
     }
 }

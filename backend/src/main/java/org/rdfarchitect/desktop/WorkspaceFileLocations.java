@@ -19,6 +19,8 @@ package org.rdfarchitect.desktop;
 
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -28,14 +30,13 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The file on disk each workspace was opened from or saved to by the backend itself, so that Save
- * can write to it again. The browser can only do that for a file it chose itself (the File System
- * Access API); a file the operating system handed over, by a double-click, is known here instead.
- *
- * <p>A location belongs to the workspace, not to its name: it is kept by {@link
- * DatabasePort#workspaceId}, so it stays through every change and rename, and a workspace deleted
- * and created anew under the same name never writes over the file of the one before.
+ * The file the operating system handed over for each workspace, so that Save can write to it. The
+ * browser can only write to a file it chose itself. Locations are kept by {@link
+ * DatabasePort#workspaceId}, so they stay through renames, and a workspace created anew under the
+ * same name never writes over the file of the one before.
  */
+@Component
+@Profile("desktop")
 public class WorkspaceFileLocations {
 
     private final DatabasePort databasePort;
@@ -45,17 +46,14 @@ public class WorkspaceFileLocations {
         this.databasePort = databasePort;
     }
 
-    /** Records that the workspace is the content of the file. */
     public void remember(String workspaceName, Path path) {
         locations.put(databasePort.workspaceId(workspaceName), path);
     }
 
-    /** Forgets the file of the workspace, which was saved to or opened from another one. */
     public void forget(String workspaceName) {
         idOf(workspaceName).ifPresent(locations::remove);
     }
 
-    /** Returns the file of the workspace, if it has one. */
     public Optional<Path> locationOf(String workspaceName) {
         return idOf(workspaceName).map(locations::get);
     }

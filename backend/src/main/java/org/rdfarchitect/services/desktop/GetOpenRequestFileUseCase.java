@@ -17,8 +17,6 @@
 
 package org.rdfarchitect.services.desktop;
 
-import java.util.Optional;
-
 /** Reads a workspace file registered to be opened. */
 public interface GetOpenRequestFileUseCase {
 
@@ -26,7 +24,9 @@ public interface GetOpenRequestFileUseCase {
      * Reads the file of an open request.
      *
      * @param requestId the open request, see {@link RequestOpenFileUseCase}
-     * @return the file, empty if there is no such request or the file cannot be read
+     * @return the file
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
+     *     request or the file cannot be read
      */
-    Optional<OpenRequestFile> getOpenRequestFile(String requestId);
+    OpenRequestFile getOpenRequestFile(String requestId);
 }

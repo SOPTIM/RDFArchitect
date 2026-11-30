@@ -29,9 +29,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Files macOS asks the app to open. macOS does not pass a double-clicked file on the command line
- * but sends an event, to the app being started as well as to one already running, so the handler is
- * installed first thing and keeps what arrives until the app is ready for it.
+ * Files macOS asks the app to open. macOS sends a double-clicked file as an event rather than on
+ * the command line, so the handler is installed first and buffers files until the app is ready.
  */
 final class OpenFileEvents {
 
@@ -42,7 +41,6 @@ final class OpenFileEvents {
 
     private OpenFileEvents() {}
 
-    /** Listens for the files macOS asks the app to open. Does nothing elsewhere. */
     static void install() {
         if (OperatingSystem.current() != OperatingSystem.MAC
                 || GraphicsEnvironment.isHeadless()
@@ -67,12 +65,7 @@ final class OpenFileEvents {
         }
     }
 
-    /**
-     * Returns the files that arrived so far and hands every later one to {@code next}.
-     *
-     * @param next takes the files that arrive from now on
-     * @return the files that arrived before
-     */
+    /** Returns the files that arrived so far and hands every later one to {@code next}. */
     static synchronized List<Path> takeAndForward(Consumer<List<Path>> next) {
         var arrived = List.copyOf(buffered);
         buffered.clear();
@@ -80,7 +73,6 @@ final class OpenFileEvents {
         return arrived;
     }
 
-    /** For tests: back to buffering. */
     static synchronized void reset() {
         buffered.clear();
         consumer = null;

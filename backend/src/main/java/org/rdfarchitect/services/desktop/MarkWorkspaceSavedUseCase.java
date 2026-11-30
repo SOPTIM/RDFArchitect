@@ -27,12 +27,12 @@ public interface MarkWorkspaceSavedUseCase {
      * @param workspaceName the workspace, in the current session
      * @param version the version the file holds, as {@link GetWorkspaceFileUseCase} named it, or
      *     {@code null} for the version the workspace stands on now
-     * @return whether it was recorded; not while the workspace is being written to and no version
-     *     was given
-     * @throws IllegalArgumentException if the version is not one {@link GetWorkspaceFileUseCase}
-     *     names
-     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
-     *     workspace and no version was given
+     * @throws org.rdfarchitect.exception.desktop.InvalidDesktopRequestException if the version is
+     *     not one {@link GetWorkspaceFileUseCase} names
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if no version was given
+     *     and the workspace is being written to
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if no version was given
+     *     and there is no such workspace
      */
-    boolean markWorkspaceSaved(String workspaceName, String version);
+    void markWorkspaceSaved(String workspaceName, String version);
 }

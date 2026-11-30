@@ -19,6 +19,8 @@ package org.rdfarchitect.services.desktop;
 
 import org.rdfarchitect.api.dto.desktop.OpenRequestDTO;
 import org.rdfarchitect.desktop.OpenRequests;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.rdfarchitect.exception.desktop.InvalidDesktopRequestException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
@@ -27,7 +29,6 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
 
 /** Workspace files the operating system asked the desktop app to open. */
 @Service
@@ -45,23 +46,29 @@ public class DesktopOpenRequestService
 
     @Override
     public OpenRequestDTO requestOpenFile(String path) {
-        var request = openRequests.add(Path.of(path));
-        return new OpenRequestDTO(request.id(), request.fileName(), request.path().toString());
+        if (path == null || path.isBlank()) {
+            throw new InvalidDesktopRequestException("No file to open.");
+        }
+        try {
+            var request = openRequests.add(Path.of(path));
+            return new OpenRequestDTO(request.id(), request.fileName(), request.path().toString());
+        } catch (IllegalArgumentException e) {
+            // InvalidPathException is one as well.
+            throw new InvalidDesktopRequestException(e.getMessage());
+        }
     }
 
     @Override
-    public Optional<OpenRequestFile> getOpenRequestFile(String requestId) {
-        var request = openRequests.get(requestId);
-        if (request.isEmpty()) {
-            return Optional.empty();
-        }
+    public OpenRequestFile getOpenRequestFile(String requestId) {
+        var request =
+                openRequests
+                        .get(requestId)
+                        .orElseThrow(() -> new ResourceNotFoundException("No such open request."));
         try {
-            return Optional.of(
-                    new OpenRequestFile(
-                            request.get().fileName(), Files.readAllBytes(request.get().path())));
+            return new OpenRequestFile(request.fileName(), Files.readAllBytes(request.path()));
         } catch (IOException e) {
-            logger.warn("Could not read {}.", request.get().path(), e);
-            return Optional.empty();
+            logger.warn("Could not read {}.", request.path(), e);
+            throw new ResourceNotFoundException("Could not read the file to open.");
         }
     }
 }

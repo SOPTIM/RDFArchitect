@@ -24,37 +24,37 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
+import java.util.Set;
 import java.util.UUID;
 
 /** Writes files so that they hold either their old or their complete new content. */
-final class AtomicFiles {
-
-    /** Ends the name of a file that is still being written. */
-    static final String TEMPORARY_SUFFIX = ".tmp";
+public final class AtomicFiles {
 
     private AtomicFiles() {}
 
     /**
      * Writes the content to a file of its own next to the target, forces it to the disk and then
-     * moves it over the target. A crash or power loss leaves the old file, never an empty or
-     * partial one, and two writes at once never mix.
+     * moves it over the target. A crash leaves the old file, never a partial one.
      *
      * @param file the file to write
      * @param content what it is to hold
+     * @param attributes the attributes the file is created with
      * @throws IOException if the file cannot be written
      */
-    static void write(Path file, byte[] content) throws IOException {
+    public static void write(Path file, byte[] content, FileAttribute<?>... attributes)
+            throws IOException {
         var parent = file.toAbsolutePath().getParent();
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        var temporary =
-                file.resolveSibling(
-                        file.getFileName() + "." + UUID.randomUUID() + TEMPORARY_SUFFIX);
+        var temporary = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".tmp");
         try {
             try (var channel =
                     FileChannel.open(
-                            temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                            temporary,
+                            Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE),
+                            attributes)) {
                 var buffer = ByteBuffer.wrap(content);
                 while (buffer.hasRemaining()) {
                     channel.write(buffer);

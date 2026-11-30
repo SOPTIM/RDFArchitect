@@ -30,7 +30,6 @@ public class OpenRequestDTO {
     /** What a window names the request by, {@code /mainpage?open=<id>}. */
     private String id;
 
-    /** The name of the file, without its directory. */
     private String fileName;
 
     /** Where the file is; only given to whoever registers it. */

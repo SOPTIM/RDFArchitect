@@ -17,6 +17,8 @@
 
 package org.rdfarchitect.services.desktop;
 
+import org.rdfarchitect.desktop.WorkspaceRevision;
+
 import java.util.UUID;
 
 /**
@@ -24,9 +26,8 @@ import java.util.UUID;
  *
  * @param content the workspace file
  * @param fileName the name to suggest for it
- * @param version the version of the workspace it holds, to pass to {@link
- *     MarkWorkspaceSavedUseCase} once it is written; {@code null} if it could not be read
+ * @param revision the version of the workspace it holds
  * @param workspaceId the id of the workspace it holds, which stays through renames
  */
-public record WorkspaceFileDownload(
-        byte[] content, String fileName, String version, UUID workspaceId) {}
+public record WorkspaceFile(
+        byte[] content, String fileName, WorkspaceRevision revision, UUID workspaceId) {}

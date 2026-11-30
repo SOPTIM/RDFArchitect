@@ -18,10 +18,12 @@
 package org.rdfarchitect.desktop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,11 +46,15 @@ class AtomicFilesTest {
     }
 
     @Test
-    void write_missingDirectory_createsIt() throws Exception {
-        var file = directory.resolve("recovery").resolve("run").resolve("Draft.rdfa");
+    void write_fileCannotBeReplaced_throwsAndLeavesNothingElse() throws Exception {
+        var file = directory.resolve("Draft.rdfa");
+        Files.createDirectories(file.resolve("in the way"));
 
-        AtomicFiles.write(file, new byte[] {1, 2, 3});
+        assertThatThrownBy(() -> AtomicFiles.write(file, new byte[] {1}))
+                .isInstanceOf(IOException.class);
 
-        assertThat(file).hasBinaryContent(new byte[] {1, 2, 3});
+        try (var entries = Files.list(directory)) {
+            assertThat(entries).containsExactly(file);
+        }
     }
 }

@@ -20,23 +20,16 @@ package org.rdfarchitect.services.desktop;
 /** Records that a workspace was restored from a copy the desktop app kept from its previous run. */
 public interface MarkRestoredFromCopyUseCase {
 
-    /** What became of the copy. */
-    enum Result {
-        /** The app keeps the restored workspace as well, so the copy is removed. */
-        REMOVED,
-        /** There is no copy of that id. */
-        UNKNOWN_COPY,
-        /** The app could not keep the restored workspace; the copy stays to try again. */
-        STILL_NEEDED
-    }
-
     /**
-     * Records that the workspace was restored from a copy, which is removed once the app keeps a
-     * copy of the restored workspace.
+     * Records that the workspace was restored from a copy, and removes the copy once the app keeps
+     * a copy of the restored workspace.
      *
      * @param workspaceName the workspace, in the current session
      * @param id the id {@link ListRecoveredWorkspacesUseCase} names the copy by
-     * @return what became of the copy
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
+     *     copy
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if the app cannot keep
+     *     the restored workspace yet; the copy stays for another try
      */
-    Result markRestoredFromCopy(String workspaceName, String id);
+    void markRestoredFromCopy(String workspaceName, String id);
 }

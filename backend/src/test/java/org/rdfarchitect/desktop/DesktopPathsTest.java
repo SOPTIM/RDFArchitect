@@ -51,14 +51,6 @@ class DesktopPathsTest {
     }
 
     @Test
-    void logDirectoryAndBrowserProfile_dataDirectory_resolveInsideIt() {
-        var data = Path.of("/data/rdfarchitect");
-
-        assertThat(DesktopPaths.logDirectory(data)).isEqualTo(data.resolve("logs"));
-        assertThat(DesktopPaths.browserProfile(data)).isEqualTo(data.resolve("browser"));
-    }
-
-    @Test
     void of_osName_returnsMatchingOperatingSystem() {
         assertThat(OperatingSystem.of("Windows 11")).isEqualTo(OperatingSystem.WINDOWS);
         assertThat(OperatingSystem.of("Mac OS X")).isEqualTo(OperatingSystem.MAC);

@@ -35,24 +35,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 /**
- * Lets only the user who started the desktop app use its API.
+ * Lets only the user who started the desktop app use its API, since every user of the computer can
+ * reach the loopback interface. Requests under {@code /api} need the run's {@link
+ * DesktopAccessToken}: the launcher sends it in a header, a browser window as the cookie that
+ * {@code GET /desktop/session} sets. The user interface holds nothing private and needs no token.
  *
- * <p>Every user of the computer can reach the loopback interface the backend listens on. So every
- * request under {@code /api/} has to carry the run's {@link DesktopAccessToken}, or is answered
- * with 401:
- *
- * <ul>
- *   <li>The browser window sends it as cookie. {@code GET /desktop/session?token=…&next=…} sets the
- *       cookie and redirects to {@code next}, a page of the app. The launcher's pages in the user's
- *       data directory forward the window there (see {@link LaunchPages}).
- *   <li>The launcher sends it in the {@value #TOKEN_HEADER} header.
- * </ul>
- *
- * <p>The user interface and {@code /env.js} hold nothing private and need no token.
- *
- * <p>A request with a {@value #CHALLENGE_HEADER} header gets a {@value #PROOF_HEADER} header with
- * the {@linkplain DesktopAccessToken#proof proof} in its answer, with or without the token. A later
- * start of the app checks it before it trusts the backend with the token.
+ * <p>A request with a {@value #CHALLENGE_HEADER} header gets the {@linkplain
+ * DesktopAccessToken#proof proof}, so a later start can check the backend before it sends the
+ * token.
  */
 public class DesktopAccessFilter extends OncePerRequestFilter {
 
@@ -168,8 +158,8 @@ public class DesktopAccessFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Whether the request is for the API. Checks the path as the servlet container normalised it as
-     * well as the request URI decoded, which Spring MVC matches its controllers against.
+     * Checks the path as the servlet container normalised it and the decoded request URI that
+     * Spring MVC matches against, so that neither spelling of an API path slips through.
      */
     private static boolean isApiRequest(HttpServletRequest request) {
         return isApiPath(normalisedPath(request))

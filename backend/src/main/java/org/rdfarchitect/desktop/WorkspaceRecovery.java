@@ -21,12 +21,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -48,21 +49,13 @@ import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
 
 /**
- * Keeps a copy of every unsaved workspace on disk, so that work survives the desktop app stopping
- * without a save: a window closed despite the warning, a crashed browser, a computer shutting down.
+ * Keeps a copy of every unsaved workspace on disk, so that work survives the app stopping without a
+ * save. Each run writes into its own locked directory under {@code recovery/}; the next start moves
+ * the copies of every run whose directory is no longer locked to {@code recovery/previous-run/},
+ * where the user interface offers them for restoring.
  *
- * <p>While the app runs, {@link #writeUnsaved()} writes each workspace with changes no file has as
- * a workspace file into a directory of this run under {@code recovery/} of the app's data
- * directory, and removes the copy again once the workspace is saved or deleted. It runs
- * periodically and once more when the app stops. The run holds a lock on its directory until then.
- * At the next start the copies of every run whose directory is no longer locked are moved to {@code
- * recovery/previous-run/}, where the user interface offers them for restoring. A second app running
- * at the same time leaves the copies of the first one alone.
- *
- * <p>Workspaces live in sessions, and nothing here has a request to name one, so the sessions are
- * those that windows sent a heartbeat from ({@link #noteSession()}).
- *
- * <p>Without a directory (no {@code desktop.data-directory}) nothing is kept.
+ * <p>Workspaces live in sessions, and the scheduled writes have no request to name one, so the
+ * sessions are those that windows sent a heartbeat from ({@link #noteSession()}).
  */
 public class WorkspaceRecovery {
 
@@ -70,32 +63,18 @@ public class WorkspaceRecovery {
 
     private static final String PREVIOUS_RUN = "previous-run";
     private static final String LOCK_FILE = ".lock";
+    private static final String NOT_KEPT_YET = "The restored workspace could not be kept yet.";
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Pattern FILE_NAME = Pattern.compile("[^/\\\\:]+\\.rdfa");
 
-    /**
-     * A workspace kept from the previous run.
-     *
-     * @param id the file it is kept in, to address it by
-     * @param workspaceName the name the workspace had
-     * @param savedAt when the copy was written
-     */
+    /** A workspace kept from the previous run, addressed by the name of its file. */
     public record RecoveredWorkspace(String id, String workspaceName, Instant savedAt) {}
-
-    /** What became of a copy whose workspace was restored. */
-    public enum RestoredCopy {
-        /** This run keeps the workspace as well, so the copy is removed. */
-        REMOVED,
-        /** There is no copy of that id. */
-        UNKNOWN,
-        /** This run could not keep the workspace, so the copy stays. */
-        STILL_NEEDED
-    }
 
     private record Key(String sessionId, String workspaceName) {}
 
     private record Copy(Path file, WorkspaceRevision revision) {}
 
-    /** The directory this run keeps its copies in, locked for as long as the run lasts. */
+    /** Locked for as long as the run lasts. */
     private record RunDirectory(Path path, FileChannel channel, FileLock lock) {
 
         static RunDirectory claim(Path recoveryDirectory) {
@@ -277,28 +256,33 @@ public class WorkspaceRecovery {
 
     /**
      * Removes a copy kept from the previous run whose workspace the current session restored, once
-     * this run keeps a copy of that workspace. Otherwise the work would be lost if the app stopped
+     * this run keeps a copy of that workspace; otherwise the work would be lost if the app stopped
      * before the next {@link #writeUnsaved()}.
      *
-     * @param id the copy
-     * @param workspaceName the workspace it was restored as
-     * @return what became of the copy
+     * @throws ResourceNotFoundException if there is no such copy
+     * @throws ResourceConflictException if this run cannot keep the workspace yet
      */
-    public synchronized RestoredCopy removeRestored(String id, String workspaceName) {
+    public synchronized void removeRestored(String id, String workspaceName) {
         if (previousRunFile(id).isEmpty()) {
-            return RestoredCopy.UNKNOWN;
+            throw noSuchCopy();
         }
         if (run == null || closed) {
-            return RestoredCopy.STILL_NEEDED;
+            throw new ResourceConflictException(NOT_KEPT_YET);
         }
         noteSession();
         var sessionId = SessionContext.getSessionId();
         writeUnsavedOfCurrentSession(sessionId);
         if (savedWorkspaces.unsavedWorkspaces().contains(workspaceName)
                 && !isKept(new Key(sessionId, workspaceName))) {
-            return RestoredCopy.STILL_NEEDED;
+            throw new ResourceConflictException(NOT_KEPT_YET);
         }
-        return discard(id) ? RestoredCopy.REMOVED : RestoredCopy.UNKNOWN;
+        if (!discard(id)) {
+            throw noSuchCopy();
+        }
+    }
+
+    private static ResourceNotFoundException noSuchCopy() {
+        return new ResourceNotFoundException("No such kept workspace.");
     }
 
     private boolean isKept(Key key) {
@@ -339,10 +323,10 @@ public class WorkspaceRecovery {
 
     /** The name in the file's manifest, the name the workspace had. */
     private static Optional<String> workspaceNameIn(Path file) {
-        try (var zip = new ZipInputStream(new ByteArrayInputStream(Files.readAllBytes(file)))) {
+        try (var zip = new ZipInputStream(Files.newInputStream(file))) {
             for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                 if (WorkspaceArchiveFormat.MANIFEST.equals(entry.getName())) {
-                    var name = new ObjectMapper().readTree(zip.readAllBytes()).path("name");
+                    var name = MAPPER.readTree(zip.readAllBytes()).path("name");
                     return name.isTextual() && !name.asText().isBlank()
                             ? Optional.of(name.asText())
                             : Optional.empty();

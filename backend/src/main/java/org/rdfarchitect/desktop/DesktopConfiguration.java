@@ -38,13 +38,11 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Wires the desktop app (profile {@code desktop}): the backend serves the built user interface
- * itself, answers only the app's own pages and the user who started it, and shuts down when its
- * last window has closed.
+ * Wires the desktop app: the backend serves the built user interface itself, answers only the user
+ * who started it, and shuts down when its last window has closed.
  */
 @Configuration
 @Profile("desktop")
@@ -111,21 +109,6 @@ public class DesktopConfiguration implements WebMvcConfigurer {
         return registration;
     }
 
-    @Bean
-    public SavedWorkspaces savedWorkspaces(DatabasePort databasePort) {
-        return new SavedWorkspaces(databasePort);
-    }
-
-    @Bean
-    public OpenRequests openRequests() {
-        return new OpenRequests();
-    }
-
-    @Bean
-    public WorkspaceFileLocations workspaceFileLocations(DatabasePort databasePort) {
-        return new WorkspaceFileLocations(databasePort);
-    }
-
     @Bean(destroyMethod = "close")
     public WorkspaceRecovery workspaceRecovery(
             DatabasePort databasePort,
@@ -140,35 +123,17 @@ public class DesktopConfiguration implements WebMvcConfigurer {
                 directory, databasePort, savedWorkspaces, exportWorkspaceUseCase);
     }
 
-    /**
-     * Shut down before the recovery writes its last copies. A write under way finishes rather than
-     * being interrupted, and the last one waits for it.
-     */
+    /** Shut down before the recovery writes its last copies; a write under way finishes. */
     @Bean(destroyMethod = "shutdown")
     public ScheduledExecutorService workspaceRecoveryWriter(WorkspaceRecovery workspaceRecovery) {
-        var executor =
-                Executors.newSingleThreadScheduledExecutor(daemonThreads("desktop-recovery"));
+        var executor = daemonExecutor("desktop-recovery");
         var period = properties.getRecoveryInterval().toMillis();
         executor.scheduleWithFixedDelay(
-                () -> {
-                    try {
-                        workspaceRecovery.writeUnsaved();
-                    } catch (RuntimeException e) {
-                        logger.error("Keeping unsaved workspaces failed.", e);
-                    }
-                },
+                logFailures(workspaceRecovery::writeUnsaved, "Keeping unsaved workspaces failed."),
                 period,
                 period,
                 TimeUnit.MILLISECONDS);
         return executor;
-    }
-
-    private static ThreadFactory daemonThreads(String name) {
-        return runnable -> {
-            var thread = new Thread(runnable, name);
-            thread.setDaemon(true);
-            return thread;
-        };
     }
 
     @Bean
@@ -186,33 +151,36 @@ public class DesktopConfiguration implements WebMvcConfigurer {
 
     @Bean(destroyMethod = "shutdownNow")
     public ScheduledExecutorService clientPresenceChecker(ClientPresence clientPresence) {
-        var executor =
-                Executors.newSingleThreadScheduledExecutor(daemonThreads("desktop-presence"));
+        var executor = daemonExecutor("desktop-presence");
         var period = PRESENCE_CHECK_PERIOD.toMillis();
-        // A check that throws would cancel every later one, and the app would never shut down.
         executor.scheduleAtFixedRate(
-                () -> {
-                    try {
-                        clientPresence.check();
-                    } catch (RuntimeException e) {
-                        logger.error("Checking for open windows failed.", e);
-                    }
-                },
+                logFailures(clientPresence::check, "Checking for open windows failed."),
                 period,
                 period,
                 TimeUnit.MILLISECONDS);
         return executor;
     }
 
-    /**
-     * Stops the application from a thread of its own: the caller is one of the threads the shutdown
-     * is going to stop.
-     */
+    private static ScheduledExecutorService daemonExecutor(String threadName) {
+        return Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().name(threadName).daemon().factory());
+    }
+
+    /** Logs failures, because a task that throws cancels all its later runs. */
+    private static Runnable logFailures(Runnable task, String message) {
+        return () -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                logger.error(message, e);
+            }
+        };
+    }
+
+    /** Stops from a thread of its own, because the caller is one the shutdown stops. */
     private static void exitAsynchronously(ApplicationContext applicationContext) {
-        var exit =
-                new Thread(
-                        () -> System.exit(SpringApplication.exit(applicationContext, () -> 0)),
-                        "desktop-exit");
-        exit.start();
+        Thread.ofPlatform()
+                .name("desktop-exit")
+                .start(() -> System.exit(SpringApplication.exit(applicationContext, () -> 0)));
     }
 }

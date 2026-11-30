@@ -20,25 +20,16 @@ package org.rdfarchitect.services.desktop;
 /** Records that a workspace was opened from a file the operating system handed over. */
 public interface MarkOpenedFromRequestUseCase {
 
-    /** What became of the request. */
-    enum Result {
-        /** The workspace counts as saved, and Save writes to the file. */
-        RECORDED,
-        /** There is no open request of that id. */
-        UNKNOWN_REQUEST,
-        /** The workspace is being written to right now; the request is kept to try again. */
-        BUSY
-    }
-
     /**
      * Records that the workspace holds the content of the open request's file, so that it counts as
-     * saved and Save writes to that file. The request is removed once this is recorded.
+     * saved and Save writes to that file. Removes the request once this is recorded.
      *
      * @param workspaceName the workspace, in the current session
      * @param requestId the open request, see {@link RequestOpenFileUseCase}
-     * @return what became of the request
      * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
-     *     workspace
+     *     request or workspace
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace is
+     *     being written to; the request stays for another try
      */
-    Result markOpenedFromRequest(String workspaceName, String requestId);
+    void markOpenedFromRequest(String workspaceName, String requestId);
 }

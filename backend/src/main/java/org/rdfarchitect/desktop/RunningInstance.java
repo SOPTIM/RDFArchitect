@@ -31,17 +31,10 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * The desktop app running for a data directory, as it describes itself in {@code
- * run/instance.json}, readable by the user only. A later start reads it to open a window of the app
- * instead of starting another one, once the app has proved to hold the token (see {@link
- * LocalPorts#provenVersion}): the file may be left over from a run that ended without removing it.
- *
- * <p>The app that wrote the file may be of another version, so fields this one does not know are
- * ignored.
- *
- * @param port the port it listens on
- * @param token its access token
- * @param version its version
+ * The desktop app running for a data directory, as written to {@code run/instance.json}. A later
+ * start trusts it only once the app has proved to hold the token (see {@link
+ * LocalPorts#provenVersion}), because the file may be left over from a run that ended. The writer
+ * may be of another version, so unknown fields are ignored.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record RunningInstance(int port, String token, String version) {
@@ -56,12 +49,6 @@ record RunningInstance(int port, String token, String version) {
         return new DesktopAccessToken(token);
     }
 
-    /**
-     * Reads the file in the directory.
-     *
-     * @param runDirectory the directory
-     * @return the instance it describes, empty if there is none or it cannot be read
-     */
     static Optional<RunningInstance> read(Path runDirectory) {
         var file = runDirectory.resolve(FILE_NAME);
         try {
@@ -83,21 +70,13 @@ record RunningInstance(int port, String token, String version) {
         }
     }
 
-    /**
-     * Writes the file in the directory.
-     *
-     * @param runDirectory the directory
-     * @throws IOException if it cannot be written
-     */
     void write(Path runDirectory) throws IOException {
         PrivateFiles.write(runDirectory.resolve(FILE_NAME), MAPPER.writeValueAsString(this));
     }
 
     /**
-     * Deletes the file in the directory, unless it describes another instance by now: one may have
-     * started meanwhile, on another port, because this one did not answer it.
-     *
-     * @param runDirectory the directory
+     * Deletes the file unless it describes another instance by now, which may have started on
+     * another port because this one did not answer.
      */
     void deleteFrom(Path runDirectory) {
         if (!read(runDirectory).map(this::equals).orElse(false)) {

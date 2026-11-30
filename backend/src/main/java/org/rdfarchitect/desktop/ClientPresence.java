@@ -27,25 +27,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
 /**
- * Keeps track of the browser windows showing the desktop app and tells when the last one has gone.
+ * Keeps track of the browser windows of the desktop app and tells when the last one has gone. It
+ * waits {@link DesktopProperties#getCloseGrace()} after a goodbye, because a reload says goodbye
+ * and comes back.
  *
- * <p>Each window sends a heartbeat under an id of its own and says goodbye when it unloads. A
- * window that stops sending without saying goodbye (a crash, a killed browser) is given up after
- * {@link DesktopProperties#getClientTimeout()}. Once no window is left the backend is not needed
- * any more, but it waits {@link DesktopProperties#getCloseGrace()} after a goodbye, since a reload
- * says goodbye too and is back a moment later.
- *
- * <p>A heartbeat cannot arrive while the computer sleeps, so waking up would otherwise look like
- * every window having gone silent at once. A check that runs much later than scheduled is therefore
- * taken for a suspend, and every window is given a fresh timeout instead.
- *
- * <p>{@link #check()} is called periodically by the owner; this class keeps no thread of its own.
+ * <p>No heartbeat arrives while the computer sleeps, so a check that runs much later than scheduled
+ * is taken for a suspend and gives every window a fresh timeout.
  */
 public class ClientPresence {
 
     private static final Logger logger = LoggerFactory.getLogger(ClientPresence.class);
 
-    /** A gap between two checks beyond this is taken for a suspend of the machine or the JVM. */
     private static final Duration SUSPEND_GAP = Duration.ofSeconds(30);
 
     private final DesktopProperties properties;
@@ -62,10 +54,8 @@ public class ClientPresence {
     private long lastCheckAt;
 
     /**
-     * @param properties the timings to apply
-     * @param nanoClock a monotonic clock in nanoseconds, {@link System#nanoTime()} outside tests
-     * @param onLastWindowClosed run once, from the thread calling {@link #check()}, when no window
-     *     is left
+     * @param nanoClock a monotonic clock in nanoseconds
+     * @param onLastWindowClosed run once, from the thread calling {@link #check()}
      */
     public ClientPresence(
             DesktopProperties properties, LongSupplier nanoClock, Runnable onLastWindowClosed) {
@@ -76,7 +66,6 @@ public class ClientPresence {
         this.lastCheckAt = startedAt;
     }
 
-    /** Records that the window is still open. */
     public void heartbeat(String clientId) {
         if (lastSeen.put(clientId, nanoClock.getAsLong()) == null) {
             logger.info("Window {} connected.", clientId);
@@ -84,7 +73,6 @@ public class ClientPresence {
         anyWindowConnected = true;
     }
 
-    /** Records that the window has closed or is reloading. */
     public void goodbye(String clientId) {
         if (lastSeen.remove(clientId) != null) {
             logger.info("Window {} said goodbye.", clientId);
@@ -93,20 +81,15 @@ public class ClientPresence {
         goodbyeSeen = true;
     }
 
-    /** Returns how many windows count as open. */
     public int openWindows() {
         return lastSeen.size();
     }
 
-    /** Returns whether the last window has been found closed and the callback has run. */
     public boolean isClosed() {
         return closed.get();
     }
 
-    /**
-     * Gives up windows that went silent and runs the callback if none is left. Safe to call from a
-     * single scheduler thread only.
-     */
+    /** Gives up windows that went silent and runs the callback if none is left. */
     public synchronized void check() {
         if (closed.get()) {
             return;

@@ -29,19 +29,16 @@ import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The windows of the desktop app: which are open, and what each needs to know about its session.
- */
+/** The open windows of the desktop app and what each needs to know about its session. */
 @Service
 @Profile("desktop")
 public class DesktopWindowService
         implements GetDesktopInfoUseCase, ReportWindowOpenUseCase, ReportWindowClosedUseCase {
 
-    /** Tells a window whether the backend it talks to is still the one it started with. */
     private final String instanceId = UUID.randomUUID().toString();
 
     private final ClientPresence clientPresence;
@@ -88,8 +85,8 @@ public class DesktopWindowService
     }
 
     private Map<String, String> workspaceIds() {
-        var ids = new LinkedHashMap<String, String>();
-        for (var workspaceName : databasePort.listDatasets().stream().sorted().toList()) {
+        var ids = new HashMap<String, String>();
+        for (var workspaceName : databasePort.listDatasets()) {
             try {
                 ids.put(workspaceName, databasePort.workspaceId(workspaceName).toString());
             } catch (ResourceNotFoundException _) {

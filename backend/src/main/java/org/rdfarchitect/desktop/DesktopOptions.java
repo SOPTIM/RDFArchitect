@@ -26,16 +26,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The command line of the desktop app. Its own options are listed in {@link #USAGE}; any other
- * {@code --name=value} is handed to Spring, so every backend setting can be changed the usual way,
- * e.g. {@code --desktop.exit-when-closed=false}.
+ * The command line of the desktop app, see {@link #USAGE}. Any other {@code --name=value} is handed
+ * to Spring.
  *
- * @param port the port to listen on, {@code 0} for any free one
- * @param browser how to show the user interface
- * @param dataDirectory where the app keeps its files, or {@code null} for the default
- * @param help whether only the usage was asked for
- * @param springArguments the arguments for Spring
- * @param files workspace files to open, as passed by the operating system for a double-clicked file
+ * @param port {@code 0} for any free one
+ * @param dataDirectory {@code null} for the default
  */
 record DesktopOptions(
         int port,
@@ -45,10 +40,7 @@ record DesktopOptions(
         List<String> springArguments,
         List<Path> files) {
 
-    /**
-     * The port the app prefers. Fixed, because the browser keeps the window's settings and storage
-     * per origin, port included.
-     */
+    /** Fixed, because the browser keeps the window's settings and storage per origin and port. */
     static final int DEFAULT_PORT = 17407;
 
     static final String USAGE =
@@ -71,7 +63,6 @@ record DesktopOptions(
             """
                     .replace("@PORT@", Integer.toString(DEFAULT_PORT));
 
-    /** How the user interface is shown. */
     enum BrowserMode {
         APP,
         DEFAULT,
@@ -95,8 +86,7 @@ record DesktopOptions(
             } else if (arg.startsWith("--data-dir=")) {
                 dataDirectory = blankToNull(valueOf(arg));
             } else if (arg.startsWith("-psn_")) {
-                // The process serial number older macOS versions pass to an app started from
-                // Finder.
+                // Older macOS versions pass a process serial number to an app started from Finder.
                 continue;
             } else if (arg.startsWith("--")) {
                 springArguments.add(arg);
@@ -115,7 +105,7 @@ record DesktopOptions(
                 List.copyOf(files));
     }
 
-    /** A file given as a path, or as a {@code file:} URI as Linux desktop entries pass it. */
+    /** Linux desktop entries pass files as {@code file:} URIs. */
     private static Path fileOf(String arg) {
         if (arg.regionMatches(true, 0, "file:", 0, "file:".length())) {
             try {

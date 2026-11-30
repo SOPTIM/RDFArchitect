@@ -43,13 +43,9 @@ import java.util.function.Consumer;
 import javax.swing.JOptionPane;
 
 /**
- * Starts RDFArchitect as a desktop app: the backend on the loopback interface of the user's own
- * machine, serving the user interface, which then opens in a window of its own (see {@link
- * AppWindow}). The main class of the desktop build, see the {@code desktop} Maven profile.
- *
- * <p>Only one app runs per data directory: if one already runs, a second start just opens another
- * window of it, also when the two are of different versions. Only the user who started the app can
- * use it, see {@link DesktopAccessToken}.
+ * Main class of the desktop build: starts the backend on the loopback interface and opens a window.
+ * If an app already runs for the data directory, of any version, a second start only opens another
+ * window of it.
  */
 public final class DesktopLauncher {
 
@@ -122,11 +118,7 @@ public final class DesktopLauncher {
         }
     }
 
-    /**
-     * Starts the app, or opens a window of the one already running.
-     *
-     * @return whether the app runs in this process
-     */
+    /** Returns whether the app runs in this process rather than in one started before. */
     private static boolean run(DesktopOptions options, Path dataDirectory, Logger logger)
             throws IOException {
         var version = new AppVersionResolver(configuredVersion()).resolveVersion();
@@ -211,7 +203,6 @@ public final class DesktopLauncher {
         return true;
     }
 
-    /** Opens a window of the app already running, with the files to open in it. */
     private static void handOver(
             RunningInstance running,
             DesktopOptions options,
@@ -255,7 +246,6 @@ public final class DesktopLauncher {
         return root.getMessage() != null ? root.getMessage() : root.toString();
     }
 
-    /** Whether there is a display to show the splash screen and dialogs on. */
     static boolean hasDisplay(OperatingSystem os, Map<String, String> env) {
         if (os != OperatingSystem.LINUX) {
             return true;
@@ -276,7 +266,6 @@ public final class DesktopLauncher {
         return false;
     }
 
-    /** Returns the app running for the data directory, of whatever version, if one answers. */
     static Optional<RunningInstance> findRunning(Path runDirectory) {
         return RunningInstance.read(runDirectory)
                 .filter(
@@ -285,7 +274,6 @@ public final class DesktopLauncher {
                                         .isPresent());
     }
 
-    /** Waits for the app another start is starting for the data directory. */
     private static Optional<RunningInstance> awaitDesktopApp(Path runDirectory) {
         var deadline = Instant.now().plus(STARTUP_OF_ANOTHER_INSTANCE);
         while (Instant.now().isBefore(deadline)) {
@@ -312,10 +300,7 @@ public final class DesktopLauncher {
         return variable != null ? variable : "";
     }
 
-    /**
-     * Returns the version the desktop build was made for. Taken from the build rather than from
-     * {@code git.properties}, which cannot name the lightweight release tags.
-     */
+    /** Reads the version from the build, because {@code git.properties} misses lightweight tags. */
     static Optional<String> bundledVersion() {
         try (var in =
                 DesktopLauncher.class.getClassLoader().getResourceAsStream(VERSION_RESOURCE)) {
@@ -335,7 +320,6 @@ public final class DesktopLauncher {
         }
     }
 
-    /** The path of the editor, told to open the files of the given open requests. */
     static String startPath(List<String> openRequestIds) {
         return openRequestIds.isEmpty()
                 ? DesktopAccessFilter.START_PAGE

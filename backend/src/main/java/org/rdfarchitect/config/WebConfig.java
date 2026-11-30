@@ -20,6 +20,7 @@ package org.rdfarchitect.config;
 import jakarta.servlet.http.HttpSessionListener;
 
 import org.rdfarchitect.listeners.DatasetSessionListener;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,6 +47,7 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     @Bean
+    @ConditionalOnBooleanProperty(name = "database.enabled", matchIfMissing = true)
     public ServletListenerRegistrationBean<HttpSessionListener> sessionListener(
             DatasetSessionListener datasetSessionListener) {
         ServletListenerRegistrationBean<HttpSessionListener> listenerRegBean =

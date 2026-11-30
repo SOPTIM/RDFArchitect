@@ -21,9 +21,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Where the desktop app keeps its files: logs, the profile of its browser window and, in {@code
- * run/}, what lets a browser and a later start of the app in. One directory per user, where each
- * operating system expects application data:
+ * Where the desktop app keeps its files, one directory per user:
  *
  * <ul>
  *   <li>Windows: {@code %LOCALAPPDATA%\RDFArchitect}

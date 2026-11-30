@@ -17,6 +17,9 @@
 
 package org.rdfarchitect.desktop;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.swagger.v3.oas.annotations.Hidden;
 
 import org.rdfarchitect.config.AppVersionResolver;
@@ -35,12 +38,8 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * Writes the runtime configuration of the user interface, {@code /env.js}, for the desktop app.
- *
- * <p>The same file the nginx image of the frontend writes on start ({@code docker-entrypoint.sh}),
- * here derived from the backend's own settings so the two cannot disagree: the interface is served
- * from this backend, so it talks to it on its own origin, and it offers Share Snapshot only if the
- * backend does.
+ * Serves {@code /env.js}, the runtime configuration of the user interface that the frontend's nginx
+ * image writes on start, derived here from the backend's own settings.
  */
 @RestController
 @Profile("desktop")
@@ -48,6 +47,8 @@ import java.util.Properties;
 public class RuntimeConfigController {
 
     static final MediaType JAVASCRIPT = MediaType.parseMediaType("text/javascript;charset=UTF-8");
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final String script;
 
@@ -79,37 +80,12 @@ public class RuntimeConfigController {
                 .body(script);
     }
 
-    static String render(Map<String, String> config) {
-        var script = new StringBuilder("window.__RDFARCHITECT_CONFIG__ = {\n");
-        config.forEach(
-                (key, value) ->
-                        script.append("    ")
-                                .append(key)
-                                .append(": ")
-                                .append(jsString(value))
-                                .append(",\n"));
-        return script.append("};\n").toString();
-    }
-
-    static String jsString(String value) {
-        var quoted = new StringBuilder("\"");
-        for (var c : (value == null ? "" : value).toCharArray()) {
-            switch (c) {
-                case '"' -> quoted.append("\\\"");
-                case '\\' -> quoted.append("\\\\");
-                case '<' -> quoted.append("\\u003c");
-                case ' ' -> quoted.append("\\u2028");
-                case ' ' -> quoted.append("\\u2029");
-                default -> {
-                    if (c < 0x20) {
-                        quoted.append("\\u%04x".formatted((int) c));
-                    } else {
-                        quoted.append(c);
-                    }
-                }
-            }
+    private static String render(Map<String, String> config) {
+        try {
+            return "window.__RDFARCHITECT_CONFIG__ = " + MAPPER.writeValueAsString(config) + ";\n";
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
         }
-        return quoted.append('"').toString();
     }
 
     private static String commitOfBuild() {

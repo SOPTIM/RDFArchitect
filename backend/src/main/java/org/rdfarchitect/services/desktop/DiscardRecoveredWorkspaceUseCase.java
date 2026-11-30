@@ -24,7 +24,8 @@ public interface DiscardRecoveredWorkspaceUseCase {
      * Removes the copy of a kept workspace that is not wanted.
      *
      * @param id the id {@link ListRecoveredWorkspacesUseCase} names it by
-     * @return whether there was such a copy
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
+     *     copy
      */
-    boolean discardRecoveredWorkspace(String id);
+    void discardRecoveredWorkspace(String id);
 }

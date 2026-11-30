@@ -23,9 +23,3 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
-desktop:
-  exit-when-closed: true
-  heartbeat-interval: 10s
-  client-timeout: 30m
-  close-grace: 15s
-  startup-timeout: 5m

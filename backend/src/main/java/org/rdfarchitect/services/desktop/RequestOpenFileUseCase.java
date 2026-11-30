@@ -28,7 +28,8 @@ public interface RequestOpenFileUseCase {
      *
      * @param path where the file is
      * @return the request, whose id a window names to open it
-     * @throws IllegalArgumentException if the path is no readable workspace file
+     * @throws org.rdfarchitect.exception.desktop.InvalidDesktopRequestException if the path is no
+     *     readable workspace file
      */
     OpenRequestDTO requestOpenFile(String path);
 }

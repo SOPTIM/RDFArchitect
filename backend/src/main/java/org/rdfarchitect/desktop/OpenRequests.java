@@ -18,6 +18,8 @@
 package org.rdfarchitect.desktop;
 
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,18 +31,13 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Workspace files the operating system asked the desktop app to open, for a double-clicked {@code
- * .rdfa} file. The launcher registers the file and opens a window that names the request; the
- * window then opens the file like one chosen in its Open dialog.
+ * Workspace files the operating system asked the desktop app to open. The launcher registers the
+ * file and opens a window that names the request.
  */
+@Component
+@Profile("desktop")
 public class OpenRequests {
 
-    /**
-     * A file to open.
-     *
-     * @param id what the window names it by
-     * @param path where it is
-     */
     public record OpenRequest(String id, Path path) {
 
         public String fileName() {
@@ -55,8 +52,6 @@ public class OpenRequests {
      * Registers a workspace file to open. Follows symbolic links first, so that a link named like a
      * workspace file cannot point at another file.
      *
-     * @param file the file
-     * @return the request naming it, with the path the links lead to
      * @throws IllegalArgumentException if it is not a readable workspace file
      */
     public OpenRequest add(Path file) {
@@ -85,7 +80,6 @@ public class OpenRequests {
         return Optional.ofNullable(id).map(requests::get);
     }
 
-    /** Removes a request once its file is open. */
     public Optional<OpenRequest> remove(String id) {
         return Optional.ofNullable(id).map(requests::remove);
     }

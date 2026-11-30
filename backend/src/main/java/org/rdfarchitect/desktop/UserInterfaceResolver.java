@@ -23,13 +23,9 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 import java.io.IOException;
 
 /**
- * Serves the built user interface, a single-page app: a path that names no file is one of its
- * routes, such as {@code /mainpage}, and is answered with {@code index.html}, which routes in the
- * browser. The same fallback the nginx image of the frontend uses ({@code try_files $uri
- * /index.html}).
- *
- * <p>Paths that look like a file or belong to the backend are not routes, so a missing script or an
- * unknown API path is a 404 rather than a page of HTML the caller cannot use.
+ * Answers the routes of the single-page user interface, such as {@code /mainpage}, with {@code
+ * index.html}, like {@code try_files $uri /index.html} in the frontend's nginx image. Paths that
+ * look like a file or belong to the backend stay a 404.
  */
 class UserInterfaceResolver extends PathResourceResolver {
 

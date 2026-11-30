@@ -31,17 +31,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Takes a browser into the desktop app without the access token on the browser's command line,
- * which other users of the computer can read. The browser opens a page in the user's data
- * directory, which only that user can read, and the page forwards it to the session address with
- * the token (see {@link DesktopAccessFilter}).
+ * Pages in the user's data directory that forward a browser to the session address with the access
+ * token, so the token is not on the browser's command line, which other users can read.
  *
  * <ul>
- *   <li>An app window opens {@value #APP_WINDOW_PAGE}, the same page for every window: Chromium
- *       tells app windows apart by the path of the address they start with, for example to group
- *       them in the Windows taskbar. The page to show is in the fragment of the address.
+ *   <li>App windows share one page, because Chromium groups app windows, for example in the Windows
+ *       taskbar, by the path they start with. The page to show is in the fragment.
  *   <li>The default browser may drop the fragment of a file address, so each of its windows gets a
- *       page of its own, which is deleted a few minutes later.
+ *       page of its own, deleted a few minutes later.
  * </ul>
  */
 final class LaunchPages {
@@ -83,39 +80,22 @@ final class LaunchPages {
     private final int port;
     private final DesktopAccessToken token;
 
-    /**
-     * @param directory where to write the pages, readable by the user only
-     * @param port the port of the app
-     * @param token the access token of the app
-     */
     LaunchPages(Path directory, int port, DesktopAccessToken token) {
         this.directory = directory;
         this.port = port;
         this.token = token;
     }
 
-    /** Returns the same pages, written to another directory. */
     LaunchPages in(Path otherDirectory) {
         return new LaunchPages(otherDirectory, port, token);
     }
 
-    /**
-     * Returns the address that lets a browser in and shows a page of the app.
-     *
-     * @param next the path of the page, such as {@code /mainpage}
-     * @return the address, with the token in it
-     */
+    /** Returns the address with the token that lets a browser in and shows the page. */
     String sessionUrl(String next) {
         return sessionBase() + encode(next);
     }
 
-    /**
-     * Writes the page for app windows, unless it is there already.
-     *
-     * @param next the path of the page to show
-     * @return the address of the page, with {@code next} in its fragment
-     * @throws IOException if the page cannot be written
-     */
+    /** Writes the page for app windows unless it is there already, and returns its address. */
     URI appWindowPage(String next) throws IOException {
         var page = directory.resolve(APP_WINDOW_PAGE);
         var content = appWindowPageContent();
@@ -125,14 +105,7 @@ final class LaunchPages {
         return URI.create(page.toUri().toASCIIString() + "#" + encode(next));
     }
 
-    /**
-     * Writes a page for one window of the default browser, and deletes the ones written a while
-     * ago.
-     *
-     * @param next the path of the page to show
-     * @return the address of the page
-     * @throws IOException if the page cannot be written
-     */
+    /** Writes a page for one default-browser window and deletes those written a while ago. */
     URI windowPage(String next) throws IOException {
         deleteOldWindowPages();
         var page = directory.resolve(WINDOW_PAGE_PREFIX + UUID.randomUUID() + PAGE_SUFFIX);
@@ -153,8 +126,8 @@ final class LaunchPages {
     }
 
     /**
-     * The token is base64url and {@link #encode} leaves only letters, digits, {@code %} and {@code
-     * -._*}, so neither needs escaping in the page beyond {@code &} in an attribute.
+     * Needs no escaping beyond {@code &}: the token is base64url, and {@link #encode} leaves only
+     * letters, digits, {@code %} and {@code -._*}.
      */
     private String appWindowPageContent() {
         var script =

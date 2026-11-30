@@ -59,26 +59,18 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * The part of the API only the desktop app has: windows reporting that they are open, saving
- * workspaces to files, opening files the operating system hands over, and restoring workspaces kept
- * from the previous run. Not registered outside the {@code desktop} profile.
- */
+/** The part of the API only the desktop app has. */
 @RestController
 @RequestMapping("api/desktop")
 @Profile("desktop")
 @RequiredArgsConstructor
 public class DesktopRESTController {
 
-    /** Names the version of the workspace a downloaded workspace file holds. */
     public static final String WORKSPACE_VERSION_HEADER = "X-Workspace-Version";
-
-    /** Names the workspace a downloaded workspace file holds, by an id that survives renames. */
     public static final String WORKSPACE_ID_HEADER = "X-Workspace-Id";
 
     private static final String TAG = "desktop";
@@ -106,7 +98,10 @@ public class DesktopRESTController {
             tags = {TAG})
     @GetMapping
     public DesktopInfoDTO getDesktopInfo() {
-        return getDesktopInfoUseCase.getDesktopInfo();
+        logger.info("Received GET request: \"/api/desktop\".");
+        var info = getDesktopInfoUseCase.getDesktopInfo();
+        logger.info("Sending response to GET request: \"/api/desktop\".");
+        return info;
     }
 
     @Operation(
@@ -120,7 +115,7 @@ public class DesktopRESTController {
     public DesktopStatusDTO reportWindowOpen(
             @Parameter(description = "An id the window chose for itself.") @PathVariable
                     String windowId) {
-        logger.debug("Received a heartbeat from window {}.", windowId);
+        logger.debug("Received POST request: \"/api/desktop/windows/{{}}/heartbeat\".", windowId);
         return reportWindowOpenUseCase.reportWindowOpen(windowId);
     }
 
@@ -133,7 +128,7 @@ public class DesktopRESTController {
     @PostMapping("/windows/{windowId}/goodbye")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reportWindowClosed(@PathVariable String windowId) {
-        logger.debug("Window {} closed.", windowId);
+        logger.debug("Received POST request: \"/api/desktop/windows/{{}}/goodbye\".", windowId);
         reportWindowClosedUseCase.reportWindowClosed(windowId);
     }
 
@@ -152,23 +147,19 @@ public class DesktopRESTController {
             })
     @GetMapping("/workspaces/{workspaceName}/file")
     public ResponseEntity<byte[]> getWorkspaceFile(@PathVariable String workspaceName) {
-        logger.info("Received a request for the workspace file of \"{}\".", workspaceName);
+        logger.info("Received GET request: \"/api/desktop/workspaces/{{}}/file\".", workspaceName);
         var file = getWorkspaceFileUseCase.getWorkspaceFile(workspaceName);
-        var headers = new HttpHeaders();
-        headers.setContentDisposition(
-                ContentDisposition.attachment()
-                        .filename(file.fileName(), StandardCharsets.UTF_8)
-                        .build());
-        if (file.version() != null) {
-            headers.set(WORKSPACE_VERSION_HEADER, file.version());
-        }
+        var headers = attachment(file.fileName());
+        headers.set(WORKSPACE_VERSION_HEADER, file.revision().version());
         headers.set(WORKSPACE_ID_HEADER, file.workspaceId().toString());
         headers.setAccessControlExposeHeaders(
                 List.of(
                         HttpHeaders.CONTENT_DISPOSITION,
                         WORKSPACE_VERSION_HEADER,
                         WORKSPACE_ID_HEADER));
-        logger.info("Sending the workspace file of \"{}\".", workspaceName);
+        logger.info(
+                "Sending response to GET request: \"/api/desktop/workspaces/{{}}/file\".",
+                workspaceName);
         return ResponseEntity.ok()
                 .headers(headers)
                 .contentType(WORKSPACE_FILE)
@@ -188,11 +179,11 @@ public class DesktopRESTController {
     @PostMapping("/workspaces/{workspaceName}/file")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void saveWorkspaceToFile(@PathVariable String workspaceName) {
-        logger.info("Received a request to save \"{}\" to its file.", workspaceName);
-        if (!saveWorkspaceToFileUseCase.saveWorkspaceToFile(workspaceName)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "The workspace has no file to save to.");
-        }
+        logger.info("Received POST request: \"/api/desktop/workspaces/{{}}/file\".", workspaceName);
+        saveWorkspaceToFileUseCase.saveWorkspaceToFile(workspaceName);
+        logger.info(
+                "Sending response to POST request: \"/api/desktop/workspaces/{{}}/file\".",
+                workspaceName);
     }
 
     @Operation(
@@ -214,18 +205,12 @@ public class DesktopRESTController {
     public void markWorkspaceSaved(
             @PathVariable String workspaceName,
             @RequestBody(required = false) SavedVersionDTO savedVersion) {
-        logger.info("Received a report that \"{}\" was saved.", workspaceName);
+        logger.info("Received PUT request: \"/api/desktop/workspaces/{{}}/saved\".", workspaceName);
         var version = savedVersion != null ? savedVersion.getVersion() : null;
-        boolean recorded;
-        try {
-            recorded = markWorkspaceSavedUseCase.markWorkspaceSaved(workspaceName, version);
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
-        if (!recorded) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "The workspace is being changed right now.");
-        }
+        markWorkspaceSavedUseCase.markWorkspaceSaved(workspaceName, version);
+        logger.info(
+                "Sending response to PUT request: \"/api/desktop/workspaces/{{}}/saved\".",
+                workspaceName);
     }
 
     @Operation(
@@ -242,16 +227,10 @@ public class DesktopRESTController {
     @PostMapping("/open-requests")
     @ResponseStatus(HttpStatus.CREATED)
     public OpenRequestDTO requestOpenFile(@RequestBody OpenRequestDTO request) {
-        logger.info("Received a request to open a workspace file.");
-        if (request.getPath() == null || request.getPath().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No file to open.");
-        }
-        try {
-            return requestOpenFileUseCase.requestOpenFile(request.getPath());
-        } catch (IllegalArgumentException e) {
-            // InvalidPathException is one as well.
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
+        logger.info("Received POST request: \"/api/desktop/open-requests\".");
+        var openRequest = requestOpenFileUseCase.requestOpenFile(request.getPath());
+        logger.info("Sending response to POST request: \"/api/desktop/open-requests\".");
+        return openRequest;
     }
 
     @Operation(
@@ -268,17 +247,12 @@ public class DesktopRESTController {
             })
     @GetMapping("/open-requests/{requestId}")
     public ResponseEntity<byte[]> getOpenRequestFile(@PathVariable String requestId) {
-        var file =
-                getOpenRequestFileUseCase
-                        .getOpenRequestFile(requestId)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var headers = new HttpHeaders();
-        headers.setContentDisposition(
-                ContentDisposition.attachment()
-                        .filename(file.fileName(), StandardCharsets.UTF_8)
-                        .build());
+        logger.info("Received GET request: \"/api/desktop/open-requests/{{}}\".", requestId);
+        var file = getOpenRequestFileUseCase.getOpenRequestFile(requestId);
+        logger.info(
+                "Sending response to GET request: \"/api/desktop/open-requests/{{}}\".", requestId);
         return ResponseEntity.ok()
-                .headers(headers)
+                .headers(attachment(file.fileName()))
                 .contentType(WORKSPACE_FILE)
                 .body(file.content());
     }
@@ -302,16 +276,15 @@ public class DesktopRESTController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void markOpenedFromRequest(
             @PathVariable String workspaceName, @PathVariable String requestId) {
-        logger.info("Received a report that \"{}\" was opened from a file.", workspaceName);
-        switch (markOpenedFromRequestUseCase.markOpenedFromRequest(workspaceName, requestId)) {
-            case RECORDED -> {
-                // Nothing more to answer.
-            }
-            case UNKNOWN_REQUEST -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-            case BUSY ->
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT, "The workspace is being changed right now.");
-        }
+        logger.info(
+                "Received PUT request: \"/api/desktop/workspaces/{{}}/opened-from/{{}}\".",
+                workspaceName,
+                requestId);
+        markOpenedFromRequestUseCase.markOpenedFromRequest(workspaceName, requestId);
+        logger.info(
+                "Sending response to PUT request: \"/api/desktop/workspaces/{{}}/opened-from/{{}}\".",
+                workspaceName,
+                requestId);
     }
 
     @Operation(
@@ -322,7 +295,10 @@ public class DesktopRESTController {
             tags = {TAG})
     @GetMapping("/recovery")
     public List<RecoveredWorkspaceDTO> listRecoveredWorkspaces() {
-        return listRecoveredWorkspacesUseCase.listRecoveredWorkspaces();
+        logger.info("Received GET request: \"/api/desktop/recovery\".");
+        var recovered = listRecoveredWorkspacesUseCase.listRecoveredWorkspaces();
+        logger.info("Sending response to GET request: \"/api/desktop/recovery\".");
+        return recovered;
     }
 
     @Operation(
@@ -339,10 +315,10 @@ public class DesktopRESTController {
             })
     @GetMapping("/recovery/{id}")
     public ResponseEntity<byte[]> getRecoveredWorkspace(@PathVariable String id) {
-        return getRecoveredWorkspaceUseCase
-                .getRecoveredWorkspace(id)
-                .map(content -> ResponseEntity.ok().contentType(WORKSPACE_FILE).body(content))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        logger.info("Received GET request: \"/api/desktop/recovery/{{}}\".", id);
+        var content = getRecoveredWorkspaceUseCase.getRecoveredWorkspace(id);
+        logger.info("Sending response to GET request: \"/api/desktop/recovery/{{}}\".", id);
+        return ResponseEntity.ok().contentType(WORKSPACE_FILE).body(content);
     }
 
     @Operation(
@@ -356,10 +332,9 @@ public class DesktopRESTController {
     @DeleteMapping("/recovery/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void discardRecoveredWorkspace(@PathVariable String id) {
-        logger.info("Received a request to discard the kept workspace {}.", id);
-        if (!discardRecoveredWorkspaceUseCase.discardRecoveredWorkspace(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        logger.info("Received DELETE request: \"/api/desktop/recovery/{{}}\".", id);
+        discardRecoveredWorkspaceUseCase.discardRecoveredWorkspace(id);
+        logger.info("Sending response to DELETE request: \"/api/desktop/recovery/{{}}\".", id);
     }
 
     @Operation(
@@ -380,15 +355,21 @@ public class DesktopRESTController {
     @PutMapping("/workspaces/{workspaceName}/restored-from/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void markRestoredFromCopy(@PathVariable String workspaceName, @PathVariable String id) {
-        logger.info("Received a report that \"{}\" was restored from a copy.", workspaceName);
-        switch (markRestoredFromCopyUseCase.markRestoredFromCopy(workspaceName, id)) {
-            case REMOVED -> {
-                // Nothing more to answer.
-            }
-            case UNKNOWN_COPY -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-            case STILL_NEEDED ->
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT, "The restored workspace could not be kept yet.");
-        }
+        logger.info(
+                "Received PUT request: \"/api/desktop/workspaces/{{}}/restored-from/{{}}\".",
+                workspaceName,
+                id);
+        markRestoredFromCopyUseCase.markRestoredFromCopy(workspaceName, id);
+        logger.info(
+                "Sending response to PUT request: \"/api/desktop/workspaces/{{}}/restored-from/{{}}\".",
+                workspaceName,
+                id);
+    }
+
+    private static HttpHeaders attachment(String fileName) {
+        var headers = new HttpHeaders();
+        headers.setContentDisposition(
+                ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build());
+        return headers;
     }
 }

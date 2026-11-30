@@ -200,20 +200,4 @@ class AppWindowTest {
         assertThat(AppWindow.snapOfDesktopFile("../firefox_firefox.desktop", home)).isEmpty();
         assertThat(AppWindow.snapOfDesktopFile("", home)).isEmpty();
     }
-
-    @Test
-    void snapLaunchDirectory_anySnap_isInTheSnapsOwnDirectory() {
-        assertThat(AppWindow.snapLaunchDirectory(HOME, "firefox"))
-                .isEqualTo(HOME.resolve("snap/firefox/common/rdfarchitect"));
-    }
-
-    @Test
-    void defaultBrowserCommand_eachSystem_usesItsOwnOpener() {
-        assertThat(AppWindow.defaultBrowserCommand(OperatingSystem.MAC, "http://x"))
-                .containsExactly("open", "http://x");
-        assertThat(AppWindow.defaultBrowserCommand(OperatingSystem.LINUX, "http://x"))
-                .containsExactly("xdg-open", "http://x");
-        assertThat(AppWindow.defaultBrowserCommand(OperatingSystem.WINDOWS, "http://x"))
-                .containsExactly("rundll32", "url.dll,FileProtocolHandler", "http://x");
-    }
 }

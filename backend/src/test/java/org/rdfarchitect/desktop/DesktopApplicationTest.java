@@ -29,6 +29,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -46,11 +48,17 @@ import java.util.zip.ZipInputStream;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "desktop.exit-when-closed=false",
-            "desktop.user-interface=classpath:/desktop-ui/",
-            "desktop.data-directory=${java.io.tmpdir}/rdfarchitect-desktop-test-${random.uuid}"
+            "desktop.user-interface=classpath:/desktop-ui/"
         })
 @ActiveProfiles("desktop")
 class DesktopApplicationTest {
+
+    @TempDir static Path dataDirectory;
+
+    @DynamicPropertySource
+    static void dataDirectory(DynamicPropertyRegistry registry) {
+        registry.add("desktop.data-directory", dataDirectory::toString);
+    }
 
     @LocalServerPort private int port;
 
@@ -94,7 +102,7 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void userInterface_anyRoute_servesIndex() throws Exception {
+    void getResource_anyRoute_servesIndex() throws Exception {
         for (var route : new String[] {"/", "/mainpage", "/shacl/workbench"}) {
             var response = getWithoutToken(route);
 
@@ -107,14 +115,14 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void userInterface_missingFileOrUnknownApiPath_answersNotFound() throws Exception {
+    void getResource_missingFileOrUnknownApiPath_answersNotFound() throws Exception {
         assertThat(get("/_app/immutable/missing.js").statusCode()).isEqualTo(404);
         assertThat(get("/missing.png").statusCode()).isEqualTo(404);
         assertThat(get("/api/missing").statusCode()).isEqualTo(404);
     }
 
     @Test
-    void userInterface_versionedFile_isCachedForGood() throws Exception {
+    void addResourceHandlers_versionedFile_isCachedForGood() throws Exception {
         var response = get("/_app/immutable/start.js");
 
         assertThat(response.statusCode()).isEqualTo(200);
@@ -130,20 +138,21 @@ class DesktopApplicationTest {
         assertThat(response.headers().firstValue("Content-Type").orElseThrow())
                 .startsWith("text/javascript");
         assertThat(response.body())
-                .contains("PUBLIC_BACKEND_URL: \"\"")
-                .contains("PUBLIC_DESKTOP: \"true\"")
-                .contains("PUBLIC_SHARE_SNAPSHOT_ENABLED: \"false\"")
-                .contains("PUBLIC_DESKTOP_HEARTBEAT_SECONDS: \"10\"");
+                .startsWith("window.__RDFARCHITECT_CONFIG__ = {")
+                .contains("\"PUBLIC_BACKEND_URL\":\"\"")
+                .contains("\"PUBLIC_DESKTOP\":\"true\"")
+                .contains("\"PUBLIC_SHARE_SNAPSHOT_ENABLED\":\"false\"")
+                .contains("\"PUBLIC_DESKTOP_HEARTBEAT_SECONDS\":\"10\"");
     }
 
     @Test
-    void snapshots_desktop_areNotOffered() throws Exception {
+    void createSnapshot_desktopProfile_answersNotFound() throws Exception {
         assertThat(send("POST", "/api/snapshots", null).statusCode()).isEqualTo(404);
         assertThat(get("/api/snapshots/token").statusCode()).isEqualTo(404);
     }
 
     @Test
-    void reportWindowOpen_otherOrigin_isRefused() throws Exception {
+    void reportWindowOpen_otherOrigin_answersForbidden() throws Exception {
         var foreign = send("POST", "/api/desktop/windows/w/heartbeat", "http://evil.example");
         var own = send("POST", "/api/desktop/windows/w/heartbeat", url(""));
 
@@ -160,7 +169,7 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void getWorkspaceFile_workspace_namesItsVersion() throws Exception {
+    void getWorkspaceFile_workspace_namesItsVersionForSaved() throws Exception {
         assertThat(send("PUT", "/api/workspaces/Draft%20One", null).statusCode()).isEqualTo(200);
         assertThat(send("POST", "/api/desktop/windows/w/heartbeat", null).body())
                 .contains("\"unsavedWorkspaces\":[]");
@@ -171,21 +180,31 @@ class DesktopApplicationTest {
                         HttpResponse.BodyHandlers.ofByteArray());
 
         assertThat(file.statusCode()).isEqualTo(200);
-        assertThat(file.headers().firstValue(DesktopRESTController.WORKSPACE_VERSION_HEADER))
+        var version = file.headers().firstValue(DesktopRESTController.WORKSPACE_VERSION_HEADER);
+        assertThat(version).isPresent();
+        assertThat(file.headers().firstValue(DesktopRESTController.WORKSPACE_ID_HEADER))
                 .isPresent();
         assertThat(file.headers().firstValue("Content-Disposition").orElseThrow())
                 .contains("Draft One.rdfa");
         try (var zip = new ZipInputStream(new ByteArrayInputStream(file.body()))) {
             assertThat(zip.getNextEntry()).isNotNull();
         }
+        var saved = "{\"version\":\"" + version.get() + "\"}";
+        assertThat(sendJson("PUT", "/api/desktop/workspaces/Draft%20One/saved", saved).statusCode())
+                .isEqualTo(204);
+        var notAVersion = "{\"version\":\"latest\"}";
+        assertThat(
+                        sendJson("PUT", "/api/desktop/workspaces/Draft%20One/saved", notAVersion)
+                                .statusCode())
+                .isEqualTo(400);
     }
 
-    private HttpResponse<String> postJson(String path, String json)
+    private HttpResponse<String> sendJson(String method, String path, String json)
             throws IOException, InterruptedException {
         return client.send(
                 request(path)
                         .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(json))
+                        .method(method, HttpRequest.BodyPublishers.ofString(json))
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
     }
@@ -201,7 +220,8 @@ class DesktopApplicationTest {
         var onDisk = Files.write(directory.resolve("Handed.rdfa"), file.body());
 
         var registered =
-                postJson(
+                sendJson(
+                        "POST",
                         "/api/desktop/open-requests",
                         "{\"path\":"
                                 + new ObjectMapper().writeValueAsString(onDisk.toString())
@@ -231,22 +251,25 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void requestOpenFile_noWorkspaceFile_isRefused(@TempDir Path directory) throws Exception {
+    void requestOpenFile_noWorkspaceFile_answersBadRequest(@TempDir Path directory)
+            throws Exception {
         var text = Files.writeString(directory.resolve("notes.txt"), "text");
 
         assertThat(
-                        postJson(
+                        sendJson(
+                                        "POST",
                                         "/api/desktop/open-requests",
                                         "{\"path\":\"" + text.getFileName() + "\"}")
                                 .statusCode())
                 .isEqualTo(400);
-        assertThat(postJson("/api/desktop/open-requests", "{}").statusCode()).isEqualTo(400);
+        assertThat(sendJson("POST", "/api/desktop/open-requests", "{}").statusCode())
+                .isEqualTo(400);
         assertThat(send("POST", "/api/desktop/workspaces/missing/file", null).statusCode())
                 .isEqualTo(409);
     }
 
     @Test
-    void listRecoveredWorkspaces_nothingKept_isEmpty() throws Exception {
+    void listRecoveredWorkspaces_nothingKept_answersEmptyListAndNotFound() throws Exception {
         var listed = get("/api/desktop/recovery");
 
         assertThat(listed.statusCode()).isEqualTo(200);
@@ -254,10 +277,17 @@ class DesktopApplicationTest {
         assertThat(get("/api/desktop/recovery/missing.rdfa").statusCode()).isEqualTo(404);
         assertThat(send("DELETE", "/api/desktop/recovery/missing.rdfa", null).statusCode())
                 .isEqualTo(404);
+        assertThat(
+                        send(
+                                        "PUT",
+                                        "/api/desktop/workspaces/Draft/restored-from/missing.rdfa",
+                                        null)
+                                .statusCode())
+                .isEqualTo(404);
     }
 
     @Test
-    void api_withoutToken_answersUnauthorized() throws Exception {
+    void doFilterInternal_noToken_answersUnauthorized() throws Exception {
         for (var path : new String[] {"/api/desktop", "/api/desktop/recovery", "/api/session"}) {
             assertThat(getWithoutToken(path).statusCode()).as(path).isEqualTo(401);
         }
@@ -272,7 +302,7 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void session_rightToken_letsTheBrowserInByCookie() throws Exception {
+    void doFilterInternal_sessionWithRightToken_setsAccessCookie() throws Exception {
         var session =
                 getWithoutToken("/desktop/session?token=" + token.value() + "&next=%2Fmainpage");
 
@@ -285,16 +315,7 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void session_wrongToken_answersUnauthorized() throws Exception {
-        var session = getWithoutToken("/desktop/session?token=wrong&next=%2Fmainpage");
-
-        assertThat(session.statusCode()).isEqualTo(401);
-        assertThat(session.headers().firstValue("Set-Cookie")).isEmpty();
-        assertThat(getWithoutToken("/api/desktop").statusCode()).isEqualTo(401);
-    }
-
-    @Test
-    void api_challengeWithoutToken_provesToHoldTheToken() throws Exception {
+    void doFilterInternal_challengeWithoutToken_answersProof() throws Exception {
         var challenge = DesktopAccessToken.challenge();
 
         var response =

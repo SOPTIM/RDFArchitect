@@ -18,27 +18,21 @@
 package org.rdfarchitect.desktop;
 
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.exception.desktop.InvalidDesktopRequestException;
 
 import java.util.UUID;
 
 /**
- * Where a workspace stands, as far as a workspace file is concerned: the change it stands on in its
- * history, and whether editing is disabled, which the file records too and the history does not.
- * Two equal revisions write the same file.
- *
- * @param changeId the change the workspace stands on, see {@link DatabasePort#currentChangeId}
- * @param readOnly whether editing is disabled
+ * Where a workspace stands, as far as a workspace file is concerned. Two equal revisions write the
+ * same file. Holds whether editing is disabled, because the file records it and the history does
+ * not.
  */
 public record WorkspaceRevision(UUID changeId, boolean readOnly) {
 
     private static final String READ_ONLY = ":read-only";
     private static final String EDITABLE = ":editable";
 
-    /**
-     * Returns where the workspace stands now.
-     *
-     * @return the revision, or {@code null} while another thread is writing to the workspace
-     */
+    /** Returns where the workspace stands now, or {@code null} while another thread writes it. */
     public static WorkspaceRevision current(DatabasePort databasePort, String workspaceName) {
         var changeId = databasePort.currentChangeId(workspaceName);
         if (changeId == null) {
@@ -50,18 +44,20 @@ public record WorkspaceRevision(UUID changeId, boolean readOnly) {
     /**
      * Reads a revision back from its {@link #version()}.
      *
-     * @param version the text {@link #version()} returned
-     * @return the revision
-     * @throws IllegalArgumentException if the text is no version
+     * @throws InvalidDesktopRequestException if the text is no version
      */
     public static WorkspaceRevision ofVersion(String version) {
-        if (version.endsWith(READ_ONLY)) {
-            return new WorkspaceRevision(changeIdOf(version, READ_ONLY), true);
+        try {
+            if (version.endsWith(READ_ONLY)) {
+                return new WorkspaceRevision(changeIdOf(version, READ_ONLY), true);
+            }
+            if (version.endsWith(EDITABLE)) {
+                return new WorkspaceRevision(changeIdOf(version, EDITABLE), false);
+            }
+        } catch (IllegalArgumentException _) {
+            // Not a UUID in front of the suffix.
         }
-        if (version.endsWith(EDITABLE)) {
-            return new WorkspaceRevision(changeIdOf(version, EDITABLE), false);
-        }
-        throw new IllegalArgumentException("Not a workspace version: " + version);
+        throw new InvalidDesktopRequestException("Not a workspace version: " + version);
     }
 
     /** Returns the revision as text, which a window passes back once it has saved the file. */

@@ -37,15 +37,9 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
- * Shows the user interface of the desktop app.
- *
- * <p>Preferably as a window of its own, the way an installed web app looks: a Chromium-based
- * browser started with {@code --app} shows the page without tabs or address bar. Edge comes with
- * every Windows 10 and 11, so on Windows there practically always is one. The browser gets a
- * profile of its own in the app's data directory, which keeps the app's storage apart from the
- * user's browsing and lets the window open even when that browser is already running. Without such
- * a browser, the page opens in a tab of the default browser. Either way the browser starts with a
- * page in the app's data directory, which lets it in (see {@link LaunchPages}).
+ * Shows the user interface in a window of its own, a Chromium-based browser started with {@code
+ * --app}, or else in a tab of the default browser. The app window gets a browser profile of its
+ * own, so it opens even when that browser is already running.
  */
 final class AppWindow {
 
@@ -60,15 +54,10 @@ final class AppWindow {
     private AppWindow() {}
 
     /**
-     * Opens a page of the app, by way of a launch page (see {@link LaunchPages}). With {@link
-     * DesktopOptions.BrowserMode#NONE} it prints the address to open instead, with the token in it.
+     * Opens a page of the app by way of a launch page, or prints its address with {@link
+     * DesktopOptions.BrowserMode#NONE}.
      *
-     * @param pages the launch pages of the app
-     * @param next the path of the page to show, such as {@code /mainpage}
-     * @param mode how to show it
-     * @param browserProfile the profile directory for a window of its own
      * @return whether a browser was started
-     * @throws IOException if the launch page cannot be written
      */
     static boolean open(
             LaunchPages pages, String next, DesktopOptions.BrowserMode mode, Path browserProfile)
@@ -106,9 +95,9 @@ final class AppWindow {
     }
 
     /**
-     * Returns launch pages the browser can read. A browser installed as a snap cannot read hidden
-     * directories in the home directory, where the data directory is, but it can read its own
-     * directory in {@code ~/snap}.
+     * Returns launch pages the browser can read. A snap browser, the default on Ubuntu, cannot read
+     * hidden directories in the home directory, but it can read its own directory in {@code
+     * ~/snap}.
      */
     private static LaunchPages readableBy(Optional<String> snap, LaunchPages pages, Path home)
             throws IOException {
@@ -122,7 +111,6 @@ final class AppWindow {
         return home.resolve("snap").resolve(snap).resolve("common").resolve("rdfarchitect");
     }
 
-    /** Returns the first Chromium-based browser installed, in order of preference. */
     static Optional<Path> findAppBrowser(OperatingSystem os, Map<String, String> env, Path home) {
         return findAppBrowser(os, env, home, AppWindow::isExecutable);
     }
@@ -286,10 +274,7 @@ final class AppWindow {
         }
     }
 
-    /**
-     * Returns the snap named by a path in {@code /snap/bin/<name>[.<app>]} or {@code
-     * /snap/<name>/}.
-     */
+    /** Reads the snap from {@code /snap/bin/<name>[.<app>]} or {@code /snap/<name>/}. */
     static Optional<String> snapNameOf(Path path) {
         if (!path.startsWith("/snap") || path.getNameCount() < 3) {
             return Optional.empty();
@@ -298,7 +283,6 @@ final class AppWindow {
         return snapOfApp(second.equals("bin") ? path.getName(2).toString() : second);
     }
 
-    /** Returns the snap of an app named {@code <snap>} or {@code <snap>.<app>}. */
     private static Optional<String> snapOfApp(String app) {
         var dot = app.indexOf('.');
         return validSnapName(dot < 0 ? app : app.substring(0, dot));
@@ -317,7 +301,6 @@ final class AppWindow {
         }
     }
 
-    /** Returns the snap of the default browser, if it is one. Linux only. */
     private static Optional<String> defaultBrowserSnap(Path home) {
         try {
             var process =
@@ -340,8 +323,8 @@ final class AppWindow {
     }
 
     /**
-     * Returns the snap a desktop file belongs to: snapd names them {@code <snap>_<app>.desktop},
-     * and a snap the user has run has a directory in {@code ~/snap}.
+     * Snapd names desktop files {@code <snap>_<app>.desktop}, and a snap the user has run has a
+     * directory in {@code ~/snap}.
      */
     static Optional<String> snapOfDesktopFile(String desktopFile, Path home) {
         var separator = desktopFile.indexOf('_');

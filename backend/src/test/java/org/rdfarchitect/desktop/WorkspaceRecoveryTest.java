@@ -18,6 +18,7 @@
 package org.rdfarchitect.desktop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
@@ -32,6 +33,8 @@ import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceUseCase;
 
@@ -216,8 +219,7 @@ class WorkspaceRecoveryTest {
         var id = recovery.previousRun().getFirst().id();
         addSchema("Draft", "a");
 
-        assertThat(recovery.removeRestored(id, "Draft"))
-                .isEqualTo(WorkspaceRecovery.RestoredCopy.REMOVED);
+        recovery.removeRestored(id, "Draft");
 
         assertThat(recovery.previousRun()).isEmpty();
         assertThat(copies())
@@ -236,8 +238,8 @@ class WorkspaceRecoveryTest {
         var id = recovery.previousRun().getFirst().id();
         addSchema("Draft", "a");
 
-        assertThat(recovery.removeRestored(id, "Draft"))
-                .isEqualTo(WorkspaceRecovery.RestoredCopy.STILL_NEEDED);
+        assertThatThrownBy(() -> recovery.removeRestored(id, "Draft"))
+                .isInstanceOf(ResourceConflictException.class);
 
         assertThat(recovery.previousRun()).hasSize(1);
         assertThat(copies()).isEmpty();
@@ -251,17 +253,18 @@ class WorkspaceRecoveryTest {
         addSchema("Draft", "a");
         savedWorkspaces.markSavedNow("Draft");
 
-        assertThat(recovery.removeRestored(id, "Draft"))
-                .isEqualTo(WorkspaceRecovery.RestoredCopy.REMOVED);
+        recovery.removeRestored(id, "Draft");
 
         assertThat(recovery.previousRun()).isEmpty();
         assertThat(copies()).isEmpty();
     }
 
     @Test
-    void removeRestored_unknownCopy_saysSo() {
-        assertThat(recovery().removeRestored("missing.rdfa", "Draft"))
-                .isEqualTo(WorkspaceRecovery.RestoredCopy.UNKNOWN);
+    void removeRestored_unknownCopy_throwsNotFound() {
+        var recovery = recovery();
+
+        assertThatThrownBy(() -> recovery.removeRestored("missing.rdfa", "Draft"))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

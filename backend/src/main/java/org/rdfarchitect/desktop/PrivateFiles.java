@@ -22,11 +22,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -49,12 +47,8 @@ final class PrivateFiles {
     private PrivateFiles() {}
 
     /**
-     * Creates the directory, readable by its owner only, or takes that right from everyone else if
-     * it exists. Creates missing parents the usual way.
-     *
-     * @param directory the directory
-     * @return the directory
-     * @throws IOException if it cannot be created
+     * Creates the directory readable by its owner only, or takes that right from everyone else if
+     * it exists. Creates missing parents with default permissions.
      */
     static Path createDirectory(Path directory) throws IOException {
         if (!hasPosixPermissions(directory)) {
@@ -82,41 +76,15 @@ final class PrivateFiles {
         return directory;
     }
 
-    /**
-     * Replaces the file with the content in one step, so that a reader never sees half of it.
-     *
-     * @param file the file
-     * @param content its new content
-     * @throws IOException if it cannot be written
-     */
+    /** Replaces the file with the content in one step, readable by its owner only. */
     static void write(Path file, String content) throws IOException {
-        var absolute = file.toAbsolutePath();
-        var directory = absolute.getParent();
-        var name = absolute.getFileName();
-        if (directory == null || name == null) {
-            throw new IOException("Not a file: " + file);
-        }
-        var temporary = Files.createTempFile(directory, "." + name, ".tmp", ownerOnly(directory));
-        try {
-            Files.writeString(temporary, content, StandardCharsets.UTF_8);
-            try {
-                Files.move(
-                        temporary,
-                        file,
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException _) {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
-    }
-
-    private static FileAttribute<?>[] ownerOnly(Path directory) {
-        return hasPosixPermissions(directory)
-                ? new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(OWNER_ONLY_FILE)}
-                : new FileAttribute<?>[0];
+        var attributes =
+                hasPosixPermissions(file)
+                        ? new FileAttribute<?>[] {
+                            PosixFilePermissions.asFileAttribute(OWNER_ONLY_FILE)
+                        }
+                        : new FileAttribute<?>[0];
+        AtomicFiles.write(file, content.getBytes(StandardCharsets.UTF_8), attributes);
     }
 
     private static boolean hasPosixPermissions(Path path) {

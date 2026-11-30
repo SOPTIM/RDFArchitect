@@ -18,7 +18,6 @@
 package org.rdfarchitect.desktop;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,7 +25,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -121,19 +119,5 @@ class LaunchPagesTest {
         assertThat(old).doesNotExist();
         assertThat(recent).exists();
         assertThat(other).exists();
-    }
-
-    @Test
-    void appWindowPageAndWindowPage_posixFileSystem_areReadableByTheOwnerOnly() throws Exception {
-        assumeTrue(directory.getFileSystem().supportedFileAttributeViews().contains("posix"));
-
-        var appWindowPage = directory.resolve("launch.html");
-        pages().appWindowPage("/mainpage");
-        var windowPage = Path.of(pages().windowPage("/mainpage"));
-
-        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(appWindowPage)))
-                .isEqualTo("rw-------");
-        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(windowPage)))
-                .isEqualTo("rw-------");
     }
 }

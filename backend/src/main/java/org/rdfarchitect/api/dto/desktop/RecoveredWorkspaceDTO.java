@@ -29,12 +29,10 @@ import java.time.Instant;
 @AllArgsConstructor
 public class RecoveredWorkspaceDTO {
 
-    /** The file it is kept in, to address it by. */
+    /** The name of the file it is kept in. */
     private String id;
 
-    /** The name the workspace had. */
     private String workspaceName;
 
-    /** When the copy was written. */
     private Instant savedAt;
 }

@@ -17,11 +17,17 @@
 
 package org.rdfarchitect.services.desktop;
 
-import org.rdfarchitect.desktop.DesktopWorkspaceFiles;
+import org.apache.jena.query.ReadWrite;
+import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.desktop.AtomicFiles;
 import org.rdfarchitect.desktop.OpenRequests;
 import org.rdfarchitect.desktop.SavedWorkspaces;
 import org.rdfarchitect.desktop.WorkspaceFileLocations;
 import org.rdfarchitect.desktop.WorkspaceRevision;
+import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
+import org.rdfarchitect.services.archive.exporting.ExportWorkspaceUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
@@ -31,11 +37,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /**
- * Saving workspaces to files in the desktop app, and recording which version each file holds.
- *
- * <p>The browser writes a file of the user's choosing itself and reports it ({@link
- * #markWorkspaceSaved}); a file the operating system handed over is written here ({@link
- * #saveWorkspaceToFile}).
+ * Saves workspaces to files in the desktop app and records which version each file holds. The
+ * browser writes a file of the user's choosing itself and reports it; a file the operating system
+ * handed over is written here.
  */
 @Service
 @Profile("desktop")
@@ -47,84 +51,88 @@ public class DesktopSaveService
 
     private static final Logger logger = LoggerFactory.getLogger(DesktopSaveService.class);
 
-    private final DesktopWorkspaceFiles workspaceFiles;
+    private static final String BUSY = "The workspace is being changed right now.";
+
+    private final DatabasePort databasePort;
+    private final ExportWorkspaceUseCase exportWorkspaceUseCase;
     private final SavedWorkspaces savedWorkspaces;
     private final WorkspaceFileLocations fileLocations;
     private final OpenRequests openRequests;
 
-    /**
-     * Held while a save to a file and what it records happen, so that two saves, from two windows,
-     * record the version that the file ends up holding.
-     */
+    /** Makes two saves from two windows record the version the file ends up holding. */
     private final Object saveLock = new Object();
 
     public DesktopSaveService(
-            DesktopWorkspaceFiles workspaceFiles,
+            DatabasePort databasePort,
+            ExportWorkspaceUseCase exportWorkspaceUseCase,
             SavedWorkspaces savedWorkspaces,
             WorkspaceFileLocations fileLocations,
             OpenRequests openRequests) {
-        this.workspaceFiles = workspaceFiles;
+        this.databasePort = databasePort;
+        this.exportWorkspaceUseCase = exportWorkspaceUseCase;
         this.savedWorkspaces = savedWorkspaces;
         this.fileLocations = fileLocations;
         this.openRequests = openRequests;
     }
 
+    /** Reads the version in the same transaction as the file, so no change falls in between. */
     @Override
-    public WorkspaceFileDownload getWorkspaceFile(String workspaceName) {
-        var file = workspaceFiles.write(workspaceName);
-        return new WorkspaceFileDownload(
-                file.content(),
-                file.fileName(),
-                file.revision() != null ? file.revision().version() : null,
-                file.workspaceId());
+    public WorkspaceFile getWorkspaceFile(String workspaceName) {
+        try (var _ = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            return new WorkspaceFile(
+                    exportWorkspaceUseCase.exportWorkspace(workspaceName),
+                    WorkspaceArchiveFormat.fileNameFor(workspaceName),
+                    WorkspaceRevision.current(databasePort, workspaceName),
+                    databasePort.workspaceId(workspaceName));
+        }
     }
 
     @Override
-    public boolean saveWorkspaceToFile(String workspaceName) {
-        var path = fileLocations.locationOf(workspaceName);
-        if (path.isEmpty()) {
-            return false;
-        }
+    public void saveWorkspaceToFile(String workspaceName) {
+        var path =
+                fileLocations
+                        .locationOf(workspaceName)
+                        .orElseThrow(
+                                () ->
+                                        new ResourceConflictException(
+                                                "The workspace has no file to save to."));
         synchronized (saveLock) {
+            var file = getWorkspaceFile(workspaceName);
             try {
-                var saved = workspaceFiles.writeTo(workspaceName, path.get());
-                if (saved != null) {
-                    savedWorkspaces.markSaved(workspaceName, saved);
-                }
+                AtomicFiles.write(path, file.content());
             } catch (IOException e) {
-                throw new UncheckedIOException("Could not write " + path.get(), e);
+                throw new UncheckedIOException("Could not write " + path, e);
             }
+            savedWorkspaces.markSaved(workspaceName, file.revision());
         }
-        logger.info("Saved workspace \"{}\" to {}.", workspaceName, path.get());
-        return true;
+        logger.info("Saved workspace \"{}\" to {}.", workspaceName, path);
     }
 
     @Override
-    public boolean markWorkspaceSaved(String workspaceName, String version) {
+    public void markWorkspaceSaved(String workspaceName, String version) {
         var revision = version != null ? WorkspaceRevision.ofVersion(version) : null;
         synchronized (saveLock) {
-            fileLocations.forget(workspaceName);
             if (revision != null) {
                 savedWorkspaces.markSaved(workspaceName, revision);
-                return true;
+            } else if (!savedWorkspaces.markSavedNow(workspaceName)) {
+                throw new ResourceConflictException(BUSY);
             }
-            return savedWorkspaces.markSavedNow(workspaceName);
+            fileLocations.forget(workspaceName);
         }
     }
 
     @Override
-    public Result markOpenedFromRequest(String workspaceName, String requestId) {
-        var request = openRequests.get(requestId);
-        if (request.isEmpty()) {
-            return Result.UNKNOWN_REQUEST;
-        }
+    public void markOpenedFromRequest(String workspaceName, String requestId) {
+        var request =
+                openRequests
+                        .get(requestId)
+                        .orElseThrow(() -> new ResourceNotFoundException("No such open request."));
         synchronized (saveLock) {
             if (!savedWorkspaces.markSavedNow(workspaceName)) {
-                return Result.BUSY;
+                throw new ResourceConflictException(BUSY);
             }
-            fileLocations.remember(workspaceName, request.get().path());
+            fileLocations.remember(workspaceName, request.path());
         }
         openRequests.remove(requestId);
-        return Result.RECORDED;
     }
 }

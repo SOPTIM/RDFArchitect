@@ -32,17 +32,16 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Lets the desktop backend answer only the app's own pages.
- *
- * <p>The desktop backend listens on the loopback interface only, but every web page the user opens
- * in a browser can still send requests to it. Two checks keep those pages out:
+ * Keeps other web pages the user opens out of the desktop backend.
  *
  * <ul>
- *   <li>The {@code Host} header has to name the loopback address the backend listens on. A page
- *       that points a host name of its own at {@code 127.0.0.1} (DNS rebinding) would otherwise be
- *       allowed to read every answer, since the browser takes it for the same origin.
- *   <li>A request that can change something must not come from another origin. The browser sends a
- *       form or a {@code fetch} from any page without asking, and only withholds the answer.
+ *   <li>The {@code Host} header has to name the loopback address and port of the backend, against
+ *       DNS rebinding: a page pointing a host name of its own at {@code 127.0.0.1} could otherwise
+ *       read every answer.
+ *   <li>A request that can change something must come from the backend's own origin, port included.
+ *       SameSite treats {@code 127.0.0.1} on another port as the same site, so a page of another
+ *       local server, possibly another user's, would otherwise send the access cookie along. The
+ *       access token alone does not stop it.
  * </ul>
  */
 public class LocalRequestFilter extends OncePerRequestFilter {

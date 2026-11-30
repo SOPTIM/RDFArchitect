@@ -21,12 +21,13 @@ package org.rdfarchitect.services.desktop;
 public interface SaveWorkspaceToFileUseCase {
 
     /**
-     * Writes the workspace to the file it was opened from, one the operating system handed over,
-     * and records it as saved.
+     * Writes the workspace to the file the operating system handed over for it, and records it as
+     * saved.
      *
      * @param workspaceName the workspace, in the current session
-     * @return whether the workspace has such a file
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace has no
+     *     such file
      * @throws java.io.UncheckedIOException if the file cannot be written
      */
-    boolean saveWorkspaceToFile(String workspaceName);
+    void saveWorkspaceToFile(String workspaceName);
 }
