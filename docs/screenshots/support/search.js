@@ -1,5 +1,7 @@
 // The result list has no role of its own; it is the only scroll container of the search bar.
 const RESULT_LIST = '.overflow-y-auto';
+// The text box of the search; its parent also holds the result list.
+const SEARCH_FIELD = '#query-string';
 
 /**
  * Types a text into the search field in the toolbar and waits for the results.
@@ -8,9 +10,9 @@ const RESULT_LIST = '.overflow-y-auto';
  * @returns {Promise<import('@playwright/test').Locator>} the list of results
  */
 export async function search(page, text) {
-  const searchBar = page.getByRole('search');
-  await searchBar.getByPlaceholder('Search...').fill(text);
-  const results = searchBar.locator(RESULT_LIST);
+  const field = page.locator(SEARCH_FIELD);
+  await field.fill(text);
+  const results = field.locator('..').locator(RESULT_LIST);
   await results.getByRole('button').first().waitFor();
   await page.waitForLoadState('networkidle');
   return results;
@@ -40,7 +42,7 @@ export async function hideRepeatedResults(results) {
  * @returns {import('@playwright/test').Locator} the field and the results
  */
 export function searchArea(page) {
-  const searchBar = page.getByRole('search');
-  // The parent of the text box is the visible frame of the field.
-  return searchBar.getByRole('textbox').locator('..').or(searchBar.locator(RESULT_LIST));
+  // The form around the text box holds the whole search bar, with its scope picker and button.
+  const searchBar = page.locator('form', { has: page.locator(SEARCH_FIELD) });
+  return searchBar.or(searchBar.locator(RESULT_LIST));
 }

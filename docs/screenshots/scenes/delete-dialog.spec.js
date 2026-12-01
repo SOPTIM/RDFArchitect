@@ -26,6 +26,8 @@ test('delete-dialog', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   // Expanded entries can show further collapsed entries.
   const collapsed = dialog.locator('button[aria-label="Expand"]:enabled');
+  // The entries become expandable only after the dialog has loaded the affected resources.
+  await collapsed.first().waitFor();
   for (let clicks = 0; (await collapsed.count()) > 0; clicks++) {
     if (clicks === MAX_EXPAND_CLICKS) {
       throw new Error('The entries of the dialog do not expand');
