@@ -71,11 +71,25 @@ flowchart TD
 ```
 
 1. Run **Actions > Update Changelog** with the new version (`X.Y.Z`). Merge the PR it opens.
-2. Push the tag `vX.Y.Z` on `main`.
+2. Push the tag `vX.Y.Z` on `main`:
+
+   ```bash
+   git fetch origin
+   git tag vX.Y.Z origin/main
+   git push origin vX.Y.Z
+   ```
+
+   Do not create the release on GitHub's release page. That publishes it together with the tag, before it holds any download, and step 4 then fails.
+
 3. Backend CI and Frontend CI publish the Docker images ([below](#docker-images)).
-4. **Desktop App** creates a draft release `X.Y.Z` with the changelog section as notes and all downloads except the Windows installer.
+4. **Desktop App** creates a draft release `X.Y.Z`:
+   - Its notes are the tag's section of the changelog.
+   - It holds all downloads except the Windows installer.
+   - Only people with write access to the repository see it.
+   - A run again for the tag attaches only the downloads the draft does not hold yet, so signed downloads stay. To replace a download, delete it from the draft first.
+   - The workflow fails when the release is published already.
 5. Sign the Windows downloads ([below](#signing-windows)).
-6. Check the draft (notes and the eight downloads listed below) and publish it.
+6. Check the draft (notes and the eight downloads listed below) and publish it by hand: **Edit > Publish release**, or `gh release edit vX.Y.Z --repo SOPTIM/RDFArchitect --draft=false`.
 
 A finished release `X.Y.Z` holds:
 
@@ -90,7 +104,11 @@ The macOS downloads are not signed.
 
 ### Signing the Windows downloads {#signing-windows}
 
-Both Windows downloads are signed before publishing. The `.msi` is built in between from the signed portable archive, so the program it installs is signed too; that is why a tag builds no `.msi` by itself. The steps use the [GitHub CLI](https://cli.github.com/).
+Both Windows downloads are signed before publishing:
+
+- A tag builds no `.msi`. The `.msi` is built from the signed portable archive, so the program it installs is signed too.
+- Set the repository variable `WINDOWS_SIGNER` (e.g. `SOPTIM AG`) before the first release. Without it, the installer workflow accepts any valid signature.
+- The steps use the [GitHub CLI](https://cli.github.com/). The release page works as well: **Edit** on the draft, delete the old file, add the new one.
 
 1. Download the portable archive from the draft:
 
@@ -112,7 +130,12 @@ Both Windows downloads are signed before publishing. The `.msi` is built in betw
    gh workflow run desktop-windows-installer.yml --repo SOPTIM/RDFArchitect -f tag=vX.Y.Z
    ```
 
-   It refuses an archive whose `RDFArchitect.exe` is not validly signed, and with the repository variable `WINDOWS_SIGNER` set (e.g. `O=SOPTIM AG`) also checks who signed. It attaches the `.msi` to the draft. The input `allow-unsigned` skips the signature check, only to try the workflow.
+   The workflow:
+   - refuses a tag that is not `vX.Y.Z`, a published release, and a draft that holds an `.msi` already,
+   - refuses an archive whose `RDFArchitect.exe` is not validly signed, or not signed by the organization (`O=`) in `WINDOWS_SIGNER`,
+   - builds the `.msi`, checks the program inside it again, and attaches `RDFArchitect-X.Y.Z-windows-x64.msi` to the draft.
+
+   The input `allow-unsigned` skips the signature check, only to try the workflow. To build the `.msi` again, delete it from the draft first.
 
 5. Download the `.msi`, sign it, and replace it in the draft:
 

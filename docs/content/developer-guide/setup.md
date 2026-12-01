@@ -71,6 +71,8 @@ Run it:
 
 A stale client fails only the build, tests and lint still pass: `[MISSING_EXPORT] ... is not exported by "src/lib/api/generated/index.ts"`.
 
+The contract covers the server and the desktop app: the export runs the backend with the `desktop` profile added and snapshots switched on. The endpoints only the desktop app has are tagged `desktop` and answer 404 on a server.
+
 After changing a backend route or DTO, regenerate the contract and commit it. The full flow: [Adding a Feature](/developer-guide/workflow/adding-a-feature).
 
 ```bash

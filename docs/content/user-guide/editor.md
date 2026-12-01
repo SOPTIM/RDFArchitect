@@ -68,7 +68,8 @@ The search field finds classes, attributes, associations, enum entries and packa
 - The editor opens in a window without tabs or address bar, provided by Chrome, Edge, Brave or Chromium, whichever is installed. Edge is part of every Windows 10 and 11.
 - Without any of them, the editor opens in a tab of your default browser.
 - The window keeps its position, settings and storage in a browser profile of its own, apart from your normal browsing.
-- Starting RDFArchitect again while it runs opens another window of the same app, with the same workspaces.
+- Starting RDFArchitect again while it runs opens another window of the same app, with the same workspaces. This also applies to a newer version: close all windows first to start the newer one.
+- Only the user who started RDFArchitect can use it. Other users of the same computer, for example on a shared Windows server, run an RDFArchitect of their own.
 - Unsaved changes are marked by **Unsaved** in the toolbar and a dot on the workspace tab: [Saving Workspaces](/user-guide/saving-workspaces#save-and-open).
 - Closing the app: [Close the app](/user-guide/saving-workspaces#closing).
 

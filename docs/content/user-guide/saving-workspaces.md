@@ -21,7 +21,8 @@ Saving and opening are in the **File** menu and in the context menu of the works
 - **Save Workspace** asks for a file the first time, then writes to the same file. A workspace opened from a file is saved back to it.
 - With the app installed from the installer, double-clicking a `.rdfa` file opens it, and starts RDFArchitect if needed.
 - The portable app does not register `.rdfa` files. Start it with the file as argument instead, for example `RDFArchitect.exe model.rdfa` on Windows ([Command-line options](/admin-guide/configuration#desktop-options)).
-- Writing back to the same file needs a browser that lets the page write files, such as Chrome, Edge or Chromium. In other browsers, every save downloads the file. A file opened by double-click is written back in every browser.
+- Writing back to the same file needs a browser that lets the page write files, such as Chrome, Edge or Chromium. A file opened by double-click is written back in every browser.
+- In other browsers, every save downloads the file. The workspace counts as saved as soon as the download starts. If you cancel the download, save again.
 
 **Unsaved changes:**
 
@@ -68,6 +69,7 @@ The file is a zip archive; each schema in it is a Turtle file that can be used o
 :::note Desktop app only
 
 - RDFArchitect stops by itself once its last window is closed.
+- After a browser crash, it keeps running for another 30 minutes. Starting RDFArchitect again in that time shows the same workspaces.
 - If there are unsaved changes in a workspace or in the class editor, closing or reloading the window asks first. The wording of the question is the browser's.
 - A window whose RDFArchitect has stopped, for example after a crash, shows **RDFArchitect has stopped** and offers **Reload**. Start RDFArchitect again first.
 

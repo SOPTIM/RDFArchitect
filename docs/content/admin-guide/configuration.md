@@ -147,7 +147,7 @@ On Windows the app prints nothing to the terminal, neither the `--help` text nor
 
 | Option | Environment variable | Meaning |
 | --- | --- | --- |
-| `--browser=app` | `RDFARCHITECT_BROWSER` | `app` (default): own window in Chrome, Edge, Brave or Chromium, else the default browser. `default`: a tab in the default browser. `none`: no window; open the printed address yourself |
+| `--browser=app` | `RDFARCHITECT_BROWSER` | `app` (default): own window in Chrome, Edge, Brave or Chromium, else the default browser. `default`: a tab in the default browser. `none`: no window; open the printed address yourself. The address contains the key to the running app: do not share it |
 | `--port=17407` | `RDFARCHITECT_PORT` | Port on `127.0.0.1`, default `17407`. If it is taken, a free port is used. `0` always picks a free port |
 | `--data-dir=<dir>` | `RDFARCHITECT_DATA_DIR` | Data directory, see below |
 | `--help` | | Lists the options |
@@ -169,6 +169,17 @@ Contents:
 
 - `logs/rdfarchitect.log`: the log, rolled over at 10 MB, five old files kept;
 - `recovery/`: copies of workspaces with unsaved changes ([Saving Workspaces](/user-guide/saving-workspaces));
-- `browser/`: the browser profile of the app window (size, position, settings).
+- `browser/`: the browser profile of the app window (size, position, settings);
+- `run/`: the key that lets the windows of the running app in. On macOS and Linux, only the user can read it.
 
 Deleting the directory resets the window and its settings and drops the recovery copies. The user's own workspace files are not in it.
+
+### Licenses {#desktop-licenses}
+
+The license of RDFArchitect and the lists of its third-party libraries are in the app's `licenses` directory:
+
+- Windows: `app\licenses` in the program directory
+- macOS: `RDFArchitect.app/Contents/app/licenses`
+- Linux: `lib/app/licenses`
+
+The licenses of the Java runtime are in its `legal` directory.

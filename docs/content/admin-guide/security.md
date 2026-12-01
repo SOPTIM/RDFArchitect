@@ -41,6 +41,7 @@ Embedding RDFArchitect in another application weakens cookie protection and can 
 
 - Listens on `127.0.0.1` only, so other computers cannot reach it.
 - Answers only requests addressed to `127.0.0.1` or `localhost`, and rejects changing requests from other origins. Web pages open in the user's browser cannot use it.
+- Its API needs an access token that each start creates anew. Only the user who started the app can read it, so other users of the same computer cannot open its windows or reach its workspaces and files. Details: [Access token](/developer-guide/architecture/desktop-app#access-token).
 - Swagger UI and the snapshot endpoints are off.
 
 ## Reporting vulnerabilities

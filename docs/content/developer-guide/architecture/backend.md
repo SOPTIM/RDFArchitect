@@ -66,7 +66,8 @@ Controllers are thin. `DatasetRESTController` shows the skeleton.
 - Annotation conventions (`@Operation` on every endpoint): [REST API](/developer-guide/architecture/overview#rest-api).
 - Log on receive and on respond, with the URL and the workspace and schema names where they apply.
 - Use cases are constructor-injected with `@RequiredArgsConstructor` (Lombok). No field injection.
-- The `Origin` header goes into a parameter called `originURL`. It is logged, never used for authorisation; the application has no authentication of its own.
+- The `Origin` header goes into a parameter called `originURL`. It is logged, never used for authorisation; the server has no authentication of its own.
+- Exceptions in the `desktop` profile: the controllers in `api/controller/desktop/` serve `api/desktop/**` and read no `originURL`, since only the app's own windows and launcher call them. `desktop/RuntimeConfigController` serves the static `/env.js` without a use case.
 
 ## DTOs and mapping
 

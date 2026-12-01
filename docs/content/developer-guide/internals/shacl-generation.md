@@ -65,7 +65,7 @@ Each generator puts its shapes in one group: `rdfash:CardinalityGroup`, `Datatyp
 
 `CIMAttributeUtils.getPrimitiveDatatype` resolves the `cims:dataType` of an attribute:
 
-- Primitive class, e.g. `Float`: `XSDDatatypeMapper` matches its label case-insensitively against the XSD types Jena knows (`xsd:float`). Unknown labels become `xsd:` + label.
+- Primitive class, e.g. `Float`: `XSDDatatypeMapper` maps the CIM aliases first (`MonthDay`, `URI`, `LangString` and others, see [Datatypes of attributes](/user-guide/shacl#datatypes)), then matches the label case-insensitively against the XSD types Jena knows (`xsd:float`). Unknown labels become `xsd:string`.
 - `CIMDatatype`, e.g. `ActivePower`: the datatype of its `value` attribute.
 - An XSD IRI: used as is.
 

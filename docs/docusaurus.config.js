@@ -72,6 +72,7 @@ const config = {
           { from: '/admin-guide/backups', to: '/admin-guide/fuseki' },
           { from: '/admin-guide/monitoring', to: '/admin-guide/troubleshooting' },
           { from: '/developer-guide/overview', to: '/developer-guide/setup' },
+          { from: '/developer-guide/desktop-app', to: '/developer-guide/architecture/desktop-app' },
           { from: '/developer-guide/repository-layout', to: '/developer-guide/architecture/overview' },
           { from: '/developer-guide/backend-architecture', to: '/developer-guide/architecture/backend' },
           { from: '/developer-guide/frontend-architecture', to: '/developer-guide/architecture/frontend' },

@@ -8,7 +8,10 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 
 - Entries marked (desktop app) or (server) exist only there. Ctrl+Shift+S is **Save Workspace As** in the desktop app and **Share Snapshot** on a server.
 - On macOS, Cmd works wherever Ctrl is listed.
-- While the cursor is in a text field, the shortcuts are left to the field. Only Esc still works.
+- While the cursor is in a text field, the shortcuts are left to the field. These still work:
+  - Esc
+  - Save Class, outside dialogs
+  - Open Workspace, Save Workspace and Save Workspace As (desktop app)
 - Undo and redo do not work while a dialog is open.
 
 ## File

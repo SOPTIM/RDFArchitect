@@ -22,6 +22,18 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 - SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
 - The class view also lists the classes that refer to this class.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
+- In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
+
+## Datatypes of attributes {#datatypes}
+
+Generated SHACL, fixed and default values, and migrations type an attribute with a CIM primitive as follows:
+
+- Most primitives map to the XSD datatype of the same name, for example `Float` to `xsd:float`.
+- `MonthDay` maps to `xsd:gMonthDay`.
+- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`.
+- `StringFixedLanguage`, `UUID` and `Version` map to `xsd:string`.
+- `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
+- Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
 
 ## Import and export
 
