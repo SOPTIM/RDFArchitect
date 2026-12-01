@@ -167,6 +167,17 @@
         },
         "type" : "object"
       },
+      "AvailableNamespaceDTO" : {
+        "properties" : {
+          "configuredPrefix" : {
+            "type" : "string"
+          },
+          "iri" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "BelongsToCategoryDTO" : {
         "properties" : {
           "label" : {
@@ -6260,6 +6271,52 @@
           }
         },
         "summary" : "Replace namespaces",
+        "tags" : [
+          "dataset"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/namespaces/available" : {
+      "get" : {
+        "description" : "Get the namespaces that the schemas of a specified dataset use or that the application configures, with or without a defined prefix.",
+        "operationId" : "listAvailableNamespaces",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the dataset.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AvailableNamespaceDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List available namespaces",
         "tags" : [
           "dataset"
         ]
