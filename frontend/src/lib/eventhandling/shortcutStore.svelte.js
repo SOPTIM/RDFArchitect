@@ -45,10 +45,16 @@ export const shortcutStore = {
     },
 
     /**
-     * Called from the global keydown handler in +layout.svelte
-     * Returns true if a handler was executed
+     * Called from the global keydown handler in +layout.svelte. Ignores keydown events without a
+     * key, which Chrome fires when an entry of a datalist is picked.
+     *
+     * @param {KeyboardEvent} event the keydown event
+     * @returns {boolean} whether a handler was executed
      */
     handleEvent(event) {
+        if (typeof event.key !== "string") {
+            return false;
+        }
         const normalized = normalizeEvent(event);
         for (const { combos, handler, closeDialogs } of Object.values(
             registry,

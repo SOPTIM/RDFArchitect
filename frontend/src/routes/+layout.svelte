@@ -215,6 +215,10 @@
             eventStack.executeNewestEvent();
             return;
         }
+        // Chrome fires a keydown without a key when an entry of a datalist is picked.
+        if (typeof event.key !== "string") {
+            return;
+        }
 
         const key = event.key.toLowerCase();
         const hasCtrl = event.ctrlKey || event.metaKey;
