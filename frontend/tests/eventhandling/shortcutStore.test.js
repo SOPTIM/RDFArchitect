@@ -52,6 +52,17 @@ describe("shortcutStore", () => {
         expect(save).toHaveBeenCalledTimes(1);
     });
 
+    test("handleEvent_keydownWithoutKey_returnsFalse", () => {
+        const save = vi.fn();
+        register("save", ["ctrl", "s"], save);
+
+        // Chrome fires such an event when an entry of a datalist is picked.
+        const handled = shortcutStore.handleEvent(new Event("keydown"));
+
+        expect(handled).toBe(false);
+        expect(save).not.toHaveBeenCalled();
+    });
+
     test("handleEvent_twoShortcutsForTheKeys_runsTheOneRegisteredLast", () => {
         const global = vi.fn();
         const editor = vi.fn();
