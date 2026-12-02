@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.datasets.ImportJobRESTController.ImportJobCreatedResponse;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase;
 import org.rdfarchitect.services.update.graph.PrefixResolutionDTO;
@@ -80,6 +81,7 @@ public class GraphBulkContentRESTController {
                         responseCode = "409",
                         description = "An import is already running for this session")
             })
+    @PublicApi
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ImportJobCreatedResponse> startImport(
             @Parameter(description = "The name/url of the inquirer.")

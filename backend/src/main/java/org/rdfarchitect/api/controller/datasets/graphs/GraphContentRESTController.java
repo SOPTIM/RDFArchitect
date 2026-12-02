@@ -25,6 +25,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
 import org.apache.jena.riot.RDFFormat;
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.DownloadHeaders;
 import org.rdfarchitect.api.controller.Response;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -73,6 +74,7 @@ public class GraphContentRESTController {
                             @Content(mediaType = "application/n-triples")
                         })
             })
+    @PublicApi
     @GetMapping
     public ResponseEntity<byte[]> getSchema(
             @Parameter(description = "The requested Datatype.", hidden = true)

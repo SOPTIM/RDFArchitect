@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.services.snapshot.CreateSnapshotUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +50,7 @@ public class AllSnapshotsRESTController {
             description = "Creates a snapshot for a dataset and persists it in the database",
             tags = {"snapshot", "dataset"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @PostMapping
     public String createSnapshot(
             @Parameter(description = "The name/url of the inquirer.")

@@ -94,6 +94,8 @@ The desktop app runs this way.
 
 Host applications can show RDFArchitect in an `<iframe>`, for example the [CIMNotebook](https://opencgmes.soptim.de/cimnotebook/overview) VS Code extension.
 
+What a host may rely on (REST operations, handshake, URLs): [Public API](/reference/public-api).
+
 **Session cookie.** With the default `same-site: lax`, the browser does not send the session cookie to a cross-site `<iframe>`. Every API call then lands in a new session: imported schemas disappear and the app shows **No workspace yet**. On the embedded instance, set:
 
 ```yaml

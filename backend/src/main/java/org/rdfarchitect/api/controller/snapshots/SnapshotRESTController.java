@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.Response;
 import org.rdfarchitect.services.snapshot.LoadSnapshotUseCase;
 import org.slf4j.Logger;
@@ -50,6 +51,7 @@ public class SnapshotRESTController {
             description = "Fetch a snapshot",
             tags = {"snapshot", "dataset"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @GetMapping
     public String loadSnapshot(
             @Parameter(description = "The name/url of the inquirer.")

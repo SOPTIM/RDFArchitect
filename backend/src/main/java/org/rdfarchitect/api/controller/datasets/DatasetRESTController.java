@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.Response;
 import org.rdfarchitect.api.dto.DatasetDTO;
 import org.rdfarchitect.services.select.ListDatasetsUseCase;
@@ -62,6 +63,7 @@ public class DatasetRESTController {
                     "Lists all non-snapshots datasets including their prefixes and read-only status.",
             tags = {"dataset"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @GetMapping
     public List<DatasetDTO> listDatasets(
             @Parameter(description = "The name/url of the inquirer.")

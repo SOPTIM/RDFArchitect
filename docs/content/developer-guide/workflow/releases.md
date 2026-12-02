@@ -11,8 +11,8 @@ Version numbers, breaking changes, the changelog, and how a release with Docker 
 Semantic Versioning, from git tags `vX.Y.Z`:
 
 - **Patch:** bug fixes, internal changes, no change in behaviour.
-- **Minor:** new features, backward-compatible API changes.
-- **Major:** breaking changes.
+- **Minor:** new features, backward-compatible changes to the public API.
+- **Major:** breaking changes to the [public API](/reference/public-api).
 
 Every build gets its version from `.github/scripts/resolve_version.sh`:
 
@@ -22,20 +22,23 @@ Every build gets its version from `.github/scripts/resolve_version.sh`:
 
 ## Breaking changes {#breaking-changes}
 
+Only the [public API](/reference/public-api) counts. A change to an internal REST operation is never breaking, even if it removes the operation.
+
 Breaking:
 
-- removing a REST endpoint
-- removing a field from a request or response DTO
-- changing the type or meaning of an existing field
-- renaming a configuration property
+- removing a public REST operation, or changing its path, method or parameters incompatibly
+- removing a field from a request or response DTO of a public operation
+- changing the type or meaning of an existing field of a public operation
+- a new required request parameter or field of a public operation
+- changing a public URL, the session cookie, the session handshake, or the `.rdfa` format incompatibly
+- renaming or removing a configuration property
 - anything that needs existing custom SHACL or stored data (such as `.rdfa` files) to be migrated
 
 Not breaking:
 
-- a new endpoint
-- a new optional field in a response
+- a new public operation, or a new optional field in a public response
 - a new optional request parameter with a sensible default
-- internal refactoring that does not change the REST API
+- any change to an internal REST operation
 
 How to mark a breaking change in the commit: [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md#breaking-changes).
 
