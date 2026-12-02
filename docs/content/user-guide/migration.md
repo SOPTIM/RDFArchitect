@@ -11,7 +11,7 @@ The migration wizard compares a source ("before") and a target ("after") schema,
 - a **migration package**: a SPARQL UPDATE script that makes data of the source schema conform to the target schema, plus the generated SHACL of the target schema to check the result
 - a **migration report**: a Markdown protocol of every change, your decisions and your comments
 
-Open it from the **View** menu ([Keyboard Shortcuts](/user-guide/keyboard-shortcuts)) or with **Start Migration** after a [comparison](/user-guide/comparing-schemas). How changes are detected and turned into SPARQL: [Schema Comparison](/developer-guide/internals/schema-comparison), [Migration](/developer-guide/internals/migration).
+Open it from the **View** menu ([Keyboard Shortcuts](/user-guide/keyboard-shortcuts)) or with **Start Migration** after a [comparison](/user-guide/comparing-schemas). How changes are detected and turned into SPARQL: [Migration internals](/developer-guide/internals/migration).
 
 ## Run the wizard
 
@@ -56,6 +56,8 @@ The same for attributes, associations and enum entries. Properties can also move
 | **Merged** | several deleted properties linked to the same added one, e.g. consolidated onto a common superclass |
 | **Unmapped** | nothing linked, the property stays deleted |
 | **Conflicting** | links more than one property on both sides, which cannot be represented |
+
+Splits and merges only work between a superclass and its subclasses, not between several properties on the same class.
 
 The wizard proposes splits and merges for properties with the same name in one inheritance chain. You can also build them by hand.
 
@@ -106,23 +108,7 @@ The report reflects the wizard at the moment of the download. It contains:
 2. a summary table counting directly added, deleted and changed classes (renames count as changed)
 3. one section per class, alphabetically, with your comment, the field changes as sentences, and its attributes, associations and enum entries
 
-**Markers.** Class and property headings carry the kind of change. A property paired by a mapping (rename, move, merge, split) names both sides instead.
-
-| Marker | Meaning |
-| --- | --- |
-| `[Added]` | new in the target schema |
-| `[Deleted]` | gone in the target schema |
-| `[Changed]` | still there, but something about it changed |
-| `[Renamed]` | matched to a resource with a different IRI; both IRIs are listed |
-| `[Moved]` | matched to a resource on another class |
-| `[Merged]` | several deleted properties were mapped onto this one; all are listed |
-| `[Split]` | this deleted property was mapped to more than one target; each gets its own entry |
-| `[Removed via mapping]` | a mapping took this property to another class |
-| `[Added via inheritance]` | the property arrived through a changed superclass |
-| `[Deleted via inheritance]` | the property disappeared through a changed superclass |
-| `Moved from ... to ...` | the property moved between classes; both classes show this heading |
-| `[Inherits changes]` | the class itself is unchanged, but it inherits changes |
-| `[Indirectly changed]` | nothing in the class changed, but a change elsewhere affects it |
+**Markers.** Class and property headings carry the kind of change, e.g. `[Added]`, `[Renamed]` or `[Split]`. A property paired by a mapping (rename, move, merge, split) names both sides instead.
 
 **Summary or detailed.** Both describe the same migration:
 
@@ -146,4 +132,5 @@ Notes to look out for:
 
 - Multiplicity changes on associations, for example from `0..1` to `1..*`, are not migrated and need a follow-up script. The wizard says so before you download.
 - Class splits and merges are not supported.
+- Property splits and merges only work between a superclass and its subclasses, not between several properties on the same class.
 - A property that moved to a class outside its inheritance chain cannot be mapped and is migrated as a deletion and an addition.
