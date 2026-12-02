@@ -24,6 +24,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ import java.io.StringReader;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 class AvailableNamespacesServiceTest {
 
@@ -98,13 +100,15 @@ class AvailableNamespacesServiceTest {
 
         assertThat(namespaces)
                 .containsExactly(
-                        new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg", false, false),
-                        new AvailableNamespaceDTO("http://example.org/object/", null, false, true),
+                        new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg", false, false, false),
                         new AvailableNamespaceDTO(
-                                "http://example.org/predicate/", null, true, false),
-                        new AvailableNamespaceDTO("http://example.org/subject#", null, false, true),
+                                "http://example.org/object/", null, false, true, false),
                         new AvailableNamespaceDTO(
-                                "http://www.w3.org/2000/01/rdf-schema#", null, true, false));
+                                "http://example.org/predicate/", null, true, false, true),
+                        new AvailableNamespaceDTO(
+                                "http://example.org/subject#", null, false, true, false),
+                        new AvailableNamespaceDTO(
+                                "http://www.w3.org/2000/01/rdf-schema#", null, true, false, false));
     }
 
     @Test
@@ -147,7 +151,7 @@ class AvailableNamespacesServiceTest {
                 .filteredOn(namespace -> namespace.iri().equals("http://example.org/subject#"))
                 .containsExactly(
                         new AvailableNamespaceDTO(
-                                "http://example.org/subject#", "subj", false, true));
+                                "http://example.org/subject#", "subj", false, true, false));
     }
 
     @Test
@@ -158,7 +162,8 @@ class AvailableNamespacesServiceTest {
 
         assertThat(namespaces)
                 .containsExactly(
-                        new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg", false, false));
+                        new AvailableNamespaceDTO(
+                                CONFIGURED_NAMESPACE, "cfg", false, false, false));
     }
 
     @Test
@@ -219,7 +224,60 @@ class AvailableNamespacesServiceTest {
         assertThat(namespaces)
                 .filteredOn(namespace -> namespace.iri().equals("http://example.org/both#"))
                 .containsExactly(
-                        new AvailableNamespaceDTO("http://example.org/both#", null, true, true));
+                        new AvailableNamespaceDTO(
+                                "http://example.org/both#", null, true, true, true));
+    }
+
+    @Test
+    void
+            listAvailableNamespaces_predicateNamespaceWithWorkspacePrefix_doesNotGenerateRdfXmlPrefix() {
+        createGraph("http://example.org/schema", SCHEMA);
+        setWorkspacePrefix("pred", "http://example.org/predicate/");
+
+        assertThat(namespace("http://example.org/predicate/").generatesRdfXmlPrefix()).isFalse();
+    }
+
+    @Test
+    void listAvailableNamespaces_configuredPredicateNamespaceWithoutPrefix_generatesRdfXmlPrefix() {
+        useConfiguredNamespaces(Map.of("pred", "http://example.org/predicate/"));
+        createGraph("http://example.org/schema", SCHEMA);
+        removeWorkspacePrefix("pred");
+
+        assertThat(namespace("http://example.org/predicate/").generatesRdfXmlPrefix()).isTrue();
+    }
+
+    @Test
+    void
+            listAvailableNamespaces_standardNamespaceWithoutWorkspacePrefix_doesNotGenerateRdfXmlPrefix() {
+        createGraph("http://example.org/schema", SCHEMA);
+        removeWorkspacePrefix("rdfs");
+
+        assertThat(namespace("http://www.w3.org/2000/01/rdf-schema#").generatesRdfXmlPrefix())
+                .isFalse();
+    }
+
+    private AvailableNamespaceDTO namespace(String iri) {
+        return service.listAvailableNamespaces(WORKSPACE, null).stream()
+                .filter(namespace -> namespace.iri().equals(iri))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void setWorkspacePrefix(String prefix, String namespace) {
+        updateWorkspacePrefixes(prefixes -> prefixes.setNsPrefix(prefix, namespace));
+    }
+
+    private void removeWorkspacePrefix(String prefix) {
+        updateWorkspacePrefixes(prefixes -> prefixes.removeNsPrefix(prefix));
+    }
+
+    private void updateWorkspacePrefixes(Consumer<PrefixMapping> update) {
+        try (var transaction = databasePort.beginTransaction(WORKSPACE, ReadWrite.WRITE)) {
+            var prefixes = PrefixMapping.Factory.create().setNsPrefixes(transaction.prefixes());
+            update.accept(prefixes);
+            transaction.setPrefixes(prefixes);
+            transaction.commit("changed prefixes");
+        }
     }
 
     private void createGraph(String schemaName, String turtle) {

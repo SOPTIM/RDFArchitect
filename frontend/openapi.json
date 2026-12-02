@@ -172,6 +172,9 @@
           "configuredPrefix" : {
             "type" : "string"
           },
+          "generatesRdfXmlPrefix" : {
+            "type" : "boolean"
+          },
           "iri" : {
             "type" : "string"
           },
