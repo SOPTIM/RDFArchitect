@@ -70,6 +70,7 @@ vi.mock("$lib/api/generated", () => ({
     listDatasets: vi.fn(),
     deleteDataset: vi.fn(),
     replaceNamespaces: vi.fn(),
+    listAvailableNamespaces: vi.fn(),
     enableEditing: vi.fn(),
     disableEditing: vi.fn(),
 }));
@@ -212,6 +213,38 @@ describe("WorkspaceStore", () => {
     });
 
     // -------------------------------------------------------------------------
+    describe("getAvailableNamespaces", () => {
+        test("getAvailableNamespaces_requestSucceeds_returnsNamespacesOfWorkspace", async () => {
+            const namespaces = [
+                { iri: "http://example.org/used#", configuredPrefix: null },
+                { iri: "http://iec.ch/TC57/CIM100#", configuredPrefix: "cim" },
+            ];
+            vi.mocked(api.listAvailableNamespaces).mockResolvedValue({
+                data: namespaces,
+                error: undefined,
+            });
+
+            const result = await store.getAvailableNamespaces("workspaceA");
+
+            expect(result).toEqual(namespaces);
+            expect(api.listAvailableNamespaces).toHaveBeenCalledWith({
+                path: { workspaceName: "workspaceA" },
+            });
+        });
+
+        test("getAvailableNamespaces_requestFails_returnsEmptyListAndShowsError", async () => {
+            vi.mocked(api.listAvailableNamespaces).mockResolvedValue({
+                data: undefined,
+                error: new Error("Network offline"),
+            });
+
+            const result = await store.getAvailableNamespaces("workspaceA");
+
+            expect(result).toEqual([]);
+            expect(toastStore.error).toHaveBeenCalledOnce();
+        });
+    });
+
     describe("remove", () => {
         test("removes the workspace from the store on success", async () => {
             mockListWorkspacesSuccess(

@@ -41,7 +41,7 @@
     const listId = crypto.randomUUID();
 
     let containerRef = $state(null);
-    let listPosition = $state("");
+    let listPosition = $state({ left: 0, top: 0, width: 0 });
     let listRequested = $state(false);
     let highlightedIndex = $state(-1);
 
@@ -83,7 +83,11 @@
         if (!rect) {
             return;
         }
-        listPosition = `left: ${rect.left}px; top: ${rect.bottom + 4}px; width: ${rect.width}px;`;
+        listPosition = {
+            left: rect.left,
+            top: rect.bottom + 4,
+            width: rect.width,
+        };
     }
 
     function openList() {
@@ -215,8 +219,10 @@
         id={listId}
         role="listbox"
         data-dialog-layer
-        class="menu-surface pointer-events-auto fixed max-h-60 overflow-y-auto"
-        style={listPosition}
+        class="menu-surface combobox-menu pointer-events-auto fixed snap-y snap-mandatory scroll-py-[0.35rem] overflow-y-auto scroll-smooth"
+        style:left="{listPosition.left}px"
+        style:top="{listPosition.top}px"
+        style:width="{listPosition.width}px"
         data-state="open"
         onmousedown={event => event.preventDefault()}
     >
@@ -226,7 +232,7 @@
                 role="option"
                 aria-selected={index === highlightedIndex}
                 aria-disabled={getOptionIsDisabled(option)}
-                class="menu-item truncate"
+                class="menu-item h-9 snap-start truncate"
                 class:menu-item--interactive={!getOptionIsDisabled(option)}
                 class:menu-item--disabled={getOptionIsDisabled(option)}
                 class:menu-item--highlighted={index === highlightedIndex}
@@ -243,6 +249,17 @@
 {/if}
 
 <style>
+    /* Stands out from the dialog, whose background the shared menu surface uses. */
+    .combobox-menu {
+        /* Six entries of 2.25rem plus padding and border, so no entry is cut off at the bottom. */
+        max-height: calc(6 * 2.25rem + 0.7rem + 2px);
+        background: var(--color-input-default-background);
+        border-color: var(--color-button-border);
+        box-shadow:
+            0 10px 20px -5px rgb(0 0 0 / 0.15),
+            0 4px 8px -4px rgb(0 0 0 / 0.1);
+    }
+
     .menu-item--highlighted {
         background: var(--color-button-hover-background);
         color: var(--color-button-hover-text);
