@@ -54,14 +54,13 @@
     let namespaces = $state([]);
     let hasOntology = $derived(!!ontology);
 
-    // Derived state for checkbox
+    let selectedCount = $derived(
+        generatedOntologyEntries.filter(entry => entry.generate).length,
+    );
     let allSelected = $derived(
-        generatedOntologyEntries.length > 0 &&
-            generatedOntologyEntries.every(entry => entry.generate),
+        selectedCount > 0 && selectedCount === generatedOntologyEntries.length,
     );
-    let someSelected = $derived(
-        generatedOntologyEntries.some(entry => entry.generate),
-    );
+    let someSelected = $derived(selectedCount > 0);
 
     $effect(
         () =>
@@ -224,23 +223,21 @@
                     <p class="text-default-text mt-2 mb-1 block">
                         Generate ontology entries:
                     </p>
-                    <div class="flex gap-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <input
+                            type="checkbox"
+                            aria-label="Generate all ontology entries"
+                            checked={allSelected}
+                            indeterminate={someSelected && !allSelected}
+                            onchange={toggleAllEntries}
+                            class="cursor-pointer"
+                        />
                         <DropdownMenu.Root>
-                            <DropdownMenu.Trigger>
-                                <button
-                                    type="button"
-                                    class="border-border bg-button-default-background text-button-default-text hover:bg-button-hover-background flex h-9 items-center gap-2 rounded px-4 py-2 font-normal hover:cursor-pointer"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        checked={someSelected}
-                                        onclick={() => {
-                                            toggleAllEntries();
-                                        }}
-                                        class="cursor-pointer"
-                                    />
-                                    <Fa icon={faCaretDown} />
-                                </button>
+                            <DropdownMenu.Trigger
+                                class="border-border flex h-9 items-center gap-2 border px-3"
+                            >
+                                {selectedCount} of {generatedOntologyEntries.length}
+                                <Fa icon={faCaretDown} />
                             </DropdownMenu.Trigger>
                             <DropdownMenu.Content>
                                 {#each generatedOntologyEntries as entry}
