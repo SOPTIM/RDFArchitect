@@ -29,6 +29,7 @@ A workspace can use namespaces that have no prefix, for example after importing 
   - **Predicate**: used as a property. RDF/XML exports need a prefix for it and generate one such as `j.0` if the workspace defines none. Turtle and the other formats write the full IRI instead.
   - **Resource**: used as a subject or object.
   - No tag: configured in the application but not used.
+- The [export dialog](/user-guide/exporting#schema) and the [workspace validation](/user-guide/validation#namespace-prefixes) warn about namespaces that RDF/XML exports write with a generated prefix.
 
 ## Removing prefixes
 

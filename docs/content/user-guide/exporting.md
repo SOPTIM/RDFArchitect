@@ -13,6 +13,7 @@ Every export covers one schema and is in **File > Export** and in the schema's c
 - Formats: RDF/XML (default, the format of the CGMES and ENTSO-E profiles), Turtle, N-Triples. The default can be changed in [**File > Settings**](/user-guide/editor#settings).
 - **Generate ontology entries** fills in [profile header](/user-guide/profile-header) entries from the schema. The selected entries are also written into the header in the workspace. Clear them to export the header unchanged.
 - The file uses the namespaces of the workspace as prefixes.
+- **Namespaces without prefix**: with RDF/XML selected, a warning lists the namespaces that the export writes with a generated prefix such as `j.0`. **Create Namespaces** opens the [namespace dialog](/user-guide/namespaces) on top of the export dialog with a new row for each of these namespaces. Configured namespaces get their configured prefix, the others need a prefix. After saving, the warning updates. The export stays possible.
 - Package labels and IRIs are written without the prefix `Package_`, unless **Use 'Package_' prefix** is checked in **File > Settings**.
 
 ## SHACL {#shacl}
