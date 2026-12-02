@@ -36,6 +36,8 @@ The layout of a diagram is stored together with the schema: where the classes ar
 
 Edges hidden by a filter keep their course and are shown with it again once the filter is lifted. After **Reset Layout**, they are drawn straight.
 
+An edge that is given another class, because the super class of a class or the range of an association changes, loses its course and is drawn straight between its new classes. Moved labels of such an association go back to their default places.
+
 ## Getting data into RDFArchitect
 
 There are four ways content lands in the editor.

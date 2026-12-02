@@ -28,8 +28,11 @@ import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
 import org.rdfarchitect.dl.queries.update.DLUpdates;
 import org.rdfarchitect.services.dl.update.DiagramLayoutServiceUtils;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -50,6 +53,9 @@ public class EdgeLayoutSync {
      *   <li>edge diagram objects whose edge no longer exists, for example because the super class
      *       or the association changed or one of the classes left the diagram, are deleted together
      *       with their points and, for associations, the labels anchored to their ends
+     *   <li>edge diagram objects with a docking point glued to a class the edge no longer connects,
+     *       for example because the range of the association changed, are deleted the same way and
+     *       get a new diagram object without points
      *   <li>edge diagram objects whose class labels changed are renamed
      *   <li>a second diagram object of the same edge is deleted with its points, so every edge
      *       keeps one together with its labels
@@ -60,11 +66,13 @@ public class EdgeLayoutSync {
      * @param edgeResolver resolves the edges between the classes of the diagram from the schema
      */
     public void syncEdges(Model diagramLayoutModel, UUID diagramUUID, EdgeResolver edgeResolver) {
+        var classDOs =
+                DLObjectFetcher.fetchDiagramClassDOs(diagramLayoutModel, new MRID(diagramUUID));
         var classUUIDs =
-                DLObjectFetcher.fetchDiagramClassDOs(diagramLayoutModel, new MRID(diagramUUID))
-                        .stream()
+                classDOs.stream()
                         .map(classDO -> classDO.getBelongsToIdentifiedObject().getUuid())
                         .collect(Collectors.toSet());
+        var classesByGluePoint = classesByGluePoint(diagramLayoutModel, classDOs);
         var missingEdges = new LinkedHashMap<>(edgeResolver.edgesBetween(classUUIDs));
         var keptEdges = new HashSet<EdgeKey>();
 
@@ -76,21 +84,64 @@ public class EdgeLayoutSync {
                         diagramLayoutModel, edgeDO.getMRID());
                 continue;
             }
-            var name = edge != null ? missingEdges.remove(edge) : null;
-            if (name == null) {
+            var resolved = edge != null ? missingEdges.get(edge) : null;
+            if (resolved == null
+                    || isDockedAtAnotherClass(
+                            diagramLayoutModel, edgeDO, resolved, classesByGluePoint)) {
                 deleteEdge(diagramLayoutModel, diagramUUID, edgeDO);
                 continue;
             }
+            missingEdges.remove(edge);
             keptEdges.add(edge);
-            if (!name.equals(edgeDO.getName())) {
-                DLUpdates.updateDiagramObjectName(diagramLayoutModel, edgeDO, name);
+            if (!resolved.name().equals(edgeDO.getName())) {
+                DLUpdates.updateDiagramObjectName(diagramLayoutModel, edgeDO, resolved.name());
             }
         }
 
         missingEdges.forEach(
-                (edge, name) ->
+                (edge, resolved) ->
                         DiagramLayoutServiceUtils.insertEdgeDiagramObject(
-                                diagramLayoutModel, diagramUUID, edge, name));
+                                diagramLayoutModel, diagramUUID, edge, resolved.name()));
+    }
+
+    /** The classes of a diagram by the glue point their diagram object point references. */
+    private Map<MRID, UUID> classesByGluePoint(
+            Model diagramLayoutModel, List<DiagramObject> classDOs) {
+        var classesByGluePoint = new HashMap<MRID, UUID>();
+        for (var classDO : classDOs) {
+            for (var point :
+                    DLObjectFetcher.fetchDOPsForDO(diagramLayoutModel, classDO.getMRID())) {
+                if (point.getBelongsToGluePoint() != null) {
+                    classesByGluePoint.put(
+                            point.getBelongsToGluePoint(),
+                            classDO.getBelongsToIdentifiedObject().getUuid());
+                }
+            }
+        }
+        return classesByGluePoint;
+    }
+
+    /**
+     * Whether a docking point of the edge is glued to a class the edge does not connect, or to a
+     * glue point no class of the diagram has. The edge diagram object of an association is
+     * identified by its two ends, which keep their UUIDs when the range changes.
+     */
+    private boolean isDockedAtAnotherClass(
+            Model diagramLayoutModel,
+            DiagramObject edgeDO,
+            EdgeResolver.ResolvedEdge resolved,
+            Map<MRID, UUID> classesByGluePoint) {
+        for (var point : DLObjectFetcher.fetchDOPsForDO(diagramLayoutModel, edgeDO.getMRID())) {
+            var gluePoint = point.getBelongsToGluePoint();
+            if (gluePoint == null) {
+                continue;
+            }
+            var gluedClass = classesByGluePoint.get(gluePoint);
+            if (gluedClass == null || !resolved.connects(gluedClass)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void deleteEdge(Model diagramLayoutModel, UUID diagramUUID, DiagramObject edgeDO) {
