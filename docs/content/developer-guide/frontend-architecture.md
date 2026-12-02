@@ -73,28 +73,16 @@ Use these instead of inventing per-component prop drilling for global selections
 
 ## Keyboard shortcuts
 
-`lib/eventhandling/shortcutStore.svelte.js` holds the global shortcuts. `+layout.svelte` passes every keydown to `shortcutStore.handleEvent`.
+`lib/eventhandling/shortcutStore.svelte.js` holds the global shortcuts. `+layout.svelte` passes every keydown to it.
 
-- `shortcutStore.register(id, keys, handler, options)` returns a function that unregisters the shortcut.
-- Of several shortcuts for the same keys, the one registered last wins.
-- Options:
-  - `closeDialogs`: closes open dialogs before the handler runs.
-  - `isActive()`: an inactive shortcut leaves its keys to the next one registered for them.
-  - `whileTyping` (boolean or function): the shortcut also works while a text field has the focus. Other shortcuts leave the keys to the field.
-  - `keepsEdits`: skips the unsaved-changes check of the class editor, e.g. for saving.
-- Keys claimed by a shortcut never reach the browser, even when no shortcut runs.
+- Register a shortcut with `shortcutStore.register(id, keys, handler, options)`. The options are described in its JSDoc.
+- Of several shortcuts for the same keys, the one registered last and active wins.
 
 ## Desktop app
 
-`lib/desktop/` holds the code that only runs when `PUBLIC_DESKTOP` is `true`. Components that use it are rendered behind `{#if PUBLIC_DESKTOP}`.
-
-- `desktopApi.js` wraps the generated client for the `desktop` endpoints. Unlike the stores, its functions throw: a `TypeError` when the backend cannot be reached, a `DesktopApiError` with `status` otherwise. Callers tell these cases apart, e.g. a restarted backend (401) from a busy workspace (409).
-- `desktopSession.svelte.js` sends heartbeats and holds the backend's status: unsaved workspaces, workspace ids and whether the backend stopped. A heartbeat also follows:
-  - every write request seen by the fetch interceptor (`onBackendWrite` in `lib/api/backendConnectionMonitor.svelte.js`),
-  - every `forceReloadTrigger`, which covers imports uploaded with XMLHttpRequest.
-- `registerUnappliedEdits(check)` lets a component report edits not sent yet, such as the class editor's. Closing the window asks first while a check returns true.
-- `saveWorkspace.js` saves a workspace to a file: through the File System Access API where the browser has it, as a download elsewhere, or by the backend for a file the operating system handed over. `workspaceFiles.js` keeps the file handles by workspace id.
-- `recovery.js` and `RecoveryDialog.svelte` restore the workspaces kept from the previous run through the workspace import.
+- `lib/desktop/` holds the code that only runs in the desktop app, behind `{#if PUBLIC_DESKTOP}`.
+- Unlike the stores, `desktopApi.js` throws when a request fails.
+- A component that holds edits it has not sent to the backend yet reports them with `registerUnappliedEdits(check)`, so that closing the window asks first.
 
 ## Diagram interaction
 
