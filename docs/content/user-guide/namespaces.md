@@ -25,6 +25,10 @@ A workspace can use namespaces that have no prefix, for example after importing 
 - A warning above the list shows how many of these namespaces have no prefix. Hovering over its info icon explains how to define a prefix for them.
 - The warning counts every namespace that a schema of the workspace uses in a subject, predicate or object, plus the configured namespaces. Custom SHACL shapes are not included.
 - When typing an IRI, the IRI field suggests these namespaces. Picking a configured namespace fills in its configured prefix if the prefix field is empty.
+- Each suggestion shows how the schemas use the namespace:
+  - **Predicate**: used as a property. RDF/XML exports need a prefix for it and generate one such as `j.0` if the workspace defines none. Turtle and the other formats write the full IRI instead.
+  - **Resource**: used as a subject or object.
+  - No tag: configured in the application but not used.
 
 ## Removing prefixes
 
