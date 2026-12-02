@@ -18,13 +18,13 @@
 package org.rdfarchitect.api.controller.desktop;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.controller.DownloadHeaders;
-import org.rdfarchitect.api.dto.desktop.SavedVersionDTO;
 import org.rdfarchitect.services.desktop.GetWorkspaceFileUseCase;
 import org.rdfarchitect.services.desktop.MarkOpenedFromPendingFileUseCase;
 import org.rdfarchitect.services.desktop.MarkWorkspaceSavedUseCase;
@@ -40,8 +40,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -139,9 +139,13 @@ public class DesktopWorkspaceFileRESTController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void markWorkspaceSaved(
             @PathVariable String workspaceName,
-            @RequestBody(required = false) SavedVersionDTO savedVersion) {
+            @Parameter(
+                            description =
+                                    "The version the file holds, as X-Workspace-Version named it."
+                                            + " Without it, the version the workspace stands on now.")
+                    @RequestParam(required = false)
+                    String version) {
         logger.info("Received PUT request: \"/api/desktop/workspaces/{{}}/saved\".", workspaceName);
-        var version = savedVersion != null ? savedVersion.getVersion() : null;
         markWorkspaceSavedUseCase.markWorkspaceSaved(workspaceName, version);
         logger.info(
                 "Sending response to PUT request: \"/api/desktop/workspaces/{{}}/saved\".",

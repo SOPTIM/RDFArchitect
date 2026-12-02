@@ -127,7 +127,7 @@ export async function markWorkspaceSaved(workspaceName, version = null) {
         call(
             requestMarkWorkspaceSaved({
                 path: { workspaceName },
-                body: { version },
+                query: version ? { version } : undefined,
             }),
         ),
     );

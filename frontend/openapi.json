@@ -2174,14 +2174,6 @@
         },
         "type" : "object"
       },
-      "SavedVersionDTO" : {
-        "properties" : {
-          "version" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "ScannedDiagram" : {
         "properties" : {
           "classes" : {
@@ -3432,17 +3424,17 @@
             "schema" : {
               "type" : "string"
             }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SavedVersionDTO"
-              }
+          },
+          {
+            "description" : "The version the file holds, as X-Workspace-Version named it. Without it, the version the workspace stands on now.",
+            "in" : "query",
+            "name" : "version",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
             }
           }
-        },
+        ],
         "responses" : {
           "204" : {
             "description" : "Recorded"

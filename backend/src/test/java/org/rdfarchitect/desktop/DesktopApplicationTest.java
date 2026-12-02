@@ -193,14 +193,9 @@ class DesktopApplicationTest {
         try (var zip = new ZipInputStream(new ByteArrayInputStream(file.body()))) {
             assertThat(zip.getNextEntry()).isNotNull();
         }
-        var saved = "{\"version\":\"" + version.get() + "\"}";
-        assertThat(sendJson("PUT", "/api/desktop/workspaces/Draft%20One/saved", saved).statusCode())
-                .isEqualTo(204);
-        var notAVersion = "{\"version\":\"latest\"}";
-        assertThat(
-                        sendJson("PUT", "/api/desktop/workspaces/Draft%20One/saved", notAVersion)
-                                .statusCode())
-                .isEqualTo(400);
+        var saved = "/api/desktop/workspaces/Draft%20One/saved?version=";
+        assertThat(send("PUT", saved + version.get(), null).statusCode()).isEqualTo(204);
+        assertThat(send("PUT", saved + "latest", null).statusCode()).isEqualTo(400);
     }
 
     private HttpResponse<String> sendJson(String method, String path, String json)
