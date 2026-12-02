@@ -312,12 +312,13 @@
         };
     }
 
-    function markProperty(event, target) {
+    // The click travels on to the node, which opens the class editor. The request makes that editor
+    // reveal the row of the clicked property.
+    function revealProperty(event, target) {
         if (bypassesProperties(event)) {
             return;
         }
-        event.stopPropagation();
-        propertySelection.mark(target);
+        editorState.focusedPropertyUUID.updateValue(target.propertyUuid);
     }
 
     function openPropertyEditor(event, target) {
@@ -390,7 +391,7 @@
                     role={target ? "button" : undefined}
                     tabindex={target ? -1 : undefined}
                     onclick={target
-                        ? event => markProperty(event, target)
+                        ? event => revealProperty(event, target)
                         : undefined}
                     ondblclick={target
                         ? event => openPropertyEditor(event, target)
