@@ -90,4 +90,4 @@ Each window reports to the backend under `/api/desktop/windows/<id>`. The timing
 ## Icons
 
 - `desktop/icons/generate.py` renders the icons and the splash screen in `desktop/icons/` and the icons in `frontend/static/icons/`.
-- It draws the mark itself, as a copy of `frontend/static/favicon.svg`. A change to the mark has to be made in both.
+- It reads the mark from `frontend/static/favicon.svg`. Run it again after changing the favicon.

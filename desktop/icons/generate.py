@@ -14,10 +14,7 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 #
-"""Renders the app icons and the splash screen.
-
-Draws the mark itself (BLUE, LETTERS and mark()): a copy of frontend/static/favicon.svg, which it
-does not read. A change to the mark has to be made in both.
+"""Renders the app icons and the splash screen from the mark in frontend/static/favicon.svg.
 
 Writes the icons and the splash screen of the desktop app (desktop/icons/) and the icons of the web
 app manifest (frontend/static/icons/). The results are committed; run this again only when the
@@ -29,6 +26,7 @@ Helvetica Neue or Arial; without either, fontconfig substitutes Liberation Sans.
 
 import io
 import pathlib
+import re
 import subprocess
 import tempfile
 
@@ -38,37 +36,27 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DESKTOP_ICONS = ROOT / "desktop" / "icons"
 WEB_ICONS = ROOT / "frontend" / "static" / "icons"
 
-BLUE = "#2a6ebb"
-LETTERS = (
-    '<text x="32" y="32" text-anchor="middle" dominant-baseline="central"'
-    ' font-family="Helvetica Neue, Arial, sans-serif" font-weight="700"'
-    ' font-size="{size}" letter-spacing="-1" fill="#ffffff">RA</text>'
-)
+FAVICON = (ROOT / "frontend" / "static" / "favicon.svg").read_text(encoding="utf-8")
+# The drawing inside the favicon's 64 x 64 view box, and the colour of its square.
+MARK = re.search(r"<svg[^>]*>(.*)</svg>", FAVICON, re.DOTALL).group(1)
+BLUE = re.search(r'fill="(#[0-9a-fA-F]{6})"', MARK).group(1)
 
 
-def mark(inset=0.0, radius=12, letters=28, full_bleed=False):
-    """The mark: a blue rounded square with the letters RA, optionally inset on a clear canvas."""
+def icon(scale=1.0, full_bleed=False):
+    """The mark on a 64 x 64 canvas, scaled about its centre, optionally on a full blue square."""
+    body = MARK
+    if scale != 1.0:
+        offset = 32 * (1 - scale)
+        body = f'<g transform="translate({offset} {offset}) scale({scale})">{body}</g>'
     if full_bleed:
-        square = f'<rect x="0" y="0" width="64" height="64" fill="{BLUE}"/>'
-    else:
-        square = (
-            f'<rect x="2" y="2" width="60" height="60" rx="{radius}" ry="{radius}" '
-            f'fill="{BLUE}"/>'
-        )
-    body = square + LETTERS.format(size=letters)
-    if inset:
-        scale = 1 - 2 * inset
-        body = f'<g transform="translate({64 * inset} {64 * inset}) scale({scale})">{body}</g>'
+        body = f'<rect width="64" height="64" fill="{BLUE}"/>{body}'
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{body}</svg>'
 
 
 SPLASH = f"""<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240">
   <rect width="480" height="240" fill="#ffffff"/>
   <rect x="0.5" y="0.5" width="479" height="239" fill="none" stroke="#e0e0e0"/>
-  <g transform="translate(40 72) scale(1.5)">
-    <rect x="2" y="2" width="60" height="60" rx="12" ry="12" fill="{BLUE}"/>
-    {LETTERS.format(size=28)}
-  </g>
+  <g transform="translate(40 72) scale(1.5)">{MARK}</g>
   <text x="152" y="112" font-family="Helvetica Neue, Arial, sans-serif" font-size="34"
         fill="#303030"><tspan font-weight="700" fill="#1f75cb" letter-spacing="2">RDFA</tspan><tspan
         font-weight="600">rchitect</tspan></text>
@@ -100,10 +88,11 @@ def main():
     DESKTOP_ICONS.mkdir(parents=True, exist_ok=True)
     WEB_ICONS.mkdir(parents=True, exist_ok=True)
 
-    plain = mark()
+    plain = icon()
     # macOS draws app icons inside a grid that leaves a margin around the artwork.
-    padded = mark(inset=0.1)
-    maskable = mark(full_bleed=True, letters=22)
+    padded = icon(scale=0.8)
+    # Launchers may crop a maskable icon to a circle, so the mark keeps inside its centre.
+    maskable = icon(scale=0.8, full_bleed=True)
 
     render(plain, 512).save(DESKTOP_ICONS / "rdfarchitect.png")
 
@@ -122,7 +111,7 @@ def main():
     render(plain, 192).save(WEB_ICONS / "icon-192.png")
     render(plain, 512).save(WEB_ICONS / "icon-512.png")
     render(maskable, 512).save(WEB_ICONS / "icon-maskable-512.png")
-    render(mark(full_bleed=True), 180).convert("RGB").save(WEB_ICONS / "apple-touch-icon.png")
+    render(icon(full_bleed=True), 180).convert("RGB").save(WEB_ICONS / "apple-touch-icon.png")
 
 
 if __name__ == "__main__":
