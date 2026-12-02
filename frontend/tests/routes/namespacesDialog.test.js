@@ -108,9 +108,24 @@ beforeEach(() => {
         { substitutedPrefix: "unused:", prefix: UNUSED },
     ]);
     workspaceStore.getAvailableNamespaces.mockResolvedValue([
-        { iri: EXAMPLE, configuredPrefix: null },
-        { iri: CIM, configuredPrefix: "cim" },
-        { iri: RDFS, configuredPrefix: null },
+        {
+            iri: EXAMPLE,
+            configuredPrefix: null,
+            usedAsPredicate: false,
+            usedAsResource: true,
+        },
+        {
+            iri: CIM,
+            configuredPrefix: "cim",
+            usedAsPredicate: true,
+            usedAsResource: true,
+        },
+        {
+            iri: RDFS,
+            configuredPrefix: null,
+            usedAsPredicate: true,
+            usedAsResource: false,
+        },
     ]);
     workspaceStore.saveNamespaces.mockResolvedValue({ error: null });
 });
@@ -131,7 +146,12 @@ test("open_namespacesWithoutPrefix_showsCollapsedWarningWithCount", async () => 
 
 test("open_everyNamespaceHasPrefix_hidesWarning", async () => {
     workspaceStore.getAvailableNamespaces.mockResolvedValue([
-        { iri: RDFS, configuredPrefix: null },
+        {
+            iri: RDFS,
+            configuredPrefix: null,
+            usedAsPredicate: true,
+            usedAsResource: false,
+        },
     ]);
 
     await open();
@@ -200,11 +220,25 @@ test("typeIri_namespaceWithoutPrefix_isSuggested", async () => {
     await type(rows()[0].querySelectorAll("input")[1], "http://example.org");
 
     expect(document.body.textContent).toContain(EXAMPLE);
-    expect(
-        [...document.querySelectorAll(".menu-item")].map(item =>
-            item.textContent.trim(),
-        ),
-    ).toEqual([EXAMPLE]);
+    const suggestions = [...document.querySelectorAll(".menu-item")];
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0].textContent).toContain(EXAMPLE);
+});
+
+test("typeIri_namespaceUsage_marksSuggestionsWithUsageBadges", async () => {
+    await open();
+    await click(document.querySelector('[title="Add namespace"]'));
+
+    await type(rows()[0].querySelectorAll("input")[1], "http://");
+
+    const badgesOf = iri =>
+        [...document.querySelectorAll(".menu-item")]
+            .find(item => item.textContent.includes(iri))
+            .querySelectorAll("[data-testid$='-badge']");
+    const testIds = iri =>
+        [...badgesOf(iri)].map(badge => badge.dataset.testid);
+    expect(testIds(CIM)).toEqual(["predicate-badge", "resource-badge"]);
+    expect(testIds(EXAMPLE)).toEqual(["resource-badge"]);
 });
 
 test("typeIri_configuredNamespace_fillsConfiguredPrefix", async () => {

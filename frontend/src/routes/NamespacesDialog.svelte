@@ -24,6 +24,7 @@
     import { tick } from "svelte";
     import { Fa } from "svelte-fa";
 
+    import Badge from "$lib/components/Badge.svelte";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
     import EmptyStateCard from "$lib/components/EmptyStateCard.svelte";
@@ -66,6 +67,12 @@
             available => !keptIris.has(available.iri),
         );
     });
+
+    const availableNamespacesByIri = $derived(
+        new Map(
+            availableNamespaces.map(available => [available.iri, available]),
+        ),
+    );
 
     /** Ignores new rows marked for removal, because saving drops them anyway. */
     const hasChanges = $derived(
@@ -164,14 +171,39 @@
     }
 
     function fillConfiguredPrefix(namespace, iri) {
-        const configuredPrefix = availableNamespaces.find(
-            available => available.iri === iri,
-        )?.configuredPrefix;
+        const configuredPrefix =
+            availableNamespacesByIri.get(iri)?.configuredPrefix;
         if (configuredPrefix && !namespace.prefix.value) {
             namespace.prefix.value = withColon(configuredPrefix);
         }
     }
 </script>
+
+{#snippet namespaceOption(iri)}
+    <span class="flex min-w-0 flex-1 items-center justify-between gap-4">
+        <span class="truncate">{iri}</span>
+        <span class="flex shrink-0 gap-1">
+            {#if availableNamespacesByIri.get(iri)?.usedAsPredicate}
+                <span
+                    class="flex"
+                    title="Used as a property. RDF/XML exports need a prefix for it, otherwise they generate one such as j.0."
+                    data-testid="predicate-badge"
+                >
+                    <Badge text="Predicate" variant="muted" />
+                </span>
+            {/if}
+            {#if availableNamespacesByIri.get(iri)?.usedAsResource}
+                <span
+                    class="flex"
+                    title="Used as a subject or object."
+                    data-testid="resource-badge"
+                >
+                    <Badge text="Resource" variant="muted" />
+                </span>
+            {/if}
+        </span>
+    </span>
+{/snippet}
 
 {#snippet struckThrough(text)}
     <div
@@ -293,6 +325,7 @@
                                                 optionValues={undefinedNamespaces.map(
                                                     available => available.iri,
                                                 )}
+                                                item={namespaceOption}
                                                 callOnInput={iri =>
                                                     fillConfiguredPrefix(
                                                         namespace,
