@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@ConditionalOnBooleanProperty(name = "snapshots.enabled", matchIfMissing = true)
+@ConditionalOnBooleanProperty("snapshots.enabled")
 @RequestMapping("api/snapshots")
 @RequiredArgsConstructor
 public class AllSnapshotsRESTController {

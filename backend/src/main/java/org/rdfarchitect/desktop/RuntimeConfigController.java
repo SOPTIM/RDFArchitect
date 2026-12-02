@@ -55,7 +55,7 @@ public class RuntimeConfigController {
     public RuntimeConfigController(
             AppVersionResolver versionResolver,
             DesktopProperties properties,
-            @Value("${snapshots.enabled:true}") boolean snapshotsEnabled,
+            @Value("${snapshots.enabled}") boolean snapshotsEnabled,
             @Value("${desktop.repository-url:https://github.com/SOPTIM/RDFArchitect}")
                     String repositoryUrl) {
         var config = new LinkedHashMap<String, String>();

@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 
 /** Fills each new session with the workspaces kept in the external database. */
 @Component
-@ConditionalOnBooleanProperty(name = "database.enabled", matchIfMissing = true)
+@ConditionalOnBooleanProperty("database.enabled")
 @RequiredArgsConstructor
 public class DatasetSessionListener implements HttpSessionListener {
 
