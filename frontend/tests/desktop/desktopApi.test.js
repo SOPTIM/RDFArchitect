@@ -36,11 +36,11 @@ function answer(status, { data, headers, error } = {}) {
 
 vi.mock("$lib/api/generated/index.ts", () => ({
     discardRecoveredWorkspace: vi.fn(),
-    getOpenRequestFile: vi.fn(),
+    getPendingFile: vi.fn(),
     getRecoveredWorkspace: vi.fn(),
     getWorkspaceFile: vi.fn(),
     listRecoveredWorkspaces: vi.fn(),
-    markOpenedFromRequest: vi.fn(),
+    markOpenedFromPendingFile: vi.fn(),
     markRestoredFromCopy: vi.fn(),
     markWorkspaceSaved: vi.fn(),
     reportWindowClosed: vi.fn(),
@@ -96,8 +96,8 @@ describe("desktopApi", () => {
         ],
         [
             "markOpenedFrom",
-            "markOpenedFromRequest",
-            () => markOpenedFrom("Draft", "request-1"),
+            "markOpenedFromPendingFile",
+            () => markOpenedFrom("Draft", "file-1"),
         ],
         [
             "markRestoredFrom",

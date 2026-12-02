@@ -43,7 +43,7 @@ class DesktopLauncherTest {
     }
 
     @Test
-    void startPath_openRequests_opensTheEditorWithThem() {
+    void startPath_pendingFiles_opensTheEditorWithThem() {
         assertThat(DesktopLauncher.startPath(List.of())).isEqualTo("/mainpage");
         assertThat(DesktopLauncher.startPath(List.of("a", "b"))).isEqualTo("/mainpage?open=a,b");
     }

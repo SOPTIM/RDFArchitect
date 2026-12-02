@@ -64,7 +64,7 @@
         editorState,
         forceReloadTrigger,
     } from "../lib/sharedState.svelte.js";
-    import DesktopOpenRequests from "./DesktopOpenRequests.svelte";
+    import DesktopPendingFiles from "./DesktopPendingFiles.svelte";
     import Edit from "./layout/menu-bar/Edit.svelte";
     import File from "./layout/menu-bar/File.svelte";
     import Help from "./layout/menu-bar/Help.svelte";
@@ -413,7 +413,7 @@
     {#if PUBLIC_DESKTOP}
         <DesktopStoppedOverlay />
         <RecoveryDialog />
-        <DesktopOpenRequests />
+        <DesktopPendingFiles />
     {/if}
     <UndoConfirmDialog />
     <PasteClassesDialog />

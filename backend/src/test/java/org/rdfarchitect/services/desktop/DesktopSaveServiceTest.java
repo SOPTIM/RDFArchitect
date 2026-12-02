@@ -35,7 +35,7 @@ import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
-import org.rdfarchitect.desktop.OpenRequests;
+import org.rdfarchitect.desktop.PendingFiles;
 import org.rdfarchitect.desktop.SavedWorkspaces;
 import org.rdfarchitect.desktop.WorkspaceFileLocations;
 import org.rdfarchitect.exception.database.ResourceConflictException;
@@ -62,7 +62,7 @@ class DesktopSaveServiceTest {
     private DatabasePort databasePort;
     private SavedWorkspaces savedWorkspaces;
     private WorkspaceFileLocations fileLocations;
-    private OpenRequests openRequests;
+    private PendingFiles pendingFiles;
     private ExportWorkspaceUseCase export;
 
     @BeforeEach
@@ -76,7 +76,7 @@ class DesktopSaveServiceTest {
         }
         savedWorkspaces = spy(new SavedWorkspaces(databasePort));
         fileLocations = new WorkspaceFileLocations(databasePort);
-        openRequests = new OpenRequests();
+        pendingFiles = new PendingFiles();
         export = mock(ExportWorkspaceUseCase.class);
         when(export.exportWorkspace(WORKSPACE)).thenReturn("file".getBytes(StandardCharsets.UTF_8));
     }
@@ -88,37 +88,37 @@ class DesktopSaveServiceTest {
 
     private DesktopSaveService service() {
         return new DesktopSaveService(
-                databasePort, export, savedWorkspaces, fileLocations, openRequests);
+                databasePort, export, savedWorkspaces, fileLocations, pendingFiles);
     }
 
-    private String openRequest() throws Exception {
+    private String pendingFile() throws Exception {
         var file = Files.writeString(directory.resolve("Draft.rdfa"), "file");
-        return openRequests.add(file).id();
+        return pendingFiles.add(file).id();
     }
 
     @Test
-    void markOpenedFromRequest_workspaceBeingWritten_keepsTheRequestForAnotherTry()
+    void markOpenedFromPendingFile_workspaceBeingWritten_keepsThePendingFileForAnotherTry()
             throws Exception {
-        var requestId = openRequest();
+        var fileId = pendingFile();
         when(savedWorkspaces.markSavedNow(WORKSPACE)).thenReturn(false).thenCallRealMethod();
         var service = service();
 
-        assertThatThrownBy(() -> service.markOpenedFromRequest(WORKSPACE, requestId))
+        assertThatThrownBy(() -> service.markOpenedFromPendingFile(WORKSPACE, fileId))
                 .isInstanceOf(ResourceConflictException.class);
-        assertThat(openRequests.get(requestId)).isPresent();
+        assertThat(pendingFiles.get(fileId)).isPresent();
         assertThat(fileLocations.locationOf(WORKSPACE)).isEmpty();
 
-        service.markOpenedFromRequest(WORKSPACE, requestId);
-        assertThat(openRequests.get(requestId)).isEmpty();
+        service.markOpenedFromPendingFile(WORKSPACE, fileId);
+        assertThat(pendingFiles.get(fileId)).isEmpty();
         assertThat(fileLocations.locationOf(WORKSPACE)).isPresent();
         assertThat(savedWorkspaces.unsavedWorkspaces()).isEmpty();
     }
 
     @Test
-    void markOpenedFromRequest_unknownRequest_recordsNothing() {
+    void markOpenedFromPendingFile_unknownPendingFile_recordsNothing() {
         var service = service();
 
-        assertThatThrownBy(() -> service.markOpenedFromRequest(WORKSPACE, "missing"))
+        assertThatThrownBy(() -> service.markOpenedFromPendingFile(WORKSPACE, "missing"))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
     }

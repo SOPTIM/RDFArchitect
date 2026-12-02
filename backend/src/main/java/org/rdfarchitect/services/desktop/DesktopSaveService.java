@@ -20,7 +20,7 @@ package org.rdfarchitect.services.desktop;
 import org.apache.jena.query.ReadWrite;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.desktop.AtomicFiles;
-import org.rdfarchitect.desktop.OpenRequests;
+import org.rdfarchitect.desktop.PendingFiles;
 import org.rdfarchitect.desktop.SavedWorkspaces;
 import org.rdfarchitect.desktop.WorkspaceFileLocations;
 import org.rdfarchitect.desktop.WorkspaceRevision;
@@ -47,7 +47,7 @@ public class DesktopSaveService
         implements GetWorkspaceFileUseCase,
                 SaveWorkspaceToFileUseCase,
                 MarkWorkspaceSavedUseCase,
-                MarkOpenedFromRequestUseCase {
+                MarkOpenedFromPendingFileUseCase {
 
     private static final Logger logger = LoggerFactory.getLogger(DesktopSaveService.class);
 
@@ -57,7 +57,7 @@ public class DesktopSaveService
     private final ExportWorkspaceUseCase exportWorkspaceUseCase;
     private final SavedWorkspaces savedWorkspaces;
     private final WorkspaceFileLocations fileLocations;
-    private final OpenRequests openRequests;
+    private final PendingFiles pendingFiles;
 
     /** Makes two saves from two windows record the version the file ends up holding. */
     private final Object saveLock = new Object();
@@ -67,12 +67,12 @@ public class DesktopSaveService
             ExportWorkspaceUseCase exportWorkspaceUseCase,
             SavedWorkspaces savedWorkspaces,
             WorkspaceFileLocations fileLocations,
-            OpenRequests openRequests) {
+            PendingFiles pendingFiles) {
         this.databasePort = databasePort;
         this.exportWorkspaceUseCase = exportWorkspaceUseCase;
         this.savedWorkspaces = savedWorkspaces;
         this.fileLocations = fileLocations;
-        this.openRequests = openRequests;
+        this.pendingFiles = pendingFiles;
     }
 
     /** Reads the version in the same transaction as the file, so no change falls in between. */
@@ -122,17 +122,17 @@ public class DesktopSaveService
     }
 
     @Override
-    public void markOpenedFromRequest(String workspaceName, String requestId) {
-        var request =
-                openRequests
-                        .get(requestId)
-                        .orElseThrow(() -> new ResourceNotFoundException("No such open request."));
+    public void markOpenedFromPendingFile(String workspaceName, String fileId) {
+        var pendingFile =
+                pendingFiles
+                        .get(fileId)
+                        .orElseThrow(() -> new ResourceNotFoundException("No such pending file."));
         synchronized (saveLock) {
             if (!savedWorkspaces.markSavedNow(workspaceName)) {
                 throw new ResourceConflictException(BUSY);
             }
-            fileLocations.remember(workspaceName, request.path());
+            fileLocations.remember(workspaceName, pendingFile.path());
         }
-        openRequests.remove(requestId);
+        pendingFiles.remove(fileId);
     }
 }

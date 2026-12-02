@@ -26,21 +26,21 @@ import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.dto.desktop.DesktopInfoDTO;
 import org.rdfarchitect.api.dto.desktop.DesktopStatusDTO;
-import org.rdfarchitect.api.dto.desktop.OpenRequestDTO;
+import org.rdfarchitect.api.dto.desktop.PendingFileDTO;
 import org.rdfarchitect.api.dto.desktop.RecoveredWorkspaceDTO;
 import org.rdfarchitect.api.dto.desktop.SavedVersionDTO;
+import org.rdfarchitect.services.desktop.AddPendingFileUseCase;
 import org.rdfarchitect.services.desktop.DiscardRecoveredWorkspaceUseCase;
 import org.rdfarchitect.services.desktop.GetDesktopInfoUseCase;
-import org.rdfarchitect.services.desktop.GetOpenRequestFileUseCase;
+import org.rdfarchitect.services.desktop.GetPendingFileUseCase;
 import org.rdfarchitect.services.desktop.GetRecoveredWorkspaceUseCase;
 import org.rdfarchitect.services.desktop.GetWorkspaceFileUseCase;
 import org.rdfarchitect.services.desktop.ListRecoveredWorkspacesUseCase;
-import org.rdfarchitect.services.desktop.MarkOpenedFromRequestUseCase;
+import org.rdfarchitect.services.desktop.MarkOpenedFromPendingFileUseCase;
 import org.rdfarchitect.services.desktop.MarkRestoredFromCopyUseCase;
 import org.rdfarchitect.services.desktop.MarkWorkspaceSavedUseCase;
 import org.rdfarchitect.services.desktop.ReportWindowClosedUseCase;
 import org.rdfarchitect.services.desktop.ReportWindowOpenUseCase;
-import org.rdfarchitect.services.desktop.RequestOpenFileUseCase;
 import org.rdfarchitect.services.desktop.SaveWorkspaceToFileUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,9 +84,9 @@ public class DesktopRESTController {
     private final GetWorkspaceFileUseCase getWorkspaceFileUseCase;
     private final SaveWorkspaceToFileUseCase saveWorkspaceToFileUseCase;
     private final MarkWorkspaceSavedUseCase markWorkspaceSavedUseCase;
-    private final RequestOpenFileUseCase requestOpenFileUseCase;
-    private final GetOpenRequestFileUseCase getOpenRequestFileUseCase;
-    private final MarkOpenedFromRequestUseCase markOpenedFromRequestUseCase;
+    private final AddPendingFileUseCase addPendingFileUseCase;
+    private final GetPendingFileUseCase getPendingFileUseCase;
+    private final MarkOpenedFromPendingFileUseCase markOpenedFromPendingFileUseCase;
     private final ListRecoveredWorkspacesUseCase listRecoveredWorkspacesUseCase;
     private final GetRecoveredWorkspaceUseCase getRecoveredWorkspaceUseCase;
     private final DiscardRecoveredWorkspaceUseCase discardRecoveredWorkspaceUseCase;
@@ -224,13 +224,13 @@ public class DesktopRESTController {
                 @ApiResponse(responseCode = "201", description = "Registered"),
                 @ApiResponse(responseCode = "400", description = "No readable workspace file")
             })
-    @PostMapping("/open-requests")
+    @PostMapping("/pending-files")
     @ResponseStatus(HttpStatus.CREATED)
-    public OpenRequestDTO requestOpenFile(@RequestBody OpenRequestDTO request) {
-        logger.info("Received POST request: \"/api/desktop/open-requests\".");
-        var openRequest = requestOpenFileUseCase.requestOpenFile(request.getPath());
-        logger.info("Sending response to POST request: \"/api/desktop/open-requests\".");
-        return openRequest;
+    public PendingFileDTO addPendingFile(@RequestBody PendingFileDTO request) {
+        logger.info("Received POST request: \"/api/desktop/pending-files\".");
+        var pendingFile = addPendingFileUseCase.addPendingFile(request.getPath());
+        logger.info("Sending response to POST request: \"/api/desktop/pending-files\".");
+        return pendingFile;
     }
 
     @Operation(
@@ -243,14 +243,16 @@ public class DesktopRESTController {
                 @ApiResponse(
                         responseCode = "200",
                         content = @Content(mediaType = "application/zip")),
-                @ApiResponse(responseCode = "404", description = "No such request or file")
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "No such pending file, or it cannot be read")
             })
-    @GetMapping("/open-requests/{requestId}")
-    public ResponseEntity<byte[]> getOpenRequestFile(@PathVariable String requestId) {
-        logger.info("Received GET request: \"/api/desktop/open-requests/{{}}\".", requestId);
-        var file = getOpenRequestFileUseCase.getOpenRequestFile(requestId);
+    @GetMapping("/pending-files/{fileId}")
+    public ResponseEntity<byte[]> getPendingFile(@PathVariable String fileId) {
+        logger.info("Received GET request: \"/api/desktop/pending-files/{{}}\".", fileId);
+        var file = getPendingFileUseCase.getPendingFile(fileId);
         logger.info(
-                "Sending response to GET request: \"/api/desktop/open-requests/{{}}\".", requestId);
+                "Sending response to GET request: \"/api/desktop/pending-files/{{}}\".", fileId);
         return ResponseEntity.ok()
                 .headers(attachment(file.fileName()))
                 .contentType(WORKSPACE_FILE)
@@ -260,31 +262,31 @@ public class DesktopRESTController {
     @Operation(
             summary = "Workspace opened from a registered file",
             description =
-                    "Records that the workspace was opened from the file of an open request: it is"
-                            + " saved, and Save writes to that file. The request is removed once"
+                    "Records that the workspace was opened from a pending file: it is"
+                            + " saved, and Save writes to that file. The pending file is removed once"
                             + " this is recorded. 409 while the workspace is being changed; the"
-                            + " request stays for another try. Only in the desktop app.",
+                            + " pending file stays for another try. Only in the desktop app.",
             tags = {TAG},
             responses = {
                 @ApiResponse(responseCode = "204", description = "Recorded"),
-                @ApiResponse(responseCode = "404", description = "No such request"),
+                @ApiResponse(responseCode = "404", description = "No such pending file"),
                 @ApiResponse(
                         responseCode = "409",
                         description = "The workspace is being changed right now")
             })
-    @PutMapping("/workspaces/{workspaceName}/opened-from/{requestId}")
+    @PutMapping("/workspaces/{workspaceName}/opened-from/{fileId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void markOpenedFromRequest(
-            @PathVariable String workspaceName, @PathVariable String requestId) {
+    public void markOpenedFromPendingFile(
+            @PathVariable String workspaceName, @PathVariable String fileId) {
         logger.info(
                 "Received PUT request: \"/api/desktop/workspaces/{{}}/opened-from/{{}}\".",
                 workspaceName,
-                requestId);
-        markOpenedFromRequestUseCase.markOpenedFromRequest(workspaceName, requestId);
+                fileId);
+        markOpenedFromPendingFileUseCase.markOpenedFromPendingFile(workspaceName, fileId);
         logger.info(
                 "Sending response to PUT request: \"/api/desktop/workspaces/{{}}/opened-from/{{}}\".",
                 workspaceName,
-                requestId);
+                fileId);
     }
 
     @Operation(

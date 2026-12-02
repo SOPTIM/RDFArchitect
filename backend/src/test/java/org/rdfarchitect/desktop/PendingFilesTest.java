@@ -28,34 +28,34 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-class OpenRequestsTest {
+class PendingFilesTest {
 
     @TempDir Path directory;
 
-    private final OpenRequests openRequests = new OpenRequests();
+    private final PendingFiles pendingFiles = new PendingFiles();
 
     @Test
     void add_workspaceFile_isRegisteredUntilRemoved() throws Exception {
         var file = Files.writeString(directory.resolve("Draft.RDFA"), "zip");
 
-        var request = openRequests.add(file);
+        var pendingFile = pendingFiles.add(file);
 
-        assertThat(request.fileName()).isEqualTo("Draft.RDFA");
-        assertThat(openRequests.get(request.id())).contains(request);
-        assertThat(openRequests.remove(request.id())).contains(request);
-        assertThat(openRequests.get(request.id())).isEmpty();
+        assertThat(pendingFile.fileName()).isEqualTo("Draft.RDFA");
+        assertThat(pendingFiles.get(pendingFile.id())).contains(pendingFile);
+        assertThat(pendingFiles.remove(pendingFile.id())).contains(pendingFile);
+        assertThat(pendingFiles.get(pendingFile.id())).isEmpty();
     }
 
     @Test
     void add_noReadableWorkspaceFile_isRefused() throws Exception {
         var text = Files.writeString(directory.resolve("notes.txt"), "text");
 
-        assertThatThrownBy(() -> openRequests.add(text))
+        assertThatThrownBy(() -> pendingFiles.add(text))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> openRequests.add(directory.resolve("missing.rdfa")))
+        assertThatThrownBy(() -> pendingFiles.add(directory.resolve("missing.rdfa")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(
-                        () -> openRequests.add(Files.createDirectory(directory.resolve("x.rdfa"))))
+                        () -> pendingFiles.add(Files.createDirectory(directory.resolve("x.rdfa"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -64,7 +64,7 @@ class OpenRequestsTest {
         var secret = Files.writeString(directory.resolve("id_rsa"), "secret");
         var link = createLinkOrSkip(directory.resolve("Draft.rdfa"), secret);
 
-        assertThatThrownBy(() -> openRequests.add(link))
+        assertThatThrownBy(() -> pendingFiles.add(link))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -73,10 +73,10 @@ class OpenRequestsTest {
         var file = Files.writeString(directory.resolve("Real.rdfa"), "zip");
         var link = createLinkOrSkip(directory.resolve("Link.rdfa"), file);
 
-        var request = openRequests.add(link);
+        var pendingFile = pendingFiles.add(link);
 
-        assertThat(request.path()).isEqualTo(file.toRealPath());
-        assertThat(request.fileName()).isEqualTo("Real.rdfa");
+        assertThat(pendingFile.path()).isEqualTo(file.toRealPath());
+        assertThat(pendingFile.fileName()).isEqualTo("Real.rdfa");
     }
 
     private static Path createLinkOrSkip(Path link, Path target) {
@@ -89,7 +89,7 @@ class OpenRequestsTest {
 
     @Test
     void get_noOrUnknownId_isEmpty() {
-        assertThat(openRequests.get(null)).isEmpty();
-        assertThat(openRequests.remove("unknown")).isEmpty();
+        assertThat(pendingFiles.get(null)).isEmpty();
+        assertThat(pendingFiles.remove("unknown")).isEmpty();
     }
 }

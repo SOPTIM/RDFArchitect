@@ -210,7 +210,7 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void requestOpenFile_handedOverFile_opensAndSavesBackToIt(@TempDir Path directory)
+    void addPendingFile_handedOverFile_opensAndSavesBackToIt(@TempDir Path directory)
             throws Exception {
         assertThat(send("PUT", "/api/workspaces/Handed", null).statusCode()).isEqualTo(200);
         var file =
@@ -222,19 +222,19 @@ class DesktopApplicationTest {
         var registered =
                 sendJson(
                         "POST",
-                        "/api/desktop/open-requests",
+                        "/api/desktop/pending-files",
                         "{\"path\":"
                                 + new ObjectMapper().writeValueAsString(onDisk.toString())
                                 + "}");
         assertThat(registered.statusCode()).isEqualTo(201);
         var id = new ObjectMapper().readTree(registered.body()).get("id").asText();
-        assertThat(get("/api/desktop/open-requests/" + id).statusCode()).isEqualTo(200);
+        assertThat(get("/api/desktop/pending-files/" + id).statusCode()).isEqualTo(200);
 
         assertThat(
                         send("PUT", "/api/desktop/workspaces/Handed/opened-from/" + id, null)
                                 .statusCode())
                 .isEqualTo(204);
-        assertThat(get("/api/desktop/open-requests/" + id).statusCode()).isEqualTo(404);
+        assertThat(get("/api/desktop/pending-files/" + id).statusCode()).isEqualTo(404);
         assertThat(send("POST", "/api/desktop/windows/w/heartbeat", null).body())
                 .contains("\"workspacesWithFile\":[\"Handed\"]");
 
@@ -251,18 +251,18 @@ class DesktopApplicationTest {
     }
 
     @Test
-    void requestOpenFile_noWorkspaceFile_answersBadRequest(@TempDir Path directory)
+    void addPendingFile_noWorkspaceFile_answersBadRequest(@TempDir Path directory)
             throws Exception {
         var text = Files.writeString(directory.resolve("notes.txt"), "text");
 
         assertThat(
                         sendJson(
                                         "POST",
-                                        "/api/desktop/open-requests",
+                                        "/api/desktop/pending-files",
                                         "{\"path\":\"" + text.getFileName() + "\"}")
                                 .statusCode())
                 .isEqualTo(400);
-        assertThat(sendJson("POST", "/api/desktop/open-requests", "{}").statusCode())
+        assertThat(sendJson("POST", "/api/desktop/pending-files", "{}").statusCode())
                 .isEqualTo(400);
         assertThat(send("POST", "/api/desktop/workspaces/missing/file", null).statusCode())
                 .isEqualTo(409);
@@ -293,7 +293,7 @@ class DesktopApplicationTest {
         }
         var postWithoutToken =
                 client.send(
-                        HttpRequest.newBuilder(URI.create(url("/api/desktop/open-requests")))
+                        HttpRequest.newBuilder(URI.create(url("/api/desktop/pending-files")))
                                 .header("Content-Type", "application/json")
                                 .POST(HttpRequest.BodyPublishers.ofString("{\"path\":\"/x.rdfa\"}"))
                                 .build(),

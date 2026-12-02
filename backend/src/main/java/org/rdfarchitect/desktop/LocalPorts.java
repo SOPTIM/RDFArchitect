@@ -22,7 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 
 import org.rdfarchitect.api.dto.desktop.DesktopInfoDTO;
-import org.rdfarchitect.api.dto.desktop.OpenRequestDTO;
+import org.rdfarchitect.api.dto.desktop.PendingFileDTO;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -66,15 +66,17 @@ final class LocalPorts {
         }
     }
 
-    /** Asks the desktop app on the port to open a workspace file and returns the request id. */
+    /**
+     * Asks the desktop app on the port to open a workspace file and returns the pending file's id.
+     */
     static Optional<String> requestOpen(int port, DesktopAccessToken token, Path file) {
         var client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
         try {
             var body =
                     MAPPER.writeValueAsString(
-                            new OpenRequestDTO(null, null, file.toAbsolutePath().toString()));
+                            new PendingFileDTO(null, null, file.toAbsolutePath().toString()));
             var request =
-                    HttpRequest.newBuilder(URI.create(baseUrl(port) + "/api/desktop/open-requests"))
+                    HttpRequest.newBuilder(URI.create(baseUrl(port) + "/api/desktop/pending-files"))
                             .timeout(TIMEOUT)
                             .header("Content-Type", "application/json")
                             .header(DesktopAccessFilter.TOKEN_HEADER, token.value())
@@ -85,7 +87,7 @@ final class LocalPorts {
                 return Optional.empty();
             }
             return Optional.ofNullable(
-                    MAPPER.readValue(response.body(), OpenRequestDTO.class).getId());
+                    MAPPER.readValue(response.body(), PendingFileDTO.class).getId());
         } catch (IOException | RuntimeException _) {
             return Optional.empty();
         } catch (InterruptedException _) {

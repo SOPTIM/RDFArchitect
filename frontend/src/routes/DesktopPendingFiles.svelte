@@ -15,7 +15,7 @@
   -
   -->
 <script>
-    import { fetchOpenRequest } from "$lib/desktop/desktopApi.js";
+    import { fetchPendingFile } from "$lib/desktop/desktopApi.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 
     import WorkspaceImportDialog from "./WorkspaceImportDialog.svelte";
@@ -39,10 +39,10 @@
     async function open(ids) {
         for (const id of ids) {
             try {
-                queue.push({ id, file: await fetchOpenRequest(id) });
+                queue.push({ id, file: await fetchPendingFile(id) });
             } catch (error) {
                 console.error(
-                    "[DesktopOpenRequests] Could not read",
+                    "[DesktopPendingFiles] Could not read",
                     id,
                     error,
                 );
@@ -83,7 +83,7 @@
         <WorkspaceImportDialog
             bind:showDialog
             initialArchive={current.file}
-            openRequestId={current.id}
+            pendingFileId={current.id}
         />
     {/key}
 {/if}

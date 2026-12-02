@@ -216,12 +216,12 @@ export async function workspaceOpenedFromFile(workspaceName, handle) {
  * Save writes back to that file.
  *
  * @param {string} workspaceName
- * @param {string} requestId the open request of the file
+ * @param {string} fileId the pending file
  * @returns {Promise<void>}
  */
-export async function workspaceOpenedFromRequest(workspaceName, requestId) {
+export async function workspaceOpenedFromPendingFile(workspaceName, fileId) {
     try {
-        await markOpenedFrom(workspaceName, requestId);
+        await markOpenedFrom(workspaceName, fileId);
     } catch (error) {
         console.warn(
             `[saveWorkspace] Could not record where "${workspaceName}" came from`,

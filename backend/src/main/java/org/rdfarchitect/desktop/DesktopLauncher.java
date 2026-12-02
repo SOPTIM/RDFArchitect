@@ -177,13 +177,13 @@ public final class DesktopLauncher {
                 });
 
         var pages = new LaunchPages(runDirectory, port, token);
-        var openRequests = context.getBean(OpenRequests.class);
+        var pendingFiles = context.getBean(PendingFiles.class);
         Consumer<List<Path>> openInNewWindow =
                 files -> {
                     try {
                         AppWindow.open(
                                 pages,
-                                startPath(register(files, openRequests, logger)),
+                                startPath(register(files, pendingFiles, logger)),
                                 options.browser(),
                                 browserProfile);
                     } catch (IOException e) {
@@ -196,7 +196,7 @@ public final class DesktopLauncher {
         logger.info("RDFArchitect {} is running at {}", version, LocalPorts.baseUrl(port));
         AppWindow.open(
                 pages,
-                startPath(register(files, openRequests, logger)),
+                startPath(register(files, pendingFiles, logger)),
                 options.browser(),
                 browserProfile);
         closeSplash();
@@ -226,11 +226,11 @@ public final class DesktopLauncher {
     }
 
     private static List<String> register(
-            List<Path> files, OpenRequests openRequests, Logger logger) {
+            List<Path> files, PendingFiles pendingFiles, Logger logger) {
         var ids = new ArrayList<String>();
         for (var file : files) {
             try {
-                ids.add(openRequests.add(file).id());
+                ids.add(pendingFiles.add(file).id());
             } catch (IllegalArgumentException e) {
                 logger.warn("Not opening {}: {}", file, e.getMessage());
             }
@@ -320,10 +320,10 @@ public final class DesktopLauncher {
         }
     }
 
-    static String startPath(List<String> openRequestIds) {
-        return openRequestIds.isEmpty()
+    static String startPath(List<String> pendingFileIds) {
+        return pendingFileIds.isEmpty()
                 ? DesktopAccessFilter.START_PAGE
-                : DesktopAccessFilter.START_PAGE + "?open=" + String.join(",", openRequestIds);
+                : DesktopAccessFilter.START_PAGE + "?open=" + String.join(",", pendingFileIds);
     }
 
     static String[] springArguments(DesktopOptions options, int port, Path dataDirectory) {

@@ -31,14 +31,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Workspace files the operating system asked the desktop app to open. The launcher registers the
- * file and opens a window that names the request.
+ * Pending files: workspace files the operating system asked the desktop app to open, kept until a
+ * window has opened them. The launcher registers a file and opens a window that names its id.
  */
 @Component
 @Profile("desktop")
-public class OpenRequests {
+public class PendingFiles {
 
-    public record OpenRequest(String id, Path path) {
+    public record PendingFile(String id, Path path) {
 
         public String fileName() {
             var name = path.getFileName();
@@ -46,7 +46,7 @@ public class OpenRequests {
         }
     }
 
-    private final Map<String, OpenRequest> requests = new ConcurrentHashMap<>();
+    private final Map<String, PendingFile> files = new ConcurrentHashMap<>();
 
     /**
      * Registers a workspace file to open. Follows symbolic links first, so that a link named like a
@@ -54,7 +54,7 @@ public class OpenRequests {
      *
      * @throws IllegalArgumentException if it is not a readable workspace file
      */
-    public OpenRequest add(Path file) {
+    public PendingFile add(Path file) {
         Path path;
         try {
             path = file.toAbsolutePath().toRealPath();
@@ -71,16 +71,16 @@ public class OpenRequests {
         if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
             throw new IllegalArgumentException("Cannot read " + file);
         }
-        var request = new OpenRequest(UUID.randomUUID().toString(), path);
-        requests.put(request.id(), request);
-        return request;
+        var pendingFile = new PendingFile(UUID.randomUUID().toString(), path);
+        files.put(pendingFile.id(), pendingFile);
+        return pendingFile;
     }
 
-    public Optional<OpenRequest> get(String id) {
-        return Optional.ofNullable(id).map(requests::get);
+    public Optional<PendingFile> get(String id) {
+        return Optional.ofNullable(id).map(files::get);
     }
 
-    public Optional<OpenRequest> remove(String id) {
-        return Optional.ofNullable(id).map(requests::remove);
+    public Optional<PendingFile> remove(String id) {
+        return Optional.ofNullable(id).map(files::remove);
     }
 }

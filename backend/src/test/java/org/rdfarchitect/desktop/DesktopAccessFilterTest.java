@@ -49,7 +49,7 @@ class DesktopAccessFilterTest {
 
     @Test
     void doFilter_apiRequestWithTokenHeader_passes() throws Exception {
-        var request = request("POST", "/api/desktop/open-requests");
+        var request = request("POST", "/api/desktop/pending-files");
         request.addHeader(DesktopAccessFilter.TOKEN_HEADER, token.value());
 
         assertThat(filter(request).getStatus()).isEqualTo(200);

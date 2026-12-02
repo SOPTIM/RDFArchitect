@@ -23,4 +23,4 @@ package org.rdfarchitect.services.desktop;
  * @param fileName the name of the file, without its directory
  * @param content what it holds
  */
-public record OpenRequestFile(String fileName, byte[] content) {}
+public record PendingFileContent(String fileName, byte[] content) {}

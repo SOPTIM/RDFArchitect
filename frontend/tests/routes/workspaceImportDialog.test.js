@@ -56,7 +56,7 @@ vi.mock("$lib/desktop/saveWorkspace.js", () => ({
     canChooseFiles: () => true,
     chooseWorkspaceFile: vi.fn(),
     workspaceOpenedFromFile: vi.fn(),
-    workspaceOpenedFromRequest: vi.fn(),
+    workspaceOpenedFromPendingFile: vi.fn(),
 }));
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
     workspaceStore: { getWorkspaces: vi.fn() },

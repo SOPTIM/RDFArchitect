@@ -22,11 +22,11 @@
 
 import {
     discardRecoveredWorkspace as requestDiscardRecoveredWorkspace,
-    getOpenRequestFile,
+    getPendingFile,
     getRecoveredWorkspace,
     getWorkspaceFile,
     listRecoveredWorkspaces as requestRecoveredWorkspaces,
-    markOpenedFromRequest,
+    markOpenedFromPendingFile,
     markRestoredFromCopy,
     markWorkspaceSaved as requestMarkWorkspaceSaved,
     reportWindowClosed,
@@ -152,14 +152,14 @@ export async function saveWorkspaceToItsFile(workspaceName) {
 }
 
 /**
- * Reads the workspace file of an open request from the operating system.
+ * Reads a pending file: a workspace file the operating system asked the app to open.
  *
- * @param {string} requestId
+ * @param {string} fileId
  * @returns {Promise<File>}
  */
-export async function fetchOpenRequest(requestId) {
+export async function fetchPendingFile(fileId) {
     const { data, response } = await call(
-        getOpenRequestFile({ path: { requestId }, parseAs: "blob" }),
+        getPendingFile({ path: { fileId }, parseAs: "blob" }),
     );
     return new File([data], fileNameOf(response, "workspace.rdfa"), {
         type: "application/zip",
@@ -167,16 +167,16 @@ export async function fetchOpenRequest(requestId) {
 }
 
 /**
- * Records that the workspace was opened from the file of an open request. Retries while the
+ * Records that the workspace was opened from a pending file. Retries while the
  * workspace is being written to.
  *
  * @param {string} workspaceName
- * @param {string} requestId
+ * @param {string} fileId
  * @returns {Promise<void>}
  */
-export async function markOpenedFrom(workspaceName, requestId) {
+export async function markOpenedFrom(workspaceName, fileId) {
     await retryWhileBusy(() =>
-        call(markOpenedFromRequest({ path: { workspaceName, requestId } })),
+        call(markOpenedFromPendingFile({ path: { workspaceName, fileId } })),
     );
 }
 

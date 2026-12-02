@@ -17,8 +17,8 @@
 
 package org.rdfarchitect.services.desktop;
 
-import org.rdfarchitect.api.dto.desktop.OpenRequestDTO;
-import org.rdfarchitect.desktop.OpenRequests;
+import org.rdfarchitect.api.dto.desktop.PendingFileDTO;
+import org.rdfarchitect.desktop.PendingFiles;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.exception.desktop.InvalidDesktopRequestException;
 import org.slf4j.Logger;
@@ -33,25 +33,25 @@ import java.nio.file.Path;
 /** Workspace files the operating system asked the desktop app to open. */
 @Service
 @Profile("desktop")
-public class DesktopOpenRequestService
-        implements RequestOpenFileUseCase, GetOpenRequestFileUseCase {
+public class DesktopPendingFileService implements AddPendingFileUseCase, GetPendingFileUseCase {
 
-    private static final Logger logger = LoggerFactory.getLogger(DesktopOpenRequestService.class);
+    private static final Logger logger = LoggerFactory.getLogger(DesktopPendingFileService.class);
 
-    private final OpenRequests openRequests;
+    private final PendingFiles pendingFiles;
 
-    public DesktopOpenRequestService(OpenRequests openRequests) {
-        this.openRequests = openRequests;
+    public DesktopPendingFileService(PendingFiles pendingFiles) {
+        this.pendingFiles = pendingFiles;
     }
 
     @Override
-    public OpenRequestDTO requestOpenFile(String path) {
+    public PendingFileDTO addPendingFile(String path) {
         if (path == null || path.isBlank()) {
             throw new InvalidDesktopRequestException("No file to open.");
         }
         try {
-            var request = openRequests.add(Path.of(path));
-            return new OpenRequestDTO(request.id(), request.fileName(), request.path().toString());
+            var pendingFile = pendingFiles.add(Path.of(path));
+            return new PendingFileDTO(
+                    pendingFile.id(), pendingFile.fileName(), pendingFile.path().toString());
         } catch (IllegalArgumentException e) {
             // InvalidPathException is one as well.
             throw new InvalidDesktopRequestException(e.getMessage());
@@ -59,15 +59,16 @@ public class DesktopOpenRequestService
     }
 
     @Override
-    public OpenRequestFile getOpenRequestFile(String requestId) {
-        var request =
-                openRequests
-                        .get(requestId)
-                        .orElseThrow(() -> new ResourceNotFoundException("No such open request."));
+    public PendingFileContent getPendingFile(String fileId) {
+        var pendingFile =
+                pendingFiles
+                        .get(fileId)
+                        .orElseThrow(() -> new ResourceNotFoundException("No such pending file."));
         try {
-            return new OpenRequestFile(request.fileName(), Files.readAllBytes(request.path()));
+            return new PendingFileContent(
+                    pendingFile.fileName(), Files.readAllBytes(pendingFile.path()));
         } catch (IOException e) {
-            logger.warn("Could not read {}.", request.path(), e);
+            logger.warn("Could not read {}.", pendingFile.path(), e);
             throw new ResourceNotFoundException("Could not read the file to open.");
         }
     }

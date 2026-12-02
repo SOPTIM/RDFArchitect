@@ -15,23 +15,18 @@
  *
  */
 
-package org.rdfarchitect.api.dto.desktop;
+package org.rdfarchitect.services.desktop;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+/** Reads a pending file, a workspace file registered to be opened. */
+public interface GetPendingFileUseCase {
 
-/** A workspace file the operating system asked the desktop app to open. */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class OpenRequestDTO {
-
-    /** What a window names the request by, {@code /mainpage?open=<id>}. */
-    private String id;
-
-    private String fileName;
-
-    /** Where the file is; only given to whoever registers it. */
-    private String path;
+    /**
+     * Reads a pending file.
+     *
+     * @param fileId the pending file, see {@link AddPendingFileUseCase}
+     * @return the file
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
+     *     pending file or it cannot be read
+     */
+    PendingFileContent getPendingFile(String fileId);
 }

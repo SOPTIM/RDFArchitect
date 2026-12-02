@@ -17,19 +17,19 @@
 
 package org.rdfarchitect.services.desktop;
 
-import org.rdfarchitect.api.dto.desktop.OpenRequestDTO;
+import org.rdfarchitect.api.dto.desktop.PendingFileDTO;
 
 /** Registers a workspace file on this computer to be opened by a window. */
-public interface RequestOpenFileUseCase {
+public interface AddPendingFileUseCase {
 
     /**
      * Registers the workspace file to be opened, as the launcher does for a double-clicked {@code
      * .rdfa} file.
      *
      * @param path where the file is
-     * @return the request, whose id a window names to open it
+     * @return the pending file, whose id a window names to open it
      * @throws org.rdfarchitect.exception.desktop.InvalidDesktopRequestException if the path is no
      *     readable workspace file
      */
-    OpenRequestDTO requestOpenFile(String path);
+    PendingFileDTO addPendingFile(String path);
 }

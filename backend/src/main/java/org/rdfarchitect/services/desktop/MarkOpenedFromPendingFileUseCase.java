@@ -17,16 +17,19 @@
 
 package org.rdfarchitect.services.desktop;
 
-/** Reads a workspace file registered to be opened. */
-public interface GetOpenRequestFileUseCase {
+/** Records that a workspace was opened from a file the operating system handed over. */
+public interface MarkOpenedFromPendingFileUseCase {
 
     /**
-     * Reads the file of an open request.
+     * Records that the workspace holds the content of the pending file, so that it counts as saved
+     * and Save writes to that file. Removes the pending file once this is recorded.
      *
-     * @param requestId the open request, see {@link RequestOpenFileUseCase}
-     * @return the file
+     * @param workspaceName the workspace, in the current session
+     * @param fileId the pending file, see {@link AddPendingFileUseCase}
      * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if there is no such
-     *     request or the file cannot be read
+     *     pending file or workspace
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace is
+     *     being written to; the pending file stays for another try
      */
-    OpenRequestFile getOpenRequestFile(String requestId);
+    void markOpenedFromPendingFile(String workspaceName, String fileId);
 }

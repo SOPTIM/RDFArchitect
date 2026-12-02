@@ -26,7 +26,7 @@
         canChooseFiles,
         chooseWorkspaceFile,
         workspaceOpenedFromFile,
-        workspaceOpenedFromRequest,
+        workspaceOpenedFromPendingFile,
     } from "$lib/desktop/saveWorkspace.js";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { graphStore } from "$lib/stores/graphStore.ts";
@@ -43,11 +43,11 @@
     } from "$lib/utils/importJob.svelte.js";
     import { JobState } from "$lib/utils/importProgress.svelte.js";
 
-    /** `openRequestId` is the open request `initialArchive` came from, in the desktop app. */
+    /** `pendingFileId` is the pending file `initialArchive` came from, in the desktop app. */
     let {
         showDialog = $bindable(),
         initialArchive = null,
-        openRequestId = null,
+        pendingFileId = null,
     } = $props();
 
     const uniqueId = uuidv4();
@@ -138,7 +138,7 @@
 
     async function dismissImport() {
         const handle = archiveHandle;
-        const requestId = archive === initialArchive ? openRequestId : null;
+        const fileId = archive === initialArchive ? pendingFileId : null;
         const result = await job.dismiss();
         // The workspace is imported as a whole or not at all.
         if (result?.state === JobState.COMPLETED) {
@@ -146,10 +146,10 @@
                 result.workspaceName,
                 result.importedSchemaNames,
             );
-            if (PUBLIC_DESKTOP && requestId) {
-                await workspaceOpenedFromRequest(
+            if (PUBLIC_DESKTOP && fileId) {
+                await workspaceOpenedFromPendingFile(
                     result.workspaceName,
-                    requestId,
+                    fileId,
                 );
             } else if (PUBLIC_DESKTOP) {
                 await workspaceOpenedFromFile(result.workspaceName, handle);

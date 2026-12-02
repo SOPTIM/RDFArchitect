@@ -1540,20 +1540,6 @@
         },
         "type" : "object"
       },
-      "OpenRequestDTO" : {
-        "properties" : {
-          "fileName" : {
-            "type" : "string"
-          },
-          "id" : {
-            "type" : "string"
-          },
-          "path" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "PackageDTO" : {
         "properties" : {
           "comment" : {
@@ -1718,6 +1704,20 @@
             "type" : "string"
           },
           "memberName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PendingFileDTO" : {
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "path" : {
             "type" : "string"
           }
         },
@@ -3059,15 +3059,15 @@
         ]
       }
     },
-    "/api/desktop/open-requests" : {
+    "/api/desktop/pending-files" : {
       "post" : {
         "description" : "Registers a workspace file on this computer to be opened, as the launcher does for a double-clicked .rdfa file. A window opened at /mainpage?open=<id> then opens it. Only in the desktop app.",
-        "operationId" : "requestOpenFile",
+        "operationId" : "addPendingFile",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/OpenRequestDTO"
+                "$ref" : "#/components/schemas/PendingFileDTO"
               }
             }
           },
@@ -3078,7 +3078,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/OpenRequestDTO"
+                  "$ref" : "#/components/schemas/PendingFileDTO"
                 }
               }
             },
@@ -3088,7 +3088,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/OpenRequestDTO"
+                  "$ref" : "#/components/schemas/PendingFileDTO"
                 }
               }
             },
@@ -3101,14 +3101,14 @@
         ]
       }
     },
-    "/api/desktop/open-requests/{requestId}" : {
+    "/api/desktop/pending-files/{fileId}" : {
       "get" : {
         "description" : "The content of a workspace file registered to be opened. Only in the desktop app.",
-        "operationId" : "getOpenRequestFile",
+        "operationId" : "getPendingFile",
         "parameters" : [
           {
             "in" : "path",
-            "name" : "requestId",
+            "name" : "fileId",
             "required" : true,
             "schema" : {
               "type" : "string"
@@ -3131,7 +3131,7 @@
                 }
               }
             },
-            "description" : "No such request or file"
+            "description" : "No such pending file, or it cannot be read"
           }
         },
         "summary" : "Workspace file to open",
@@ -3342,10 +3342,10 @@
         ]
       }
     },
-    "/api/desktop/workspaces/{workspaceName}/opened-from/{requestId}" : {
+    "/api/desktop/workspaces/{workspaceName}/opened-from/{fileId}" : {
       "put" : {
-        "description" : "Records that the workspace was opened from the file of an open request: it is saved, and Save writes to that file. The request is removed once this is recorded. 409 while the workspace is being changed; the request stays for another try. Only in the desktop app.",
-        "operationId" : "markOpenedFromRequest",
+        "description" : "Records that the workspace was opened from a pending file: it is saved, and Save writes to that file. The pending file is removed once this is recorded. 409 while the workspace is being changed; the pending file stays for another try. Only in the desktop app.",
+        "operationId" : "markOpenedFromPendingFile",
         "parameters" : [
           {
             "in" : "path",
@@ -3357,7 +3357,7 @@
           },
           {
             "in" : "path",
-            "name" : "requestId",
+            "name" : "fileId",
             "required" : true,
             "schema" : {
               "type" : "string"
@@ -3369,7 +3369,7 @@
             "description" : "Recorded"
           },
           "404" : {
-            "description" : "No such request"
+            "description" : "No such pending file"
           },
           "409" : {
             "description" : "The workspace is being changed right now"
