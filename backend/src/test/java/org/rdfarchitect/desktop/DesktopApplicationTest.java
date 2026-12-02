@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.rdfarchitect.api.controller.desktop.DesktopRESTController;
+import org.rdfarchitect.api.controller.desktop.DesktopWorkspaceFileRESTController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -180,9 +180,13 @@ class DesktopApplicationTest {
                         HttpResponse.BodyHandlers.ofByteArray());
 
         assertThat(file.statusCode()).isEqualTo(200);
-        var version = file.headers().firstValue(DesktopRESTController.WORKSPACE_VERSION_HEADER);
+        var version =
+                file.headers()
+                        .firstValue(DesktopWorkspaceFileRESTController.WORKSPACE_VERSION_HEADER);
         assertThat(version).isPresent();
-        assertThat(file.headers().firstValue(DesktopRESTController.WORKSPACE_ID_HEADER))
+        assertThat(
+                        file.headers()
+                                .firstValue(DesktopWorkspaceFileRESTController.WORKSPACE_ID_HEADER))
                 .isPresent();
         assertThat(file.headers().firstValue("Content-Disposition").orElseThrow())
                 .contains("Draft One.rdfa");
