@@ -4,7 +4,7 @@ server:
   address: 127.0.0.1
   mime-mappings:
     webmanifest: application/manifest+json
-database:
+fuseki:
   enabled: false
 snapshots:
   enabled: false

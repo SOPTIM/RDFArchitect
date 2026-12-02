@@ -28,9 +28,9 @@ import org.rdfarchitect.database.DatabasePort;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.stereotype.Component;
 
-/** Fills each new session with the workspaces kept in the external database. */
+/** Fills each new session with the workspaces kept in Fuseki. */
 @Component
-@ConditionalOnBooleanProperty("database.enabled")
+@ConditionalOnBooleanProperty("fuseki.enabled")
 @RequiredArgsConstructor
 public class DatasetSessionListener implements HttpSessionListener {
 
