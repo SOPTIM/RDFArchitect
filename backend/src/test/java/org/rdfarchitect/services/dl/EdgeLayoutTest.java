@@ -247,6 +247,39 @@ class EdgeLayoutTest {
     }
 
     @Test
+    void syncDiagramLayout_associationRangeChanged_dropsThePointsOfItsEdge() {
+        layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
+        var edge = EdgeKey.association(SUB_TO_TARGET, TARGET_TO_SUB);
+        saveAssociationPoints();
+
+        editSchema(
+                model -> {
+                    var otherSuper = model.getResource("http://example.com#OtherSuper");
+                    var subToTarget = model.getResource("http://example.com#Sub.target");
+                    model.removeAll(subToTarget, RDFS.range, null);
+                    subToTarget.addProperty(RDFS.range, otherSuper);
+                    var targetToSub = model.getResource("http://example.com#Target.sub");
+                    model.removeAll(targetToSub, RDFS.domain, null);
+                    targetToSub.addProperty(RDFS.domain, otherSuper);
+                });
+        syncDiagramLayoutService.syncDiagramLayout(graphOne);
+
+        assertThat(edgesOf(PACKAGE)).contains(edge);
+        assertThat(pointsOf(edge)).isEmpty();
+    }
+
+    @Test
+    void syncDiagramLayout_associationUnchanged_keepsThePointsOfItsEdge() {
+        layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
+        var edge = EdgeKey.association(SUB_TO_TARGET, TARGET_TO_SUB);
+        saveAssociationPoints();
+
+        syncDiagramLayoutService.syncDiagramLayout(graphOne);
+
+        assertThat(pointsOf(edge)).hasSize(3);
+    }
+
+    @Test
     void savingAnEdge_storesItsPointsInOrderUnderTheirIdsAndGluesItsDockingPoints() {
         layoutClasses(SUB, SUPER);
         var ids = newIds(3);
@@ -1084,6 +1117,24 @@ class EdgeLayoutTest {
         position.setXPosition(x);
         position.setYPosition(y);
         return position;
+    }
+
+    /** Saves the association from Sub to Target with both docking points and one bend point. */
+    private void saveAssociationPoints() {
+        var ids = newIds(3);
+        edgeLayoutService.updateEdgeLayouts(
+                graphOne,
+                PACKAGE,
+                List.of(
+                        edgeLayout(
+                                Kind.ASSOCIATION,
+                                SUB_TO_TARGET,
+                                TARGET_TO_SUB,
+                                SUB,
+                                TARGET,
+                                point(ids.get(0), 0, 0, Side.SOURCE),
+                                point(ids.get(1), 50, 50),
+                                point(ids.get(2), 100, 100, Side.TARGET))));
     }
 
     private static EdgeLayoutDTO inheritanceLayout(EdgePointDTO... points) {
