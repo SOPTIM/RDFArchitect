@@ -100,13 +100,16 @@ function createWorkspaceStore() {
      * Fetches the namespaces the schemas of a workspace use or the application configures,
      * with or without a defined prefix. Not cached, because every schema change can change them.
      * @param {string} workspaceName - The workspace to inspect
+     * @param {string} [schemaName] - The schema to inspect, all schemas of the workspace if left out
      * @returns {Promise<AvailableNamespaceDto[]>} The namespaces sorted by IRI, or an empty list if the request fails
      */
     async function getAvailableNamespaces(
         workspaceName: string,
+        schemaName?: string,
     ): Promise<AvailableNamespaceDto[]> {
         const { data, error } = await listAvailableNamespaces({
             path: { workspaceName },
+            ...(schemaName ? { query: { schemaName } } : {}),
         });
 
         if (error) {

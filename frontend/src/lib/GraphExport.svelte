@@ -43,11 +43,10 @@
         lockedSchemaName,
         generateOntologyEntries = false,
         supportedMediaTypes = supportedRDFMediaTypes,
+        selectedWorkspaceName = $bindable(null),
+        schemaName = $bindable(null),
+        selectedMediaType = $bindable(),
     } = $props();
-
-    let selectedWorkspaceName = $state(null);
-    let schemaName = $state(null);
-    let selectedMediaType = $state();
 
     let ontology = $state();
     let generatedOntologyEntries = $state([]);

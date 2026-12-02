@@ -30,13 +30,17 @@ const UNUSED = "http://example.org/unused#";
 let mounted = null;
 let target = null;
 
-async function open({ readonly = false } = {}) {
+async function open({ readonly = false, newNamespaceIris = [] } = {}) {
     workspaceStore.isReadOnly.mockResolvedValue(readonly);
     target = document.createElement("div");
     document.body.appendChild(target);
     mounted = mount(NamespacesDialogHost, {
         target,
-        props: { showDialog: true, lockedWorkspaceName: "ws" },
+        props: {
+            showDialog: true,
+            lockedWorkspaceName: "ws",
+            newNamespaceIris,
+        },
     });
     await vi.waitFor(() =>
         expect(workspaceStore.getAvailableNamespaces).toHaveBeenCalled(),
@@ -294,4 +298,26 @@ test("remove_editedExistingRow_showsItsOriginalValues", async () => {
     const row = rowOf(RDFS);
     expect(row.textContent).toContain("rdfs:");
     expect(row.textContent).not.toContain("edited:");
+});
+
+test("open_newNamespaceIris_addsRowsWithConfiguredPrefix", async () => {
+    await open({ newNamespaceIris: [EXAMPLE, CIM] });
+
+    const values = rows()
+        .slice(0, 2)
+        .map(row =>
+            [...row.querySelectorAll("input")].map(input => input.value),
+        );
+    expect(values).toEqual([
+        ["", EXAMPLE],
+        ["cim:", CIM],
+    ]);
+});
+
+test("open_newNamespaceIris_highlightsFilledFieldsAsUnsaved", async () => {
+    await open({ newNamespaceIris: [CIM] });
+
+    const [prefixGroup, iriGroup] = rows()[0].querySelectorAll(".input-group");
+    expect(prefixGroup.classList.contains("border-blue")).toBe(true);
+    expect(iriGroup.classList.contains("border-blue")).toBe(true);
 });
