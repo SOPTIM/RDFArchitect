@@ -24,5 +24,9 @@ package org.rdfarchitect.api.dto;
  * @param iri the namespace IRI, ending with {@code #} or {@code /}
  * @param configuredPrefix the prefix the application configures for the namespace, without a
  *     trailing colon, or {@code null} if it is not configured
+ * @param usedAsPredicate whether a schema uses the namespace for a predicate. RDF/XML exports
+ *     generate a prefix such as {@code j.0} for such a namespace if the workspace defines none.
+ * @param usedAsResource whether a schema uses the namespace for a subject or object
  */
-public record AvailableNamespaceDTO(String iri, String configuredPrefix) {}
+public record AvailableNamespaceDTO(
+        String iri, String configuredPrefix, boolean usedAsPredicate, boolean usedAsResource) {}

@@ -24,9 +24,11 @@ import lombok.RequiredArgsConstructor;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.util.SplitIRI;
 import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.springframework.stereotype.Service;
@@ -36,6 +38,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 @Service
@@ -46,63 +49,92 @@ public class AvailableNamespacesService implements ListAvailableNamespacesUseCas
     private final SchemaConfig schemaConfig;
 
     @Override
-    public List<AvailableNamespaceDTO> listAvailableNamespaces(String workspaceName) {
-        var namespaces = new TreeMap<String, String>();
-        usedIris(workspaceName).stream()
-                .map(AvailableNamespacesService::namespaceOf)
-                .flatMap(Optional::stream)
-                .forEach(namespace -> namespaces.put(namespace, null));
+    public List<AvailableNamespaceDTO> listAvailableNamespaces(
+            String workspaceName, String schemaName) {
+        var usedIris = usedIris(workspaceName, schemaName);
+        var predicateNamespaces =
+                namespaces(usedIris.predicates(), AvailableNamespacesService::predicateNamespaceOf);
+        var resourceNamespaces =
+                namespaces(usedIris.resources(), AvailableNamespacesService::resourceNamespaceOf);
+
+        var configuredPrefixes = new TreeMap<String, String>();
+        Stream.concat(predicateNamespaces.stream(), resourceNamespaces.stream())
+                .forEach(namespace -> configuredPrefixes.put(namespace, null));
         schemaConfig
                 .getNamespaces()
-                .forEach((prefix, namespace) -> namespaces.put(namespace, prefix));
+                .forEach((prefix, namespace) -> configuredPrefixes.put(namespace, prefix));
 
-        return namespaces.entrySet().stream()
-                .map(entry -> new AvailableNamespaceDTO(entry.getKey(), entry.getValue()))
+        return configuredPrefixes.entrySet().stream()
+                .map(
+                        entry ->
+                                new AvailableNamespaceDTO(
+                                        entry.getKey(),
+                                        entry.getValue(),
+                                        predicateNamespaces.contains(entry.getKey()),
+                                        resourceNamespaces.contains(entry.getKey())))
                 .toList();
     }
 
+    private record UsedIris(Set<String> predicates, Set<String> resources) {}
+
     /** Collects the distinct IRIs first, because splitting an IRI parses it. */
-    private Set<String> usedIris(String workspaceName) {
-        var iris = new HashSet<String>();
+    private UsedIris usedIris(String workspaceName, String schemaName) {
+        var usedIris = new UsedIris(new HashSet<>(), new HashSet<>());
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            for (var schemaName : transaction.schemaNames()) {
-                iris.addAll(irisOf(transaction.graph(schemaName).getRdfGraph()));
+            for (var name : schemaNames(transaction, schemaName)) {
+                collectIris(transaction.graph(name).getRdfGraph(), usedIris);
             }
         }
-        return iris;
+        return usedIris;
+    }
+
+    private static List<String> schemaNames(WorkspaceTransaction transaction, String schemaName) {
+        return schemaName == null ? transaction.schemaNames() : List.of(schemaName);
     }
 
     /** Skips the uuid statements the editor adds to identify resources. */
-    private static Set<String> irisOf(Graph graph) {
-        return graph
-                .find()
+    private static void collectIris(Graph graph, UsedIris usedIris) {
+        graph.find()
                 .filterDrop(triple -> triple.getPredicate().equals(RDFA.uuid.asNode()))
-                .toList()
-                .stream()
-                .flatMap(
-                        triple ->
-                                Stream.of(
-                                        triple.getSubject(),
-                                        triple.getPredicate(),
-                                        triple.getObject()))
-                .filter(Node::isURI)
-                .map(Node::getURI)
-                .collect(toSet());
+                .forEachRemaining(
+                        triple -> {
+                            usedIris.predicates().add(triple.getPredicate().getURI());
+                            Stream.of(triple.getSubject(), triple.getObject())
+                                    .filter(Node::isURI)
+                                    .map(Node::getURI)
+                                    .forEach(usedIris.resources()::add);
+                        });
+    }
+
+    private static Set<String> namespaces(
+            Set<String> iris, Function<String, Optional<String>> namespaceOf) {
+        return iris.stream().map(namespaceOf).flatMap(Optional::stream).collect(toSet());
     }
 
     /**
-     * Returns the namespace of an IRI as the editor splits it. Skips IRIs that are not valid and
-     * namespaces that do not end with {@code #} or {@code /}, because the workspace cannot define a
-     * prefix for them.
+     * Returns the namespace of a predicate as the RDF/XML writer splits it. The writer generates a
+     * prefix ({@code j.0}, ...) for exactly this namespace if the workspace defines none.
      */
-    private static Optional<String> namespaceOf(String iri) {
+    private static Optional<String> predicateNamespaceOf(String iri) {
+        return definable(SplitIRI.namespaceXML(iri));
+    }
+
+    /** Returns the namespace of a subject or object as the editor splits it. */
+    private static Optional<String> resourceNamespaceOf(String iri) {
         try {
-            var namespace = new URI(iri).getPrefix();
-            return namespace.endsWith("#") || namespace.endsWith("/")
-                    ? Optional.of(namespace)
-                    : Optional.empty();
+            return definable(new URI(iri).getPrefix());
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Skips namespaces that do not end with {@code #} or {@code /}, because the workspace cannot
+     * define a prefix for them.
+     */
+    private static Optional<String> definable(String namespace) {
+        return namespace.endsWith("#") || namespace.endsWith("/")
+                ? Optional.of(namespace)
+                : Optional.empty();
     }
 }

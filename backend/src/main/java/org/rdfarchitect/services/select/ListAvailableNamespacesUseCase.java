@@ -28,10 +28,15 @@ public interface ListAvailableNamespacesUseCase {
      * regardless of whether the workspace defines a prefix for them.
      *
      * <p>A schema uses a namespace if an IRI in subject, predicate or object position of its RDF
-     * graph belongs to it. Custom SHACL shapes are not taken into account.
+     * graph belongs to it. Predicates are split like the RDF/XML writer splits them. Custom SHACL
+     * shapes are not taken into account. Configured namespaces are always listed.
      *
      * @param workspaceName the workspace to inspect
+     * @param schemaName the schema to inspect, or {@code null} to inspect all schemas of the
+     *     workspace
      * @return the namespaces, sorted by IRI
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if the schema does not
+     *     exist
      */
-    List<AvailableNamespaceDTO> listAvailableNamespaces(String workspaceName);
+    List<AvailableNamespaceDTO> listAvailableNamespaces(String workspaceName, String schemaName);
 }

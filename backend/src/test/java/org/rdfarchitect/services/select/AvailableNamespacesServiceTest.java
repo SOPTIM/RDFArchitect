@@ -18,6 +18,7 @@
 package org.rdfarchitect.services.select;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
@@ -33,6 +34,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
 
 import utils.TestWorkspaces;
 
@@ -92,15 +94,17 @@ class AvailableNamespacesServiceTest {
     void listAvailableNamespaces_schema_returnsUsedAndConfiguredNamespacesSortedByIri() {
         createGraph("http://example.org/schema", SCHEMA);
 
-        var namespaces = service.listAvailableNamespaces(WORKSPACE);
+        var namespaces = service.listAvailableNamespaces(WORKSPACE, null);
 
         assertThat(namespaces)
                 .containsExactly(
-                        new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg"),
-                        new AvailableNamespaceDTO("http://example.org/object/", null),
-                        new AvailableNamespaceDTO("http://example.org/predicate/", null),
-                        new AvailableNamespaceDTO("http://example.org/subject#", null),
-                        new AvailableNamespaceDTO("http://www.w3.org/2000/01/rdf-schema#", null));
+                        new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg", false, false),
+                        new AvailableNamespaceDTO("http://example.org/object/", null, false, true),
+                        new AvailableNamespaceDTO(
+                                "http://example.org/predicate/", null, true, false),
+                        new AvailableNamespaceDTO("http://example.org/subject#", null, false, true),
+                        new AvailableNamespaceDTO(
+                                "http://www.w3.org/2000/01/rdf-schema#", null, true, false));
     }
 
     @Test
@@ -108,7 +112,7 @@ class AvailableNamespacesServiceTest {
         createGraph("http://example.org/schema", SCHEMA);
         createGraph("http://example.org/second", SECOND_SCHEMA);
 
-        var iris = iris(service.listAvailableNamespaces(WORKSPACE));
+        var iris = iris(service.listAvailableNamespaces(WORKSPACE, null));
 
         assertThat(iris).contains("http://example.org/subject#", "http://example.org/second#");
     }
@@ -127,7 +131,7 @@ class AvailableNamespacesServiceTest {
                     .isEqualTo(1);
         }
 
-        var iris = iris(service.listAvailableNamespaces(WORKSPACE));
+        var iris = iris(service.listAvailableNamespaces(WORKSPACE, null));
 
         assertThat(iris).doesNotContain("http://example.org/shacl#");
     }
@@ -137,21 +141,85 @@ class AvailableNamespacesServiceTest {
         useConfiguredNamespaces(Map.of("subj", "http://example.org/subject#"));
         createGraph("http://example.org/schema", SCHEMA);
 
-        var namespaces = service.listAvailableNamespaces(WORKSPACE);
+        var namespaces = service.listAvailableNamespaces(WORKSPACE, null);
 
         assertThat(namespaces)
                 .filteredOn(namespace -> namespace.iri().equals("http://example.org/subject#"))
-                .containsExactly(new AvailableNamespaceDTO("http://example.org/subject#", "subj"));
+                .containsExactly(
+                        new AvailableNamespaceDTO(
+                                "http://example.org/subject#", "subj", false, true));
     }
 
     @Test
     void listAvailableNamespaces_emptyWorkspace_returnsConfiguredNamespacesOnly() {
         databasePort.createWorkspaceIfAbsent(WORKSPACE);
 
-        var namespaces = service.listAvailableNamespaces(WORKSPACE);
+        var namespaces = service.listAvailableNamespaces(WORKSPACE, null);
 
         assertThat(namespaces)
-                .containsExactly(new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg"));
+                .containsExactly(
+                        new AvailableNamespaceDTO(CONFIGURED_NAMESPACE, "cfg", false, false));
+    }
+
+    @Test
+    void listAvailableNamespaces_schemaName_returnsNamespacesOfThatSchemaOnly() {
+        createGraph("http://example.org/schema", SCHEMA);
+        createGraph("http://example.org/second", SECOND_SCHEMA);
+
+        var iris = iris(service.listAvailableNamespaces(WORKSPACE, "http://example.org/second"));
+
+        assertThat(iris)
+                .containsExactlyInAnyOrder(
+                        CONFIGURED_NAMESPACE,
+                        "http://example.org/predicate/",
+                        "http://example.org/second#");
+    }
+
+    @Test
+    void listAvailableNamespaces_unknownSchemaName_throwsResourceNotFoundException() {
+        createGraph("http://example.org/schema", SCHEMA);
+
+        assertThatThrownBy(
+                        () ->
+                                service.listAvailableNamespaces(
+                                        WORKSPACE, "http://example.org/missing"))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    /** The RDF/XML writer cannot start a local name with a digit, so it splits before "1abc". */
+    @Test
+    void
+            listAvailableNamespaces_predicateLocalNameStartsWithDigit_returnsNamespaceOfRdfXmlWriter() {
+        createGraph(
+                "http://example.org/schema",
+                """
+                <http://example.org/subject#Breaker> <http://example.org/digits/1abc> "x" .
+                <http://example.org/subject#Breaker> <http://example.org/digits/1/abc> "y" .
+                """);
+
+        var namespaces = service.listAvailableNamespaces(WORKSPACE, null);
+
+        assertThat(namespaces)
+                .filteredOn(AvailableNamespaceDTO::usedAsPredicate)
+                .extracting(AvailableNamespaceDTO::iri)
+                .containsExactly("http://example.org/digits/1/");
+    }
+
+    @Test
+    void
+            listAvailableNamespaces_namespaceUsedAsResourceAndPredicate_returnsOneEntryUsedAsPredicate() {
+        createGraph(
+                "http://example.org/schema",
+                """
+                <http://example.org/both#a> <http://example.org/both#b> "x" .
+                """);
+
+        var namespaces = service.listAvailableNamespaces(WORKSPACE, null);
+
+        assertThat(namespaces)
+                .filteredOn(namespace -> namespace.iri().equals("http://example.org/both#"))
+                .containsExactly(
+                        new AvailableNamespaceDTO("http://example.org/both#", null, true, true));
     }
 
     private void createGraph(String schemaName, String turtle) {
