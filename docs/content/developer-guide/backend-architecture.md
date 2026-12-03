@@ -92,6 +92,7 @@ Conventions worth knowing:
 - **Always log on receive and on respond**, with the originating URL, dataset, and graph names where applicable. Audit log style.
 - **Use cases are constructor-injected via `@RequiredArgsConstructor` (Lombok).** No field injection.
 - **Read the `Origin` header into a parameter called `originURL`.** It is logged but never used for authorisation — auth lives outside the application.
+- **Desktop exceptions.** In the `desktop` profile, the controllers in `api/controller/desktop/` serve `api/desktop/**` and read no `originURL`, since only the app's own windows and launcher call them. `desktop/RuntimeConfigController` serves the static `/env.js` without a use case.
 
 ## DTOs and mapping
 

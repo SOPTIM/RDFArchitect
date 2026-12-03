@@ -71,6 +71,19 @@ The generated client and store methods that mutate objects return a `Response` o
 
 Use these instead of inventing per-component prop drilling for global selections.
 
+## Keyboard shortcuts
+
+`lib/eventhandling/shortcutStore.svelte.js` holds the global shortcuts. `+layout.svelte` passes every keydown to it.
+
+- Register a shortcut with `shortcutStore.register(id, keys, handler, options)`. The options are described in its JSDoc.
+- Of several shortcuts for the same keys, the one registered last and active wins.
+
+## Desktop app
+
+- `lib/desktop/` holds the code that only runs in the desktop app, behind `{#if PUBLIC_DESKTOP}`.
+- Unlike the stores, `desktopApi.js` throws when a request fails.
+- A component that holds edits it has not sent to the backend yet reports them with `registerUnappliedEdits(check)`, so that closing the window asks first.
+
 ## Diagram interaction
 
 The SvelteFlow diagram lives in `lib/rendering/svelteflow/`. Its node and edge components are rendered by SvelteFlow and receive no props from the diagram, so state they share with it is kept in small modules under `interaction/` instead, for example `labelHighlight.svelte.js` or `propertyInteraction.svelte.js` (the marked property, the property context menu, and the modifier keys that make properties unclickable).

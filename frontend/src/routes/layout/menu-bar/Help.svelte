@@ -50,7 +50,7 @@
                 "keyboardShortcuts",
                 ["?"],
                 () => (showKeyboardShortcutsDialog = true),
-                true,
+                { closeDialogs: true },
             ),
         );
     });

@@ -65,6 +65,12 @@ When cloning this repository, initialize the submodule with:
 git submodule update --init --recursive
 ```
 
+## Download
+
+- The desktop app for Windows, macOS and Linux is attached to every [release](https://github.com/SOPTIM/RDFArchitect/releases/latest).
+- It brings its own Java runtime and needs no server. See [The desktop app](https://rdfarchitect.soptim.de/user-guide/desktop-app).
+- To build it yourself, run `desktop/build.sh` (see the [developer guide](https://rdfarchitect.soptim.de/developer-guide/desktop-app)).
+
 ## Prerequisites
 
 - Java 25 or higher

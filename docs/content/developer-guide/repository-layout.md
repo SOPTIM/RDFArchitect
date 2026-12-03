@@ -18,6 +18,7 @@ sidebar_position: 2
 │   │   ├── models/           # Domain models (CIM, changelog, search)
 │   │   ├── exception/        # Application exceptions and Spring handlers
 │   │   ├── config/           # Spring configuration beans
+│   │   ├── desktop/          # Desktop app launcher and lifecycle
 │   │   ├── filters/          # Servlet filters (CORS, session)
 │   │   ├── listeners/        # Spring event listeners
 │   │   └── Launcher.java     # Spring Boot entry point
@@ -39,6 +40,7 @@ sidebar_position: 2
 │           ├── rdf-syntax-grammar/  # IRI/prefix/NCName validation rules
 │           └── sharedState.svelte.js # Cross-component reactive state
 │
+├── desktop/                  # Desktop app packaging: build.sh, smoke test, icons
 ├── docker/                   # Compose-based local stack (gateway + frontend + backend)
 ├── docs/                     # User-facing documentation (this site)
 ├── .github/                  # CI workflows, issue/PR templates, governance

@@ -21,6 +21,7 @@ const sidebars = {
 
   userSidebar: [
     'user-guide/overview',
+    'user-guide/desktop-app',
     'user-guide/workspace-and-importing',
     'user-guide/organising-schemas',
     'user-guide/editing-classes',
@@ -50,6 +51,7 @@ const sidebars = {
     'developer-guide/xmi-import-mapping',
     'developer-guide/diagram-layout-triples',
     'developer-guide/ci-and-releases',
+    'developer-guide/desktop-app',
     'developer-guide/contribution-scenarios',
   ],
 

@@ -25,9 +25,12 @@ import lombok.RequiredArgsConstructor;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabaseConnection;
 import org.rdfarchitect.database.DatabasePort;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.stereotype.Component;
 
+/** Fills each new session with the workspaces kept in Fuseki. */
 @Component
+@ConditionalOnBooleanProperty("fuseki.enabled")
 @RequiredArgsConstructor
 public class DatasetSessionListener implements HttpSessionListener {
 
