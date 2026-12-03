@@ -29,7 +29,6 @@ test('changelog', async ({ page }) => {
     comment: 'Rated voltage of the substation.',
   });
 
-  // Opened with a page load: leaving the editor for it crashes the app.
   await page.goto('/changelog?scope=workspace');
   const workspace = page.locator('.nav-entry', { hasText: 'CGMES 3.0' });
   await workspace.click();

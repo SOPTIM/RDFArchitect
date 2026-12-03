@@ -15,7 +15,6 @@ test('validation', async ({ page }) => {
     Topology: CGMES.Topology,
     SteadyStateHypothesis: CGMES.SteadyStateHypothesis,
   });
-  // Without a package: leaving an open diagram for the report crashes the app.
   await openWorkspace(page, 'CGMES 3.0');
 
   await page.getByRole('tab', { name: 'CGMES 3.0' }).click({ button: 'right' });

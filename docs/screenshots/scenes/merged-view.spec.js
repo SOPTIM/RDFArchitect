@@ -17,8 +17,6 @@ test('merged-view', async ({ page }) => {
     SteadyStateHypothesis: '#C2410C',
     Topology: '#15803D',
   });
-  // Opened without a package: switching from a package diagram to the merged view crashes the
-  // editor.
   await openWorkspace(page, 'CGMES 3.0');
   await page.getByText('Merged View', { exact: true }).click();
   // Defined by all three schemas.

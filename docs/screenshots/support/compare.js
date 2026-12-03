@@ -4,7 +4,6 @@ import { openDialogByShortcut, SHORTCUTS } from './editor.js';
 
 /**
  * Compares two stored schemas with the Compare Schemas dialog and waits for the result page.
- * Starts on the result page: leaving the editor for it crashes the app.
  * @param {import('@playwright/test').Page} page the page
  * @param {string} beforeWorkspace workspace of the "before" schema, its only schema is used
  * @param {string} afterWorkspace workspace of the "after" schema, its only schema is used

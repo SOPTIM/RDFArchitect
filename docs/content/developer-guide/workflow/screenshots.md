@@ -27,7 +27,7 @@ npm run screenshots -- scenes/namespaces   # scenes whose file path matches
   - `frontend/`: `npm run build && npm run preview -- --port 1407`.
   - A run then takes a few seconds per scene.
 - A failed scene leaves its error and page state in `docs/screenshots/test-results/`.
-- Check the changed images before committing them. Some change on every run, e.g. snapshot tokens and timestamps. Commit only the images of the changed views and restore the others with `git checkout -- docs/static/img/screenshots/<name>.png`.
+- Check the changed images before committing them. Some change on every run, e.g. snapshot tokens and timestamps. The images also depend on the fonts installed on the machine, so on another machine every image changes. Commit only the images of the changed views and restore the others with `git checkout -- docs/static/img/screenshots/<name>.png`.
 
 ## When to update a screenshot
 
