@@ -23,7 +23,7 @@ npm run screenshots -- scenes/namespaces   # scenes whose file path matches
 - Playwright starts the backend (`mvn spring-boot:run`, without Fuseki) and a production build of the frontend (`api:generate`, `build`, `preview` on port 1407), and stops them afterwards.
 - The scenes need a production build on port 1407. If the frontend dev server (`npm run dev`) runs there, stop it: the dev server reloads the page while it prepares its dependencies.
 - Servers that already run on ports 8080 and 1407 are reused. To iterate on a scene, keep them running:
-  - `backend/`: `DATABASE_ENABLED=false mvn spring-boot:run`. A reused backend must run without the database.
+  - `backend/`: `FUSEKI_ENABLED=false mvn spring-boot:run`. A reused backend must run without Fuseki.
   - `frontend/`: `npm run build && npm run preview -- --port 1407`.
   - A run then takes a few seconds per scene.
 - A failed scene leaves its error and page state in `docs/screenshots/test-results/`.

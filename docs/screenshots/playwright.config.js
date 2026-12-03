@@ -23,7 +23,7 @@ export default defineConfig({
     {
       command: 'mvn -q spring-boot:run',
       cwd: '../../backend',
-      env: { DATABASE_ENABLED: 'false' },
+      env: { FUSEKI_ENABLED: 'false' },
       url: `${BACKEND_URL}/v3/api-docs`,
       timeout: 300_000,
       reuseExistingServer: true,

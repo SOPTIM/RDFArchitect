@@ -24,7 +24,7 @@ test('shacl', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Generated Constraints' }).click();
   await dialog.getByText('ACLineSegment:', { exact: true }).click();
   await dialog.getByText('ACLineSegment.bch:', { exact: true }).click();
-  await dialog.locator('.cm-editor').nth(1).waitFor();
+  await dialog.locator('.monaco-editor .view-lines').nth(1).waitFor();
   await hidePageContent(page);
 
   await saveElementScreenshot(page, dialog, 'shacl');
