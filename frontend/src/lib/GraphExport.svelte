@@ -32,7 +32,7 @@
         saveFile,
         supportedRDFMediaTypes,
     } from "$lib/utils/fileUtils.ts";
-    import { withColon } from "$lib/utils/namespace.js";
+    import { shortenIri } from "$lib/utils/iri.js";
 
     import { editorState } from "../lib/sharedState.svelte.js";
     import { workspaceStore } from "./stores/workspaceStore.ts";
@@ -194,19 +194,6 @@
             showDialog = false;
         }
     }
-
-    function getShortenedIRI(namespaces, iri) {
-        if (!iri) return null;
-        for (let namespace of namespaces) {
-            if (iri.startsWith(namespace.uri)) {
-                return (
-                    withColon(namespace.prefix) +
-                    iri.substring(namespace.uri.length)
-                );
-            }
-        }
-        return iri;
-    }
 </script>
 
 <div class="mx-2 mt-2 flex h-full flex-col">
@@ -245,7 +232,7 @@
                                     <DropdownMenu.Item.CheckBox
                                         bind:value={entry.generate}
                                     >
-                                        {getShortenedIRI(namespaces, entry.iri)}
+                                        {shortenIri(namespaces, entry.iri)}
                                         ({entry.value})
                                     </DropdownMenu.Item.CheckBox>
                                 {/each}

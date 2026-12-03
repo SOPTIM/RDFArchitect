@@ -15,7 +15,7 @@
   -
   -->
 <script>
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
@@ -26,7 +26,6 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { packageStore } from "$lib/stores/packageStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
-    import { withColon } from "$lib/utils/namespace.js";
     import {
         getPackageDisplayLabel,
         restorePackageLabelPrefix,
@@ -45,13 +44,9 @@
     let namespaces = $state([]);
     let packages = $state([]);
 
-    function getSubstitutedNamespace(namespace) {
-        const namespaceObj = namespaces.find(n => n.uri === namespace);
-        return namespaceObj ? withColon(namespaceObj.prefix) : namespace;
-    }
-
     async function onOpen() {
-        namespaces = await workspaceStore.getNamespaces(workspaceName);
+        namespaces =
+            await workspaceStore.getSelectableNamespaces(workspaceName);
 
         if (!workspaceName || !schemaName) {
             packages = [];
@@ -148,18 +143,12 @@
             <ViolationMessages violations={pkg.label.violations} />
 
             <!-- NAMESPACE -->
-            <SearchableSelect
+            <NamespaceSelect
                 label="Namespace:"
-                value={getSubstitutedNamespace(pkg.namespace.value)}
-                optionObjectList={namespaces}
-                accessDisplayData={namespace => withColon(namespace.prefix)}
-                accessIdentifier={namespace =>
-                    `${withColon(namespace.prefix)} (${namespace.uri})`}
+                value={pkg.namespace.value}
+                {namespaces}
                 callOnChange={newNamespace =>
-                    (pkg.namespace.value =
-                        newNamespace?.uri !== undefined
-                            ? newNamespace.uri
-                            : newNamespace)}
+                    (pkg.namespace.value = newNamespace)}
                 highlight={pkg.namespace.isModified}
                 warn={!pkg.namespace.isValid}
                 {readonly}
@@ -167,7 +156,6 @@
                     pkg.namespace,
                     readonly,
                 )}
-                tooltip={pkg.namespace.value}
             />
             <ViolationMessages violations={pkg.namespace.violations} />
 

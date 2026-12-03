@@ -25,6 +25,7 @@
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { CONCRETE_STEREOTYPE } from "$lib/models/stereotype-constants.js";
     import { editorState } from "$lib/sharedState.svelte.js";
+    import { compareByLocalName } from "$lib/utils/iri.js";
 
     let {
         classStereotypes,
@@ -38,7 +39,9 @@
     // The concrete stereotype is managed via the "Abstract" checkbox, so it
     // must not be offered as a regular, manually selectable stereotype.
     let suggestedStereotypes = $derived(
-        withoutConcrete(classEditorContext.stereotypes),
+        withoutConcrete(classEditorContext.stereotypes).toSorted(
+            compareByLocalName,
+        ),
     );
     let readonly = $derived(classEditorContext.readOnly);
 

@@ -19,14 +19,13 @@
 
     import { claimFocus } from "$lib/actions/claimFocus.js";
     import CheckBoxEditControl from "$lib/components/CheckBoxEditControl.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import NumberInputControl from "$lib/components/NumberInputControl.svelte";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { FocusField } from "$lib/propertyEditorRequest.svelte.js";
-    import { getNsPrefixNsUriString } from "$lib/utils/namespace.js";
 
     const { association, focusField = null } = $props();
 
@@ -57,19 +56,12 @@
     <!-- Row 2: Namespace -->
     <div class="col-start-2 row-start-2 pl-2">
         <span class="mb-1">Inverse Namespace:</span>
-        <SearchableSelect
+        <NamespaceSelect
             placeholder="namespace..."
-            value={classEditorContext.getSubstitutedNamespace(
-                association.inverse.namespace.value,
-            )}
-            optionObjectList={classEditorContext.namespaces}
-            accessDisplayData={namespace => namespace.prefix}
-            accessIdentifier={getNsPrefixNsUriString}
+            value={association.inverse.namespace.value}
+            namespaces={classEditorContext.namespaces}
             callOnChange={newNamespace =>
-                (association.inverse.namespace.value =
-                    newNamespace?.uri !== undefined
-                        ? newNamespace.uri
-                        : newNamespace)}
+                (association.inverse.namespace.value = newNamespace)}
             highlight={association.inverse.namespace.isModified}
             warn={!association.inverse.namespace.isValid}
             {readonly}
@@ -77,7 +69,6 @@
                 association.inverse.namespace,
                 readonly,
             )}
-            tooltip={association.inverse.namespace.value}
         />
         <ViolationMessages
             violations={association.inverse.namespace.violations}

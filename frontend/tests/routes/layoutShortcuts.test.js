@@ -88,6 +88,7 @@ vi.mock("$lib/stores/workspaceStore.ts", async () => {
         workspaceStore: {
             subscribe: state.subscribe,
             getNamespaces: vi.fn(async () => []),
+            getSelectableNamespaces: vi.fn(async () => []),
             getWorkspaces: vi.fn(async () => []),
             isReadOnly: vi.fn(async () => false),
             updateReadonly: vi.fn(),

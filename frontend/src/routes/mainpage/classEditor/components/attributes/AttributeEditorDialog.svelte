@@ -18,8 +18,9 @@
     import { getContext } from "svelte";
 
     import { claimFocus } from "$lib/actions/claimFocus.js";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import NumberInputControl from "$lib/components/NumberInputControl.svelte";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import ResourceSelect from "$lib/components/ResourceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
@@ -31,7 +32,6 @@
     import { ATTRIBUTE_STEREOTYPE } from "$lib/models/stereotype-constants.js";
     import { FocusField } from "$lib/propertyEditorRequest.svelte.js";
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
-    import { getNsPrefixNsUriString } from "$lib/utils/namespace.js";
 
     import { resolveSaveTarget } from "../resolve-save-target.js";
     import AttributeStereotypes from "./AttributeStereotypes.svelte";
@@ -75,14 +75,6 @@
         }
         isNewAttribute = true;
         attribute = null;
-    }
-
-    function getDatatypeLabelByUri(uri) {
-        const datatype = classEditorContext.getDatatypeByUri(uri);
-        if (!datatype) {
-            return uri;
-        }
-        return datatype.label;
     }
 
     async function saveAttribute() {
@@ -139,19 +131,12 @@
             <!-- NAMESPACE -->
             <div>
                 <span class="mb-1">Namespace:</span>
-                <SearchableSelect
+                <NamespaceSelect
                     placeholder="namespace..."
-                    value={classEditorContext.getSubstitutedNamespace(
-                        attribute.namespace.value,
-                    )}
-                    optionObjectList={classEditorContext.namespaces}
-                    accessDisplayData={namespace => namespace.prefix}
-                    accessIdentifier={getNsPrefixNsUriString}
+                    value={attribute.namespace.value}
+                    namespaces={classEditorContext.namespaces}
                     callOnChange={newNamespace =>
-                        (attribute.namespace.value =
-                            newNamespace?.uri !== undefined
-                                ? newNamespace.uri
-                                : newNamespace)}
+                        (attribute.namespace.value = newNamespace)}
                     highlight={attribute.namespace.isModified}
                     warn={!attribute.namespace.isValid}
                     {readonly}
@@ -159,7 +144,6 @@
                         attribute.namespace,
                         readonly,
                     )}
-                    tooltip={attribute.namespace.value}
                 />
                 <ViolationMessages
                     violations={attribute.namespace.violations}
@@ -191,22 +175,17 @@
             </div>
             <!-- DATATYPE -->
             <div>
-                <SearchableSelect
+                <ResourceSelect
                     label="Type:"
                     placeholder="type label..."
-                    value={getDatatypeLabelByUri(attribute.datatype.value)}
-                    optionObjectList={classEditorContext.datatypes}
-                    accessDisplayData={datatype => datatype.label}
-                    accessIdentifier={datatype =>
-                        classEditorContext.getSubstitutedNamespace(
-                            datatype.prefix,
-                        ) +
-                        ":" +
-                        datatype.label}
+                    value={attribute.datatype.value}
+                    resources={classEditorContext.datatypes}
+                    namespaces={classEditorContext.namespaces}
+                    getValue={datatype => datatype.prefix + datatype.label}
+                    getIri={datatype => datatype.prefix + datatype.label}
+                    findByValue={classEditorContext.getDatatypeByUri}
                     callOnChange={newDatatype =>
-                        (attribute.datatype.value = newDatatype?.prefix
-                            ? newDatatype.prefix + newDatatype.label
-                            : (newDatatype ?? null))}
+                        (attribute.datatype.value = newDatatype)}
                     highlight={attribute.datatype.isModified}
                     warn={!attribute.datatype.isValid}
                     {readonly}
@@ -214,7 +193,6 @@
                         attribute.datatype,
                         readonly,
                     )}
-                    tooltip={attribute.datatype.value}
                 />
                 <ViolationMessages violations={attribute.datatype.violations} />
             </div>
