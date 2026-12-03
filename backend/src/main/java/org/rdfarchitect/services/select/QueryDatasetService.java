@@ -212,7 +212,7 @@ public class QueryDatasetService
 
         var result = new ArrayList<CIMPrefixPair>();
         for (var prefix : prefixMapping.getNsPrefixMap().entrySet()) {
-            result.add(new CIMPrefixPair(prefix.getKey() + ":", prefix.getValue()));
+            result.add(new CIMPrefixPair(prefix.getKey(), prefix.getValue()));
         }
         return result;
     }
@@ -245,7 +245,7 @@ public class QueryDatasetService
 
             var prefixPairs = new ArrayList<CIMPrefixPair>();
             for (var prefix : prefixMapping.getNsPrefixMap().entrySet()) {
-                prefixPairs.add(new CIMPrefixPair(prefix.getKey() + ":", prefix.getValue()));
+                prefixPairs.add(new CIMPrefixPair(prefix.getKey(), prefix.getValue()));
             }
             result.add(new DatasetDTO(workspaceName, readonly, prefixPairs));
         }

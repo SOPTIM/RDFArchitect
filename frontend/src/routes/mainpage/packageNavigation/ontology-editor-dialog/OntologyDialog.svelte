@@ -22,7 +22,7 @@
     import { DropdownMenu } from "$lib/components/bitsui/dropdown/index.js";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
@@ -48,9 +48,9 @@
     // Added client-side here (without persisting) so they already appear
     // in the namespace selection while the dialog is open.
     const ONTOLOGY_DEFAULT_NAMESPACES = [
-        { substitutedPrefix: "dcat:", prefix: "http://www.w3.org/ns/dcat#" },
-        { substitutedPrefix: "dct:", prefix: "http://purl.org/dc/terms/" },
-        { substitutedPrefix: "owl:", prefix: "http://www.w3.org/2002/07/owl#" },
+        { prefix: "dcat", uri: "http://www.w3.org/ns/dcat#" },
+        { prefix: "dct", uri: "http://purl.org/dc/terms/" },
+        { prefix: "owl", uri: "http://www.w3.org/2002/07/owl#" },
     ];
 
     let showAddKnownEntriesPopUp = $state(false);
@@ -71,20 +71,21 @@
     /**
      * Returns the namespace list extended with the ontology default
      * namespaces (dcat, dct, owl) that are missing. A namespace counts as
-     * present if its IRI (`prefix`) already exists. Nothing is persisted here;
+     * present if its IRI (`uri`) already exists. Nothing is persisted here;
      * the backend adds these on save when the ontology is created.
      */
     function withOntologyDefaultNamespaces(currentNamespaces) {
         const existing = currentNamespaces ?? [];
         const missing = ONTOLOGY_DEFAULT_NAMESPACES.filter(
-            defaultNs => !existing.some(ns => ns.prefix === defaultNs.prefix),
+            defaultNs => !existing.some(ns => ns.uri === defaultNs.uri),
         );
         return [...existing, ...missing];
     }
 
     async function onOpen() {
         if (!namespaces) {
-            namespaces = await workspaceStore.getNamespaces(workspace);
+            namespaces =
+                await workspaceStore.getSelectableNamespaces(workspace);
         }
 
         namespaces = withOntologyDefaultNamespaces(namespaces);
@@ -189,11 +190,6 @@
             }
         }, 0);
     }
-
-    function getSubstitutedNamespace(namespace) {
-        const namespaceObj = namespaces?.find(p => p?.prefix === namespace);
-        return namespaceObj ? namespaceObj.substitutedPrefix : namespace;
-    }
 </script>
 
 <ActionDialog
@@ -225,24 +221,13 @@
         {#key ontologyObject}
             {#if ontologyObject}
                 <div class="mb-2 flex w-150 flex-col">
-                    <SearchableSelect
+                    <NamespaceSelect
                         label="Namespace:"
                         placeholder="*namespace"
-                        value={getSubstitutedNamespace(
-                            ontologyObject.namespace.value,
-                        )}
-                        optionObjectList={namespaces}
-                        accessDisplayData={namespace =>
-                            getSubstitutedNamespace(
-                                namespace.substitutedPrefix,
-                            )}
-                        accessIdentifier={namespace =>
-                            `${namespace.substitutedPrefix} (${namespace?.prefix})`}
+                        value={ontologyObject.namespace.value}
+                        {namespaces}
                         callOnChange={value =>
-                            (ontologyObject.namespace.value =
-                                value?.prefix !== undefined
-                                    ? value.prefix
-                                    : value)}
+                            (ontologyObject.namespace.value = value)}
                         {readonly}
                     />
                     <ViolationMessages

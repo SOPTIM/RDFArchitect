@@ -239,16 +239,16 @@ export function isInvalidNamespace(
     if (violations.length > 0) return violations;
     violations.push(...hasNoSpaces(namespace));
     if (violations.length > 0) return violations;
-    const isKnownPrefix = compareNamespaces.some(n => n.prefix === namespace);
+    const isKnownNamespace = compareNamespaces.some(n => n.uri === namespace);
     const hasIriViolation = validateIri(
         namespace,
         IriValidationStrategy.Pragmatic,
     );
     const hasWrongEnding = !namespace.endsWith("#") && !namespace.endsWith("/");
 
-    if (!isKnownPrefix && hasIriViolation) {
+    if (!isKnownNamespace && hasIriViolation) {
         violations.push("must be a valid input or IRI");
-    } else if (!isKnownPrefix && hasWrongEnding) {
+    } else if (!isKnownNamespace && hasWrongEnding) {
         violations.push('must end with "#" or "/"');
     }
 

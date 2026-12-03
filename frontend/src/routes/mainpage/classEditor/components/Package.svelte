@@ -18,7 +18,7 @@
     import { getContext, onMount } from "svelte";
     import { v4 as uuid } from "uuid";
 
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import ResourceSelect from "$lib/components/ResourceSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
@@ -37,11 +37,6 @@
     });
 
     onMount(() => (readonly = classEditorContext.readOnly));
-
-    function getPackageLabel(packageUUID) {
-        const pkg = classEditorContext.getPackageByUuid(packageUUID);
-        return getPackageDisplayLabel(pkg ? pkg.label : packageUUID);
-    }
 </script>
 
 <tr>
@@ -49,21 +44,19 @@
         <label for={id}>Package</label>
     </td>
     <td class="flex w-full flex-col space-x-1">
-        <SearchableSelect
+        <ResourceSelect
             {id}
             placeholder="default"
-            value={getPackageLabel(pack.value)}
+            value={pack.value}
             highlight={pack.isModified}
             warn={!pack.isValid}
-            optionObjectList={packages}
-            accessDisplayData={pack => getPackageDisplayLabel(pack.label)}
-            accessIdentifier={pack =>
-                (pack.prefix
-                    ? classEditorContext.getSubstitutedNamespace(pack.prefix)
-                    : "") + pack.label}
-            callOnChange={newPack =>
-                (pack.value =
-                    newPack?.uuid !== undefined ? newPack.uuid : newPack)}
+            resources={packages}
+            namespaces={classEditorContext.namespaces}
+            getValue={pkg => pkg.uuid}
+            getIri={pkg => (pkg.prefix ?? "") + pkg.label}
+            getLabel={pkg => getPackageDisplayLabel(pkg.label)}
+            findByValue={classEditorContext.getPackageByUuid}
+            callOnChange={newPack => (pack.value = newPack)}
             {readonly}
             buttons={getControlButtonsForReactiveObject(pack, readonly)}
         />

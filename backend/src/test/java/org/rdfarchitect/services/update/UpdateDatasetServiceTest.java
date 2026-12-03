@@ -86,10 +86,20 @@ class UpdateDatasetServiceTest {
                 () -> service.replaceNamespaces("test-dataset", namespaces));
     }
 
-    private CIMPrefixPair mockCIMPrefixPair(String substitutedPrefix, String prefix) {
+    @Test
+    void replaceNamespaces_missingUri_throwsException() {
+        var namespaces = List.of(new CIMPrefixPair("ex", null));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.replaceNamespaces("test-dataset", namespaces));
+        verify(transaction, never()).setPrefixes(any());
+    }
+
+    private CIMPrefixPair mockCIMPrefixPair(String prefix, String uri) {
         var pair = mock(CIMPrefixPair.class);
-        when(pair.getSubstitutedPrefix()).thenReturn(substitutedPrefix);
         when(pair.getPrefix()).thenReturn(prefix);
+        when(pair.getUri()).thenReturn(uri);
         return pair;
     }
 }
