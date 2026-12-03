@@ -62,10 +62,13 @@ Editing the header: [Profile Header](/user-guide/profile-header).
 ### Package
 
 ```turtle
-pre:Package_{packageName}  rdf:type      cims:ClassCategory ;      # required
-                           rdfs:label    "{packageName}"@en ;      # required
-                           rdfs:comment  "{comment}"^^{format} .   # optional
+pre:Package_{packageName}  rdf:type      cims:ClassCategory ;          # required
+                           rdfs:label    "Package_{packageName}"@en ;  # required
+                           rdfs:comment  "{comment}"^^{format} .       # optional
 ```
+
+- A new package gets `Package_` in front of its label, unless the label already starts with it.
+- The user setting **Use 'Package_' prefix** decides on export whether IRI and label of every package start with `Package_` (`CIMModifyingUtils.standardizePackagePrefix`).
 
 ### Class
 

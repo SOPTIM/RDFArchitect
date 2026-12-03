@@ -24,7 +24,7 @@ Each is available as a profiles-only and as a full-model export. Where the two d
 | Package nesting (`cims:belongsToCategory` between packages) | imported; lost when the package is edited, see [Package, class, enumeration](#package-class-enumeration) |
 | Profile namespace and prefix table | supported where the export carries one |
 | Profile header | supported in both conventions |
-| Class diagrams with node and edge-label positions | supported |
+| Class diagrams with class positions | supported; label positions are not imported |
 | Partial exports | imported with warnings, see [Warnings and refusals](#warnings-and-refusals) |
 | OCL constraints, SHACL generated from them | not supported |
 | EA styling, notes, ArchiMate, instance specifications | not supported |
@@ -190,13 +190,14 @@ Navigability:
 
 Other rules:
 
-- A malformed connector multiplicity (`"1.."`, once in a released export) is taken verbatim, not repaired.
+- A malformed connector multiplicity with a trailing `..` (`"1.."`, once in a released export) loses the `..` and becomes `1` (`XmiBounds.normaliseMultiplicity`).
 - An association half whose domain or range is outside the schema is left out.
 
 ### Ontology header
 
 - The 3.0 metadata class declares an attribute for every field of `KnownOntologyFields`.
 - `issued` never has a default, `backwardCompatibleWith` almost never.
+- Each attribute becomes the field of the same local name, e.g. `license` becomes `dct:license`.
 - `conformsTo` defaults are pipe-separated multi-values. They are split into separate triples, as in the release.
 - The class also has an `imports` attribute, which matches no header field and is reported as a warning.
 - CGMES 2.4.15 has no ontology header. The values stay in the `<Profile>Version` class, as in the released RDFS.
@@ -232,14 +233,15 @@ An imported diagram is a `CustomDiagramDTO` plus Diagram Layout data ([Diagram L
 | XMI source | RDFArchitect target |
 | --- | --- |
 | `umldi:Diagram` of type `UMLClassDiagram` | one custom diagram; `UMLObjectDiagram` and `UMLPackageDiagram` are not imported |
-| `UMLClassifierShape` + `dc:bounds` x, y | `DiagramObject` with `belongsToDiagramObjectStyle = CLASS`, `ClassPositionDTO` position |
-| EA `<diagram>/<elements>/<element>@seqno` | `ClassPositionDTO.zPosition`; not in UMLDI, which has no `seqno` |
-| `UMLMultiplicityLabel` + `dc:bounds` | `LabelPositionDTO`, kind `multiplicity` |
-| `UMLAssociationEndLabel` + `dc:bounds` | `LabelPositionDTO`, kind `associationLabel` |
+| `UMLClassifierShape` + `dc:bounds` x, y | `DiagramObject` with `belongsToDiagramObjectStyle = CLASS` and one point, x and y multiplied by 1.5 (`XmiDiagrams.SPREAD`) |
+| EA `<diagram>/<elements>/<element>@seqno` | order of the classes, written as z 1, 2, 3, ...; not in UMLDI, which has no `seqno` |
+| `UMLMultiplicityLabel` + `dc:bounds` | read, not imported |
+| `UMLAssociationEndLabel` + `dc:bounds` | read, not imported |
 
 - Only `UMLClassifierShape` carries a classifier. `UMLShape` is used only for notes, boundaries and text. Every `UMLCompartmentableShape` points at an `EAPK_` id, so it is a package shape; a package here is a diagram, not a node on one. `UMLTypedElementLabel` (3.0 only) has no target either.
-- A label's `@modelElement` resolves differently from a shape's. It is the `xmi:id` of an `<ownedEnd>` / `<ownedAttribute>` in the model part, and appears in neither `<element>@subject` nor `<connector>@xmi:idref`. The chain: label `@modelElement` -> that end's `@association` -> the connector of the same id -> its source or target end -> the half that end names.
-- Class positions go through `ClassPositionDTO`. The label update service drops a `LabelPositionDTO` of kind `class`.
+- `XmiDiagramStore` writes the Diagram Layout triples directly, not through `ClassPositionDTO`. It passes z instead of deriving it, because deriving it per class is too slow for large diagrams.
+- The 1.5 factor makes room for the class boxes, which RDFArchitect draws larger than EA.
+- Label positions are read (`XmiDiagram`), but `XmiDiagrams` and `XmiDiagramStore` keep only the classes. A label's `@modelElement` resolves differently from a shape's. It is the `xmi:id` of an `<ownedEnd>` / `<ownedAttribute>` in the model part, and appears in neither `<element>@subject` nor `<connector>@xmi:idref`. The chain: label `@modelElement` -> that end's `@association` -> the connector of the same id -> its source or target end -> the half that end names.
 - A diagram can be imported only when every class it draws is part of the import (`XmiDiagramAvailability`). A diagram can draw classes from several selected packages; it then becomes a cross-schema diagram.
 - A full-model export carries over a thousand diagrams. A profile's own diagrams are nearly always self-contained.
 - About three quarters of the node entries resolve to a real classifier. The rest are notes, boundaries and package shapes without a counterpart, so an imported diagram can look thinner than in EA.
@@ -302,7 +304,6 @@ The import as a whole fails when the file is not an EA export, cannot be read, o
 | Node sizes, edge waypoints | Diagram Layout data stores positions only; edges are routed by SvelteFlow |
 | EA `xrefs` custom properties (for example `isID`) | a proprietary string format, no field |
 | `project/@author`, `created`, `modified`, `status` | RDFArchitect keeps its own change history |
-| `license` attribute of the metadata class | no field |
 
 ## What the export cannot supply
 

@@ -49,7 +49,7 @@ The mapping between DTOs and wrappers lives in `lib/models/reactive/mapper/`. A 
 ## Backend communication
 
 - New backend calls go through the generated client (`lib/api/generated`) or a store in `lib/stores/`, not through hand-written `fetch` calls.
-- Existing exceptions: file downloads (`lib/GraphExport.svelte`, `routes/DocumentationExportDialog.svelte`), the connection monitor (`lib/api/backendConnectionMonitor.svelte.js`), and the desktop-only endpoints (`lib/desktop/desktopApi.js`, `lib/desktop/recovery.js`).
+- Existing exceptions: file downloads (`lib/GraphExport.svelte`, `routes/DocumentationExportDialog.svelte`) and the connection monitor (`lib/api/backendConnectionMonitor.svelte.js`).
 - `lib/api/hey-api.ts` configures the client.
 - Client functions and mutating store methods return `{ data, error }`. Store getters return the object, or `null` on an error.
 - Generating the client: [The generated API client](/developer-guide/setup#api-client).

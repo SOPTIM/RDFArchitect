@@ -59,14 +59,14 @@ The profile defines every association in both directions but marks only one dire
 Mostly because a class diagram has no need for them:
 
 - `DiagramStyle`: the style of a whole diagram, such as schematic or geographic. All diagrams of RDFArchitect are class diagrams.
-- `VisibilityLayer`: groups diagram objects to show or hide them, e.g. by zoom level. No use case yet.
+- `VisibilityLayer`: groups diagram objects to show or hide them, e.g. by zoom level. Not used.
 - `TextDiagramObject`: free text or text derived from the domain object. Labels are plain `DiagramObject`s, their text comes from the schema.
 - `Diagram.x1InitialView`, `x2InitialView`, `y1InitialView`, `y2InitialView`: the part shown first. The editor fits the view to the diagram instead.
 - `DiagramObject.drawingOrder`: drawing order of overlapping elements. RDFArchitect uses the `zPosition` of the class point instead.
 - `DiagramObject.isPolygon`: polygon or polyline. The style of a `DiagramObject` already says what it is.
 - `DiagramObject.offsetX`, `offsetY`: offset of an icon from its point. Not written, see [The point of a class is its top left corner](#the-point-of-a-class-is-its-top-left-corner).
 - `DiagramObject.rotation`: nothing in RDFArchitect is rotated.
-- `IdentifiedObject.description`: no use case yet.
+- `IdentifiedObject.description`: not used.
 
 ## Namespaces
 
@@ -145,7 +145,7 @@ The templates below show the triples RDFArchitect writes for each element. Value
                 cim:IdentifiedObject.name  "{styleName}" .            # required
 ```
 
-- There are currently five styles: `class`, `inheritance`, `association`, `associationLabel` and `multiplicity`.
+- There are five styles: `class`, `inheritance`, `association`, `associationLabel` and `multiplicity`.
 - The mRID of a style is derived from its name (a name-based UUID of the name), so it is the same in every layout. Each style is written once per layout and shared by all `DiagramObject`s of its kind.
 
 ### Class

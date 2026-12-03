@@ -14,7 +14,7 @@ How a snapshot is stored and loaded, and what happens when Fuseki is not reachab
 
 Endpoints, only with `snapshots.enabled` (default `true`; the desktop app sets `false` in `application-desktop.yml`):
 
-- `POST api/snapshots`, body: the workspace name as raw `text/plain`, not JSON-quoted (`SnapshotDialog.svelte` sets `bodySerializer: null`). Returns the token.
+- `POST api/snapshots`, body: the workspace name as raw `text/plain`, not JSON-quoted (`lib/api/plainTextBody.js` sets `bodySerializer: null`). Returns the token.
 - `GET api/snapshots/{base64Token}`: loads the snapshot into the caller's session.
 
 Frontend:

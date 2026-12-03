@@ -66,7 +66,7 @@ Before running a shared instance, read [Installation](/admin-guide/installation)
 2. Import a schema with **File > Import > Schema (RDFS)**, or drop the files into the editor. See [Importing](/user-guide/importing).
 3. Select a package in the navigation tree on the left. Its diagram opens in the middle. See [The Editor](/user-guide/editor).
 4. Click a class in the diagram or the tree. The class editor opens on the right. See [Editing Classes](/user-guide/editing-classes).
-5. If the toolbar shows **Enable Editing** (a lock icon in narrow windows), the workspace is read-only. Click it to make changes. See [Read-only workspaces](/user-guide/structuring-schemas#read-only).
+5. If the toolbar shows **Enable Editing**, the workspace is read-only. Click it to make changes. See [Read-only workspaces](/user-guide/structuring-schemas#read-only).
 6. Keep your work. See [Saving Workspaces](/user-guide/saving-workspaces).
    - **Desktop app:** **File > Save Workspace** (Ctrl+S).
    - **Server:** **File > Export > Workspace (.rdfa)**, or **File > Share Snapshot** to share a link ([Sharing](/user-guide/sharing)).

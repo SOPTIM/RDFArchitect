@@ -15,7 +15,7 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 **Files:**
 
 - RDF/XML (`.rdf`), Turtle (`.ttl`), N-Triples (`.nt`). CGMES and ENTSO-E releases ship as RDF/XML and import as they are.
-- Several files at once, or a `.zip` archive. Every schema at the root of the archive becomes a schema of its own; folders are skipped.
+- Several files at once, or a `.zip` archive. Every schema file in the archive, also in subfolders, becomes a schema of its own.
 - Folders cannot be imported; pack them into a `.zip`.
 
 **Behavior:**

@@ -34,7 +34,7 @@ Override any key at runtime, without rebuilding:
 | --- | --- | --- |
 | `database.http.endpoint` | `http://localhost:3030` | Fuseki base URL |
 | `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
-| `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; currently no feature uses it |
+| `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
 | `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
 | `frontend.accessRoute` | `/api` | Path prefix the CORS rule applies to |

@@ -13,7 +13,7 @@ Run the backend and the frontend from source. PR rules: [`CONTRIBUTING.md`](http
 | Git | any recent | The repository uses a submodule. |
 | Java | 25 | |
 | Maven | 3.9.9 or later | There is no Maven wrapper. |
-| Node.js | 24 or later | |
+| Node.js | 26 or later | |
 | npm | 11 or later | |
 | Apache Jena Fuseki | 5.1 or later | Optional, see [Run the backend](#run-the-backend). |
 | Docker | any recent | Optional. |

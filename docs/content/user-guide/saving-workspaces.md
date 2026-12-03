@@ -16,7 +16,7 @@ RDFArchitect keeps workspaces in memory while it runs ([Where your data lives](/
 <Tabs groupId="platform" queryString>
 <TabItem value="desktop" label="Desktop app" default>
 
-Saving and opening are in the **File** menu and in the context menu of the workspace tab.
+Saving and opening are in the **File** menu. The context menu of the workspace tab has **Save Workspace** and **Save Workspace As...**.
 
 - **Save Workspace** asks for a file the first time, then writes to the same file. A workspace opened from a file is saved back to it.
 - With the app installed from the installer, double-clicking a `.rdfa` file opens it, and starts RDFArchitect if needed.

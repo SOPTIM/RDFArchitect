@@ -34,7 +34,7 @@ Endpoints:
 Both services write a list of the known stereotypes (`ProfileDocumentationStructure.STEREOTYPES`), then the sections from `ProfileDocumentationStructure.buildSections`:
 
 1. One section per known stereotype, in that order, for the classes that carry it.
-2. **Concrete Classes** (`concrete` stereotype), **Abstract Classes** (every other class), **Enumerations**, for the classes not yet placed.
+2. **Concrete Classes** (`concrete` stereotype), **Abstract Classes** (every other class except enumerations), **Enumerations**, for the classes not yet placed.
 
 Each class is documented once, in the first matching section. Inherited members only come from super classes in the same schema; the chain stops at the first one it cannot find.
 

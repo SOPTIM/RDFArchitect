@@ -127,7 +127,7 @@ sequenceDiagram
 - All endpoints are under `/api`.
 - Swagger UI: `/swagger-ui.html` on the backend, OpenAPI document: `/v3/api-docs`. Both are switched off in the desktop app.
 - `frontend/openapi.json` is the committed contract. `OpenApiSpecExport` writes it (`mvn -B compile exec:java@export-openapi`), CI fails if it differs from the controllers. The frontend client is generated from it: [The generated API client](/developer-guide/setup#api-client).
-- The desktop-only endpoints under `/api/desktop` are not part of the contract: [Desktop App](/developer-guide/architecture/desktop-app#how-it-runs).
+- The desktop-only endpoints under `/api/desktop` are part of the contract, with the tag `desktop`. On a server they answer 404: [Desktop App](/developer-guide/architecture/desktop-app#how-it-runs).
 
 Swagger UI is the public API documentation. Conventions:
 

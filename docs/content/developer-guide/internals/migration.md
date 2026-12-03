@@ -20,6 +20,7 @@ One service per step. Services do not call each other; they share only the conte
 | Step in the UI | Endpoint (`/api/migrations/...`) | Service | Reads -> writes |
 | --- | --- | --- | --- |
 | Select Schemas | `context` | `MigrationContextService` | both schemas -> `tripleDiff`, `semanticDiff` |
+| Validate Schemas | none: the schema validation (`api/workspaces/.../validate/{cgmesVersion}` or `api/validate/{cgmesVersion}` for an uploaded file) | `validation/SchemaValidationService` | each schema -> validation report shown in the step, not stored in the context |
 | Review Class Renames | `class-renamings` | `renamings/ClassMappingService` | `semanticDiff` -> `diffAfterClassConfirm` |
 | Review Property Mappings | `property-mappings` | `renamings/PropertyMappingService` | `diffAfterClassConfirm` -> `diffAfterPropertyConfirm` |
 | Review Default Values | `default-values` | `defaults/DefaultValuesService` | `diffAfterPropertyConfirm` -> `diffAfterDefaultValueConfirm` |
@@ -100,7 +101,7 @@ Order and rules:
 - Comments from **Review Changes** become `#` lines above their block.
 - A class made abstract gets the same block as a deleted class (`class-deleted`).
 - An added or newly inherited attribute gets a block only if it is required or the user chose **Init Optional** (`forceDefaultValue`).
-- `association-added` is written for newly inherited associations and for the target instances of a moved or merged association, only if the user chose a target. `ADD`, `ASSOCIATION_USED_CHANGE` and `TARGET_CHANGE` write none: `generateAddAssociationUpdate` takes the hierarchy of the user's mapping instead of the domain.
+- `association-added` is written for newly inherited associations and for the target instances of a moved or merged association, only if the user chose a target. `ADD`, `ASSOCIATION_USED_CHANGE` and `TARGET_CHANGE` write none. This is a known bug: `generateAddAssociationUpdate` looks up the class hierarchy of the user's mapping, which is SPARQL text and not a class, instead of the domain.
 - `MOVE` and `MERGE` delete the old property from classes of the old domain's hierarchy that do not keep it, then rewrite the predicate. `SPLIT` writes its target blocks first, then the same deletes. For a renamed class, the delete is written for the old and the new IRI, because the class rename may have retyped the instances.
 - A `SPLIT` is emitted once per group of siblings that share the old IRI, with one `property-split` block per instantiable class in each target's hierarchy.
 - `property-split` moves the value, so with overlapping target hierarchies only the first block gets it.

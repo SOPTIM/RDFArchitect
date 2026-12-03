@@ -46,7 +46,7 @@ fuseki:endpoint [ fuseki:operation fuseki:prefixes-rw ; fuseki:name "prefixes-rw
 - **New snapshot datasets:** Fuseki builds them from the template `templates/config-tdb2` in its base directory (`run/` for the standalone server). The shipped template has no prefixes endpoint. Add the two lines to its `fuseki:Service` and restart Fuseki.
 - **Existing datasets:** add the lines to their files in `configuration/` in the base directory and restart Fuseki.
 
-The backend currently only reads prefixes; `prefixes-rw` is not called yet.
+The backend only reads prefixes; it does not call `prefixes-rw`.
 
 ## Admin endpoints {#admin-endpoints}
 
