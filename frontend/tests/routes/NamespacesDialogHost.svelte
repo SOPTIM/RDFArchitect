@@ -19,9 +19,17 @@
 
     import NamespacesDialog from "../../src/routes/NamespacesDialog.svelte";
 
-    let { showDialog = true, lockedWorkspaceName } = $props();
+    let {
+        showDialog = true,
+        lockedWorkspaceName,
+        newNamespaceIris = [],
+    } = $props();
 </script>
 
 <Tooltip.Provider>
-    <NamespacesDialog bind:showDialog {lockedWorkspaceName} />
+    <NamespacesDialog
+        bind:showDialog
+        {lockedWorkspaceName}
+        {newNamespaceIris}
+    />
 </Tooltip.Provider>

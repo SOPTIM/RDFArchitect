@@ -84,6 +84,16 @@ The first row covers a `CIMDatatype`, `Primitive`, `Compound` or enumeration in 
 | Enum entry belongs to different enumerations in different schemas | Error |
 | Label differs between schemas | Info |
 
+### Namespace prefixes
+
+| Finding | Severity |
+| --- | --- |
+| Namespace has no prefix, so RDF/XML exports write it with a generated prefix such as `j.0` | Warning |
+
+- Only namespaces of properties count, because RDF/XML writes properties as XML element names. Subjects, objects and datatypes are written as full IRIs.
+- Namespaces that the RDF/XML writer declares itself (rdf, rdfs, dc, owl) are not reported.
+- Define a prefix in the [namespace dialog](/user-guide/namespaces).
+
 ### Technical findings
 
 A resource that cannot be read, or a check that fails unexpectedly, is reported as a warning. The other checks keep running.

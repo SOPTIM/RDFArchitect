@@ -47,7 +47,12 @@
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import { withColon } from "$lib/utils/namespace.js";
 
-    let { showDialog = $bindable(), lockedWorkspaceName } = $props();
+    let {
+        showDialog = $bindable(),
+        lockedWorkspaceName,
+        /** IRIs to add as new rows on open, with their configured prefix if there is one. */
+        newNamespaceIris = [],
+    } = $props();
 
     let workspaceName = $state("");
     let readonly = $state(false);
@@ -96,6 +101,7 @@
         readonly = await workspaceStore.isReadOnly(workspaceName);
         await loadNamespaces(workspaceName);
         availableNamespaces = await available;
+        addNewNamespaces();
     }
 
     async function loadNamespaces(workspaceNameLocal) {
@@ -146,6 +152,19 @@
         if (!error) {
             forceReloadTrigger.trigger();
         }
+    }
+
+    /**
+     * Adds each row empty and fills it afterwards, so the values count as unsaved changes. Keeps
+     * the order of {@link newNamespaceIris}, because each row is added at the top.
+     */
+    function addNewNamespaces() {
+        newNamespaceIris.toReversed().forEach(iri => {
+            namespaces.prepend();
+            const namespace = namespaces.values[0];
+            namespace.iri.value = iri;
+            fillConfiguredPrefix(namespace, iri);
+        });
     }
 
     async function addNamespace() {

@@ -42,6 +42,7 @@ import java.util.List;
 
 abstract class WorkspaceValidationTestBase {
 
+    protected static final String WORKSPACE = "ws";
     protected static final String NS = "http://example.org#";
     protected static final String CIMS_NS =
             "http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#";
@@ -60,7 +61,7 @@ abstract class WorkspaceValidationTestBase {
         var service =
                 new WorkspaceValidationService(
                         mock(DatabasePort.class), mock(ListGraphsUseCase.class), rules);
-        return service.validate(List.of(profiles), scopeSchemaName);
+        return service.validate(WORKSPACE, List.of(profiles), scopeSchemaName);
     }
 
     protected CIMProfileModel profile(String keyword, Model model) {

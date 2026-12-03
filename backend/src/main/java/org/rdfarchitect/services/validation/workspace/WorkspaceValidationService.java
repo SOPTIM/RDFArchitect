@@ -46,17 +46,20 @@ public class WorkspaceValidationService implements WorkspaceValidationUseCase {
 
     @Override
     public ValidationReportDTO validateWorkspace(String workspaceName) {
-        return validate(loadProfiles(workspaceName), null);
+        return validate(workspaceName, loadProfiles(workspaceName), null);
     }
 
     @Override
     public ValidationReportDTO validateSchemaInWorkspace(GraphIdentifier graphIdentifier) {
         return validate(
-                loadProfiles(graphIdentifier.workspaceName()), graphIdentifier.schemaName());
+                graphIdentifier.workspaceName(),
+                loadProfiles(graphIdentifier.workspaceName()),
+                graphIdentifier.schemaName());
     }
 
-    ValidationReportDTO validate(List<CIMProfileModel> profiles, String scopeSchemaName) {
-        var context = new WorkspaceValidationContext(profiles, scopeSchemaName);
+    ValidationReportDTO validate(
+            String workspaceName, List<CIMProfileModel> profiles, String scopeSchemaName) {
+        var context = new WorkspaceValidationContext(workspaceName, profiles, scopeSchemaName);
         var issues = new IssueCollector(context.getOccurrences(), scopeSchemaName);
         rules.forEach(rule -> runRule(rule, context, issues));
         context.getBuiltIndex()

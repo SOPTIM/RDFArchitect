@@ -30,6 +30,8 @@ import java.util.Optional;
 
 public class WorkspaceValidationContext {
 
+    @Getter private final String workspaceName;
+
     @Getter private final List<CIMProfileModel> profiles;
 
     @Getter private final IssueOccurrences occurrences = new IssueOccurrences(this);
@@ -41,10 +43,13 @@ public class WorkspaceValidationContext {
     private WorkspaceIndex index;
 
     /**
+     * @param workspaceName the workspace the schemas belong to
      * @param profiles the schemas of the workspace, in the order they are stored
      * @param scopeSchemaName the schema the run is about, or null for the whole workspace
      */
-    public WorkspaceValidationContext(List<CIMProfileModel> profiles, String scopeSchemaName) {
+    public WorkspaceValidationContext(
+            String workspaceName, List<CIMProfileModel> profiles, String scopeSchemaName) {
+        this.workspaceName = workspaceName;
         this.profiles = List.copyOf(profiles);
         this.scopeSchemaName = scopeSchemaName;
     }

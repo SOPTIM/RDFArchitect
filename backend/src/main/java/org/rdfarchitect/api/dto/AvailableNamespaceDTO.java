@@ -27,6 +27,13 @@ package org.rdfarchitect.api.dto;
  * @param usedAsPredicate whether a schema uses the namespace for a predicate. RDF/XML exports
  *     generate a prefix such as {@code j.0} for such a namespace if the workspace defines none.
  * @param usedAsResource whether a schema uses the namespace for a subject or object
+ * @param generatesRdfXmlPrefix whether RDF/XML exports write the namespace with a generated prefix
+ *     such as {@code j.0}: it is used as a predicate, has no workspace prefix and is not declared
+ *     by the RDF/XML writer itself
  */
 public record AvailableNamespaceDTO(
-        String iri, String configuredPrefix, boolean usedAsPredicate, boolean usedAsResource) {}
+        String iri,
+        String configuredPrefix,
+        boolean usedAsPredicate,
+        boolean usedAsResource,
+        boolean generatesRdfXmlPrefix) {}

@@ -15,7 +15,7 @@
  *
  */
 
-import { mount, unmount } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as api from "$lib/api/generated";
@@ -149,6 +149,25 @@ describe("GraphExport", () => {
             }),
         );
         expect(fetch).toHaveBeenCalled();
+    });
+
+    test("toggleAllEntries_clickCheckbox_deselectsAllWithoutOpeningMenu", async () => {
+        await open(graphOf("Toggle"));
+        const checkbox = await vi.waitFor(() => {
+            const element = document.querySelector(
+                '[aria-label="Generate all ontology entries"]',
+            );
+            expect(element?.checked).toBe(true);
+            return element;
+        });
+
+        checkbox.click();
+        flushSync();
+
+        expect(checkbox.checked).toBe(false);
+        expect(checkbox.closest("button")).toBeNull();
+        expect(document.body.textContent).toContain("0 of 1");
+        expect(document.querySelector('[role="menu"]')).toBeNull();
     });
 
     /**

@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.util.SplitIRI;
 import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
@@ -64,6 +65,8 @@ public class AvailableNamespacesService implements ListAvailableNamespacesUseCas
                 .getNamespaces()
                 .forEach((prefix, namespace) -> configuredPrefixes.put(namespace, prefix));
 
+        var workspacePrefixes = databasePort.getPrefixMapping(workspaceName);
+
         return configuredPrefixes.entrySet().stream()
                 .map(
                         entry ->
@@ -71,7 +74,10 @@ public class AvailableNamespacesService implements ListAvailableNamespacesUseCas
                                         entry.getKey(),
                                         entry.getValue(),
                                         predicateNamespaces.contains(entry.getKey()),
-                                        resourceNamespaces.contains(entry.getKey())))
+                                        resourceNamespaces.contains(entry.getKey()),
+                                        predicateNamespaces.contains(entry.getKey())
+                                                && generatesRdfXmlPrefix(
+                                                        entry.getKey(), workspacePrefixes)))
                 .toList();
     }
 
@@ -117,6 +123,17 @@ public class AvailableNamespacesService implements ListAvailableNamespacesUseCas
      */
     private static Optional<String> predicateNamespaceOf(String iri) {
         return definable(SplitIRI.namespaceXML(iri));
+    }
+
+    /**
+     * Returns whether the RDF/XML writer generates a prefix for a predicate namespace. The writer
+     * declares rdf, rdfs, dc and owl itself. {@link PrefixMapping#Standard} also holds xsd, which
+     * schemas do not use for predicates.
+     */
+    private static boolean generatesRdfXmlPrefix(
+            String namespace, PrefixMapping workspacePrefixes) {
+        return PrefixMapping.Standard.getNsURIPrefix(namespace) == null
+                && workspacePrefixes.getNsURIPrefix(namespace) == null;
     }
 
     /** Returns the namespace of a subject or object as the editor splits it. */

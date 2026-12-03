@@ -232,6 +232,20 @@ describe("WorkspaceStore", () => {
             });
         });
 
+        test("getAvailableNamespaces_schemaName_passesItAsQueryParameter", async () => {
+            vi.mocked(api.listAvailableNamespaces).mockResolvedValue({
+                data: [],
+                error: undefined,
+            });
+
+            await store.getAvailableNamespaces("workspaceA", "schemaA");
+
+            expect(api.listAvailableNamespaces).toHaveBeenCalledWith({
+                path: { workspaceName: "workspaceA" },
+                query: { schemaName: "schemaA" },
+            });
+        });
+
         test("getAvailableNamespaces_requestFails_returnsEmptyListAndShowsError", async () => {
             vi.mocked(api.listAvailableNamespaces).mockResolvedValue({
                 data: undefined,

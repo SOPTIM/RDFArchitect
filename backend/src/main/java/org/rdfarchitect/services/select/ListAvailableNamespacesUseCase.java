@@ -31,6 +31,8 @@ public interface ListAvailableNamespacesUseCase {
      * graph belongs to it. Predicates are split like the RDF/XML writer splits them. Custom SHACL
      * shapes are not taken into account. Configured namespaces are always listed.
      *
+     * <p>For each namespace it also tells whether RDF/XML exports write it with a generated prefix.
+     *
      * @param workspaceName the workspace to inspect
      * @param schemaName the schema to inspect, or {@code null} to inspect all schemas of the
      *     workspace
