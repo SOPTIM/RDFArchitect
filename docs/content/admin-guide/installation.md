@@ -45,7 +45,7 @@ A local Fuseki for evaluation and development, from the standalone distribution 
 4. If the backend runs on another machine or in Docker, open the admin endpoints in `run/shiro.ini` ([Fuseki](/admin-guide/fuseki#admin-endpoints)).
 5. Start `./fuseki-server` again. It listens on `http://localhost:3030`.
 
-Production setup and backups: [Fuseki](/admin-guide/fuseki).
+Production setup: [Fuseki](/admin-guide/fuseki).
 
 ## Production notes {#production-notes}
 
@@ -53,7 +53,7 @@ Production setup and backups: [Fuseki](/admin-guide/fuseki).
 - Put a reverse proxy with authentication in front of the gateway ([Security](/admin-guide/security)).
 - Set the session cookie flags for HTTPS ([Configuration](/admin-guide/configuration#session-cookie)).
 - If users open the frontend on another origin than the API, set `FRONTEND_URL` on the backend to it (CORS).
-- Keep Fuseki's data on a persistent volume and back it up ([Fuseki](/admin-guide/fuseki#backups)).
+- Keep Fuseki's data on a persistent volume ([Fuseki](/admin-guide/fuseki)).
 
 ### File upload size {#file-upload-size}
 

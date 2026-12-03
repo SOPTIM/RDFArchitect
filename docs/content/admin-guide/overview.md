@@ -20,7 +20,7 @@ The desktop app is the backend with the user interface built in, running on the 
 ## Where data lives
 
 - A backend restart clears all workspaces.
-- Only Fuseki holds data that must be backed up ([Fuseki](/admin-guide/fuseki#backups)).
+- Only Fuseki keeps data across a restart ([Fuseki](/admin-guide/fuseki)).
 
 Details: [Concepts](/concepts#where-your-data-lives).
 

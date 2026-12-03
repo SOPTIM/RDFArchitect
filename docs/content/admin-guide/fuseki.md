@@ -4,7 +4,7 @@ title: Snapshot Store (Fuseki)
 
 # Snapshot Store: Apache Jena Fuseki
 
-Set up Apache Jena Fuseki as the snapshot store of a server, and back it up.
+Set up Apache Jena Fuseki as the snapshot store of a server.
 
 ## What RDFArchitect uses Fuseki for
 
@@ -83,27 +83,3 @@ curl -X DELETE 'http://<fuseki-host>:3030/$/datasets/SNAPSHOT_<workspace>_<token
 ```
 
 The link stops working at once.
-
-## Backups {#backups}
-
-Only Fuseki needs a backup. The backend, frontend and gateway keep no data across a restart; their configuration is in your deployment files. Workspaces are kept by users as workspace files ([Saving Workspaces](/user-guide/saving-workspaces)).
-
-**Back up** every dataset with Fuseki's backup API:
-
-```bash
-curl -X POST 'http://<fuseki-host>:3030/$/backup/<dataset>'
-```
-
-- Writes a gzipped N-Quads file into `backups/` in Fuseki's base directory.
-- Run it daily per dataset, for example from cron, and keep the last few files.
-- `/$/backup` is an admin endpoint: call it from the Fuseki host or allow it in `shiro.ini`.
-
-**Restore** a dataset:
-
-1. Create the dataset, for example in the Fuseki UI or with `curl -X POST --data 'dbName=<dataset>&dbType=tdb2' 'http://<fuseki-host>:3030/$/datasets'`.
-2. Load the backup:
-
-   ```bash
-   gunzip -c <backup>.nq.gz | curl -X POST -H 'Content-Type: application/n-quads' \
-       --data-binary @- 'http://<fuseki-host>:3030/<dataset>/data'
-   ```
