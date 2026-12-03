@@ -20,19 +20,25 @@
 
 ### Apache Jena - Libraries POM
 - **Package:** org.apache.jena
-- **Version:** 6.2.0
+- **Version:** 6.3.0
 - **License:** Apache License 2.0
 - **URL:** [https://jena.apache.org/apache-jena-libs/](https://jena.apache.org/apache-jena-libs/)
 
 ### Apache Jena - Query Builder
 - **Package:** org.apache.jena
-- **Version:** 6.2.0
+- **Version:** 6.3.0
 - **License:** Apache License 2.0
 - **URL:** [https://jena.apache.org/jena-querybuilder/](https://jena.apache.org/jena-querybuilder/)
 
+### jackson-databind
+- **Package:** com.fasterxml.jackson.core
+- **Version:** 2.21.8
+- **License:** Apache License 2.0
+- **URL:** [https://github.com/FasterXML/jackson](https://github.com/FasterXML/jackson)
+
 ### Jackson-dataformat-YAML
 - **Package:** com.fasterxml.jackson.dataformat
-- **Version:** 2.21.7
+- **Version:** 2.21.8
 - **License:** Apache License 2.0
 - **URL:** [https://github.com/FasterXML/jackson-dataformats-text](https://github.com/FasterXML/jackson-dataformats-text)
 
@@ -62,45 +68,45 @@
 
 ### spring-boot-starter
 - **Package:** org.springframework.boot
-- **Version:** 4.1.2
+- **Version:** 4.2.0
 - **License:** Apache License 2.0
 - **URL:** [https://spring.io/projects/spring-boot](https://spring.io/projects/spring-boot)
 
 ### spring-boot-starter-log4j2
 - **Package:** org.springframework.boot
-- **Version:** 4.1.2
+- **Version:** 4.2.0
 - **License:** Apache License 2.0
 - **URL:** [https://spring.io/projects/spring-boot](https://spring.io/projects/spring-boot)
 
 ### spring-boot-starter-test
 - **Package:** org.springframework.boot
-- **Version:** 4.1.2
+- **Version:** 4.2.0
 - **License:** Apache License 2.0
 - **URL:** [https://spring.io/projects/spring-boot](https://spring.io/projects/spring-boot)
 
 ### spring-boot-starter-thymeleaf
 - **Package:** org.springframework.boot
-- **Version:** 4.1.2
+- **Version:** 4.2.0
 - **License:** Apache License 2.0
 - **URL:** [https://spring.io/projects/spring-boot](https://spring.io/projects/spring-boot)
 
 ### spring-boot-starter-webmvc
 - **Package:** org.springframework.boot
-- **Version:** 4.1.2
+- **Version:** 4.2.0
 - **License:** Apache License 2.0
 - **URL:** [https://spring.io/projects/spring-boot](https://spring.io/projects/spring-boot)
 
-### springdoc-openapi-starter-webmvc-ui
-- **Package:** org.springdoc
-- **Version:** 3.2.0
-- **License:** Apache License 2.0
-- **URL:** [https://springdoc.org/springdoc-openapi-starter-webmvc-ui/](https://springdoc.org/springdoc-openapi-starter-webmvc-ui/)
-
 ### spring-session-core
 - **Package:** org.springframework.session
-- **Version:** 4.1.1
-- **License:** Broadcom Foundation License
+- **Version:** 4.2.0
+- **License:** Apache License 2.0
 - **URL:** [https://spring.io/projects/spring-session](https://spring.io/projects/spring-session)
+
+### springdoc-openapi-starter-webmvc-ui
+- **Package:** org.springdoc
+- **Version:** 3.2.1
+- **License:** Apache License 2.0
+- **URL:** [https://springdoc.org/springdoc-openapi-starter-webmvc-ui/](https://springdoc.org/springdoc-openapi-starter-webmvc-ui/)
 
 ### Lombok Mapstruct Binding
 - **Package:** org.projectlombok
