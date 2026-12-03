@@ -8,6 +8,8 @@ Change a class and its attributes, associations and enum entries.
 
 The class editor is the panel on the right of the diagram. It opens when you click a class in the navigation tree or the diagram and shows one class at a time. Changes are collected in the editor and written to the schema on **Save**.
 
+![The class editor for ACLineSegment of CGMES 3.0 Equipment with its attributes, associations and comment](/img/screenshots/class-editor.png)
+
 ## Open editors from the diagram {#opening-editors-from-the-diagram}
 
 A single property can be edited directly from the diagram, without the class editor:

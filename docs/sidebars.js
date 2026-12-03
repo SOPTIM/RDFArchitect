@@ -81,6 +81,7 @@ const sidebars = {
       'developer-guide/workflow/code-style',
       'developer-guide/workflow/continuous-integration',
       'developer-guide/workflow/releases',
+      'developer-guide/workflow/screenshots',
     ]),
   ],
 };

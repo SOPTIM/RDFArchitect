@@ -13,9 +13,9 @@ A comparison takes a "before" and an "after" schema and lists every difference, 
 - Either side can be a schema in a workspace or an uploaded file, chosen with **Comparison type**.
 - **Swap** exchanges the two sides.
 
-![Compare schemas](/img/screenshots/compare.png)
-
 ## Read the result
+
+![Comparison of Equipment CGMES 2.4.15 with CGMES 3.0, with the changed packages on the left and the card of the deleted class ControlArea on the right](/img/screenshots/compare.png)
 
 - The left pane lists the packages with changes, the right pane the package changes and one card per changed class, with its attributes, associations and enum entries.
 - Each change shows the old and new value with an inline diff. Added items are green, removed ones red.

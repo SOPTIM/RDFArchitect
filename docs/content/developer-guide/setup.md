@@ -117,4 +117,5 @@ npm install
 npm start
 ```
 
-Details: [`docs/README.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/docs/README.md).
+- Details: [`docs/README.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/docs/README.md).
+- Screenshots: [Documentation Screenshots](/developer-guide/workflow/screenshots).

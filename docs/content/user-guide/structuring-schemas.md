@@ -60,4 +60,6 @@ Deleting classes, a package or the [profile header](/user-guide/profile-header) 
 | Attribute with a deleted class as data type | **Delete**, **Keep** | Keep |
 | Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** | Keep |
 
+![The delete dialog for the package OperationalLimits, listing contained classes, associations, subclasses and attributes with a choice for each](/img/screenshots/delete-dialog.png)
+
 **Keep** leaves the reference in place although its target is gone. These deletions can be undone ([History](/user-guide/history)).

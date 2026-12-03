@@ -38,7 +38,7 @@ Both schemas are [validated](/user-guide/validation) against the rules of their 
 
 The wizard pairs deleted classes with added ones it considers renames, with a confidence based on name and structure. Check every proposal: link the right added class or remove the link.
 
-![Review class renames](/img/screenshots/migration-class-renames.png)
+![Step 3 of the migration wizard for Equipment CGMES 2.4.15 to 3.0 with Ignore prefixes ticked: deleted classes without a proposed rename, and LimitTypeKind linked by hand to LimitKind](/img/screenshots/migration-class-renames.png)
 
 - Every confirmed rename changes the RDF type of all affected instances.
 - A deleted class without a link stays deleted.

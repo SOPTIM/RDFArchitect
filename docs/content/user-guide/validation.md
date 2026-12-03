@@ -26,6 +26,8 @@ Both are in the **View** menu and in the context menu of the schema or workspace
 
 ## Read the report
 
+![Workspace validation report for CGMES 3.0 Equipment, Topology and SteadyStateHypothesis, with the warnings and infos and one finding expanded to the multiplicity in each schema](/img/screenshots/validation.png)
+
 - Each row is one finding with severity, check, resource, finding and the schemas involved.
 - Clicking a row shows the full URI and the value found in each schema, for instance the different superclasses. **Open Class** opens the class in that schema.
 - Clicking a column header groups the table by that column. Grouped by schema, a finding appears under every schema it involves.

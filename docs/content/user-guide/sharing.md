@@ -23,7 +23,9 @@ Snapshots are not available in the desktop app.
 </TabItem>
 <TabItem value="server" label="Server">
 
-**Share Snapshot** is in the **File** menu and in the context menu of the workspace. It creates a read-only copy of the workspace and a link of the form `https://<host>/?snapshot=<token>`. If the entry is missing, snapshots are switched off on this server ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
+**Share Snapshot** is in the **File** menu and in the context menu of the workspace. It creates a read-only copy of the workspace and a link of the form `<address of RDFArchitect>/?snapshot=<token>`. If the entry is missing, snapshots are switched off on this server ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
+
+![Share Snapshot dialog with the selected workspace and the created snapshot link](/img/screenshots/share-snapshot.png)
 
 - Anyone who opens the link gets the schemas and namespaces as they were when the snapshot was taken, in their own session.
 - The link is the only access control: anyone who has it can open the snapshot.

@@ -31,7 +31,7 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 - **Show** filters by kind of change, e.g. schema content, SHACL, layout or namespaces.
 - The change the workspace stands on is marked **Current version**.
 
-![Changelog](/img/screenshots/changelog.png)
+![Changelog of a workspace with CGMES 3.0 Equipment, with the changed comment of the class Substation expanded to its added and deleted triples](/img/screenshots/changelog.png)
 
 ## Restore an earlier version {#restore}
 

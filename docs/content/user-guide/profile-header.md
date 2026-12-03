@@ -12,6 +12,8 @@ Every action is in the **Edit** menu and in the context menu of the schema. Shor
 
 ## Edit the header
 
+![The Edit Profile Header dialog of the CGMES 3.0 Equipment schema with its header entries](/img/screenshots/profile-header.png)
+
 - Each entry has an IRI and a value. The value is a literal with a data type, or an IRI.
 - **Add CGMES 3.0 Entries** (under **+**) offers the fields of a CGMES 3.0 header. Fields the header does not have yet are preselected.
   - **Override** replaces an existing entry.

@@ -98,6 +98,7 @@ These files are generated and MUST NOT be edited by hand. When the trigger appli
 - Documentation MUST describe the current state only, without history ("previously …", "since v1.7 …").
 - Documentation SHOULD be descriptive: what exists and how to use it, not background or motivation.
 - Documentation SHOULD use short sentences and prefer bullet points.
+- Screenshots SHOULD be created as Playwright scenes in `docs/screenshots/scenes/`, with data from `external/entsoe-application-profiles-library/`. After changing a view that a screenshot shows, its scene SHOULD be run again with `npm run screenshots -- scenes/<image name>` in `docs/screenshots/`. Images without a scene are listed in `docs/content/developer-guide/workflow/screenshots.md` and SHOULD NOT be overwritten.
 
 ## Tests and checks
 
