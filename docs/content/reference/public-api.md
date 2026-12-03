@@ -79,9 +79,15 @@ Workspaces belong to a backend session. Public operations work on the session of
 - The graph layout in Fuseki and the names of internal graphs.
 - The user interface, keyboard shortcuts, and the layout of exported HTML and AsciiDoc.
 
+## Requesting a public operation {#requesting}
+
+To request that an operation becomes public, open an issue in [GitHub Issues](https://github.com/SOPTIM/RDFArchitect/issues) and name:
+
+- the operation (method and path)
+- the release or commit the request refers to
+
 ## Changing the public API {#changing}
 
-- Deprecated operations are never public.
 - Adding an operation: annotate the handler method with `@PublicApi`, add it to `PublicApiTest` and to this page. This is not breaking.
 - Removing an operation from the public API, or changing it incompatibly, is breaking: mark the commit with `!` ([Breaking changes](/developer-guide/workflow/releases#breaking-changes)).
 - Deprecate first: mark the operation or field `deprecated` in a minor release, remove it at the earliest in the next major release.
