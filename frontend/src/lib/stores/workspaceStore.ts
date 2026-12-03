@@ -19,6 +19,8 @@ import { writable } from "svelte/store";
 
 import {
     listDatasets,
+    listAvailableNamespaces,
+    type AvailableNamespaceDto,
     deleteDataset,
     type CimPrefixPair,
     replaceNamespaces,
@@ -92,6 +94,38 @@ function createWorkspaceStore() {
         );
         if (!workspace) return [];
         return workspace.prefixes;
+    }
+
+    /**
+     * Fetches the namespaces the schemas of a workspace use or the application configures,
+     * with or without a defined prefix. Not cached, because every schema change can change them.
+     * @param {string} workspaceName - The workspace to inspect
+     * @param {string} [schemaName] - The schema to inspect, all schemas of the workspace if left out
+     * @returns {Promise<AvailableNamespaceDto[]>} The namespaces sorted by IRI, or an empty list if the request fails
+     */
+    async function getAvailableNamespaces(
+        workspaceName: string,
+        schemaName?: string,
+    ): Promise<AvailableNamespaceDto[]> {
+        const { data, error } = await listAvailableNamespaces({
+            path: { workspaceName },
+            ...(schemaName ? { query: { schemaName } } : {}),
+        });
+
+        if (error) {
+            const msg = await describeError(error);
+            console.error(
+                `${LOG_PREFIX} Could not load available namespaces for "${workspaceName}":`,
+                msg,
+            );
+            toastStore.error(
+                "Loading failed",
+                `Could not load the namespaces used in "${workspaceName}".`,
+            );
+            return [];
+        }
+
+        return data ?? [];
     }
 
     // ----- Mutations -----
@@ -324,6 +358,7 @@ function createWorkspaceStore() {
         updateReadonly,
         invalidate,
         getNamespaces,
+        getAvailableNamespaces,
         saveNamespaces,
     };
 }

@@ -20,6 +20,8 @@
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import GraphExport from "$lib/GraphExport.svelte";
 
+    import NamespacesWithoutPrefixHint from "./NamespacesWithoutPrefixHint.svelte";
+
     let {
         showDialog = $bindable(),
         lockedWorkspaceName,
@@ -27,6 +29,9 @@
     } = $props();
 
     let disablePrimary = $state(false);
+    let workspaceName = $state(null);
+    let schemaName = $state(null);
+    let mediaType = $state();
     let graphExportComponent = $state(null);
     let onPrimary = $derived(
         graphExportComponent
@@ -58,5 +63,13 @@
         {lockedWorkspaceName}
         {lockedSchemaName}
         generateOntologyEntries={true}
+        bind:selectedWorkspaceName={workspaceName}
+        bind:schemaName
+        bind:selectedMediaType={mediaType}
     />
+    {#if mediaType?.mimeType === "application/rdf+xml"}
+        <div class="mx-2">
+            <NamespacesWithoutPrefixHint {workspaceName} {schemaName} />
+        </div>
+    {/if}
 </ActionDialog>

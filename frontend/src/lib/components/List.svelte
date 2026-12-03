@@ -27,6 +27,8 @@
         warn = false,
         isExpanded = $bindable(true),
         isCollapsible = true,
+        /** Extra classes for the scroll container, for example to limit its height. */
+        scrollClass = "",
         accentTextClass = "text-blue",
         accentBorderClass = "border-blue",
     } = $props();
@@ -107,7 +109,7 @@
 
         {#if isExpanded === null || !isCollapsible || isExpanded}
             <div
-                class="overflow-auto"
+                class="overflow-auto {scrollClass}"
                 bind:this={scrollContainer}
                 transition:slide={{ duration: 300 }}
             >
