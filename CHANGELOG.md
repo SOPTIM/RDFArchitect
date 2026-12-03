@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RDFA-832: Map CIM primitives to existing XSD datatypes ([eaa05a38](https://github.com/SOPTIM/RDFArchitect/commit/eaa05a38), [#343](https://github.com/SOPTIM/RDFArchitect/pull/343))
 - RDFA-645: Read decimal sh:order of property shapes ([fc5bfa78](https://github.com/SOPTIM/RDFArchitect/commit/fc5bfa78), [#341](https://github.com/SOPTIM/RDFArchitect/pull/341))
 - RDFA-645: Send custom SHACL to the backend as plain text ([36ef8a2c](https://github.com/SOPTIM/RDFArchitect/commit/36ef8a2c), [#338](https://github.com/SOPTIM/RDFArchitect/pull/338))
-- RDFA-818: Keep the diagram view on reload and fix edge point editing (, GH-336) ([11c3d6d2](https://github.com/SOPTIM/RDFArchitect/commit/11c3d6d2), [#337](https://github.com/SOPTIM/RDFArchitect/pull/337))
+- RDFA-818: Keep the diagram view on reload and fix edge point editing ([11c3d6d2](https://github.com/SOPTIM/RDFArchitect/commit/11c3d6d2), [#337](https://github.com/SOPTIM/RDFArchitect/pull/337))
 - RDFA-822: Keep a workspace active while the session has one ([b55f03b2](https://github.com/SOPTIM/RDFArchitect/commit/b55f03b2), [#334](https://github.com/SOPTIM/RDFArchitect/pull/334))
 
 ## [1.8.0] - 2026-11-12
