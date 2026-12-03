@@ -20,6 +20,7 @@ import { ReactiveAssociation } from "$lib/models/reactive/models/reactive-associ
 import { ReactiveAttribute } from "$lib/models/reactive/models/reactive-attribute.svelte.js";
 import { ReactiveClass } from "$lib/models/reactive/models/reactive-class.svelte.js";
 import { ReactiveEnumEntry } from "$lib/models/reactive/models/reactive-enum-entry.svelte.js";
+import { withColon } from "$lib/utils/namespace.js";
 
 /**
  * A class can be derived from a class the schema does not contain, for example after pasting
@@ -259,12 +260,12 @@ function mapEnumEntryDtoToReactiveEnumEntry(enumEntryDto) {
 /**
  * Maps a namespace DTO to a reactive namespace object
  * @param namespaceDto - The namespace data transfer object from the API
- * @returns {{iri: *, prefix: *}} The reactive namespace object
+ * @returns {{iri: string, prefix: string}} The reactive namespace object, with the prefix ending in a colon
  */
 export function mapNamespaceDtoToReactiveNamespace(namespaceDto) {
     return {
-        iri: namespaceDto.prefix,
-        prefix: namespaceDto.substitutedPrefix,
+        iri: namespaceDto.uri,
+        prefix: withColon(namespaceDto.prefix),
     };
 }
 

@@ -26,6 +26,7 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { packageStore } from "$lib/stores/packageStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { withColon } from "$lib/utils/namespace.js";
     import {
         getPackageDisplayLabel,
         restorePackageLabelPrefix,
@@ -45,8 +46,8 @@
     let packages = $state([]);
 
     function getSubstitutedNamespace(namespace) {
-        const namespaceObj = namespaces.find(n => n.prefix === namespace);
-        return namespaceObj ? namespaceObj.substitutedPrefix : namespace;
+        const namespaceObj = namespaces.find(n => n.uri === namespace);
+        return namespaceObj ? withColon(namespaceObj.prefix) : namespace;
     }
 
     async function onOpen() {
@@ -151,17 +152,13 @@
                 label="Namespace:"
                 value={getSubstitutedNamespace(pkg.namespace.value)}
                 optionObjectList={namespaces}
-                accessDisplayData={namespace =>
-                    getSubstitutedNamespace(namespace.prefix)}
+                accessDisplayData={namespace => withColon(namespace.prefix)}
                 accessIdentifier={namespace =>
-                    namespace.substitutedPrefix +
-                    " (" +
-                    namespace.prefix +
-                    ") "}
+                    `${withColon(namespace.prefix)} (${namespace.uri})`}
                 callOnChange={newNamespace =>
                     (pkg.namespace.value =
-                        newNamespace?.prefix !== undefined
-                            ? newNamespace.prefix
+                        newNamespace?.uri !== undefined
+                            ? newNamespace.uri
                             : newNamespace)}
                 highlight={pkg.namespace.isModified}
                 warn={!pkg.namespace.isValid}

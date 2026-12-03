@@ -35,6 +35,14 @@ The snapshot operations exist only with `snapshots.enabled` ([Switching off Shar
 
 Public are the path, the HTTP method, the parameters, the request body and the response of each operation, including all fields of the request and response DTOs, with one exception: the change log.
 
+### Deprecated {#deprecated}
+
+Deprecated fields still work and are marked `deprecated` in the OpenAPI documents. They are removed in the next major release.
+
+| Operation | Field | Replacement |
+| --- | --- | --- |
+| `GET /api/workspaces` | `prefixes` (`substitutedPrefix`: prefix with colon, `prefix`: namespace URI) | `namespaces` (`prefix`: prefix without colon, `uri`: namespace URI) |
+
 ### Change log {#change-log}
 
 - Entries are ordered newest first.

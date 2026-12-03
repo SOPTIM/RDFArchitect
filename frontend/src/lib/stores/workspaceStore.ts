@@ -22,7 +22,7 @@ import {
     listAvailableNamespaces,
     type AvailableNamespaceDto,
     deleteDataset,
-    type CimPrefixPair,
+    type NamespaceDto,
     replaceNamespaces,
     enableEditing,
     disableEditing,
@@ -37,7 +37,7 @@ import { type AsyncSlot, type Result, createEmptySlot } from "./storeTypes";
 export type WorkspaceInfo = {
     label: string;
     readOnly: boolean | null;
-    prefixes: CimPrefixPair[];
+    namespaces: NamespaceDto[];
 };
 
 type WorkspacesState = AsyncSlot<WorkspaceInfo[]>;
@@ -64,7 +64,7 @@ function createWorkspaceStore() {
                 const mapped: WorkspaceInfo[] = (data ?? []).map(workspace => ({
                     label: workspace.name ?? "",
                     readOnly: workspace.readOnly ?? null,
-                    prefixes: workspace.prefixes ?? [],
+                    namespaces: workspace.namespaces ?? [],
                 }));
                 return { data: mapped };
             },
@@ -87,13 +87,13 @@ function createWorkspaceStore() {
 
     async function getNamespaces(
         workspaceName: string,
-    ): Promise<CimPrefixPair[]> {
+    ): Promise<NamespaceDto[]> {
         const workspaces = await getWorkspaces();
         const workspace = (workspaces ?? []).find(
             d => d.label === workspaceName,
         );
         if (!workspace) return [];
-        return workspace.prefixes;
+        return workspace.namespaces;
     }
 
     /**
@@ -154,7 +154,7 @@ function createWorkspaceStore() {
             ...s,
             data: [
                 ...(s.data ?? []),
-                { label: workspaceName, readOnly: false, prefixes: [] },
+                { label: workspaceName, readOnly: false, namespaces: [] },
             ],
         }));
 
@@ -246,7 +246,7 @@ function createWorkspaceStore() {
 
     async function saveNamespaces(
         workspaceName: string,
-        namespaces: CimPrefixPair[],
+        namespaces: NamespaceDto[],
     ): Promise<Result> {
         console.log(
             `${LOG_PREFIX} Saving ${namespaces.length} namespace(s) for "${workspaceName}"`,
@@ -274,9 +274,7 @@ function createWorkspaceStore() {
             ...s,
             data:
                 s.data?.map(d =>
-                    d.label === workspaceName
-                        ? { ...d, prefixes: namespaces }
-                        : d,
+                    d.label === workspaceName ? { ...d, namespaces } : d,
                 ) ?? null,
         }));
 

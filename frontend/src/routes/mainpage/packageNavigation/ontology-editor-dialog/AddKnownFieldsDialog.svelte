@@ -18,6 +18,7 @@
     import CheckBoxEditControl from "$lib/components/CheckBoxEditControl.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { ontologyStore } from "$lib/stores/ontologyStore.ts";
+    import { withColon } from "$lib/utils/namespace.js";
 
     let {
         showDialog = $bindable(),
@@ -141,10 +142,10 @@
     function getShortenedIRI(namespaces, iri) {
         if (!iri) return null;
         for (let namespace of namespaces) {
-            if (iri.startsWith(namespace.prefix)) {
+            if (iri.startsWith(namespace.uri)) {
                 return (
-                    namespace.substitutedPrefix +
-                    iri.substring(namespace.prefix.length)
+                    withColon(namespace.prefix) +
+                    iri.substring(namespace.uri.length)
                 );
             }
         }

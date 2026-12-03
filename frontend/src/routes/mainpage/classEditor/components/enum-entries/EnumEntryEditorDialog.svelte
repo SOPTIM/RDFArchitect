@@ -135,7 +135,7 @@
                     )}
                     optionObjectList={classEditorContext.namespaces}
                     accessDisplayData={namespace => {
-                        let prefix = namespace.substitutedPrefix;
+                        let prefix = namespace.prefix;
                         return prefix?.endsWith(":")
                             ? prefix.slice(0, -1)
                             : prefix;
@@ -143,8 +143,8 @@
                     accessIdentifier={getNsPrefixNsUriString}
                     callOnChange={newNamespace =>
                         (enumEntry.namespace.value =
-                            newNamespace?.prefix !== undefined
-                                ? newNamespace.prefix
+                            newNamespace?.uri !== undefined
+                                ? newNamespace.uri
                                 : newNamespace)}
                     highlight={enumEntry.namespace.isModified}
                     warn={!enumEntry.namespace.isValid}

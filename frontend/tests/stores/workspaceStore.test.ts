@@ -19,7 +19,7 @@ import { get } from "svelte/store";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as api from "../../src/lib/api/generated";
-import { type CimPrefixPair } from "../../src/lib/api/generated";
+import { type NamespaceDto } from "../../src/lib/api/generated";
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
 import { createWorkspaceStore } from "../../src/lib/stores/workspaceStore";
 
@@ -30,22 +30,22 @@ import { createWorkspaceStore } from "../../src/lib/stores/workspaceStore";
 const WORKSPACE_A = {
     label: "workspaceA",
     readOnly: false,
-    prefixes: [{ prefix: "ex", substitutedPrefix: "http://example.org/" }],
+    namespaces: [{ prefix: "ex", uri: "http://example.org/" }],
 };
 
 const WORKSPACE_B = {
     label: "workspaceB",
     readOnly: true,
-    prefixes: [],
+    namespaces: [],
 };
 
 /** Raw shape returned by the backend */
 function makeApiWorkspace(
     label: string,
     readOnly = false,
-    prefixes: CimPrefixPair[] = [],
+    namespaces: NamespaceDto[] = [],
 ) {
-    return { name: label, readOnly, prefixes };
+    return { name: label, readOnly, namespaces };
 }
 
 // ---------------------------------------------------------------------------
@@ -106,7 +106,7 @@ describe("WorkspaceStore", () => {
         test("maps API response to WorkspaceInfo shape", async () => {
             mockListWorkspacesSuccess(
                 makeApiWorkspace("workspaceA", false, [
-                    { prefix: "ex", substitutedPrefix: "http://example.org/" },
+                    { prefix: "ex", uri: "http://example.org/" },
                 ]),
                 makeApiWorkspace("workspaceB", true),
             );
@@ -142,10 +142,10 @@ describe("WorkspaceStore", () => {
             expect(api.listDatasets).toHaveBeenCalledTimes(2);
         });
 
-        test("treats missing name/prefixes as empty defaults", async () => {
+        test("treats missing name/namespaces as empty defaults", async () => {
             vi.mocked(api.listDatasets).mockResolvedValue({
                 data: [
-                    { name: undefined, readOnly: false, prefixes: undefined },
+                    { name: undefined, readOnly: false, namespaces: undefined },
                 ],
                 error: undefined,
             });
@@ -155,7 +155,7 @@ describe("WorkspaceStore", () => {
             expect(result?.[0]).toEqual({
                 label: "",
                 readOnly: false,
-                prefixes: [],
+                namespaces: [],
             });
         });
     });
@@ -187,14 +187,14 @@ describe("WorkspaceStore", () => {
         test("returns prefixes for a known workspace", async () => {
             mockListWorkspacesSuccess(
                 makeApiWorkspace("workspaceA", false, [
-                    { prefix: "ex", substitutedPrefix: "http://example.org/" },
+                    { prefix: "ex", uri: "http://example.org/" },
                 ]),
             );
 
             const prefixes = await store.getNamespaces("workspaceA");
 
             expect(prefixes).toEqual([
-                { prefix: "ex", substitutedPrefix: "http://example.org/" },
+                { prefix: "ex", uri: "http://example.org/" },
             ]);
         });
 
@@ -321,9 +321,7 @@ describe("WorkspaceStore", () => {
 
     // -------------------------------------------------------------------------
     describe("saveNamespaces", () => {
-        const newPrefixes = [
-            { prefix: "new", substitutedPrefix: "http://new.org/" },
-        ];
+        const newPrefixes = [{ prefix: "new", uri: "http://new.org/" }];
 
         test("updates prefixes in the store on success", async () => {
             mockListWorkspacesSuccess(makeApiWorkspace("workspaceA"));
@@ -337,14 +335,14 @@ describe("WorkspaceStore", () => {
 
             const state = get(store);
             expect(
-                state.data?.find(d => d.label === "workspaceA")?.prefixes,
+                state.data?.find(d => d.label === "workspaceA")?.namespaces,
             ).toEqual(newPrefixes);
         });
 
         test("returns error and does not update store when API fails", async () => {
             mockListWorkspacesSuccess(
                 makeApiWorkspace("workspaceA", false, [
-                    { prefix: "old", substitutedPrefix: "http://old.org/" },
+                    { prefix: "old", uri: "http://old.org/" },
                 ]),
             );
             const err = new Error("save failed");
@@ -363,10 +361,8 @@ describe("WorkspaceStore", () => {
             // original prefixes unchanged
             const state = get(store);
             expect(
-                state.data?.find(d => d.label === "workspaceA")?.prefixes,
-            ).toEqual([
-                { prefix: "old", substitutedPrefix: "http://old.org/" },
-            ]);
+                state.data?.find(d => d.label === "workspaceA")?.namespaces,
+            ).toEqual([{ prefix: "old", uri: "http://old.org/" }]);
         });
         test("does not crash if called before workspaces are fetched", async () => {
             vi.mocked(api.replaceNamespaces).mockResolvedValue({

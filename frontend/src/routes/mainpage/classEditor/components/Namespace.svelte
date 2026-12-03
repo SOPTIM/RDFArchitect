@@ -93,10 +93,10 @@
             highlight={namespace.isModified}
             warn={!namespace.isValid}
             optionObjectList={namespaces}
-            accessDisplayData={namespace => namespace.substitutedPrefix}
+            accessDisplayData={namespace => namespace.prefix}
             accessIdentifier={getNsPrefixNsUriString}
             callOnChange={namespace =>
-                trickleDownNamespaceChange(namespace?.prefix ?? namespace)}
+                trickleDownNamespaceChange(namespace?.uri ?? namespace)}
             {readonly}
             buttons={getControlButtonsForReactiveObject(
                 namespace,

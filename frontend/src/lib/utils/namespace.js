@@ -35,10 +35,10 @@ export function withoutColon(prefix) {
 }
 
 /**
- * Formats the given namespace as "(substitutedPrefix) prefix", e.g. "(ex) http://example.com/"
- * @param namespace The namespace to format, must have the properties "prefix" and "substitutedPrefix"
+ * Formats the given namespace as "(prefix) uri", e.g. "(ex) http://example.com/"
+ * @param namespace The namespace to format, must have the properties "prefix" and "uri"
  * @returns {string} The formatted namespace string
  */
 export function getNsPrefixNsUriString(namespace) {
-    return `(${withoutColon(namespace.substitutedPrefix)}) ${namespace.prefix}`;
+    return `(${withoutColon(namespace.prefix)}) ${namespace.uri}`;
 }

@@ -16,6 +16,7 @@
  */
 
 import { URI } from "$lib/models/dto/index.ts";
+import { withColon } from "$lib/utils/namespace.js";
 
 /**
  * The full URI of a resource as the backend sends it: a URI split into prefix and suffix, or a
@@ -40,20 +41,21 @@ export function uriSuffix(iri) {
     }
 }
 
-export function shortenIri(prefixes, iri) {
+export function shortenIri(namespaces, iri) {
     if (!iri) {
         return iri ?? "";
     }
-    if (!Array.isArray(prefixes) || prefixes.length === 0) {
+    if (!Array.isArray(namespaces) || namespaces.length === 0) {
         return iri;
     }
-    for (const prefix of prefixes) {
-        if (!prefix?.prefix || !prefix?.substitutedPrefix) {
+    for (const namespace of namespaces) {
+        if (!namespace?.uri || !namespace?.prefix) {
             continue;
         }
-        if (iri.startsWith(prefix.prefix)) {
+        if (iri.startsWith(namespace.uri)) {
             return (
-                prefix.substitutedPrefix + iri.substring(prefix.prefix.length)
+                withColon(namespace.prefix) +
+                iri.substring(namespace.uri.length)
             );
         }
     }

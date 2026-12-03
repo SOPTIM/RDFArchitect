@@ -64,12 +64,12 @@
                 association.namespace.value,
             )}
             optionObjectList={classEditorContext.namespaces}
-            accessDisplayData={namespace => namespace.substitutedPrefix}
+            accessDisplayData={namespace => namespace.prefix}
             accessIdentifier={getNsPrefixNsUriString}
             callOnChange={newNamespace =>
                 (association.namespace.value =
-                    newNamespace?.prefix !== undefined
-                        ? newNamespace.prefix
+                    newNamespace?.uri !== undefined
+                        ? newNamespace.uri
                         : newNamespace)}
             highlight={association.namespace.isModified}
             warn={!association.namespace.isValid}

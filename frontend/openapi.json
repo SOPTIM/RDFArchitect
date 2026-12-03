@@ -278,6 +278,7 @@
         "type" : "object"
       },
       "CIMPrefixPair" : {
+        "deprecated" : true,
         "properties" : {
           "prefix" : {
             "type" : "string"
@@ -874,7 +875,14 @@
           "name" : {
             "type" : "string"
           },
+          "namespaces" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NamespaceDTO"
+            },
+            "type" : "array"
+          },
           "prefixes" : {
+            "deprecated" : true,
             "items" : {
               "$ref" : "#/components/schemas/CIMPrefixPair"
             },
@@ -1507,6 +1515,17 @@
           },
           "uuid" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NamespaceDTO" : {
+        "properties" : {
+          "prefix" : {
+            "type" : "string"
+          },
+          "uri" : {
             "type" : "string"
           }
         },
@@ -6215,7 +6234,7 @@
               "application/json" : {
                 "schema" : {
                   "items" : {
-                    "$ref" : "#/components/schemas/CIMPrefixPair"
+                    "$ref" : "#/components/schemas/NamespaceDTO"
                   },
                   "type" : "array"
                 }
@@ -6259,7 +6278,7 @@
               "schema" : {
                 "description" : "The new Namespaces.",
                 "items" : {
-                  "$ref" : "#/components/schemas/CIMPrefixPair"
+                  "$ref" : "#/components/schemas/NamespaceDTO"
                 },
                 "type" : "array"
               }

@@ -136,10 +136,10 @@ export function createClassEditorContextValue(getSource, openClass = () => {}) {
         get getSubstitutedNamespace() {
             return function (namespace) {
                 const namespaceObj = data().namespaces.find(
-                    p => p.prefix === namespace,
+                    p => p.uri === namespace,
                 );
                 let returnValue = namespaceObj
-                    ? namespaceObj.substitutedPrefix
+                    ? namespaceObj.prefix
                     : namespace;
                 if (returnValue && returnValue.endsWith(":")) {
                     returnValue = returnValue.slice(0, -1);
