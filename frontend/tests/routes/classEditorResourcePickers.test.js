@@ -23,6 +23,8 @@ import {
     isInvalidSuperClass,
 } from "$lib/models/reactive/validity-rules/validityFunctions.js";
 
+import { createClassEditorContextValue } from "../../src/routes/mainpage/classEditor/class-editor-context.js";
+import { createClassEditorData } from "../../src/routes/mainpage/classEditor/class-editor-data.svelte.js";
 import Namespace from "../../src/routes/mainpage/classEditor/components/Namespace.svelte";
 import Package from "../../src/routes/mainpage/classEditor/components/Package.svelte";
 import SuperClass from "../../src/routes/mainpage/classEditor/components/SuperClass.svelte";
@@ -124,4 +126,23 @@ test("namespace_retypedWhileEditing_movesOnlyPropertiesOfOldNamespace", () => {
     expect(input().value).toBe("cim");
     expect(inClassNamespace.namespace.value).toBe(CIM.uri);
     expect(inOtherNamespace.namespace.value).toBe(EU.uri);
+});
+
+test("namespace_prefixRemovedFromWorkspace_showsUri", () => {
+    const contextData = createClassEditorData();
+    contextData.replace({ namespaces: [CIM] });
+    const context = createClassEditorContextValue(() => ({
+        data: contextData.current,
+        readOnly: false,
+    }));
+    render(
+        Namespace,
+        { namespace: new ReactiveValueWrapper(CIM.uri) },
+        context,
+    );
+
+    contextData.replace({ namespaces: [] });
+    flushSync();
+
+    expect(input().value).toBe(CIM.uri);
 });
