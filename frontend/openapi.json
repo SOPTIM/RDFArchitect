@@ -459,11 +459,11 @@
       },
       "ClassLayoutPositionDTO" : {
         "properties" : {
-          "xposition" : {
+          "xPosition" : {
             "format" : "double",
             "type" : "number"
           },
-          "yposition" : {
+          "yPosition" : {
             "format" : "double",
             "type" : "number"
           }
@@ -478,17 +478,43 @@
             },
             "type" : "array"
           },
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticClassChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticClassChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticClassChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
       },
       "ClassPositionDTO" : {
         "properties" : {
+          "XPosition" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "YPosition" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "ZPosition" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "classUUID" : {
             "format" : "uuid",
             "type" : "string"
@@ -497,23 +523,11 @@
             "format" : "double",
             "type" : "number"
           },
-          "xposition" : {
-            "format" : "double",
-            "type" : "number"
-          },
           "yPosition" : {
             "format" : "double",
             "type" : "number"
           },
-          "yposition" : {
-            "format" : "double",
-            "type" : "number"
-          },
           "zPosition" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "zposition" : {
             "format" : "int32",
             "type" : "integer"
           }
@@ -1793,11 +1807,32 @@
             },
             "type" : "array"
           },
+          "allChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAssociationChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
+          "changesInClass" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAssociationChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticAssociationChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticAssociationChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
@@ -1816,11 +1851,32 @@
             },
             "type" : "array"
           },
+          "allChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAttributeChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
+          "changesInClass" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAttributeChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticAttributeChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticAttributeChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
@@ -1839,11 +1895,32 @@
             },
             "type" : "array"
           },
+          "allChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticEnumEntryChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
+          "changesInClass" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticEnumEntryChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticEnumEntryChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticEnumEntryChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
