@@ -36,16 +36,8 @@
         readonly = classEditorContext.readOnly;
     });
 
-    $effect(() => {
-        editorState.selectedContext.subscribe();
-        namespaces = classEditorContext.namespaces;
-        reactiveClass = classEditorContext.reactiveClass;
-    });
-
     onMount(() => {
         readonly = classEditorContext.readOnly;
-        namespaces = classEditorContext.namespaces;
-        reactiveClass = classEditorContext.reactiveClass;
     });
 
     function trickleDownNamespaceChange(newNamespaceUri) {

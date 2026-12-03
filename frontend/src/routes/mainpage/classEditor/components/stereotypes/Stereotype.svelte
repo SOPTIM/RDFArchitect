@@ -68,14 +68,8 @@
         readonly = classEditorContext.readOnly;
     });
 
-    $effect(() => {
-        editorState.selectedContext.subscribe();
-        suggestedStereotypes = withoutConcrete(classEditorContext.stereotypes);
-    });
-
     onMount(() => {
         readonly = classEditorContext.readOnly;
-        suggestedStereotypes = withoutConcrete(classEditorContext.stereotypes);
     });
 
     function withoutConcrete(stereotypes) {

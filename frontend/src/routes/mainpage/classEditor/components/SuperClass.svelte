@@ -51,14 +51,8 @@
         readonly = classEditorContext.readOnly;
     });
 
-    $effect(() => {
-        editorState.selectedContext.subscribe();
-        classes = classEditorContext.classes;
-    });
-
     onMount(() => {
         readonly = classEditorContext.readOnly;
-        classes = classEditorContext.classes;
     });
 </script>
 
