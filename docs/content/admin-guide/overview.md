@@ -1,30 +1,30 @@
 ---
 title: Overview
-sidebar_position: 1
 ---
 
-# Administrator's Guide
+# Administration
 
-Topics for the person operating RDFArchitect for a team: configuration, snapshot storage, security, and common operational tasks.
+Run RDFArchitect as a server for a team, and configure the desktop app.
 
-## Architecture at a glance
+## Components
 
-RDFArchitect consists of three runtime components plus snapshot storage:
+| Component | What it is | Port |
+| --- | --- | --- |
+| Frontend | Static user interface, served by nginx in the frontend image | 80 in the container |
+| Backend | Spring Boot REST service; holds the workspaces of every session in memory | 8080 |
+| Gateway | nginx in front of both: `/api` to the backend, everything else to the frontend | 3000 in the Docker Compose setup |
+| Apache Jena Fuseki | Optional snapshot store | 3030 |
 
-- **Frontend** — a SvelteKit web frontend served as static files behind an nginx process.
-- **Backend** — a Spring Boot REST service. Holds uploaded workspaces and edits in memory.
-- **Gateway** (optional) — an nginx reverse proxy that routes `/api/*` to the backend and everything else to the frontend, so that both can be served from a single origin.
-- **Snapshot store** — **Apache Jena Fuseki**. Stores all snapshots.
+The desktop app is the backend with the user interface built in, running on the user's computer. It needs no gateway and no Fuseki ([Configuration](/admin-guide/configuration#desktop-app)).
 
-## Data persistence
+## Where data lives
 
-RDFArchitect stores workspaces and graphs in-memory. Only snapshots are stored in Apache Jena Fuseki and are persisted on restarts.
+- A backend restart clears all workspaces.
+- Only Fuseki keeps data across a restart ([Fuseki](/admin-guide/fuseki)).
 
-## Where to go next
+Details: [Concepts](/concepts#where-your-data-lives).
 
-- [Installation](./installation) — how to deploy.
-- [Configuration](./configuration) — settings reference.
-- [Apache Jena Fuseki](./fuseki) — snapshot-store guidance.
-- [Security](./security) — trusted-network and reverse-proxy guidance.
-- [Upgrading](./upgrading) — version-to-version notes.
-- [Troubleshooting](./troubleshooting) — operational issues.
+## Before a team uses it
+
+- RDFArchitect has no login. Read [Security](/admin-guide/security) before you make an instance available.
+- Apply the [production notes](/admin-guide/installation#production-notes).

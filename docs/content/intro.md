@@ -1,63 +1,45 @@
 ---
 slug: /
 title: Introduction
-sidebar_position: 1
 ---
 
 # RDFArchitect
 
-Documentation for **RDFArchitect 1.0.0** — the open-source web-based editor for CIM/CGMES and ENTSO-E RDFS schemas with SHACL constraints.
+RDFArchitect is an open-source editor for RDFS schemas with CIM extensions, as used in CGMES and the ENTSO-E Network Code Profiles, together with their SHACL constraints.
 
-RDFArchitect is a web-based tool for **visualising, editing, and sharing RDFS schemas with CIM extensions** — as used in CGMES and the ENTSO-E Network Code Profiles — together with their **SHACL constraints**. It is an open-source alternative to proprietary CIM/RDF modelling tools.
+It runs in two ways:
 
-![RDFArchitect homepage](/img/screenshots/homepage.png)
+- **Desktop app:** on your own computer, without a server. [Getting Started](/getting-started) has the download.
+- **Server:** one installation that a team reaches in the browser. See [Installation](/admin-guide/installation).
 
-## Who should read what
+The terms used throughout this documentation are explained in [Concepts](/concepts). To contribute or run from source: [Setup](/developer-guide/setup).
 
-If you are new to RDFArchitect, start with **[Getting Started](/getting-started)**. Otherwise, the table below points you to the most relevant section for your role.
+## What you can do {#what-you-can-do}
 
-| If you are…                                  | Start with                                                            | Then read                                                                                        |
-| -------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| An **electrical engineer** / CIM modeller    | [User Guide](/user-guide/overview)                                    | [CIM/CGMES concepts mapping](/reference/cim-mapping), [Features](/reference/features)            |
-| A **software architect** / schema maintainer | [User Guide](/user-guide/overview)                                    | [Features](/reference/features), [CIM mapping](/reference/cim-mapping)                           |
-| A **project manager** / product owner        | [Features](/reference/features)                                       | [User Guide — sharing](/user-guide/sharing-and-exporting), [migration](/user-guide/migration)    |
-| An **administrator** deploying the service   | [Installation](/admin-guide/installation)                             | [Administrator's guide](/admin-guide/overview), [FAQ](/reference/faq)                            |
-| A **developer** contributing or extending    | [Developer guide](/developer-guide/overview)                          | [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md)    |
+- [Import](/user-guide/importing) profiles from RDF/XML, Turtle or N-Triples, or a model from an Enterprise Architect XMI export.
+- [Structure schemas](/user-guide/structuring-schemas) into packages and [edit classes](/user-guide/editing-classes), attributes, associations and enum entries.
+- Maintain [namespaces](/user-guide/namespaces) and the [profile header](/user-guide/profile-header).
+- Use classes from [several schemas](/user-guide/working-across-schemas) of a workspace together.
+- Arrange [diagrams](/user-guide/diagrams) per package or in diagrams of your own. The layout is stored in the CGMES Diagram Layout profile.
+- Generate [SHACL](/user-guide/shacl) from the schema and keep imported SHACL next to it.
+- [Validate](/user-guide/validation) whether the schemas of a workspace fit together.
+- Undo, redo and restore earlier states from the [history](/user-guide/history).
+- [Compare](/user-guide/comparing-schemas) two versions of a schema and generate a SPARQL [migration](/user-guide/migration) script with a migration report.
+- [Export](/user-guide/exporting) schemas, SHACL and HTML or AsciiDoc documentation.
+- [Share](/user-guide/sharing) a read-only snapshot of a workspace by link (server) or send the workspace file.
 
-## What you can do with it
+A server's backend offers a REST API, documented with Swagger UI: [REST API](/developer-guide/architecture/overview#rest-api).
 
-- **Import and export** CGMES and ENTSO-E profiles in RDF/XML, Turtle, or N-Triples.
-- **Visualise** classes, attributes, associations, and inheritance as UML-style diagrams, organised by package or your own custom diagram.
-- **Edit** every aspect of a profile — classes, attributes, associations, enum entries, stereotypes, comments, namespaces, and the profile header — through a guided UI.
-- **Generate SHACL** automatically from the schema, and manage imported SHACL alongside it.
-- **Track changes** with a workspace-wide edit changelog, undo/redo across all of its schemas, and the ability to restore any previous state.
-- **Compare** two versions of a profile and see a structured list of additions, removals, and modifications.
-- **Migrate** instance data between profile versions by generating a reviewable **SPARQL UPDATE script** through a guided wizard, together with a **Markdown migration report** documenting every change and the decisions behind it.
-- **Share** a complete, read-only, navigable view of a profile via a single URL — no downloads, no tooling required by the recipient.
+## Support {#support}
 
-## Architecture, briefly
+- Bugs and feature requests: [GitHub Issues](https://github.com/SOPTIM/RDFArchitect/issues)
+- Questions and discussion: [GitHub Discussions](https://github.com/SOPTIM/RDFArchitect/discussions)
+- Security reports: [`SECURITY.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/SECURITY.md)
+- Contributing: [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md)
+- Commercial support (consulting, custom features, deployment, CIM/CGMES advice): [SOPTIM AG](https://www.soptim.de/), [opencgmes@soptim.de](mailto:opencgmes@soptim.de)
 
-- **Frontend** — SvelteKit web frontend
-- **Backend** — Spring Boot REST service
-- **Snapshot store** — Apache Jena Fuseki
-
-Everything is open-source, Apache 2.0 licensed.
-
-## Maintenance and commercial support
-
-RDFArchitect is actively developed and maintained by **[SOPTIM AG](https://www.soptim.de/)**. The project is open source and free to use under Apache 2.0; commercial support — including consulting, custom feature development, deployment assistance, and CIM/CGMES advisory — is available on request.
-
-If your organisation needs paid support or has integration questions, contact [opencgmes@soptim.de](mailto:opencgmes@soptim.de).
-
-## Community and support
-
-- **Bugs and feature requests**: [GitHub Issues](https://github.com/SOPTIM/RDFArchitect/issues)
-- **Questions and discussion**: [GitHub Discussions](https://github.com/SOPTIM/RDFArchitect/discussions)
-- **Security reports**: see [`SECURITY.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/SECURITY.md)
-- **Contributing**: see [`CONTRIBUTING.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/CONTRIBUTING.md)
+RDFArchitect is developed and maintained by SOPTIM AG. Release history: [Changelog](/reference/changelog).
 
 ## License
 
-RDFArchitect is released under the [Apache License 2.0](https://github.com/SOPTIM/RDFArchitect/blob/main/LICENSE).
-
-*Version: 1.0.0 — Released 2026-04-24. See [Changelog](/reference/changelog) for the release history.*
+RDFArchitect is free to use under the [Apache License 2.0](https://github.com/SOPTIM/RDFArchitect/blob/main/LICENSE).

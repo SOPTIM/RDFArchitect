@@ -10,7 +10,7 @@ Agents MUST NOT change this file, `CLAUDE.md` or other agent instruction files o
 
 ## Setup
 
-- Toolchain versions are listed under Prerequisites in `README.md`.
+- Toolchain versions are listed in `docs/content/developer-guide/setup.md`.
 - After a fresh checkout, run `npm run api:generate` in `frontend/`. The generated API client is git-ignored, and frontend tests, lint and build fail without it.
 
 ## Remote operations
@@ -24,7 +24,7 @@ Agents MUST NOT change this file, `CLAUDE.md` or other agent instruction files o
 
 ### Backend
 
-The backend follows a hexagonal architecture (`docs/content/developer-guide/backend-architecture.md`). For new code:
+The backend follows a hexagonal architecture (`docs/content/developer-guide/architecture/backend.md`). For new code:
 
 - Each new action MUST get its own `*UseCase` interface with one method, implemented by a service in the matching package under `services/`.
 - Controllers MUST depend only on use-case interfaces.
@@ -33,7 +33,7 @@ The backend follows a hexagonal architecture (`docs/content/developer-guide/back
 
 ### Frontend
 
-The frontend is described in `docs/content/developer-guide/frontend-architecture.md`. For new code:
+The frontend is described in `docs/content/developer-guide/architecture/frontend.md`. For new code:
 
 - Backend calls MUST go through the generated API client or a store, not through hand-written `fetch` calls.
 - New validation functions SHOULD be added to `frontend/src/lib/models/reactive/validity-rules/validityFunctions.js`, and existing ones there SHOULD be reused.
@@ -93,7 +93,7 @@ These files are generated and MUST NOT be edited by hand. When the trigger appli
   - user-visible behavior: `docs/content/user-guide/`
   - installation, configuration, operations: `docs/content/admin-guide/`
   - architecture, CI, code style: `docs/content/developer-guide/`
-  - quickstart, prerequisites, configuration highlights, API client: `README.md`
+  - development setup, toolchain, API client: `docs/content/developer-guide/setup.md`
 - New pages MUST be added to `docs/sidebars.js`.
 - Documentation MUST describe the current state only, without history ("previously …", "since v1.7 …").
 - Documentation SHOULD be descriptive: what exists and how to use it, not background or motivation.

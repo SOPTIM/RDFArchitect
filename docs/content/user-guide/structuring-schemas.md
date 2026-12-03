@@ -1,0 +1,63 @@
+---
+title: Structuring Schemas
+---
+
+# Structuring Schemas
+
+Create, rename and delete workspaces, schemas, packages and classes.
+
+A workspace holds schemas, a schema holds packages, and a package holds classes ([Concepts](/concepts)). Every action is in the **Edit** or **File** menu and in the context menu of the element. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+
+## Workspaces
+
+- A workspace is a tab above the navigation tree. Create one with **+** next to the tabs.
+- **From XMI...** in the create dialog imports an Enterprise Architect model into the new workspace ([Importing](/user-guide/importing#xmi-import)).
+- A workspace name must be unique and must not contain `/`, `\`, `?` or `#`.
+- Deleting a workspace deletes all its schemas and cannot be undone.
+
+### Read-only workspaces {#read-only}
+
+In a read-only workspace nothing can be changed. Dialogs only show their content, and diagrams cannot be rearranged.
+
+A workspace starts read-only when it is:
+
+- loaded from a [snapshot link](/user-guide/sharing)
+- loaded from the server's database at the start of a session, if the administrator set this up ([Configuration](/admin-guide/configuration))
+- opened from a workspace file that was saved while it was read-only
+
+**Enable Editing** in the toolbar, or **Edit > Enable Editing**, makes it editable. On a workspace loaded from a snapshot, this changes only your copy; the stored snapshot stays as it is.
+
+## Schemas {#manage-schemas}
+
+- A schema usually comes from an [import](/user-guide/importing). **Edit > New > Schema** creates an empty one, for example for a small extension profile.
+- A schema name must be unique in its workspace, at most 200 characters long, and must not contain `\ / : * ? " < > | ;` or be a name the file system reserves.
+- If the profile header names the schema, the navigation tree shows that name ([Profile Header](/user-guide/profile-header#how-the-header-names-the-schema)).
+- A deleted schema can be restored with undo until the workspace is reloaded.
+
+## Packages
+
+- A new package's label gets the prefix `Package_`, as in CGMES. The editor shows labels without it; [**File > Settings**](/user-guide/editor#settings) can show it.
+- Label and namespace together must not be the IRI of an existing class or package.
+- **default** holds the classes that belong to no package. It cannot be edited or deleted.
+- Packages marked **External** belong to another schema that classes of this schema refer to. They cannot be edited or deleted here.
+
+## Classes {#manage-classes}
+
+- A class created from the diagram background is placed where you clicked. It opens in the [class editor](/user-guide/editing-classes).
+- **Paste** has four variants: with everything, without attributes and enum entries, without associations, or the class alone as an abstract class (**Paste Bare**). The package or diagram you paste into is the target.
+- If the target schema lacks data types, association targets or superclasses that the copied classes need, a dialog offers to copy them along.
+- A pasted class gets the suffix `-Copy` if its label is taken.
+- Copy and paste are not available in the merged view and in workspace diagrams.
+
+## Delete dialog {#delete-classes-and-packages}
+
+Deleting classes, a package or the [profile header](/user-guide/profile-header) first lists what else is affected. For each entry you choose what happens:
+
+| Affected | Choices | Default |
+| --- | --- | --- |
+| Class in a deleted package | **Delete**, **Keep**, **Move to default** | Delete |
+| Association to a deleted class | **Delete**, **Keep** | Keep |
+| Attribute with a deleted class as data type | **Delete**, **Keep** | Keep |
+| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** | Keep |
+
+**Keep** leaves the reference in place although its target is gone. These deletions can be undone ([History](/user-guide/history)).

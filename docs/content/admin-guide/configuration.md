@@ -1,39 +1,100 @@
 ---
 title: Configuration
-sidebar_position: 3
 ---
 
 # Configuration
 
-The authoritative configuration is `backend/src/main/resources/application.yml`. Every value can be overridden at runtime with environment variables using Spring Boot's standard mapping (dots → underscores, uppercase). The compose file sets `DATABASE_DATABASETYPE`, `DATABASE_DEFAULTDATASET`, and `DATABASE_HTTP_ENDPOINT` this way.
+Configure the backend, the frontend container and the desktop app.
 
-## Commonly adjusted settings
+## How configuration works {#how-it-works}
 
-| Purpose                            | Property                                | Default                      |
-| ---------------------------------- | --------------------------------------- | ---------------------------- |
-| Snapshot store endpoint            | `database.http.endpoint`                | `http://localhost:3030`      |
-| Default dataset name               | `database.defaultDataset`               | `default`                    |
-| Frontend URL (CORS allow-list)     | `frontend.url`                          | `http://localhost:1407`      |
-| API base path                      | `frontend.accessRoute`                  | `/api`                       |
-| Max uploaded schema size           | `spring.servlet.multipart.max-file-size`| `256MB`                      |
-| History depth per graph            | `graph.maxVersions`                     | `256`                        |
-| Diagram renderer                   | `rendering.renderer`                    | `svelteflow` (`mermaid` is deprecated) |
-| Session cookie name                | `server.servlet.session.cookie.name`    | `RDFA_SESSION_ID`            |
-| Session cookie `secure` flag       | `server.servlet.session.cookie.secure`  | `false` (set to `true` in production) |
-| Session cookie `SameSite` policy   | `server.servlet.session.cookie.same-site` | `lax`                      |
-| Load workspaces from Fuseki        | `fuseki.enabled`                        | `true`                       |
-| Share Snapshot endpoints           | `snapshots.enabled`                     | `true`                       |
+The backend is a Spring Boot application. Its defaults are in `backend/src/main/resources/`:
 
-## Embedding RDFArchitect in another application
+| File | Contains |
+| --- | --- |
+| `application.yml` | upload limits, session cookie, attributes; imports the files below |
+| `application-database.yml` | `database.*`, `fuseki.*`, `snapshots.*` |
+| `application-frontend.yml` | `frontend.*` |
+| `application-graph.yml` | `graph.*` |
+| `application-schema.yml` | `schema.*` |
+| `application-rendering.yml` | `rendering.*` (internal, do not change) |
+| `application-desktop.yml` | Spring profile `desktop`, active only in the desktop app |
 
-Workspaces are scoped to the backend session, which the browser tracks with the
-`RDFA_SESSION_ID` cookie. With the default `same-site: lax`, a browser will **not** send that
-cookie when RDFArchitect runs inside a cross-site `<iframe>` — every API call then lands in a
-fresh session and the app reports that no schemas have been imported. This affects host
-applications that embed the UI in a third-party browsing context, such as the CIMNotebook VS
-Code extension's RDFArchitect panel.
+`application.yml` imports the other files with `spring.config.import`, so they always apply. Only `application-desktop.yml` is a Spring profile.
 
-To support embedding, relax the policy on the instance being embedded:
+Override any key at runtime, without rebuilding:
+
+- **Environment variable:** uppercase, `.` becomes `_`, `-` is dropped. `database.http.endpoint` becomes `DATABASE_HTTP_ENDPOINT`, `graph.maxVersions` becomes `GRAPH_MAXVERSIONS`, `server.servlet.session.cookie.same-site` becomes `SERVER_SERVLET_SESSION_COOKIE_SAMESITE`.
+- **Lists and maps** (`schema.stereotypes`, `schema.namespaces`): as JSON in `SPRING_APPLICATION_JSON`, for example `SPRING_APPLICATION_JSON='{"schema":{"namespaces":{"ex":"http://example.org/"}}}'`. A list given this way replaces the whole default list. Map entries are added to the defaults.
+- **Desktop app:** command-line option `--<key>=<value>` ([Desktop app](#desktop-app)).
+
+## Backend settings {#backend-settings}
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `database.http.endpoint` | `http://localhost:3030` | Fuseki base URL |
+| `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
+| `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
+| `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
+| `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
+| `frontend.accessRoute` | `/api` | Path prefix the CORS rule applies to |
+| `graph.maxVersions` | `256` | Changes kept in the history of a workspace ([History](/user-guide/history)) |
+| `graph.lockTimeoutSeconds` | `30` | How long a request waits for a workspace another request is changing, before it fails with `Timeout: could not acquire lock` |
+| `schema.stereotypes` | `concrete`, `enumeration` (UML namespace), `Primitive`, `CIMDatatype`, `Entsoe` | Stereotypes always offered for a schema, in addition to those used in it |
+| `schema.namespaces` | `uml`, `cim` (`http://iec.ch/TC57/CIM100#`), `cims`, `dct`, `dcat` | Namespaces every new workspace starts with, in addition to standard ones such as `rdf` and `rdfs`. Also used to shorten IRIs in the migration report |
+| `attributes.newValuesBlankNode` | `false` | `true`: new fixed and default values of attributes are stored as blank-node wrappers instead of plain literals. Existing values keep their form |
+
+### Session cookie {#session-cookie}
+
+Workspaces belong to the backend session, which the browser keeps in a cookie.
+
+| Key | Default | Production |
+| --- | --- | --- |
+| `server.servlet.session.cookie.name` | `RDFA_SESSION_ID` | |
+| `server.servlet.session.cookie.secure` | `false` | `true` behind HTTPS |
+| `server.servlet.session.cookie.http-only` | `false` | `true`; the frontend does not read this cookie |
+| `server.servlet.session.cookie.same-site` | `lax` | `lax` or `strict`; `none` only for [embedding](#embedding) |
+| `server.servlet.session.cookie.max-age` | `365d` | |
+| `server.servlet.session.timeout` | `365d` | How long an unused session is kept. After it expires, the browser starts a new session |
+
+### Upload size {#upload-size}
+
+| Key | Default |
+| --- | --- |
+| `spring.servlet.multipart.max-file-size` | `256MB` |
+| `spring.servlet.multipart.max-request-size` | `256MB` |
+| `server.tomcat.max-swallow-size` | `256MB` |
+
+To allow larger files, raise all three and the limit of every proxy in front of the backend ([Installation](/admin-guide/installation#file-upload-size)).
+
+## Frontend runtime config {#frontend}
+
+Set these variables on the frontend container. It writes them into `env.js` at start (`frontend/docker-entrypoint.sh`).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PUBLIC_BACKEND_URL` | empty | Origin of the backend. Empty: the same origin as the frontend, as behind the gateway. The frontend appends `/api/...` itself |
+| `PUBLIC_SHARE_SNAPSHOT_ENABLED` | `true` | Show **Share Snapshot** in the menus |
+| `PUBLIC_EMBED_SESSION_HANDSHAKE` | `false` | Hand the session id to an embedding page ([Embedding](#embedding)) |
+| `PUBLIC_APP_VERSION` | set by the release build | Version shown on the home page |
+| `PUBLIC_COMMIT_SHA` | set by the release build | Commit shown on the home page |
+| `PUBLIC_REPOSITORY_URL` | set by the release build | Repository linked from the home page |
+| `PUBLIC_DEPLOYMENT_ENVIRONMENT` | empty | Label shown on the home page, for example `test` |
+
+## Switching off Share Snapshot {#switching-off-share-snapshot}
+
+For a deployment without a snapshot store, or one that must not keep snapshots, switch it off on both sides:
+
+- backend: `SNAPSHOTS_ENABLED=false` removes the snapshot endpoints;
+- frontend: `PUBLIC_SHARE_SNAPSHOT_ENABLED=false` removes **Share Snapshot** from the menus.
+
+The desktop app runs this way.
+
+## Embedding in another application {#embedding}
+
+Host applications can show RDFArchitect in an `<iframe>`, for example the [CIMNotebook](https://opencgmes.soptim.de/cimnotebook/overview) VS Code extension.
+
+**Session cookie.** With the default `same-site: lax`, the browser does not send the session cookie to a cross-site `<iframe>`. Every API call then lands in a new session: imported schemas disappear and the app shows **No workspace yet**. On the embedded instance, set:
 
 ```yaml
 server:
@@ -44,60 +105,81 @@ server:
                 secure: true
 ```
 
-`same-site: none` requires `secure: true`, but that does not force you onto HTTPS for local
-use — browsers treat `http://localhost` as a trustworthy origin and accept `Secure` cookies
-from it. Only widen this where you need embedding: `none` removes the SameSite restriction
-that limits cross-site request forgery.
+- `same-site: none` requires `secure: true`. Browsers accept secure cookies from `http://localhost`, so local use works without HTTPS.
+- `none` removes the protection against cross-site request forgery that `SameSite` gives. Set it only where embedding is needed.
 
-### Letting the host read the session (live workspaces)
+### Letting the host read the session {#letting-the-host-read-the-session-live-workspaces}
 
-A host that embeds RDFArchitect may want to work with *the workspaces you are editing* — the
-CIMNotebook IDE extensions validate SPARQL against them. Workspaces belong to a session, so an
-outside tool can only reach them by addressing that session, and for that it needs the session
-id. The embedded app hands it over on request:
+To work with the workspaces the user is editing, a host needs the session id. The embedded app hands it over on request:
 
 ```
-host → app:  { type: "rdfa:session-request" }
-app  → host: { type: "rdfa:session", id: "<session id>" }
+host -> app:  { type: "rdfa:session-request" }
+app  -> host: { type: "rdfa:session", id: "<session id>" }
 ```
 
-The reply goes to the exact origin that asked, and only when the app is embedded. It is off
-until the deployment opts in:
-
-```
-PUBLIC_EMBED_SESSION_HANDSHAKE=true      # on the frontend container
-```
+- The answer goes only to the origin that asked, and only when the app is embedded.
+- Off by default. Switch it on with `PUBLIC_EMBED_SESSION_HANDSHAKE=true` on the frontend container.
+- The CIMNotebook VS Code webview (an iframe) needs it. The IntelliJ tool window loads the app as a top-level page and does not.
 
 :::warning What this exposes
-The session id is the value of the session cookie, so whoever holds it can read and change
-everything in that session. With the handshake enabled, **any page that embeds RDFArchitect in an
-iframe can ask for it** — there is no way to tell a trusted embedder from an untrusted one, since a
-webview's origin is not a stable, allow-listable value.
+The session id is the value of the session cookie. Whoever has it can read and change everything in the session. With the handshake on, any page that embeds RDFArchitect can ask for it. Trusted embedders cannot be allow-listed, because a webview's origin is not stable.
 
-`same-site: none` already lets such a page *send* authenticated requests; the handshake
-additionally lets it *read* the answers. Enable it only where the instance is reached by people
-you trust to embed it, and prefer leaving it off on a public deployment.
-
-The IntelliJ tool window does not need this: it loads the app as a top-level document and the
-plugin scripts its own browser directly. It is the VS Code webview (an iframe) that depends on the
-handshake.
+`same-site: none` already lets such a page send authenticated requests; the handshake also lets it read the answers. Switch it on only where you trust everyone who embeds the instance, and leave it off on a public deployment.
 :::
 
-## Frontend runtime config
+## Desktop app {#desktop-app}
 
-The frontend is a static SPA whose runtime variables are rewritten at container start by `frontend/docker-entrypoint.sh`:
+The desktop app runs the backend with the profile `desktop` (`application-desktop.yml`):
 
-| Variable              | Default (Docker) | Description                                           |
-| --------------------- | ---------------- | ----------------------------------------------------- |
-| `PUBLIC_BACKEND_URL`  | `/api`           | Where the frontend expects to find the backend.       |
-| `PUBLIC_EMBED_SESSION_HANDSHAKE` | `false` | Answer an embedding host's request for the session id (see [above](#letting-the-host-read-the-session-live-workspaces)). |
-| `PUBLIC_SHARE_SNAPSHOT_ENABLED` | `true` | Offer Share Snapshot. Switch it off together with the backend's `snapshots.enabled`. |
+- listens on `127.0.0.1` only;
+- `fuseki.enabled` and `snapshots.enabled` are `false`, so it needs no Fuseki;
+- Swagger UI is off.
 
-## Switching off Share Snapshot
+### Command-line options {#desktop-options}
 
-Share Snapshot is switched off on both sides:
+Start the app from a terminal:
 
-- `SNAPSHOTS_ENABLED=false` on the backend container removes the snapshot endpoints.
-- `PUBLIC_SHARE_SNAPSHOT_ENABLED=false` on the frontend container removes **Share Snapshot** from the menus.
+- Windows: `RDFArchitect.exe --browser=default`
+- macOS: `RDFArchitect.app/Contents/MacOS/RDFArchitect --browser=default`
+- Linux: `bin/RDFArchitect --browser=default` in the installation directory (portable: `RDFArchitect/bin/RDFArchitect`)
 
-The [desktop app](/user-guide/desktop-app) runs this way.
+On Windows the app prints nothing to the terminal, neither the `--help` text nor the address. With `--browser=none`, take the address from the log ([Data directory and logs](#desktop-data-directory)), or set `--port=<n>` and open `http://127.0.0.1:<n>`.
+
+| Option | Environment variable | Meaning |
+| --- | --- | --- |
+| `--browser=app` | `RDFARCHITECT_BROWSER` | `app` (default): own window in Chrome, Edge, Brave or Chromium, else the default browser. `default`: a tab in the default browser. `none`: no window; open the printed address yourself. The address contains the key to the running app: do not share it |
+| `--port=17407` | `RDFARCHITECT_PORT` | Port on `127.0.0.1`, default `17407`. If it is taken, a free port is used. `0` always picks a free port |
+| `--data-dir=<dir>` | `RDFARCHITECT_DATA_DIR` | Data directory, see below |
+| `--help` | | Lists the options |
+| `<file>.rdfa` | | Workspace files to open |
+
+Any backend key can be given as `--<key>=<value>`, for example `--desktop.exit-when-closed=false` to keep the app running without a window.
+
+Starting the app while it runs: [The desktop app window](/user-guide/editor#desktop-app-window).
+
+### Data directory and logs {#desktop-data-directory}
+
+| System | Data directory |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\RDFArchitect` |
+| macOS | `~/Library/Application Support/RDFArchitect` |
+| Linux | `$XDG_DATA_HOME/rdfarchitect`, by default `~/.local/share/rdfarchitect` |
+
+Contents:
+
+- `logs/rdfarchitect.log`: the log, rolled over at 10 MB, five old files kept;
+- `recovery/`: copies of workspaces with unsaved changes ([Saving Workspaces](/user-guide/saving-workspaces));
+- `browser/`: the browser profile of the app window (size, position, settings);
+- `run/`: the key that lets the windows of the running app in. On macOS and Linux, only the user can read it.
+
+Deleting the directory resets the window and its settings and drops the recovery copies. The user's own workspace files are not in it.
+
+### Licenses {#desktop-licenses}
+
+The license of RDFArchitect and the lists of its third-party libraries are in the app's `licenses` directory:
+
+- Windows: `app\licenses` in the program directory
+- macOS: `RDFArchitect.app/Contents/app/licenses`
+- Linux: `lib/app/licenses`
+
+The licenses of the Java runtime are in its `legal` directory.
