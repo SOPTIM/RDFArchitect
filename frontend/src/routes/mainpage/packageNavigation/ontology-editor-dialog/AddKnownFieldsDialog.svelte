@@ -18,7 +18,7 @@
     import CheckBoxEditControl from "$lib/components/CheckBoxEditControl.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { ontologyStore } from "$lib/stores/ontologyStore.ts";
-    import { withColon } from "$lib/utils/namespace.js";
+    import { shortenIri } from "$lib/utils/iri.js";
 
     let {
         showDialog = $bindable(),
@@ -138,19 +138,6 @@
     function entryWithIriExists(Iri) {
         return existingEntries.values.find(entry => entry.iri.value === Iri);
     }
-
-    function getShortenedIRI(namespaces, iri) {
-        if (!iri) return null;
-        for (let namespace of namespaces) {
-            if (iri.startsWith(namespace.uri)) {
-                return (
-                    withColon(namespace.prefix) +
-                    iri.substring(namespace.uri.length)
-                );
-            }
-        }
-        return iri;
-    }
 </script>
 
 <ActionDialog
@@ -231,7 +218,7 @@
                                 </div>
                             </td>
                             <td class="px-2 py-1 text-left text-nowrap">
-                                {getShortenedIRI(namespaces, field.iri)}
+                                {shortenIri(namespaces, field.iri)}
                             </td>
 
                             <!-- Override checkbox -->

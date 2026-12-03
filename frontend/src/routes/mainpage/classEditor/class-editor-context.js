@@ -72,7 +72,7 @@ export async function loadClassEditorContextData(workspaceName, schemaName) {
             getPackages(workspaceName, schemaName),
             getDataTypes(workspaceName, schemaName),
             datatypesStore.getStereotypes(workspaceName, schemaName),
-            workspaceStore.getNamespaces(workspaceName),
+            workspaceStore.getSelectableNamespaces(workspaceName),
         ]);
     return { classes, packages, datatypes, stereotypes, namespaces };
 }
@@ -131,20 +131,6 @@ export function createClassEditorContextValue(getSource, openClass = () => {}) {
         get getTargetClassInfoByUuid() {
             return function (uuid) {
                 return data().targetClassInfos.find(cls => cls.uuid === uuid);
-            };
-        },
-        get getSubstitutedNamespace() {
-            return function (namespace) {
-                const namespaceObj = data().namespaces.find(
-                    p => p.uri === namespace,
-                );
-                let returnValue = namespaceObj
-                    ? namespaceObj.prefix
-                    : namespace;
-                if (returnValue && returnValue.endsWith(":")) {
-                    returnValue = returnValue.slice(0, -1);
-                }
-                return returnValue;
             };
         },
         get getDatatypeByUri() {

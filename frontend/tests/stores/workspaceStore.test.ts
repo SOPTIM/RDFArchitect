@@ -213,6 +213,40 @@ describe("WorkspaceStore", () => {
     });
 
     // -------------------------------------------------------------------------
+    describe("getSelectableNamespaces", () => {
+        test("getSelectableNamespaces_usedNamespaceWithoutPrefix_appendsItWithEmptyPrefix", async () => {
+            mockListWorkspacesSuccess(
+                makeApiWorkspace("workspaceA", false, [
+                    { prefix: "ex", uri: "http://example.org/" },
+                ]),
+            );
+            vi.mocked(api.listAvailableNamespaces).mockResolvedValue({
+                data: [
+                    { iri: "http://example.org/" },
+                    {
+                        iri: "http://example.org/used#",
+                        configuredPrefix: "used",
+                    },
+                ],
+                error: undefined,
+            });
+
+            const result = await store.getSelectableNamespaces("workspaceA");
+
+            expect(result).toEqual([
+                { prefix: "ex", uri: "http://example.org/" },
+                { prefix: "", uri: "http://example.org/used#" },
+            ]);
+        });
+
+        test("getSelectableNamespaces_noWorkspace_returnsEmptyListWithoutRequest", async () => {
+            const result = await store.getSelectableNamespaces(null);
+
+            expect(result).toEqual([]);
+            expect(api.listAvailableNamespaces).not.toHaveBeenCalled();
+        });
+    });
+    // -------------------------------------------------------------------------
     describe("getAvailableNamespaces", () => {
         test("getAvailableNamespaces_requestSucceeds_returnsNamespacesOfWorkspace", async () => {
             const namespaces = [

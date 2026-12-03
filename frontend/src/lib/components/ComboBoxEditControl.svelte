@@ -23,6 +23,8 @@
         placeholder = "",
         value = $bindable(),
         callOnInput = () => {},
+        /** Called with the option picked from the list, after `callOnInput`. */
+        callOnSelect = () => {},
         optionValues = [],
         getOptionIsDisabled = () => false,
         id = crypto.randomUUID(),
@@ -31,6 +33,7 @@
         disabled = false,
         readonly = false,
         buttons = [],
+        tooltip = "",
         /**
          * How one option reads in the list, for a list whose entries say more than their value.
          * Left out, an option is its own text.
@@ -138,6 +141,7 @@
         }
         value = option;
         callOnInput(option);
+        callOnSelect(option);
         closeList();
     }
 
@@ -231,6 +235,7 @@
             {disabled}
             {readonly}
             {buttons}
+            title={tooltip}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={listOpen}

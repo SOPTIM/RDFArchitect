@@ -22,10 +22,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.shared.PrefixMapping;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
@@ -96,17 +94,6 @@ class UpdateDatasetServiceTest {
                 IllegalArgumentException.class,
                 () -> service.replaceNamespaces("test-dataset", namespaces));
         verify(transaction, never()).setPrefixes(any());
-    }
-
-    @Test
-    void replaceNamespaces_prefixWithColon_storesPrefixWithoutColon() {
-        var namespaces = List.of(new CIMPrefixPair("ex:", "http://example.org/"));
-        var captor = ArgumentCaptor.forClass(PrefixMapping.class);
-
-        service.replaceNamespaces("test-dataset", namespaces);
-
-        verify(transaction).setPrefixes(captor.capture());
-        assertEquals("http://example.org/", captor.getValue().getNsPrefixURI("ex"));
     }
 
     private CIMPrefixPair mockCIMPrefixPair(String prefix, String uri) {

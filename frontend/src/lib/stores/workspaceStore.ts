@@ -128,6 +128,33 @@ function createWorkspaceStore() {
         return data ?? [];
     }
 
+    /**
+     * Fetches the namespaces a namespace selection offers: those with a prefix, followed by the
+     * namespaces the schemas use without one, with an empty prefix.
+     * @param {string} workspaceName - The workspace to inspect
+     * @returns {Promise<CimPrefixPair[]>} The namespaces with a prefix, then those without, or an empty list without a workspace
+     */
+    async function getSelectableNamespaces(
+        workspaceName: string | null,
+    ): Promise<CimPrefixPair[]> {
+        if (!workspaceName) {
+            return [];
+        }
+        const [withPrefix, available] = await Promise.all([
+            getNamespaces(workspaceName),
+            getAvailableNamespaces(workspaceName),
+        ]);
+        const prefixedUris = new Set(
+            withPrefix.map(namespace => namespace.uri),
+        );
+        const withoutPrefix = available
+            .filter(
+                namespace => namespace.iri && !prefixedUris.has(namespace.iri),
+            )
+            .map(namespace => ({ prefix: "", uri: namespace.iri }));
+        return [...withPrefix, ...withoutPrefix];
+    }
+
     // ----- Mutations -----
 
     async function create(workspaceName: string): Promise<Result> {
@@ -359,6 +386,7 @@ function createWorkspaceStore() {
         invalidate,
         getNamespaces,
         getAvailableNamespaces,
+        getSelectableNamespaces,
         saveNamespaces,
     };
 }

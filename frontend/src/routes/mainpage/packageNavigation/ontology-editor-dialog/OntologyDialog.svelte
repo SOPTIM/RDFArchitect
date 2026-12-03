@@ -22,7 +22,7 @@
     import { DropdownMenu } from "$lib/components/bitsui/dropdown/index.js";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
@@ -30,7 +30,6 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { ontologyStore } from "$lib/stores/ontologyStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
-    import { withColon } from "$lib/utils/namespace.js";
 
     import AddKnownFieldsDialog from "./AddKnownFieldsDialog.svelte";
     import OntologyEntryRow from "./OntologyEntryRow.svelte";
@@ -85,7 +84,8 @@
 
     async function onOpen() {
         if (!namespaces) {
-            namespaces = await workspaceStore.getNamespaces(workspace);
+            namespaces =
+                await workspaceStore.getSelectableNamespaces(workspace);
         }
 
         namespaces = withOntologyDefaultNamespaces(namespaces);
@@ -190,11 +190,6 @@
             }
         }, 0);
     }
-
-    function getSubstitutedNamespace(namespace) {
-        const namespaceObj = namespaces?.find(p => p?.uri === namespace);
-        return namespaceObj ? withColon(namespaceObj.prefix) : namespace;
-    }
 </script>
 
 <ActionDialog
@@ -226,20 +221,13 @@
         {#key ontologyObject}
             {#if ontologyObject}
                 <div class="mb-2 flex w-150 flex-col">
-                    <SearchableSelect
+                    <NamespaceSelect
                         label="Namespace:"
                         placeholder="*namespace"
-                        value={getSubstitutedNamespace(
-                            ontologyObject.namespace.value,
-                        )}
-                        optionObjectList={namespaces}
-                        accessDisplayData={namespace =>
-                            withColon(namespace.prefix)}
-                        accessIdentifier={namespace =>
-                            `${namespace.prefix}: (${namespace?.uri})`}
+                        value={ontologyObject.namespace.value}
+                        {namespaces}
                         callOnChange={value =>
-                            (ontologyObject.namespace.value =
-                                value?.uri !== undefined ? value.uri : value)}
+                            (ontologyObject.namespace.value = value)}
                         {readonly}
                     />
                     <ViolationMessages
