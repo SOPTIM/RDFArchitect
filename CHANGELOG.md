@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-03
+
+### Breaking Changes
+
+- RDFA-828: Define the public API and remove the deprecated import job routes ([1d47d6cc](https://github.com/SOPTIM/RDFArchitect/commit/1d47d6cc), [#356](https://github.com/SOPTIM/RDFArchitect/pull/356))
+- RDFA-807: Rename graph URI, dataset and graph to schema name, workspace and schema ([cb232399](https://github.com/SOPTIM/RDFArchitect/commit/cb232399), [#313](https://github.com/SOPTIM/RDFArchitect/pull/313))
+
+### Added
+
+- RDFA-822: Add a desktop app for Windows, macOS and Linux ([bcc1030d](https://github.com/SOPTIM/RDFArchitect/commit/bcc1030d), [#316](https://github.com/SOPTIM/RDFArchitect/pull/316))
+- RDFA-834: Replace CodeMirror with the Monaco editor in the SHACL dialogs ([5f88a178](https://github.com/SOPTIM/RDFArchitect/commit/5f88a178), [#346](https://github.com/SOPTIM/RDFArchitect/pull/346))
+- RDFA-729: Migration of complex N:N property changes ([780b9bb0](https://github.com/SOPTIM/RDFArchitect/commit/780b9bb0), [#288](https://github.com/SOPTIM/RDFArchitect/pull/288))
+- RDFA-633: Enterprise Architect XMI import ([9dd92d31](https://github.com/SOPTIM/RDFArchitect/commit/9dd92d31), [#295](https://github.com/SOPTIM/RDFArchitect/pull/295))
+- RDFA-550: Diagram Layout (DL) mapping page ([821a7b00](https://github.com/SOPTIM/RDFArchitect/commit/821a7b00), [#312](https://github.com/SOPTIM/RDFArchitect/pull/312))
+- RDFA-808: Workspace export import () ([4570e976](https://github.com/SOPTIM/RDFArchitect/commit/4570e976), [#308](https://github.com/SOPTIM/RDFArchitect/pull/308))
+
+### Changed
+
+- RDFA-748: Create the documentation screenshots with Playwright ([5a8f0e2c](https://github.com/SOPTIM/RDFArchitect/commit/5a8f0e2c), [#350](https://github.com/SOPTIM/RDFArchitect/pull/350))
+- RDFA-748: Restructure and rewrite the documentation ([82ef441e](https://github.com/SOPTIM/RDFArchitect/commit/82ef441e), [#349](https://github.com/SOPTIM/RDFArchitect/pull/349))
+- RDFA-822: Keep unused libraries out of the application jar ([c8d45e41](https://github.com/SOPTIM/RDFArchitect/commit/c8d45e41), [#333](https://github.com/SOPTIM/RDFArchitect/pull/333))
+- RDFA-645: Read a property's sh:order from the graph instead of a query per shape ([655006ef](https://github.com/SOPTIM/RDFArchitect/commit/655006ef), [#324](https://github.com/SOPTIM/RDFArchitect/pull/324))
+- RDFA-784: Add AGENTS.md with rules for coding agents ([06ac2798](https://github.com/SOPTIM/RDFArchitect/commit/06ac2798), [#327](https://github.com/SOPTIM/RDFArchitect/pull/327))
+
+### Fixed
+
+- RDFA-833: Copy SHACL shapes with cyclic blank-node lists ([56c4ca72](https://github.com/SOPTIM/RDFArchitect/commit/56c4ca72), [#345](https://github.com/SOPTIM/RDFArchitect/pull/345))
+- RDFA-832: Map CIM primitives to existing XSD datatypes ([eaa05a38](https://github.com/SOPTIM/RDFArchitect/commit/eaa05a38), [#343](https://github.com/SOPTIM/RDFArchitect/pull/343))
+- RDFA-645: Read decimal sh:order of property shapes ([fc5bfa78](https://github.com/SOPTIM/RDFArchitect/commit/fc5bfa78), [#341](https://github.com/SOPTIM/RDFArchitect/pull/341))
+- RDFA-645: Send custom SHACL to the backend as plain text ([36ef8a2c](https://github.com/SOPTIM/RDFArchitect/commit/36ef8a2c), [#338](https://github.com/SOPTIM/RDFArchitect/pull/338))
+- RDFA-818: Keep the diagram view on reload and fix edge point editing (, GH-336) ([11c3d6d2](https://github.com/SOPTIM/RDFArchitect/commit/11c3d6d2), [#337](https://github.com/SOPTIM/RDFArchitect/pull/337))
+- RDFA-822: Keep a workspace active while the session has one ([b55f03b2](https://github.com/SOPTIM/RDFArchitect/commit/b55f03b2), [#334](https://github.com/SOPTIM/RDFArchitect/pull/334))
+
 ## [1.8.0] - 2026-11-12
 
 ### Added
