@@ -66,7 +66,7 @@ function rowOf(iri) {
     });
 }
 
-function warningText() {
+function infoText() {
     return (
         document.querySelector('[data-testid="undefined-namespaces"]')
             ?.textContent ?? ""
@@ -138,13 +138,13 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
-test("open_namespacesWithoutPrefix_showsCollapsedWarningWithCount", async () => {
+test("open_namespacesWithoutPrefix_showsInfoWithCount", async () => {
     await open();
 
-    expect(warningText()).toContain("2 namespaces have no prefix.");
+    expect(infoText()).toContain("2 namespaces have no prefix.");
 });
 
-test("open_everyNamespaceHasPrefix_hidesWarning", async () => {
+test("open_everyNamespaceHasPrefix_hidesInfo", async () => {
     workspaceStore.getAvailableNamespaces.mockResolvedValue([
         {
             iri: RDFS,
@@ -173,12 +173,12 @@ test("remove_namespace_showsRowStruckThroughWithoutInputs", async () => {
     expect(buttonWithText("No Changes")).toBeUndefined();
 });
 
-test("remove_usedNamespace_countsItInWarning", async () => {
+test("remove_usedNamespace_countsItInInfo", async () => {
     await open();
 
     await click(rowOf(RDFS).querySelector('[title="Remove namespace"]'));
 
-    expect(warningText()).toContain("3 namespaces have no prefix.");
+    expect(infoText()).toContain("3 namespaces have no prefix.");
 });
 
 test("restore_markedNamespace_makesRowEditableAgain", async () => {
@@ -250,10 +250,10 @@ test("typeIri_configuredNamespace_fillsConfiguredPrefix", async () => {
     expect(rows()[0].querySelectorAll("input")[0].value).toBe("cim:");
 });
 
-test("open_readonly_showsWarningWithoutRemoveButtons", async () => {
+test("open_readonly_showsInfoWithoutRemoveButtons", async () => {
     await open({ readonly: true });
 
-    expect(warningText()).toContain("2 namespaces");
+    expect(infoText()).toContain("2 namespaces");
     expect(document.querySelector('[title="Remove namespace"]')).toBeNull();
 });
 

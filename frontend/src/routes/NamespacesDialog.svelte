@@ -15,11 +15,11 @@
   -->
 <script>
     import {
+        faCircleInfo,
         faMinus,
         faPlus,
         faRotateLeft,
         faTags,
-        faTriangleExclamation,
     } from "@fortawesome/free-solid-svg-icons";
     import { tick } from "svelte";
     import { Fa } from "svelte-fa";
@@ -231,13 +231,10 @@
         {#if undefinedNamespaces.length > 0}
             <div class="mb-2 flex-none" data-testid="undefined-namespaces">
                 <div
-                    class="border-orange bg-orange/10 text-default-text flex items-center gap-2 rounded border px-3 py-2 text-sm"
+                    class="border-blue bg-lightblue text-default-text flex items-center gap-2 rounded border px-3 py-2 text-sm"
                     role="status"
                 >
-                    <Fa
-                        icon={faTriangleExclamation}
-                        class="text-orange shrink-0"
-                    />
+                    <Fa icon={faCircleInfo} class="text-blue shrink-0" />
                     <p class="font-semibold">
                         {undefinedNamespaces.length === 1
                             ? "1 namespace has no prefix."
