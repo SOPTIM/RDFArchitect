@@ -214,9 +214,9 @@
             placeholder={selectedWorkspaceName
                 ? "Select namespace"
                 : "Select a workspace first"}
-            getOptionValue={namespace => namespace.prefix}
+            getOptionValue={namespace => namespace.uri}
             getOptionLabel={namespace =>
-                `${namespace.substitutedPrefix} (${namespace.prefix})`}
+                `${namespace.prefix}: (${namespace.uri})`}
         />
 
         <label for={domIds.packageLabel} class="mt-3 mb-1 block text-sm">

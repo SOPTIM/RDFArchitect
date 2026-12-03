@@ -108,8 +108,8 @@ vi.mock("$lib/stores/workspaceStore.ts", () => ({
 beforeEach(() => {
     Element.prototype.scrollIntoView = () => {};
     workspaceStore.getNamespaces.mockResolvedValue([
-        { substitutedPrefix: "rdfs:", prefix: RDFS },
-        { substitutedPrefix: "unused:", prefix: UNUSED },
+        { prefix: "rdfs", uri: RDFS },
+        { prefix: "unused", uri: UNUSED },
     ]);
     workspaceStore.getAvailableNamespaces.mockResolvedValue([
         {
@@ -213,7 +213,7 @@ test("save_withMarkedNamespace_savesWithoutIt", async () => {
     await click(buttonWithText("Save"));
 
     expect(workspaceStore.saveNamespaces).toHaveBeenCalledWith("ws", [
-        { substitutedPrefix: "unused:", prefix: UNUSED },
+        { prefix: "unused", uri: UNUSED },
     ]);
 });
 

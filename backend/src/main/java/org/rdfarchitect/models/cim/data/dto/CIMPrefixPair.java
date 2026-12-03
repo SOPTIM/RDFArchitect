@@ -24,6 +24,9 @@ import lombok.Data;
 @AllArgsConstructor
 public class CIMPrefixPair {
 
-    private String substitutedPrefix;
+    /** The prefix without a trailing colon, e.g. {@code cim}. */
     private String prefix;
+
+    /** The namespace URI the prefix stands for, e.g. {@code http://iec.ch/TC57/CIM100#}. */
+    private String uri;
 }

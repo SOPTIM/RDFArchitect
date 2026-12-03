@@ -32,6 +32,7 @@
         saveFile,
         supportedRDFMediaTypes,
     } from "$lib/utils/fileUtils.ts";
+    import { withColon } from "$lib/utils/namespace.js";
 
     import { editorState } from "../lib/sharedState.svelte.js";
     import { workspaceStore } from "./stores/workspaceStore.ts";
@@ -197,10 +198,10 @@
     function getShortenedIRI(namespaces, iri) {
         if (!iri) return null;
         for (let namespace of namespaces) {
-            if (iri.startsWith(namespace.prefix)) {
+            if (iri.startsWith(namespace.uri)) {
                 return (
-                    namespace.substitutedPrefix +
-                    iri.substring(namespace.prefix.length)
+                    withColon(namespace.prefix) +
+                    iri.substring(namespace.uri.length)
                 );
             }
         }

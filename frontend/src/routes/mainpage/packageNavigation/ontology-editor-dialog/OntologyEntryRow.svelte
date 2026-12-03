@@ -25,6 +25,7 @@
     import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import { getXsdPrimitives } from "$lib/stores/xsdDatatypesStore.ts";
+    import { withColon } from "$lib/utils/namespace.js";
 
     let { entries, entry, readonly, namespaces } = $props();
 
@@ -41,10 +42,10 @@
     });
 
     function getSubstitutedNamespace(iri) {
-        const namespaceObj = namespaces.find(p => iri?.startsWith(p.prefix));
+        const namespaceObj = namespaces.find(p => iri?.startsWith(p.uri));
         return namespaceObj
-            ? namespaceObj.substitutedPrefix +
-                  iri.slice(namespaceObj.prefix.length)
+            ? withColon(namespaceObj.prefix) +
+                  iri.slice(namespaceObj.uri.length)
             : iri;
     }
 </script>

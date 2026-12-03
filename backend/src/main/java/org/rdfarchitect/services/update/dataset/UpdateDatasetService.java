@@ -57,12 +57,15 @@ public class UpdateDatasetService
     public void replaceNamespaces(String workspaceName, List<CIMPrefixPair> namespaces) {
         var prefixMapping = new PrefixMappingImpl();
         for (var namespace : namespaces) {
-            var substitutedPrefix = RDFUtils.withoutColon(namespace.getSubstitutedPrefix());
-            if (prefixMapping.getNsPrefixURI(substitutedPrefix) != null) {
-                throw new IllegalArgumentException(
-                        "Duplicate namespace prefix detected: " + substitutedPrefix);
+            var prefix = RDFUtils.withoutColon(namespace.getPrefix());
+            if (namespace.getUri() == null || namespace.getUri().isBlank()) {
+                throw new IllegalArgumentException("Missing namespace URI for prefix: " + prefix);
             }
-            prefixMapping.setNsPrefix(substitutedPrefix, namespace.getPrefix());
+            if (prefixMapping.getNsPrefixURI(prefix) != null) {
+                throw new IllegalArgumentException(
+                        "Duplicate namespace prefix detected: " + prefix);
+            }
+            prefixMapping.setNsPrefix(prefix, namespace.getUri());
         }
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             transaction.setPrefixes(prefixMapping);

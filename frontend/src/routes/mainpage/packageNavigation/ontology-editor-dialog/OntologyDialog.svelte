@@ -30,6 +30,7 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { ontologyStore } from "$lib/stores/ontologyStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { withColon } from "$lib/utils/namespace.js";
 
     import AddKnownFieldsDialog from "./AddKnownFieldsDialog.svelte";
     import OntologyEntryRow from "./OntologyEntryRow.svelte";
@@ -48,9 +49,9 @@
     // Added client-side here (without persisting) so they already appear
     // in the namespace selection while the dialog is open.
     const ONTOLOGY_DEFAULT_NAMESPACES = [
-        { substitutedPrefix: "dcat:", prefix: "http://www.w3.org/ns/dcat#" },
-        { substitutedPrefix: "dct:", prefix: "http://purl.org/dc/terms/" },
-        { substitutedPrefix: "owl:", prefix: "http://www.w3.org/2002/07/owl#" },
+        { prefix: "dcat", uri: "http://www.w3.org/ns/dcat#" },
+        { prefix: "dct", uri: "http://purl.org/dc/terms/" },
+        { prefix: "owl", uri: "http://www.w3.org/2002/07/owl#" },
     ];
 
     let showAddKnownEntriesPopUp = $state(false);
@@ -71,13 +72,13 @@
     /**
      * Returns the namespace list extended with the ontology default
      * namespaces (dcat, dct, owl) that are missing. A namespace counts as
-     * present if its IRI (`prefix`) already exists. Nothing is persisted here;
+     * present if its IRI (`uri`) already exists. Nothing is persisted here;
      * the backend adds these on save when the ontology is created.
      */
     function withOntologyDefaultNamespaces(currentNamespaces) {
         const existing = currentNamespaces ?? [];
         const missing = ONTOLOGY_DEFAULT_NAMESPACES.filter(
-            defaultNs => !existing.some(ns => ns.prefix === defaultNs.prefix),
+            defaultNs => !existing.some(ns => ns.uri === defaultNs.uri),
         );
         return [...existing, ...missing];
     }
@@ -191,8 +192,8 @@
     }
 
     function getSubstitutedNamespace(namespace) {
-        const namespaceObj = namespaces?.find(p => p?.prefix === namespace);
-        return namespaceObj ? namespaceObj.substitutedPrefix : namespace;
+        const namespaceObj = namespaces?.find(p => p?.uri === namespace);
+        return namespaceObj ? withColon(namespaceObj.prefix) : namespace;
     }
 </script>
 
@@ -233,16 +234,12 @@
                         )}
                         optionObjectList={namespaces}
                         accessDisplayData={namespace =>
-                            getSubstitutedNamespace(
-                                namespace.substitutedPrefix,
-                            )}
+                            withColon(namespace.prefix)}
                         accessIdentifier={namespace =>
-                            `${namespace.substitutedPrefix} (${namespace?.prefix})`}
+                            `${namespace.prefix}: (${namespace?.uri})`}
                         callOnChange={value =>
                             (ontologyObject.namespace.value =
-                                value?.prefix !== undefined
-                                    ? value.prefix
-                                    : value)}
+                                value?.uri !== undefined ? value.uri : value)}
                         {readonly}
                     />
                     <ViolationMessages
