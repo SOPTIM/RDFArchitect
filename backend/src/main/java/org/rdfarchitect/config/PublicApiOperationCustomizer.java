@@ -20,13 +20,13 @@ package org.rdfarchitect.config;
 import io.swagger.v3.oas.models.Operation;
 
 import org.rdfarchitect.api.PublicApi;
-import org.springdoc.core.customizers.OperationCustomizer;
+import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 
 /** Adds {@value PublicApi#OPENAPI_EXTENSION} to operations whose handler is {@link PublicApi}. */
 @Component
-public class PublicApiOperationCustomizer implements OperationCustomizer {
+public class PublicApiOperationCustomizer implements GlobalOperationCustomizer {
 
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {

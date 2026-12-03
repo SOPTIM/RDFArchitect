@@ -30,17 +30,22 @@ import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ClassPathResource;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Configuration
 public class APIConfig {
 
-    private static final String DESCRIPTION = "openapi/description.md";
+    private static final String DESCRIPTION =
+            """
+            REST API of the RDFArchitect backend. RDFArchitect edits RDFS schemas with CIM extensions and their SHACL constraints.
+
+            ## Public and internal operations
+
+            - The definition **Public API** (top right) lists the operations external tools may rely on. They change incompatibly only in a major release.
+            - All other operations serve the RDFArchitect frontend. They are internal and may change in any release.
+            - Details: [Public API](https://rdfarchitect.soptim.de/reference/public-api)
+            """;
 
     // needed to use encoded special chars in url-parameter
     @Bean
@@ -56,7 +61,7 @@ public class APIConfig {
                         new Info()
                                 .title("RDFArchitect backend")
                                 .version(appVersionResolver.resolveVersion())
-                                .description(readDescription())
+                                .description(DESCRIPTION)
                                 .license(
                                         new License()
                                                 .name("Apache License 2.0")
@@ -94,13 +99,5 @@ public class APIConfig {
                 .displayName("Public API")
                 .addOpenApiMethodFilter(method -> method.isAnnotationPresent(PublicApi.class))
                 .build();
-    }
-
-    private static String readDescription() {
-        try {
-            return new ClassPathResource(DESCRIPTION).getContentAsString(StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read " + DESCRIPTION, e);
-        }
     }
 }

@@ -14,7 +14,7 @@ All paths are relative to the backend, e.g. `https://<host>/api/session`.
 
 - Swagger UI (`/swagger-ui.html`): select the definition **Public API** at the top right.
 - OpenAPI document of the public operations: `/v3/api-docs/public`.
-- In the full OpenAPI document (`/v3/api-docs`, `/v3/api-docs/all`), public operations carry `"x-public-api": true`.
+- In every OpenAPI document (`/v3/api-docs`, `/v3/api-docs/all`, `/v3/api-docs/public`), public operations carry `"x-public-api": true`.
 
 | Operation | Purpose |
 | --- | --- |
@@ -30,6 +30,8 @@ All paths are relative to the backend, e.g. `https://<host>/api/session`.
 | `DELETE /api/workspaces/{workspaceName}/readonly` | Make the workspace read-only |
 | `POST /api/snapshots` | Create a snapshot of a workspace; the body is the workspace name, the answer the token |
 | `GET /api/snapshots/{base64Token}` | Load a snapshot into the session |
+
+The snapshot operations exist only with `snapshots.enabled` ([Switching off Share Snapshot](/admin-guide/configuration#switching-off-share-snapshot)).
 
 Public are the path, the HTTP method, the parameters, the request body and the response of each operation, including all fields of the request and response DTOs, with one exception: the change log.
 

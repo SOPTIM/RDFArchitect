@@ -132,7 +132,7 @@ sequenceDiagram
 Swagger UI documents the whole REST API in the definition **All operations**. The definition **Public API** (`/v3/api-docs/public`) shows only the public operations. Conventions:
 
 - Every endpoint has `@Operation` with `summary`, `description` and `tags`.
-- `@PublicApi` marks operations external tools may rely on. It adds the operation to the definition **Public API** and marks it with `"x-public-api": true` in the full OpenAPI document. Adding or removing it changes the [Public API](/reference/public-api) and needs `PublicApiTest` updated.
+- `@PublicApi` marks operations external tools may rely on. It adds the operation to the definition **Public API** and marks it with `"x-public-api": true` in every OpenAPI document. Adding or removing it changes the [Public API](/reference/public-api) and needs `PublicApiTest` updated.
 - Parameters have `@Parameter(description = ...)`.
 - DTO fields whose meaning is not obvious have `@Schema(description = ...)`.
 - CI does not check these annotations; reviewers do.
