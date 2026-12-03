@@ -817,3 +817,93 @@ describe("ReactiveObjectsArrayWrapper", () => {
         });
     });
 });
+
+describe("markForRemoval", () => {
+    const create = () =>
+        new ReactiveObjectsArrayWrapper(["a", "b", "c"], ReactiveValueWrapper);
+    const texts = entries => entries.map(entry => entry.value);
+
+    test("markForRemoval_savedEntry_keepsItInEntriesButNotInValues", () => {
+        const wrapper = create();
+        const b = wrapper.values[1];
+
+        wrapper.markForRemoval(b);
+
+        expect(texts(wrapper.values)).toEqual(["a", "c"]);
+        expect(texts(wrapper.entries)).toEqual(["a", "b", "c"]);
+        expect(wrapper.isMarkedForRemoval(b)).toBe(true);
+        expect(wrapper.isModified).toBe(true);
+        expect(wrapper.getPlainObject()).toEqual(["a", "c"]);
+    });
+
+    test("markForRemoval_newEntry_removesItRightAway", () => {
+        const wrapper = create();
+        wrapper.append("d");
+        const d = wrapper.values[3];
+
+        wrapper.markForRemoval(d);
+
+        expect(texts(wrapper.entries)).toEqual(["a", "b", "c"]);
+        expect(wrapper.isMarkedForRemoval(d)).toBe(false);
+    });
+
+    test("restore_markedEntry_putsItBackAtItsPosition", () => {
+        const wrapper = create();
+        const a = wrapper.values[0];
+        const b = wrapper.values[1];
+        wrapper.markForRemoval(b);
+        wrapper.markForRemoval(a);
+
+        wrapper.restore(b);
+
+        expect(texts(wrapper.values)).toEqual(["b", "c"]);
+        expect(texts(wrapper.entries)).toEqual(["a", "b", "c"]);
+        wrapper.restore(a);
+        expect(texts(wrapper.values)).toEqual(["a", "b", "c"]);
+        expect(wrapper.isModified).toBe(false);
+    });
+
+    test("restore_markedEntryAfterPrependedEntryWasRemoved_putsItBackAtItsPosition", () => {
+        const wrapper = create();
+        wrapper.prepend("x");
+        const x = wrapper.values[0];
+        const b = wrapper.values[2];
+        wrapper.markForRemoval(b);
+        wrapper.markForRemoval(x);
+
+        expect(texts(wrapper.entries)).toEqual(["a", "b", "c"]);
+        wrapper.restore(b);
+        expect(texts(wrapper.values)).toEqual(["a", "b", "c"]);
+    });
+
+    test("markForRemoval_lastSavedEntryBeforeAppendedEntry_keepsItBeforeTheAppendedEntry", () => {
+        const wrapper = create();
+        wrapper.append("d");
+        const c = wrapper.values[2];
+
+        wrapper.markForRemoval(c);
+
+        expect(texts(wrapper.entries)).toEqual(["a", "b", "c", "d"]);
+    });
+
+    test("reset_markedEntry_restoresIt", () => {
+        const wrapper = create();
+        const a = wrapper.values[0];
+        wrapper.markForRemoval(a);
+
+        wrapper.reset();
+
+        expect(texts(wrapper.values)).toEqual(["a", "b", "c"]);
+        expect(wrapper.isMarkedForRemoval(a)).toBe(false);
+    });
+
+    test("save_markedEntry_dropsIt", () => {
+        const wrapper = create();
+        wrapper.markForRemoval(wrapper.values[0]);
+
+        wrapper.save();
+
+        expect(texts(wrapper.entries)).toEqual(["b", "c"]);
+        expect(wrapper.isModified).toBe(false);
+    });
+});
