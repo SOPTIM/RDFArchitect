@@ -30,8 +30,8 @@
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import { ReactiveAssociation } from "$lib/models/reactive/models/reactive-association.svelte.js";
     import { ReactiveAttribute } from "$lib/models/reactive/models/reactive-attribute.svelte.js";
+    import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
     import { editorState } from "$lib/sharedState.svelte.js";
-    import TtlCodeEditor from "$lib/ttl/TtlCodeEditor.svelte";
 
     let {
         showDialog = $bindable(),
@@ -293,9 +293,10 @@
                             </button>
                         {/if}
                         {#if showGeneratedNamespaces}
-                            <TtlCodeEditor
+                            <TurtleEditor
+                                autoGrow
+                                readOnly
                                 value={generatedShacl.namespaces}
-                                readOnly={true}
                             />
                         {/if}
                         <div class="my-2 space-y-2">
@@ -303,12 +304,11 @@
                                 <p class="">No Constraints (SHACL) found.</p>
                             {/if}
                             {#each generatedShacl.propertyShapes as propertyShape}
-                                <div>
-                                    <TtlCodeEditor
-                                        value={propertyShape.triples.trim()}
-                                        readOnly={true}
-                                    />
-                                </div>
+                                <TurtleEditor
+                                    autoGrow
+                                    readOnly
+                                    value={propertyShape.triples.trim()}
+                                />
                             {/each}
                         </div>
                     </div>
@@ -335,9 +335,9 @@
                             </button>
                         {/if}
                         {#if showCustomNamespaces}
-                            <TtlCodeEditor
+                            <TurtleEditor
+                                autoGrow
                                 bind:value={customShacl.namespaces}
-                                readOnly={false}
                             />
                         {/if}
                         <div class="my-2 space-y-2">
@@ -345,12 +345,11 @@
                                 <p class="">No Constraints (SHACL) found.</p>
                             {/if}
                             {#each customShacl.propertyShapes as propertyShape}
-                                <div>
-                                    <TtlCodeEditor
-                                        bind:value={propertyShape.triples}
-                                        readOnly={false}
-                                    />
-                                </div>
+                                <TurtleEditor
+                                    autoGrow
+                                    bind:value={propertyShape.triples}
+                                    documentKey={propertyShape.id}
+                                />
                             {/each}
                         </div>
                     </div>
