@@ -45,7 +45,7 @@ mvn spring-boot:run
 Without Fuseki:
 
 ```bash
-DATABASE_ENABLED=false SNAPSHOTS_ENABLED=false mvn spring-boot:run
+FUSEKI_ENABLED=false SNAPSHOTS_ENABLED=false mvn spring-boot:run
 ```
 
 ## Run the frontend

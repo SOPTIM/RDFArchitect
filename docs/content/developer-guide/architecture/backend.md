@@ -55,7 +55,7 @@ Services live in `services/<feature>/`. One service implements several use cases
 
 - Schemas, custom diagrams, layout and namespaces of a workspace are reachable only through a workspace transaction (`databasePort.beginTransaction(...)`). Transactions, commit messages and undo: [Change History](/developer-guide/internals/change-history).
 - `database/implementations/http/` talks to Fuseki over the SPARQL 1.1 protocol and the Graph Store Protocol (`HttpConnectionImpl`).
-- With `database.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
+- With `fuseki.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
 - Snapshots go through `SnapshotPort`: Fuseki first, in memory as fallback. Details: [Snapshots](/developer-guide/internals/snapshots).
 
 ## REST controllers

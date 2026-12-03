@@ -52,7 +52,7 @@ docker compose up --build
 ```
 
 - Open `http://localhost:3000` and select **Open Editor**.
-- Without Fuseki, add `DATABASE_ENABLED: "false"` to the backend's `environment` in `docker/docker-compose.yaml` first; snapshots are then kept in memory. With Fuseki: [Fuseki quickstart](/admin-guide/installation#fuseki-quickstart).
+- Without Fuseki, add `FUSEKI_ENABLED: "false"` to the backend's `environment` in `docker/docker-compose.yaml` first; snapshots are then kept in memory. With Fuseki: [Fuseki quickstart](/admin-guide/installation#fuseki-quickstart).
 
 Before running a shared instance, read [Installation](/admin-guide/installation), [Configuration](/admin-guide/configuration) and [Security](/admin-guide/security). To run from source: [Setup](/developer-guide/setup).
 

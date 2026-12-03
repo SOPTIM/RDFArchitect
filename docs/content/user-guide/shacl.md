@@ -24,6 +24,13 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
+### Turtle editor {#turtle-editor}
+
+- Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
+- The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and word completion (Ctrl+Space).
+- In the class and property views, each shape has its own editor, as tall as its text. Only the dialog scrolls vertically.
+- Generated and inherited shapes are read-only.
+
 ## Datatypes of attributes {#datatypes}
 
 Generated SHACL, fixed and default values, and migrations type an attribute with a CIM primitive as follows:

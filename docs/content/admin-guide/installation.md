@@ -25,7 +25,7 @@ docker compose up --build
 - The first start builds both images and takes a few minutes.
 - Expects Fuseki on the Docker host at port 3030 (`DATABASE_HTTP_ENDPOINT: http://host.docker.internal:3030`).
 - On Linux (Docker Engine), `host.docker.internal` does not resolve by default. Add `extra_hosts: ["host.docker.internal:host-gateway"]` to the backend service.
-- Without Fuseki, add `DATABASE_ENABLED: "false"` (and optionally `SNAPSHOTS_ENABLED: "false"`) under `backend.environment`.
+- Without Fuseki, add `FUSEKI_ENABLED: "false"` (and optionally `SNAPSHOTS_ENABLED: "false"`) under `backend.environment`.
 - Stop with `Ctrl+C`, then `docker compose down`.
 
 ## Fuseki quickstart {#fuseki-quickstart}

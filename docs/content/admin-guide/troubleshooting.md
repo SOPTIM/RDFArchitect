@@ -32,7 +32,7 @@ Find the logs and fix common problems of a server or the desktop app. Problems w
 
 ## Health checks {#health-checks}
 
-- Backend: no health endpoint. Check that the gateway answers on `/`. Do not probe `/api/...`: each probe without a cookie creates a session, and with `database.enabled` the session loads all Fuseki datasets.
+- Backend: no health endpoint. Check that the gateway answers on `/`. Do not probe `/api/...`: each probe without a cookie creates a session, and with `fuseki.enabled` the session loads all Fuseki datasets.
 - Fuseki: `/$/ping` (HTTP 200 with a timestamp), `/$/metrics` (Prometheus format).
 
 ## Server problems
@@ -42,7 +42,7 @@ Find the logs and fix common problems of a server or the desktop app. Problems w
 - The backend log shows `Ping failed against endpoint: <url>` and, for snapshots, `Primary snapshot store is unavailable`.
 - Check `database.http.endpoint` (`DATABASE_HTTP_ENDPOINT`). On Linux (Docker Engine), the compose file's `host.docker.internal` needs an `extra_hosts` entry ([Installation](/admin-guide/installation#docker-compose)).
 - From the backend container, `http://<endpoint>/$/ping` must answer with HTTP 200.
-- Without Fuseki, set `DATABASE_ENABLED=false` ([Configuration](/admin-guide/configuration#backend-settings)).
+- Without Fuseki, set `FUSEKI_ENABLED=false` ([Configuration](/admin-guide/configuration#backend-settings)).
 
 **`403 Forbidden` from Fuseki, or snapshot links stop working after a backend restart.**
 

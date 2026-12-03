@@ -26,7 +26,7 @@ What it does: [Introduction](https://rdfarchitect.soptim.de/#what-you-can-do)
   docker compose up --build
   ```
 
-  Without a Fuseki on port 3030, set `DATABASE_ENABLED: "false"` for the backend first. Then open `http://localhost:3000`. See [Installation](https://rdfarchitect.soptim.de/admin-guide/installation).
+  Without a Fuseki on port 3030, set `FUSEKI_ENABLED: "false"` for the backend first. Then open `http://localhost:3000`. See [Installation](https://rdfarchitect.soptim.de/admin-guide/installation).
 - **Development:** toolchain, running from source and the generated API client are described in [Setup](https://rdfarchitect.soptim.de/developer-guide/setup).
 
 ## External Data

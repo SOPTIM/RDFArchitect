@@ -105,7 +105,7 @@ Details: [Diagram Layout](/developer-guide/mappings/diagram-layout).
 
 - Workspaces are kept in the backend's memory, separately for each browser session. They are lost when the backend restarts or the session ends (other browser, cleared cookies).
 - To keep a workspace, export it as a workspace file. See [Saving Workspaces](/user-guide/saving-workspaces).
-- If the backend is connected to a triple store (`database.enabled`), every new session starts with all workspaces stored there, read-only. See [Configuration](/admin-guide/configuration).
+- If the backend is connected to a triple store (`fuseki.enabled`), every new session starts with all workspaces stored there, read-only. See [Configuration](/admin-guide/configuration).
 - A **snapshot** is a read-only copy of a workspace that others open by link. Snapshots are stored in Apache Jena Fuseki; without a reachable Fuseki they are kept in the backend's memory and are lost on restart. See [Sharing](/user-guide/sharing) and [Fuseki](/admin-guide/fuseki).
 
 </TabItem>

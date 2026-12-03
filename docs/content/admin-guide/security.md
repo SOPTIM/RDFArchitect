@@ -31,7 +31,7 @@ Anyone who has a snapshot link can open the snapshot, without any login.
 
 - Keep Fuseki on a private network that only the backend reaches. It is protected by network, not by login: the backend needs the admin endpoints and sends no credentials ([Fuseki](/admin-guide/fuseki#admin-endpoints)).
 - Snapshots are read-only only in RDFArchitect. Anyone with access to Fuseki can change or delete them ([Fuseki](/admin-guide/fuseki#read-only-snapshots)).
-- Anyone who can reach the API can write a schema into Fuseki through `writeToDatabase` ([Fuseki](/admin-guide/fuseki)). With `database.enabled`, it then appears in every new session.
+- Anyone who can reach the API can write a schema into Fuseki through `writeToDatabase` ([Fuseki](/admin-guide/fuseki)). With `fuseki.enabled`, it then appears in every new session.
 
 ## Embedding
 

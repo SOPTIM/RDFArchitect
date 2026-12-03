@@ -9,9 +9,9 @@ Set up Apache Jena Fuseki as the snapshot store of a server, and back it up.
 ## What RDFArchitect uses Fuseki for
 
 - **Snapshots:** each snapshot is a Fuseki dataset named `SNAPSHOT_<workspace>_<token>`, where `<token>` is the value of `?snapshot=` in the link.
-- **Workspaces at session start**, with `database.enabled=true`: every dataset whose name does not start with `SNAPSHOT_` is loaded as a workspace into each new session ([Configuration](/admin-guide/configuration#backend-settings)).
+- **Workspaces at session start**, with `fuseki.enabled=true`: every dataset whose name does not start with `SNAPSHOT_` is loaded as a workspace into each new session ([Configuration](/admin-guide/configuration#backend-settings)).
 
-Fuseki is optional. Without it, set `DATABASE_ENABLED=false`; snapshots are then kept in the backend's memory and lost on restart, or switched off ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
+Fuseki is optional. Without it, set `FUSEKI_ENABLED=false`; snapshots are then kept in the backend's memory and lost on restart, or switched off ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
 
 What the backend calls:
 
@@ -34,7 +34,7 @@ Quickstart for evaluation: [Installation](/admin-guide/installation#fuseki-quick
 
 ## Prefixes service {#prefixes-service}
 
-RDFArchitect reads the namespaces of every dataset it loads from `<dataset>/prefixes` ([Fuseki prefixes service](https://jena.apache.org/documentation/fuseki2/prefixes-service.html), Fuseki 5.1 or later): snapshots, and with `database.enabled` all other datasets.
+RDFArchitect reads the namespaces of every dataset it loads from `<dataset>/prefixes` ([Fuseki prefixes service](https://jena.apache.org/documentation/fuseki2/prefixes-service.html), Fuseki 5.1 or later): snapshots, and with `fuseki.enabled` all other datasets.
 
 Add these endpoints to the service description of a dataset:
 
@@ -59,7 +59,7 @@ The backend creates, lists and deletes datasets through Fuseki's admin API under
 A backend on another host, or in a Docker container, gets `403 Forbidden`:
 
 - Snapshots fall back to the backend's memory without telling the user, and are lost when the backend restarts ([Troubleshooting](/admin-guide/troubleshooting#server-problems)).
-- With `database.enabled`, listing the datasets for a new session fails.
+- With `fuseki.enabled`, listing the datasets for a new session fails.
 
 To allow the backend, change that line in `shiro.ini` in Fuseki's base directory and restart Fuseki. For example, allow the admin API without login and rely on the network to keep everyone but the backend out:
 
