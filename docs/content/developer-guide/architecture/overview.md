@@ -129,9 +129,10 @@ sequenceDiagram
 - `frontend/openapi.json` is the committed contract. `OpenApiSpecExport` writes it (`mvn -B compile exec:java@export-openapi`), CI fails if it differs from the controllers. The frontend client is generated from it: [The generated API client](/developer-guide/setup#api-client).
 - The desktop-only endpoints under `/api/desktop` are part of the contract, with the tag `desktop`. On a server they answer 404: [Desktop App](/developer-guide/architecture/desktop-app#how-it-runs).
 
-Swagger UI is the public API documentation. Conventions:
+Swagger UI documents the whole REST API in the definition **All operations**. The definition **Public API** (`/v3/api-docs/public`) shows only the public operations. Conventions:
 
 - Every endpoint has `@Operation` with `summary`, `description` and `tags`.
+- `@PublicApi` marks operations external tools may rely on. It adds the operation to the definition **Public API** and marks it with `"x-public-api": true` in every OpenAPI document. Adding or removing it changes the [Public API](/reference/public-api) and needs `PublicApiTest` updated.
 - Parameters have `@Parameter(description = ...)`.
 - DTO fields whose meaning is not obvious have `@Schema(description = ...)`.
 - CI does not check these annotations; reviewers do.

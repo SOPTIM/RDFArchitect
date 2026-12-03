@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.dto.GraphDTO;
 import org.rdfarchitect.services.select.ListGraphsUseCase;
 import org.slf4j.Logger;
@@ -50,6 +51,7 @@ public class GraphsRESTController {
             description = "Lists all graphs in a specified datasets",
             tags = {"dataset"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @GetMapping
     public List<GraphDTO> listGraphs(
             @Parameter(description = "The name/url of the inquirer.")

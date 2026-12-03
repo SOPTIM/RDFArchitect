@@ -144,16 +144,6 @@ class DatasetFilterTest {
     }
 
     @Test
-    void doFilter_importProgress_isAllowedForAnUnknownName() throws Exception {
-        filter.doFilter(
-                request("GET", "/api/workspaces/brandNew/schemas/content/imports/42"),
-                response,
-                chain);
-
-        assertThat(chain.getRequest()).isNotNull();
-    }
-
-    @Test
     void doFilter_readingAnXmiExport_isAllowedForAnUnknownName() throws Exception {
         filter.doFilter(request("POST", "/api/workspaces/brandNew/imports/xmi"), response, chain);
 

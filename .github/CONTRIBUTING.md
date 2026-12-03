@@ -76,7 +76,7 @@ Notes:
 
 ## Breaking Changes
 
-- Mark every change that is not backward compatible with `!` in the commit header (`feat!:` or `feat(scope)!:`).
+- Mark every change that breaks the [public API](https://rdfarchitect.soptim.de/reference/public-api) with `!` in the commit header (`feat!:` or `feat(scope)!:`). Changes to internal REST operations are not breaking.
 - Only commits with `!` in the header are listed under Breaking Changes in the changelog.
 - A `BREAKING CHANGE:` footer may add details.
 

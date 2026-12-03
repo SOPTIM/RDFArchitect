@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import jakarta.servlet.http.HttpSession;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.dto.SessionDTO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +50,7 @@ public class SessionRESTController {
                             + " session: treat it as a credential.",
             tags = {"session"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @GetMapping
     public SessionDTO getSession(HttpSession session) {
         return new SessionDTO(session.getId());

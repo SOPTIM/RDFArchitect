@@ -3029,12 +3029,16 @@
       }
     }
   },
+  "externalDocs" : {
+    "description" : "Documentation",
+    "url" : "https://rdfarchitect.soptim.de"
+  },
   "info" : {
     "contact" : {
-      "name" : "soptim",
-      "url" : "https://www.soptim.de/"
+      "name" : "RDFArchitect on GitHub",
+      "url" : "https://github.com/SOPTIM/RDFArchitect"
     },
-    "description" : "This API provides utilities for editing RDFGraphs that model UML classes using the CIM standard.",
+    "description" : "REST API of the RDFArchitect backend. RDFArchitect edits RDFS schemas with CIM extensions and their SHACL constraints.\n\n## Public and internal operations\n\n- The definition **Public API** (top right) lists the operations external tools may rely on. They change incompatibly only in a major release.\n- All other operations serve the RDFArchitect frontend. They are internal and may change in any release.\n- Details: [Public API](https://rdfarchitect.soptim.de/reference/public-api)\n",
     "license" : {
       "name" : "Apache License 2.0",
       "url" : "https://www.apache.org/licenses/LICENSE-2.0"
@@ -4210,7 +4214,8 @@
         "summary" : "Current session",
         "tags" : [
           "session"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/snapshots" : {
@@ -4256,7 +4261,8 @@
         "tags" : [
           "snapshot",
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/snapshots/{base64Token}" : {
@@ -4300,7 +4306,8 @@
         "tags" : [
           "snapshot",
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/validate/{cgmesVersion}" : {
@@ -4402,7 +4409,8 @@
         "summary" : "List datasets",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{targetWorkspaceName}/schemas/{targetSchemaName}/paste" : {
@@ -4757,7 +4765,8 @@
         "summary" : "list changes for graph",
         "tags" : [
           "workspace"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/classes/extendToSchema" : {
@@ -5678,7 +5687,8 @@
         "summary" : "Cancel an import",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       },
       "get" : {
         "description" : "Returns the progress of a running import and the result of a finished one, including the graphs that were imported, the files that failed and any warnings.",
@@ -5729,7 +5739,8 @@
         "summary" : "Get the progress of an import",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/imports/{jobId}/packages" : {
@@ -5881,7 +5892,8 @@
         "summary" : "Resolve the namespace prefix conflicts of an import",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/layout/{diagramUUID}" : {
@@ -6346,7 +6358,8 @@
         "tags" : [
           "dataset",
           "read-only"
-        ]
+        ],
+        "x-public-api" : true
       },
       "get" : {
         "description" : "Check whether dataset is read-only",
@@ -6631,7 +6644,8 @@
         "summary" : "List graphs",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/schemas/content/imports" : {
@@ -6717,179 +6731,8 @@
         "summary" : "Start importing multiple graphs",
         "tags" : [
           "graph"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/content/imports/{jobId}" : {
-      "delete" : {
-        "deprecated" : true,
-        "description" : "Deprecated, use the same request below /api/workspaces/{workspaceName}/imports instead. Asks a running import to stop after the file it is currently importing. The graphs imported up to that point are kept.",
-        "operationId" : "cancelGraphImport",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The id of the import job.",
-            "in" : "path",
-            "name" : "jobId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
         ],
-        "responses" : {
-          "204" : {
-            "description" : "Cancellation requested"
-          },
-          "404" : {
-            "description" : "No such import job"
-          }
-        },
-        "summary" : "Cancel an import",
-        "tags" : [
-          "graph"
-        ]
-      },
-      "get" : {
-        "deprecated" : true,
-        "description" : "Deprecated, use the same request below /api/workspaces/{workspaceName}/imports instead. Returns the progress of a running import and the result of a finished one, including the graphs that were imported, the files that failed and any warnings.",
-        "operationId" : "getImportStatusOfGraphImport",
-        "parameters" : [
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The id of the import job.",
-            "in" : "path",
-            "name" : "jobId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ImportJobStatus"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "404" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ImportJobStatus"
-                }
-              }
-            },
-            "description" : "No such import job"
-          }
-        },
-        "summary" : "Get the progress of an import",
-        "tags" : [
-          "graph"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/content/imports/{jobId}/prefix-resolutions" : {
-      "put" : {
-        "deprecated" : true,
-        "description" : "Deprecated, use the same request below /api/workspaces/{workspaceName}/imports instead. Hands an import that is waiting for namespace prefix decisions the decisions it asked for and lets it go on. A contested namespace left out of the request is imported without a prefix, leaving the prefixes of the dataset as they are.",
-        "operationId" : "resolvePrefixConflictsOfGraphImport",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The id of the import job.",
-            "in" : "path",
-            "name" : "jobId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "What to do with each contested namespace binding.",
-                "items" : {
-                  "$ref" : "#/components/schemas/PrefixResolutionDTO"
-                },
-                "type" : "array"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "Import continues"
-          },
-          "400" : {
-            "description" : "Invalid namespace prefix"
-          },
-          "404" : {
-            "description" : "No such import job"
-          },
-          "409" : {
-            "description" : "The import is not waiting for decisions"
-          }
-        },
-        "summary" : "Resolve the namespace prefix conflicts of an import",
-        "tags" : [
-          "graph"
-        ]
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/schemas/{schemaName}/asciidocexport/{fileEnding}" : {
@@ -8693,7 +8536,8 @@
         "summary" : "export graph",
         "tags" : [
           "graph"
-        ]
+        ],
+        "x-public-api" : true
       },
       "put" : {
         "description" : "Replace or insert an rdf-schema graph",

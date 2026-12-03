@@ -12,6 +12,7 @@ const sidebars = {
     'reference/changelog',
     'reference/theses',
     'reference/faq',
+    'reference/public-api',
   ],
 
   userSidebar: [
