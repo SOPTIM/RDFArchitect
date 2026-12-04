@@ -90,6 +90,9 @@
         get reactiveClass() {
             return reactiveClass;
         },
+        get openClassUuids() {
+            return openClassUuids;
+        },
     };
 
     let isWorkspaceReadOnly = $state(false);
@@ -105,6 +108,8 @@
     let inheritedAssociations = $state([]);
 
     let inheritedEnumEntries = $state([]);
+
+    let openClassUuids = $state([]);
 
     let loadingContext = $state(true);
 
@@ -160,6 +165,7 @@
             isWorkspaceReadOnly = readOnly;
             if (classDto.external) {
                 reactiveClass = undefined;
+                openClassUuids = [];
                 externalClass = classDto;
                 loadingContext = false;
                 loadingClass = false;
@@ -285,6 +291,13 @@
             createReactiveClass(classDTO, context),
             reactiveClass,
         );
+        openClassUuids = [
+            ...new Set(
+                [classUuid, editorState.selectedClass.getProperty("id")].filter(
+                    Boolean,
+                ),
+            ),
+        ];
         const inherited = mapSuperClassesToInherited(
             classDTO.superClass,
             context.classes,

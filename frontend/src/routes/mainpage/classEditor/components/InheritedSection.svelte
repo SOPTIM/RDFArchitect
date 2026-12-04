@@ -21,8 +21,16 @@
     import { Fa } from "svelte-fa";
 
     import { renderOptions } from "$lib/renderOptions.svelte.js";
+    import { editorState } from "$lib/sharedState.svelte.js";
+    import { containsFocusedProperty } from "$lib/utils/property-focus.svelte.js";
 
-    const { groups = [], label, colspan, rows } = $props();
+    const {
+        groups = [],
+        label,
+        colspan,
+        rows,
+        propertiesOf = () => [],
+    } = $props();
 
     const classEditorContext = getContext("classEditor");
 
@@ -30,6 +38,27 @@
     let visible = $derived(
         renderOptions.get("showInheritedProperties") && groups.length > 0,
     );
+
+    // Opens the section when the property to reveal is one of its rows, which only then exists and
+    // can highlight itself.
+    $effect(() => {
+        editorState.focusedProperty.subscribe();
+        if (
+            visible &&
+            containsFocusedProperty(
+                propertyUuids(),
+                classEditorContext.openClassUuids,
+            )
+        ) {
+            expanded = true;
+        }
+    });
+
+    function propertyUuids() {
+        return groups.flatMap(group =>
+            propertiesOf(group).map(property => property?.uuid?.value),
+        );
+    }
 </script>
 
 {#if visible}

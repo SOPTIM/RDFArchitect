@@ -312,12 +312,17 @@
         };
     }
 
-    function markProperty(event, target) {
+    // The click travels on to the node, which opens the class editor. The request makes that editor
+    // reveal the row of the clicked property. It names the class of this node, not the class the
+    // property comes from, because that is the one the editor opens - for an inherited row too.
+    function revealProperty(event, target) {
         if (bypassesProperties(event)) {
             return;
         }
-        event.stopPropagation();
-        propertySelection.mark(target);
+        editorState.focusedProperty.updateValue({
+            classUuid: id,
+            propertyUuid: target.propertyUuid,
+        });
     }
 
     function openPropertyEditor(event, target) {
@@ -390,7 +395,7 @@
                     role={target ? "button" : undefined}
                     tabindex={target ? -1 : undefined}
                     onclick={target
-                        ? event => markProperty(event, target)
+                        ? event => revealProperty(event, target)
                         : undefined}
                     ondblclick={target
                         ? event => openPropertyEditor(event, target)
