@@ -44,7 +44,10 @@
 
     const classEditorContext = getContext("classEditor");
 
-    const reveal = createPropertyReveal(() => row);
+    const reveal = createPropertyReveal(
+        () => row,
+        () => classEditorContext.openClassUuids,
+    );
 
     let row = $state(null);
     let readonly = $derived(classEditorContext.readOnly);

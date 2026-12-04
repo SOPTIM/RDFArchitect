@@ -67,9 +67,9 @@ Paste options: [Copy and paste classes](/user-guide/structuring-schemas#manage-c
 | Action | Keys and mouse |
 | --- | --- |
 | Open a class | Click |
-| Mark a property | Click |
+| Open the class of a property and highlight the property | Click |
 | Open a property or association label | Double-click |
-| Open the class instead of the property | Alt+Click |
+| Open the class of a property without highlighting it | Alt+Click |
 | Add a class to the selection | Shift+Click |
 | Toggle a class in the selection | Ctrl+Click |
 | Select with a box | Drag on the background |
