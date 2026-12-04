@@ -27,22 +27,28 @@ import {
 const FIRST_UUID = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 const SECOND_UUID = "8f7c2d7e-3f7a-4e1c-9a5e-2b6c1d0e9f4a";
 
-/** A row that reports what the class editor currently shows in it. */
-function rowFor(uuid) {
-    const row = createPropertyReveal(() => null);
+const SUPER_CLASS_UUID = "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d";
+const SUB_CLASS_UUID = "9d8c7b6a-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+
+/** A row of the class editor, showing `uuid` for the class the editor has open. */
+function rowFor(uuid, classUuid = SUPER_CLASS_UUID) {
+    const row = createPropertyReveal(
+        () => null,
+        () => [classUuid],
+    );
     row.sync(uuid);
     return row;
 }
 
 /** What a row does when the request changes: the class editor reruns every row's effect. */
-function request(uuid, ...rows) {
-    editorState.focusedPropertyUUID.updateValue(uuid);
+function request(classUuid, propertyUuid, ...rows) {
+    editorState.focusedProperty.updateValue({ classUuid, propertyUuid });
     rows.forEach(({ row, shows }) => row.sync(shows));
 }
 
 beforeEach(() => {
     vi.useFakeTimers();
-    editorState.focusedPropertyUUID.updateValue(null);
+    editorState.clearFocusedProperty();
 });
 
 afterEach(() => {
@@ -55,7 +61,7 @@ describe("createPropertyReveal", () => {
         const row = rowFor(FIRST_UUID);
 
         // when
-        request(FIRST_UUID, { row, shows: FIRST_UUID });
+        request(SUPER_CLASS_UUID, FIRST_UUID, { row, shows: FIRST_UUID });
 
         // then
         expect(row.revealed).toBe(true);
@@ -64,7 +70,7 @@ describe("createPropertyReveal", () => {
     test("sync_claimedRequest_staysRevealedUntilItFades", () => {
         // given
         const row = rowFor(FIRST_UUID);
-        request(FIRST_UUID, { row, shows: FIRST_UUID });
+        request(SUPER_CLASS_UUID, FIRST_UUID, { row, shows: FIRST_UUID });
 
         // when
         row.sync(FIRST_UUID);
@@ -83,10 +89,14 @@ describe("createPropertyReveal", () => {
         // given
         const first = rowFor(FIRST_UUID);
         const second = rowFor(SECOND_UUID);
-        request(FIRST_UUID, { row: first, shows: FIRST_UUID });
+        request(SUPER_CLASS_UUID, FIRST_UUID, {
+            row: first,
+            shows: FIRST_UUID,
+        });
 
         // when
         request(
+            SUPER_CLASS_UUID,
             SECOND_UUID,
             { row: first, shows: FIRST_UUID },
             { row: second, shows: SECOND_UUID },
@@ -100,7 +110,7 @@ describe("createPropertyReveal", () => {
     test("sync_rowReusedForAnotherProperty_dropsTheHighlight", () => {
         // given
         const row = rowFor(FIRST_UUID);
-        request(FIRST_UUID, { row, shows: FIRST_UUID });
+        request(SUPER_CLASS_UUID, FIRST_UUID, { row, shows: FIRST_UUID });
 
         // when
         row.sync(SECOND_UUID);
@@ -114,33 +124,109 @@ describe("createPropertyReveal", () => {
         const row = rowFor(FIRST_UUID);
 
         // when
-        request(SECOND_UUID, { row, shows: FIRST_UUID });
+        request(SUPER_CLASS_UUID, SECOND_UUID, { row, shows: FIRST_UUID });
 
         // then
         expect(row.revealed).toBe(false);
-        expect(editorState.focusedPropertyUUID.getValue()).toBe(SECOND_UUID);
+        expect(editorState.focusedProperty.getProperty("propertyUuid")).toBe(
+            SECOND_UUID,
+        );
+    });
+
+    test("sync_inheritedRowOfAnotherClass_leavesTheRequestForItsClass", () => {
+        // given: the editor still shows the subclass, which inherits the property under its own
+        // uuid, while the super class it was requested for is loading
+        const inheritedRow = rowFor(FIRST_UUID, SUB_CLASS_UUID);
+
+        // when
+        request(SUPER_CLASS_UUID, FIRST_UUID, {
+            row: inheritedRow,
+            shows: FIRST_UUID,
+        });
+
+        // then
+        expect(inheritedRow.revealed).toBe(false);
+        expect(editorState.focusedProperty.getValue()).toEqual({
+            classUuid: SUPER_CLASS_UUID,
+            propertyUuid: FIRST_UUID,
+        });
+
+        // when: the super class has loaded and its own row takes the request
+        const ownRow = rowFor(FIRST_UUID, SUPER_CLASS_UUID);
+
+        // then
+        expect(ownRow.revealed).toBe(true);
+        expect(editorState.focusedProperty.getProperty("propertyUuid")).toBe(
+            null,
+        );
+    });
+
+    test("sync_requestForAnotherUuidOfTheOpenClass_revealsTheRow", () => {
+        // given: a merged diagram shows the class under a uuid of its own
+        const mergedUuid = "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b";
+        const row = createPropertyReveal(
+            () => null,
+            () => [SUPER_CLASS_UUID, mergedUuid],
+        );
+
+        // when
+        request(mergedUuid, FIRST_UUID, { row, shows: FIRST_UUID });
+
+        // then
+        expect(row.revealed).toBe(true);
     });
 });
 
 describe("containsFocusedProperty", () => {
     test("containsFocusedProperty_requestedPropertyInList_keepsTheRequest", () => {
         // given
-        editorState.focusedPropertyUUID.updateValue(FIRST_UUID);
+        editorState.focusedProperty.updateValue({
+            classUuid: SUPER_CLASS_UUID,
+            propertyUuid: FIRST_UUID,
+        });
 
         // when
-        const contains = containsFocusedProperty([SECOND_UUID, FIRST_UUID]);
+        const contains = containsFocusedProperty(
+            [SECOND_UUID, FIRST_UUID],
+            [SUPER_CLASS_UUID],
+        );
 
         // then
         expect(contains).toBe(true);
-        expect(editorState.focusedPropertyUUID.getValue()).toBe(FIRST_UUID);
+        expect(editorState.focusedProperty.getProperty("propertyUuid")).toBe(
+            FIRST_UUID,
+        );
     });
 
     test("containsFocusedProperty_otherPropertiesOnly_returnsFalse", () => {
         // given
-        editorState.focusedPropertyUUID.updateValue(FIRST_UUID);
+        editorState.focusedProperty.updateValue({
+            classUuid: SUPER_CLASS_UUID,
+            propertyUuid: FIRST_UUID,
+        });
 
         // when
-        const contains = containsFocusedProperty([SECOND_UUID, null]);
+        const contains = containsFocusedProperty(
+            [SECOND_UUID, null],
+            [SUPER_CLASS_UUID],
+        );
+
+        // then
+        expect(contains).toBe(false);
+    });
+
+    test("containsFocusedProperty_requestForAnotherClass_returnsFalse", () => {
+        // given
+        editorState.focusedProperty.updateValue({
+            classUuid: SUPER_CLASS_UUID,
+            propertyUuid: FIRST_UUID,
+        });
+
+        // when
+        const contains = containsFocusedProperty(
+            [FIRST_UUID],
+            [SUB_CLASS_UUID],
+        );
 
         // then
         expect(contains).toBe(false);
@@ -148,7 +234,10 @@ describe("containsFocusedProperty", () => {
 
     test("containsFocusedProperty_noRequest_returnsFalse", () => {
         // when
-        const contains = containsFocusedProperty([FIRST_UUID, null]);
+        const contains = containsFocusedProperty(
+            [FIRST_UUID, null],
+            [SUPER_CLASS_UUID],
+        );
 
         // then
         expect(contains).toBe(false);

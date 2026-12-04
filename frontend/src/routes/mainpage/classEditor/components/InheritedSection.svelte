@@ -42,8 +42,14 @@
     // Opens the section when the property to reveal is one of its rows, which only then exists and
     // can highlight itself.
     $effect(() => {
-        editorState.focusedPropertyUUID.subscribe();
-        if (visible && containsFocusedProperty(propertyUuids())) {
+        editorState.focusedProperty.subscribe();
+        if (
+            visible &&
+            containsFocusedProperty(
+                propertyUuids(),
+                classEditorContext.openClassUuids,
+            )
+        ) {
             expanded = true;
         }
     });

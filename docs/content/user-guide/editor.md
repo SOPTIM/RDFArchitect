@@ -60,7 +60,7 @@ The search field finds classes, attributes, associations, enum entries and packa
 
 - The picker at the start of the field sets the scope: all workspaces, the current workspace, schema or package.
 - Results appear from three characters on; case does not matter.
-- A result for an attribute, association or enum entry opens its class.
+- A result for an attribute, association or enum entry opens the class that declares it, with that row highlighted in the class editor.
 - Results from external packages are marked **[external]**.
 
 ![Search results for "Terminal" across the CGMES 3.0 Equipment and Topology schemas of a workspace](/img/screenshots/search.png)

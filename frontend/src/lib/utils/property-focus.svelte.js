@@ -27,10 +27,12 @@ export const PROPERTY_HIGHLIGHT_MS = 2500;
  * passes the plain uuid value (`attribute.uuid.value`), not the `ReactiveValueWrapper`.
  *
  * @param {() => (HTMLElement | null)} getRow returns the row element to scroll into view
+ * @param {() => string[]} getOpenClassUuids returns the uuids the class the row belongs to is
+ *     known by
  * @returns {{revealed: boolean, sync: (uuid: string | null | undefined) => void}} whether the row
  *     is highlighted, and the call that keeps that in step with the pending request
  */
-export function createPropertyReveal(getRow) {
+export function createPropertyReveal(getRow, getOpenClassUuids) {
     let revealed = $state(false);
     let revealedUuid = null;
     let fadeTimeout = null;
@@ -48,15 +50,15 @@ export function createPropertyReveal(getRow) {
         },
 
         sync(uuid) {
-            editorState.focusedPropertyUUID.subscribe();
-            const requested = editorState.focusedPropertyUUID.getValue();
+            editorState.focusedProperty.subscribe();
+            const request = editorState.focusedProperty.getValue();
             if (revealedUuid && revealedUuid !== uuid) {
                 stop();
             }
-            if (!requested) {
+            if (!request?.propertyUuid) {
                 return;
             }
-            if (!claimPropertyFocus(uuid)) {
+            if (!claimPropertyFocus(uuid, getOpenClassUuids())) {
                 stop();
                 return;
             }
@@ -70,28 +72,52 @@ export function createPropertyReveal(getRow) {
 }
 
 /**
- * Checks whether the pending request names one of `uuids`, leaving the request in place.
+ * Checks whether the pending request is meant for the open class and names one of `uuids`, leaving
+ * the request in place.
  *
  * @param {(string | null | undefined)[]} uuids the uuids of the rows to check
+ * @param {string[]} openClassUuids the uuids the class the rows belong to is known by
  * @returns {boolean} whether one of them is the requested property
  */
-export function containsFocusedProperty(uuids) {
-    const focused = editorState.focusedPropertyUUID.getValue();
-    return !!focused && uuids.includes(focused);
+export function containsFocusedProperty(uuids, openClassUuids) {
+    const request = editorState.focusedProperty.getValue();
+    return (
+        isForOpenClass(request, openClassUuids) &&
+        uuids.includes(request.propertyUuid)
+    );
 }
 
 /**
- * Takes the pending request if it names `uuid`.
+ * Takes the pending request if it was made for the open class and names `uuid`.
  *
  * The request is consumed by the first row that claims it, so a property rendered more than once
  * highlights a single row, and a class editor opened later does not pick up a stale request.
  */
-function claimPropertyFocus(uuid) {
-    if (!uuid || editorState.focusedPropertyUUID.getValue() !== uuid) {
+function claimPropertyFocus(uuid, openClassUuids) {
+    const request = editorState.focusedProperty.getValue();
+    if (!uuid || request?.propertyUuid !== uuid) {
         return false;
     }
-    editorState.focusedPropertyUUID.updateValue(null);
+    if (!isForOpenClass(request, openClassUuids)) {
+        return false;
+    }
+    editorState.clearFocusedProperty();
     return true;
+}
+
+/**
+ * Whether a request was made for the class whose rows are on screen.
+ *
+ * The class editor keeps the rows of the class it shows while the next one loads, and an inherited
+ * row carries the uuid the property has on the class it comes from. Both would otherwise take a
+ * request meant for another class.
+ */
+function isForOpenClass(request, openClassUuids) {
+    return (
+        !!request?.propertyUuid &&
+        !!request.classUuid &&
+        (openClassUuids ?? []).includes(request.classUuid)
+    );
 }
 
 /** Scrolls a just-revealed row into view, after the class editor has finished laying out. */
