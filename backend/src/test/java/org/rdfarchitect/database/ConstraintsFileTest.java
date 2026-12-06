@@ -47,6 +47,7 @@ class ConstraintsFileTest {
     static Stream<Arguments> texts() {
         return Stream.of(
                 Arguments.of("@prefix ex: <http://example.org/> .\nex:a ex:b ex:c .\n", null),
+                Arguments.of("<a> <b> <c> .\n@base <http://example.org/> .\n<a> <b> <c> .", null),
                 Arguments.of("ex:a ex:b ex:c .", new ParseError(1, 1, "Undefined prefix: ex")),
                 Arguments.of(
                         "@prefix ex: <http://example.org/> .\nex:a ex:b .\n",

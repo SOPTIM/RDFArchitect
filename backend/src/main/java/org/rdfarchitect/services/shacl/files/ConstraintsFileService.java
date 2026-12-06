@@ -220,7 +220,7 @@ public class ConstraintsFileService
             var graph =
                     RDFParser.source(new ByteArrayInputStream(content))
                             .lang(lang)
-                            .resolveURIs(false)
+                            .resolver(ConstraintsFile.iriResolver())
                             .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
                             .toGraph();
             return RDFWriter.source(graph).format(RDFFormat.TURTLE).asString();

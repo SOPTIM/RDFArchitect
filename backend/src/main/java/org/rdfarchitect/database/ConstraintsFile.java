@@ -22,6 +22,7 @@ import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 
+import org.apache.jena.irix.IRIxResolver;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RDFParserBuilder;
@@ -138,13 +139,21 @@ public final class ConstraintsFile {
     }
 
     /**
-     * Reads bytes rather than a string, because Jena skips a byte order mark only there. Keeps IRIs
-     * as written instead of resolving them against a base.
+     * Returns how constraints files resolve IRIs: against a base the text declares, never against
+     * one of the system, so a text means the same on every machine. A relative IRI without a base
+     * is kept as written.
+     *
+     * @return a new resolver, because a base the text declares changes it
      */
+    public static IRIxResolver iriResolver() {
+        return IRIxResolver.create().noBase().allowRelative(true).build();
+    }
+
+    /** Reads bytes rather than a string, because Jena skips a byte order mark only there. */
     private static RDFParserBuilder parser(byte[] text) {
         return RDFParser.source(new ByteArrayInputStream(text))
                 .lang(Lang.TURTLE)
-                .resolveURIs(false)
+                .resolver(iriResolver())
                 .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError());
     }
 
