@@ -45,7 +45,8 @@ Saving and opening are in the **File** menu. The context menu of the workspace t
 
 A workspace file holds:
 
-- every schema with its profile header, custom SHACL, diagrams and layouts
+- every schema with its profile header, diagrams and layouts
+- the workspace's [constraints files](/user-guide/shacl), each with its text as written
 - the workspace's namespaces, workspace diagrams and schema colors
 - whether the workspace is read-only
 
@@ -58,7 +59,7 @@ It does not hold the undo history.
 
 **Compatibility:**
 
-- Files written by older versions of RDFArchitect open in newer ones.
+- Files written by older versions of RDFArchitect open in newer ones. Custom SHACL that such a file holds per schema becomes a constraints file named `<schema name>-shacl.ttl`.
 - A file written by a newer version opens with a notice if it only adds to the format; whatever this version does not know is left out.
 - A file whose format has changed incompatibly is refused, and the dialog says which format it has.
 

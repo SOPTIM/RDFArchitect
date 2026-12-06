@@ -18,7 +18,7 @@ Every export covers one schema and is in **File > Export** and in the schema's c
 
 ## SHACL {#shacl}
 
-- Choose what to export: the generated SHACL, the custom SHACL, or both combined ([SHACL](/user-guide/shacl)).
+- Exports the SHACL generated from a schema. A constraints file is downloaded from the constraints page ([SHACL](/user-guide/shacl#export)).
 - The default format is Turtle, unless a default export format is set in **File > Settings**.
 
 ## Documentation {#documentation}

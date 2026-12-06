@@ -39,7 +39,7 @@ If the class editor shows the same class, both editors work on the same unsaved 
 
 ## Constraints and comments
 
-- **Constraints** at the top of the editor, and the SHACL button in each property row, show the SHACL shapes of the class or property ([SHACL](/user-guide/shacl)).
+- **Constraints** at the top of the editor, and the SHACL button in each property row, show the generated SHACL shapes of the class or property and the shapes that the workspace's constraints files hold for it, read-only ([SHACL](/user-guide/shacl#class-and-property)).
 - The **Comment** field is AsciiDoc. **Preview** renders it.
 
 ## Validation and saving

@@ -8,7 +8,7 @@ Bring schemas into a workspace: from RDFS files, or from an Enterprise Architect
 
 Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). Both imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
-Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
+Other imports have their own pages: constraints files in [SHACL](/user-guide/shacl#import), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
 
 ## Import a schema (RDFS) {#rdfs-import}
 

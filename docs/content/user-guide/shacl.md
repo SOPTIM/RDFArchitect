@@ -4,25 +4,70 @@ title: SHACL
 
 # SHACL
 
-View, import and edit the SHACL constraints of a schema.
+Keep SHACL constraints files in a workspace, edit them, and view the shapes of a class or property.
 
 SHACL (Shapes Constraint Language) expresses the rules that data exchanged against a profile must meet, for example "every `ACLineSegment` has exactly one `length`". CGMES and ENTSO-E releases ship such rules as SHACL files.
 
-Every action is in the **File** or **View** menu and in the context menu of the schema or class. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
-## Generated and custom SHACL
+## Generated shapes and constraints files
 
-Each schema has two kinds of SHACL. Every SHACL view switches between them.
+- **Generated constraints** are derived from a schema, for example from multiplicities and data types. They always match the current schema and cannot be edited ([SHACL Generation](/developer-guide/internals/shacl-generation)).
+- **Constraints files** are Turtle files kept in the workspace, typically the official SHACL files of a release or rules of your own.
+  - A file belongs to the workspace, not to a schema. One file can hold rules for classes of several schemas.
+  - The text is kept as written, with its comments, order and line endings.
+  - Each file has a name that is unique in the workspace. Names follow the rules for schema names.
 
-- **Generated Constraints** are derived from the schema, for example from multiplicities and data types. They always match the current schema and cannot be edited ([SHACL Generation](/developer-guide/internals/shacl-generation)).
-- **Custom Constraints** are shapes you import or write, typically the official SHACL of a release. They can be edited freely and do not change when the schema changes.
+## Constraints page {#page}
 
-## View and edit
+**View > View Constraints (SHACL)** (Ctrl+Shift+L) opens the constraints files of the workspace selected in the editor.
 
-- SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
-- The class view also lists the classes that refer to this class.
-- Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
+- The list on the left shows the files by name, with a filter. A file whose text does not parse is shown in red.
+- Selecting a file opens it in the [Turtle editor](#turtle-editor).
+- **Save** stores the text. **Discard** goes back to the saved text.
+- **New** creates an empty file, **Import** adds a file ([Import](#import)).
+- The buttons next to the file name rename, download and delete the open file.
+- Undo and redo in the **Edit** menu cover creating, changing, renaming and deleting files. Ctrl+Z inside the editor undoes typing only.
+- In a [read-only workspace](/user-guide/structuring-schemas#read-only) the files can be read and downloaded, not changed.
+
+![The constraints page with the official Equipment SHACL file opened at the shape ACLineSegment.r-datatype](/img/screenshots/constraints-files.png)
+
+### Unsaved changes
+
+- Opening another file or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
+- Undo, redo and restore save the open file first, so that undo takes back the edit.
+- While a file has unsaved changes, the page keeps it open even if another workspace is selected.
+
+### Saving
+
+- A text that does not parse is saved anyway. The page shows the error with its line and column, and **Go to line** jumps there. The file is skipped in the class and property views until it parses.
+- If the file was changed elsewhere since it was opened, for example in another browser tab, saving asks first:
+  - **Reload** opens the stored text and drops the edits made here.
+  - **Overwrite** saves the edits made here over the stored text.
+
+## Import {#import}
+
+**File > Import > Constraints (SHACL)** (Ctrl+Shift+I), **Import** on the constraints page, or **Constraints (SHACL) > Import** in the context menu of a schema adds a file to the workspace.
+
+- Accepted formats: Turtle (`.ttl`), RDF/XML (`.rdf`, `.xml`, `.owl`) and N-Triples (`.nt`). The file extension decides the format.
+- Turtle is kept as written. It must be UTF-8.
+- RDF/XML and N-Triples are converted to Turtle once and stored as `<name>.ttl`.
+- A file that does not parse is not imported.
+- If the workspace already has a file with this name, RDFArchitect asks whether to replace it. Replacing changes its text; undo brings the old text back.
+
+Workspace files of earlier versions hold custom SHACL per schema. Opening such a file turns each schema's custom SHACL into a constraints file named `<schema name>-shacl.ttl` ([Workspace files](/user-guide/saving-workspaces#workspace-files)).
+
+## Constraints of a class or property {#class-and-property}
+
+**Constraints** in the [class editor](/user-guide/editing-classes) and the SHACL button in each property row show the shapes of a class or property. Both views are read-only.
+
+- **Files** lists, per constraints file, the shapes that mention the class or property. A file only appears if it mentions it. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
+- **Generated Constraints** shows the shapes generated from the schema.
+- The file name opens the file on the constraints page. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name have no line link.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
+- The class view also lists the classes that refer to this class.
+
+**Constraints (SHACL) > View** in the context menu of a schema shows the generated shapes of the whole schema.
 
 ![The generated SHACL of the class ACLineSegment, with its node shape, the property shapes of bch and the classes referring to it](/img/screenshots/shacl.png)
 
@@ -30,8 +75,8 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 
 - Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
 - The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and word completion (Ctrl+Space).
+- After an edit, the editor writes one line ending throughout (the one most lines use) and no byte order mark.
 - In the class and property views, each shape has its own editor, as tall as its text. Only the dialog scrolls vertically.
-- Generated and inherited shapes are read-only.
 
 ## Datatypes of attributes {#datatypes}
 
@@ -44,12 +89,17 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 - `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
 - Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
 
-## Import and export
+## Export
 
-- Importing a file replaces the schema's custom SHACL.
-- Any RDF format works, for example RDF/XML, Turtle, N-Triples or JSON-LD. The file extension decides the format.
-- Export options: [Exporting](/user-guide/exporting#shacl).
+- The download button on the constraints page saves a file as stored.
+- The generated shapes of a schema: [Exporting](/user-guide/exporting#shacl).
+- There is no export that merges generated shapes and constraints files.
+
+## Limitations
+
+- [Snapshots](/user-guide/sharing) do not contain the constraints files. Send the workspace file when they matter.
+- RDFArchitect does not check whether a file's rules fit the schemas. A rule that names a class no schema has is kept and shown nowhere.
 
 ## Validating instance data
 
-RDFArchitect does not validate instance data against SHACL. Export the SHACL and run it against your data with a SHACL engine, for example Apache Jena's `shacl` command, pySHACL or TopBraid.
+RDFArchitect does not validate instance data against SHACL. Download the files and run them against your data with a SHACL engine, for example Apache Jena's `shacl` command, pySHACL or TopBraid.
