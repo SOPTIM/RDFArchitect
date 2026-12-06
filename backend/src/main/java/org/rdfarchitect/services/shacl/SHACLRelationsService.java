@@ -18,6 +18,7 @@
 package org.rdfarchitect.services.shacl;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.Model;
@@ -49,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -56,6 +58,7 @@ import java.util.stream.Stream;
  * in the shapes generated from the schema. Files are never merged, because shape IRIs of different
  * files may collide.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHACLGetShapeUseCase {
@@ -83,7 +86,14 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             var classUri = resourceOf(ontology, classUUID).getURI();
             var custom =
                     parsedFiles(transaction)
-                            .map(parsed -> fileRelations(parsed, ontology, classUri, classUUID))
+                            .map(
+                                    parsed ->
+                                            skipOnFailure(
+                                                    parsed,
+                                                    () ->
+                                                            fileRelations(
+                                                                    parsed, ontology, classUri,
+                                                                    classUUID)))
                             .filter(Objects::nonNull)
                             .toList();
             var generated =
@@ -106,21 +116,14 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             var custom =
                     parsedFiles(transaction)
                             .map(
-                                    parsed -> {
-                                        var shapes =
-                                                new SHACLShapesFetcher(parsed.model())
-                                                        .getPropertyShapesOfProperty(
-                                                                ontology, property.getURI());
-                                        if (shapes.isEmpty()) {
-                                            return null;
-                                        }
-                                        setLines(shapes, parsed.lines());
-                                        return new FilePropertyShapesDTO(
-                                                parsed.file().getId(),
-                                                parsed.file().getName(),
-                                                parsed.namespaces(),
-                                                shapes);
-                                    })
+                                    parsed ->
+                                            skipOnFailure(
+                                                    parsed,
+                                                    () ->
+                                                            filePropertyShapes(
+                                                                    parsed,
+                                                                    ontology,
+                                                                    property.getURI())))
                             .filter(Objects::nonNull)
                             .toList();
             var generated =
@@ -131,6 +134,20 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                     new SHACLShapesFetcher(generated)
                             .getPropertyShapesOfProperty(ontology, property.getURI()));
         }
+    }
+
+    /** Returns the file's shapes that mention the property, {@code null} if there are none. */
+    private static FilePropertyShapesDTO filePropertyShapes(
+            ParsedFile parsed, Model ontology, String propertyUri) {
+        var shapes =
+                new SHACLShapesFetcher(parsed.model())
+                        .getPropertyShapesOfProperty(ontology, propertyUri);
+        if (shapes.isEmpty()) {
+            return null;
+        }
+        setLines(shapes, parsed.lines());
+        return new FilePropertyShapesDTO(
+                parsed.file().getId(), parsed.file().getName(), parsed.namespaces(), shapes);
     }
 
     /** Returns the file's shapes that mention the class, {@code null} if there are none. */
@@ -155,6 +172,20 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                 relations.getNodeShapes(),
                 relations.getPropertyShapes(),
                 relations.getDerivedPropertyShapes());
+    }
+
+    /**
+     * Returns what {@code read} finds in one file, or {@code null} if it fails on that file, so
+     * that one file the dialog code cannot handle does not hide the other files and the generated
+     * shapes.
+     */
+    private static <T> T skipOnFailure(ParsedFile parsed, Supplier<T> read) {
+        try {
+            return read.get();
+        } catch (RuntimeException e) {
+            log.warn("Skipped the constraints file '{}' in a dialog.", parsed.file().getName(), e);
+            return null;
+        }
     }
 
     private static SHACLToClassRelations relations(

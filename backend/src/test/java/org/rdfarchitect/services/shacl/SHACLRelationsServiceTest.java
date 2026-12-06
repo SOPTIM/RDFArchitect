@@ -25,6 +25,9 @@ import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.rdfarchitect.api.dto.shacl.FileClassRelationsDTO;
 import org.rdfarchitect.api.dto.shacl.FilePropertyShapesDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
@@ -81,17 +84,9 @@ class SHACLRelationsServiceTest {
                 Files.readString(
                         CGMES.resolve("SHACL/TTL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl"),
                         StandardCharsets.UTF_8);
-        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
-            for (var file :
-                    List.of(
-                            new ConstraintsFile(UUID.randomUUID(), SHAPES, shapesText),
-                            new ConstraintsFile(UUID.randomUUID(), "broken.ttl", "<urn:a> <urn:b>"),
-                            new ConstraintsFile(
-                                    UUID.randomUUID(), "other.ttl", "<urn:a> <urn:b> <urn:c> ."))) {
-                transaction.constraintsFiles().put(file.getId(), file);
-            }
-            transaction.commit("Added the files");
-        }
+        addFile(SHAPES, shapesText);
+        addFile("broken.ttl", "<urn:a> <urn:b>");
+        addFile("other.ttl", "<urn:a> <urn:b> <urn:c> .");
         service = new SHACLRelationsService(databasePort);
     }
 
@@ -135,6 +130,54 @@ class SHACLRelationsServiceTest {
                 .allSatisfy(group -> assertThat(group.fileName()).isEqualTo(SHAPES));
         assertLinesPointAtTheShapes(
                 groups.stream().map(FilePropertyShapesDTO::propertyShapes).flatMap(List::stream));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "[ sh:path cim:TopologicalNode.ConnectivityNodeContainer ]"
+                        + " | TopologicalNode.ConnectivityNodeContainer",
+                "[ a sh:PropertyShape ; sh:path cim:TopologicalNode.BaseVoltage ],"
+                        + " [ sh:path cim:TopologicalNode.ConnectivityNodeContainer ]"
+                        + " | TopologicalNode.BaseVoltage, TopologicalNode.ConnectivityNodeContainer",
+            })
+    void getSHACLToClassRelations_blankNodePropertyShapes_showsThemWithoutLines(
+            String propertyShapes, String labels) {
+        addFile(
+                "inline.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:inline> a sh:NodeShape ;
+                    sh:targetClass cim:TopologicalNode ;
+                    sh:property %s .
+                """
+                        .formatted(propertyShapes));
+
+        var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+
+        assertThat(result.custom())
+                .extracting(FileClassRelationsDTO::fileName)
+                .containsExactly(SHAPES, "inline.ttl");
+        assertThat(result.custom().getLast().propertyShapes())
+                .extracting(PropertyShapesWrapper::getLabel)
+                .containsExactlyInAnyOrder(labels.split(", "));
+        assertThat(result.custom().getLast().propertyShapes())
+                .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
+                .allSatisfy(
+                        shape -> {
+                            assertThat(shape.getLine()).isNull();
+                            assertThat(shape.getTriples()).contains("sh:path");
+                        });
+    }
+
+    private void addFile(String name, String text) {
+        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
+            var file = new ConstraintsFile(UUID.randomUUID(), name, text);
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("Added " + name);
+        }
     }
 
     private void assertLinesPointAtTheShapes(Stream<PropertyShape> shapes) {

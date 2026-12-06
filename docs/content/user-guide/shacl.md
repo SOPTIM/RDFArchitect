@@ -63,7 +63,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 
 - **Files** lists, per constraints file, the shapes that mention the class or property. A file only appears if it mentions it. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
 - **Generated Constraints** shows the shapes generated from the schema.
-- The file name opens the file on the constraints page. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name have no line link.
+- The file name opens the file on the constraints page. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 - The class view also lists the classes that refer to this class.
 
