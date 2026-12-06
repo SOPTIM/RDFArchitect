@@ -18,6 +18,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
+import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 
 import Layout from "../../src/routes/+layout.svelte";
@@ -132,4 +133,47 @@ test("keydown_ctrlSHeldInTextField_savesTheWorkspaceOnce", () => {
     expect(saveWorkspace).toHaveBeenCalledExactlyOnceWith("Draft", {
         saveAs: false,
     });
+});
+
+test.each([
+    {
+        name: "textSelected_leavesCopyToBrowser",
+        selected: true,
+        expectedCopies: 0,
+        expectedPrevented: false,
+    },
+    {
+        name: "noSelection_copiesSelectedClass",
+        selected: false,
+        expectedCopies: 1,
+        expectedPrevented: true,
+    },
+])("keydown_ctrlC_$name", ({ selected, expectedCopies, expectedPrevented }) => {
+    const copyClass = vi.fn();
+    const unregister = shortcutStore.register(
+        "copyClass",
+        ["ctrl", "c"],
+        copyClass,
+    );
+    const text = document.createElement("p");
+    text.textContent = "generated shape";
+    document.body.appendChild(text);
+    if (selected) {
+        window.getSelection().selectAllChildren(text);
+    }
+    const event = new KeyboardEvent("keydown", {
+        key: "c",
+        code: "KeyC",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+    });
+
+    text.dispatchEvent(event);
+
+    expect(copyClass).toHaveBeenCalledTimes(expectedCopies);
+    expect(event.defaultPrevented).toBe(expectedPrevented);
+    unregister();
+    window.getSelection().removeAllRanges();
+    text.remove();
 });
