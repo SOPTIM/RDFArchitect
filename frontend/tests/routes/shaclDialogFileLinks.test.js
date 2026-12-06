@@ -62,7 +62,10 @@ test.each([
             custom: [
                 {
                     ...FILE,
-                    nodeShapes: [{ ...SHAPE, id: "http://ex/A", line: 3 }],
+                    nodeShapes: [
+                        { ...SHAPE, id: "http://ex/A", line: 3 },
+                        { ...SHAPE, id: "urn:ex:B", line: 5 },
+                    ],
                     propertyShapes: [
                         { label: "r", propertyShapes: [SHAPE, ANONYMOUS] },
                     ],
@@ -74,6 +77,7 @@ test.each([
         hrefs: [
             "/shacl?file=f1",
             "/shacl?file=f1&line=3",
+            "/shacl?file=f1&line=5",
             "/shacl?file=f1&line=12",
         ],
     },

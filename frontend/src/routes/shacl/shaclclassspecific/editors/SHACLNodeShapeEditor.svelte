@@ -16,7 +16,6 @@
   -->
 
 <script>
-    import { URI } from "$lib/models/dto/index.ts";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
 
     import FileLineLink from "../FileLineLink.svelte";
@@ -34,7 +33,7 @@
                 showNodeShapes[i] = !showNodeShapes[i];
             }}
         >
-            {new URI(nodeShape.id).suffix + ":"}
+            {nodeShape.id.split(/[#/]/).pop() + ":"}
         </button>
         <FileLineLink {fileId} line={nodeShape.line} />
     </div>
