@@ -34,9 +34,10 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ### Unsaved changes
 
-- Opening another file or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
+- Opening another file, deleting the file, selecting another workspace or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
 - Undo, redo and restore save the open file first, so that undo takes back the edit.
-- While a file has unsaved changes, the page keeps it open even if another workspace is selected.
+- After **Cancel** on another workspace, the page keeps the file open until it is saved or discarded. Until then, undo, redo and restore of the other workspace are refused.
+- A file deleted elsewhere stays open while it has unsaved changes, so that its text can be copied. Saving it fails.
 
 ### Saving
 

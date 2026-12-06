@@ -69,9 +69,10 @@ type UnsavedChanges = {
     isBusy: () => boolean;
     /**
      * Saves the changes right away, resolved once the backend has them. Resolves
-     * `false` if they could not be saved, which holds the move back.
+     * `false` if they could not be saved, which holds the move back. Gets the
+     * workspace the move is about to change.
      */
-    save: () => Promise<unknown>;
+    save: (workspace: string) => Promise<unknown>;
 };
 
 const LOG = "[versionControlStore]";
@@ -230,14 +231,17 @@ function createVersionControlStore() {
      * afterwards anyway and take the redo away. Neither is a move after a save
      * that failed.
      *
+     * @param workspace the workspace the move is about to change
      * @returns whether the move can go ahead
      */
-    async function saveUnsavedChanges() {
+    async function saveUnsavedChanges(workspace: string) {
         const sources = [...unsavedChanges];
         if (sources.some(changes => changes.isBusy())) {
             return false;
         }
-        const saved = await Promise.all(sources.map(changes => changes.save()));
+        const saved = await Promise.all(
+            sources.map(changes => changes.save(workspace)),
+        );
         return !saved.includes(false);
     }
 
@@ -320,7 +324,7 @@ function createVersionControlStore() {
         if (!target) {
             return cannotStart(direction, `No ${direction} target selected.`);
         }
-        if (!(await saveUnsavedChanges())) {
+        if (!(await saveUnsavedChanges(target))) {
             return { error: null, skipped: true };
         }
         let expectedChangeId: string | undefined;
@@ -372,7 +376,7 @@ function createVersionControlStore() {
             if (!target) {
                 return cannotStart("restore", "No workspace selected.");
             }
-            if (!(await saveUnsavedChanges())) {
+            if (!(await saveUnsavedChanges(target))) {
                 return { error: null, skipped: true };
             }
             const { data, error, response } = await sdkRestore({

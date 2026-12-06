@@ -79,6 +79,8 @@
 
     /** Counts the loads, so that only the latest one changes what is shown. */
     let latestLoad = 0;
+    /** Counts the opens, so that only the latest one changes the editor. */
+    let latestOpen = 0;
     /** Set while a file is being opened, which a load then leaves alone. */
     let opening = false;
 
@@ -97,19 +99,45 @@
         ),
     );
 
-    // The open file stays while it has unsaved edits, even if another workspace is selected.
+    // Another workspace selected while the open file has unsaved edits asks first; the file stays
+    // until they are saved or discarded.
     $effect(() => {
         forceReloadTrigger.subscribe();
-        const target = dirty
-            ? workspace
-            : editorState.selectedWorkspace.getValue();
-        untrack(() => load(target));
+        const selected = editorState.selectedWorkspace.getValue();
+        untrack(() => {
+            if (dirty && selected !== workspace) {
+                pendingAction = null;
+                showUnsavedDialog = true;
+            } else {
+                load(selected);
+            }
+        });
+    });
+
+    $effect(() => {
+        const selected = editorState.selectedWorkspace.getValue();
+        if (!dirty && selected !== workspace) {
+            untrack(() => load(selected));
+        }
     });
 
     onMount(() => {
         const stopSavingOnMoves = versionControlStore.registerUnsavedChanges({
             isBusy: () => false,
-            save: () => (dirty ? save() : Promise.resolve(true)),
+            save: target => {
+                if (!dirty) {
+                    return Promise.resolve(true);
+                }
+                if (target !== workspace) {
+                    toastStore.error(
+                        "Unsaved edits",
+                        `Save or discard the edits to "${openFile.name}" first.`,
+                    );
+                    return Promise.resolve(false);
+                }
+                // The move refreshes undo and redo itself.
+                return save(loaded.revision, false);
+            },
         });
         const stopWarningOnClose = registerUnappliedEdits(() => dirty);
         return () => {
@@ -122,10 +150,10 @@
         const run = ++latestLoad;
         if (target !== workspace) {
             workspace = target;
+            files = [];
             close();
         }
         if (!target) {
-            files = [];
             // Opened by its address, the page activates a workspace as the editor does.
             await workspaceState.load();
             return;
@@ -137,7 +165,11 @@
         if (run !== latestLoad) {
             return;
         }
-        files = list ?? [];
+        if (!list) {
+            toastStore.error("Could not list the constraints files");
+            return;
+        }
+        files = list;
         readOnly = !!isReadOnly;
         if (requested) {
             const { fileId, line } = requested;
@@ -149,12 +181,12 @@
             return;
         }
         const current = files.find(file => file.id === openFile?.id);
-        if (!current) {
-            close();
-        } else if (!dirty && current.revision !== loaded.revision) {
+        if (current && !dirty && current.revision !== loaded.revision) {
             await open(current.id);
-        } else {
+        } else if (current) {
             openFile = current;
+        } else if (!dirty) {
+            close();
         }
     }
 
@@ -165,9 +197,19 @@
     }
 
     async function open(fileId, line = null) {
+        const request = ++latestOpen;
+        const from = { workspace, text };
         opening = true;
         try {
             const read = await readFile(workspace, fileId);
+            // Another open, a workspace switch or an edit made meanwhile wins over this open.
+            if (
+                request !== latestOpen ||
+                workspace !== from.workspace ||
+                text !== from.text
+            ) {
+                return;
+            }
             if (!read) {
                 toastStore.error("Could not open the file");
                 return;
@@ -180,7 +222,9 @@
                 editor?.reveal(line);
             }
         } finally {
-            opening = false;
+            if (request === latestOpen) {
+                opening = false;
+            }
         }
     }
 
@@ -203,9 +247,11 @@
     /**
      * Saves the editor's text over the revision it was based on, or over any revision with `*`.
      *
+     * @param {string} revision the revision the text was based on, or `*`
+     * @param {boolean} refresh whether to reload undo and redo afterwards
      * @returns {Promise<boolean>} whether the text was saved
      */
-    async function save(revision = loaded.revision) {
+    async function save(revision = loaded.revision, refresh = true) {
         const sent = text;
         const outcome = await saveText(workspace, openFile.id, sent, revision);
         if (outcome.stale) {
@@ -218,6 +264,9 @@
         }
         loaded = { text: sent, revision: outcome.file.revision };
         replaceInList(outcome.file);
+        if (refresh) {
+            forceReloadTrigger.trigger();
+        }
         if (!outcome.file.parseError) {
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);
         }
@@ -246,6 +295,7 @@
             if (!renamed) {
                 await open(outcome.file.id);
             }
+            forceReloadTrigger.trigger();
         }
     }
 
@@ -253,6 +303,7 @@
         if (await deleteFile(workspace, openFile.id)) {
             files = files.filter(file => file.id !== openFile.id);
             close();
+            forceReloadTrigger.trigger();
         } else {
             toastStore.error("Could not delete the file");
         }
@@ -380,7 +431,8 @@
                             title="Delete"
                             variant="danger"
                             disabled={readOnly}
-                            callOnClick={() => (showDeleteDialog = true)}
+                            callOnClick={() =>
+                                whenSaved(() => (showDeleteDialog = true))}
                         />
                     </div>
                 </div>
