@@ -8,35 +8,9 @@ Thank you for your interest in contributing to RDFArchitect.
 - For security issues, do not open public issues. Follow [SECURITY.md](SECURITY.md).
 - For usage and support channels, see [SUPPORT.md](SUPPORT.md).
 
-## Repository Structure
-
-- `backend/`: Spring Boot backend (Java/Maven)
-- `frontend/`: SvelteKit frontend (Node/npm)
-- `.github/workflows/`: CI workflows for backend and frontend
-
 ## Development Setup
 
-### Backend
-
-```bash
-cd backend
-mvn clean install
-mvn spring-boot:run
-```
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-npm run api:generate
-npm run dev
-```
-
-`npm run api:generate` generates the typed backend client into `frontend/src/lib/api/generated`
-from the committed `frontend/openapi.json` contract. That directory is git-ignored, so the step
-is required after cloning and after `npm run clean-install`, and has to be repeated whenever
-`frontend/openapi.json` changes.
+The [developer guide](https://rdfarchitect.soptim.de/developer-guide/setup) describes the toolchain, running the backend and frontend from source, the generated API client and the [repository layout](https://rdfarchitect.soptim.de/developer-guide/architecture/overview).
 
 ## Branching and Pull Requests
 
@@ -51,44 +25,7 @@ is required after cloning and after `npm run clean-install`, and has to be repea
 
 ## Required Checks Before Opening a PR
 
-### Backend checks
-
-```bash
-cd backend
-mvn -B test
-mvn -B verify
-```
-
-Use `mvn -B spotless:apply` for automatic formatting.
-
-### Frontend checks
-
-```bash
-cd frontend
-npm run api:generate
-npm run test
-npm run lint
-npm run build
-```
-
-A stale API client fails `npm run build` while `npm run test` and `npm run lint` still pass, so
-regenerate it first — CI does the same, right after installing dependencies.
-
-Use `npm run format` for automatic formatting.
-
-CI runs these checks through GitHub Actions and must pass.
-
-## Pre-commit Hooks
-
-This repository includes local pre-commit hooks for the backend and frontend
-checks. After installing `pre-commit`, enable them with:
-
-```bash
-pre-commit install
-```
-
-Backend hooks run for staged backend changes. Frontend hooks run for staged frontend changes.
-Hooks call `mvn` and `npm` directly. Make sure `mvn`, `npm`, and `pre-commit` are available on `PATH`.
+Run the backend and frontend checks described in [Testing](https://rdfarchitect.soptim.de/developer-guide/workflow/testing) and [Code Style](https://rdfarchitect.soptim.de/developer-guide/workflow/code-style) before opening or updating a PR. The same checks run in [CI](https://rdfarchitect.soptim.de/developer-guide/workflow/continuous-integration) and must pass. [Code Style](https://rdfarchitect.soptim.de/developer-guide/workflow/code-style) also describes the pre-commit hooks.
 
 ## Code Quality Expectations
 
@@ -114,8 +51,7 @@ For amended or rebased commits, use `git commit --amend -s` or `git rebase --sig
 ## Licensing and Headers
 
 - This repository is Apache-2.0 licensed.
-- Java files are validated with license header checks in backend CI.
-- Keep third-party license files current when dependencies change.
+- License headers and third-party license files: see [Code Style](https://rdfarchitect.soptim.de/developer-guide/workflow/code-style).
 
 ## Squash Commit Format
 
@@ -140,7 +76,7 @@ Notes:
 
 ## Breaking Changes
 
-- Mark every change that is not backward compatible with `!` in the commit header (`feat!:` or `feat(scope)!:`).
+- Mark every change that breaks the [public API](https://rdfarchitect.soptim.de/reference/public-api) with `!` in the commit header (`feat!:` or `feat(scope)!:`). Changes to internal REST operations are not breaking.
 - Only commits with `!` in the header are listed under Breaking Changes in the changelog.
 - A `BREAKING CHANGE:` footer may add details.
 

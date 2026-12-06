@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase;
 import org.rdfarchitect.services.update.graph.PrefixResolutionDTO;
 import org.slf4j.Logger;
@@ -67,6 +68,7 @@ public class ImportJobRESTController {
                 @ApiResponse(responseCode = "200"),
                 @ApiResponse(responseCode = "404", description = "No such import job")
             })
+    @PublicApi
     @GetMapping("/{jobId}")
     public ResponseEntity<ImportJobUseCase.ImportJobStatus> getImportStatus(
             @Parameter(description = "The literal name of the dataset.") @PathVariable
@@ -91,6 +93,7 @@ public class ImportJobRESTController {
                         responseCode = "409",
                         description = "The import is not waiting for decisions")
             })
+    @PublicApi
     @PutMapping("/{jobId}/prefix-resolutions")
     public ResponseEntity<Void> resolvePrefixConflicts(
             @Parameter(description = "The name/url of the inquirer.")
@@ -132,6 +135,7 @@ public class ImportJobRESTController {
                 @ApiResponse(responseCode = "204", description = "Cancellation requested"),
                 @ApiResponse(responseCode = "404", description = "No such import job")
             })
+    @PublicApi
     @DeleteMapping("/{jobId}")
     public ResponseEntity<Void> cancelImport(
             @Parameter(description = "The name/url of the inquirer.")

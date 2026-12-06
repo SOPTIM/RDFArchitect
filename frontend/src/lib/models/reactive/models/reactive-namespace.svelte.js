@@ -42,21 +42,32 @@ export class ReactiveNamespace {
     prefix;
 
     /**
+     * Indicates whether this namespace is marked to be removed on save
+     * @type {boolean}
+     */
+    markedForRemoval = $state(false);
+
+    /**
      * Indicates whether this namespace has changes
      * @type {boolean}
      */
-    isModified = $derived(this.iri.isModified || this.prefix.isModified);
+    isModified = $derived(
+        this.markedForRemoval || this.iri.isModified || this.prefix.isModified,
+    );
 
     /**
-     * Indicates whether this namespace is valid
+     * Indicates whether this namespace is valid; a namespace marked for removal always is
      * @type {boolean}
      */
-    isValid = $derived(this.iri.isValid && this.prefix.isValid);
+    isValid = $derived(
+        this.markedForRemoval || (this.iri.isValid && this.prefix.isValid),
+    );
 
     /**
      * Resets this namespace to its initial values
      */
     reset() {
+        this.markedForRemoval = false;
         this.iri.reset();
         this.prefix.reset();
     }

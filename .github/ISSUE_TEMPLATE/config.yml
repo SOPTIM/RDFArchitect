@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Support and usage questions
-    url: https://github.com/SOPTIM/RDFArchitect/blob/main/SUPPORT.md
-    about: Please review support channels and open the appropriate issue template.
+  - name: Questions and discussion
+    url: https://github.com/SOPTIM/RDFArchitect/discussions
+    about: Ask usage questions and discuss ideas in GitHub Discussions.
+  - name: Support channels
+    url: https://github.com/SOPTIM/RDFArchitect/blob/main/.github/SUPPORT.md
+    about: Overview of all support channels, including commercial support.

@@ -23,10 +23,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.Response;
 import org.rdfarchitect.services.snapshot.LoadSnapshotUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@ConditionalOnBooleanProperty("snapshots.enabled")
 @RequestMapping("api/snapshots/{base64Token}")
 @RequiredArgsConstructor
 public class SnapshotRESTController {
@@ -48,6 +51,7 @@ public class SnapshotRESTController {
             description = "Fetch a snapshot",
             tags = {"snapshot", "dataset"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @GetMapping
     public String loadSnapshot(
             @Parameter(description = "The name/url of the inquirer.")

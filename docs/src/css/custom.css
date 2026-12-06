@@ -27,21 +27,13 @@
   max-width: 100%;
 }
 
-.markdown img.screenshot--medium,
-.markdown img.screenshot--narrow {
-  display: block;
-  margin: 1rem 0 1.5rem;
-}
-
-.markdown img.screenshot--medium {
-  width: min(100%, 620px);
-}
-
-.markdown img.screenshot--narrow {
-  width: min(100%, 460px);
-}
-
 .markdown h1 + p,
 .markdown h2 + p {
   color: var(--ifm-color-emphasis-700);
+}
+
+/* Marks the extent of a tab group with a line on the left. */
+.markdown .tabs-container {
+  border-left: 2px solid var(--ifm-color-emphasis-300);
+  padding-left: 1rem;
 }

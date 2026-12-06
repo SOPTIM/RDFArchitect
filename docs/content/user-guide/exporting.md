@@ -1,0 +1,39 @@
+---
+title: Exporting
+---
+
+# Exporting
+
+Export a schema as RDF, its SHACL, or documentation as HTML or AsciiDoc.
+
+Every export covers one schema and is in **File > Export** and in the schema's context menu. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts). To pass on a whole workspace instead, see [Saving Workspaces](/user-guide/saving-workspaces) and [Sharing](/user-guide/sharing).
+
+## Schema {#schema}
+
+- Formats: RDF/XML (default, the format of the CGMES and ENTSO-E profiles), Turtle, N-Triples. The default can be changed in [**File > Settings**](/user-guide/editor#settings).
+- **Generate ontology entries** fills in [profile header](/user-guide/profile-header) entries from the schema. The selected entries are also written into the header in the workspace. Clear them to export the header unchanged.
+- The file uses the namespaces of the workspace as prefixes.
+- **Namespaces without prefix**: with RDF/XML selected, a warning lists the namespaces that the export writes with a generated prefix such as `j.0`. **Create Namespaces** opens the [namespace dialog](/user-guide/namespaces) on top of the export dialog with a new row for each of these namespaces. Configured namespaces get their configured prefix, the others need a prefix. After saving, the warning updates. The export stays possible.
+- Package labels and IRIs are written without the prefix `Package_`, unless **Use 'Package_' prefix** is checked in **File > Settings**.
+
+## SHACL {#shacl}
+
+- Choose what to export: the generated SHACL, the custom SHACL, or both combined ([SHACL](/user-guide/shacl)).
+- The default format is Turtle, unless a default export format is set in **File > Settings**.
+
+## Documentation {#documentation}
+
+The export is a ZIP file with the document (HTML or AsciiDoc, same content) and a folder `images/` with one diagram per package (PNG or SVG).
+
+- The document lists the classes by stereotype, then concrete classes, abstract classes and enumerations. Each class has its comment, own and inherited properties, and its package diagram.
+- Package diagrams are either linked from each class or shown inline with every class. Inline makes the document much longer.
+- The diagrams are drawn in the browser, so a large schema takes a while. A diagram that cannot be drawn is left out and named in the dialog.
+
+### AsciiDoc output {#asciidoc}
+
+For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
+
+- Sections start at level 1 (`==`). To include the file deeper in a larger document, use `include::EQ.adoc[leveloffset=+1]`.
+- Every class has an anchor prefixed with the schema name, for example `[[EQ_BoundaryPoint]]`, so several schemas can be included in one document. Link to a class with `xref:EQ_BoundaryPoint[]`.
+- Types and superclasses are cross-referenced only when the class is part of the same export.
+- Keep `images/` next to the `.adoc` file, or set `:imagesdir:`.

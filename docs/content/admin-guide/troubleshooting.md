@@ -1,16 +1,93 @@
 ---
 title: Troubleshooting
-sidebar_position: 10
 ---
 
-# Troubleshooting Basics
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
 
-See the [FAQ](/reference/faq) for user-facing issues.
+# Troubleshooting
 
-For operational issues:
+Find the logs and fix common problems of a server or the desktop app. Problems with a single feature are described on its page in the [User Guide](/user-guide/editor).
 
-- Backend logs are standard Spring Boot logs (log4j2), on stdout. Every REST call is logged at INFO level with the dataset, graph, and originating URL.
-- Frontend build and runtime issues are reported in the browser console and in the SvelteKit server log.
-- Snapshot-store issues surface as HTTP errors in the backend log. A `Connection refused` means Fuseki is down or unreachable from the backend; a `403` means Fuseki is refusing the snapshot write.
+## Logs {#logs}
 
-For anything not covered here, the GitHub repository's [Discussions](https://github.com/SOPTIM/RDFArchitect/discussions) tab is the recommended channel.
+<Tabs groupId="platform" queryString>
+<TabItem value="desktop" label="Desktop app" default>
+
+`logs/rdfarchitect.log` in the data directory ([Configuration](/admin-guide/configuration#desktop-data-directory)). If the app cannot start, it shows a message naming the log folder.
+
+</TabItem>
+<TabItem value="server" label="Server">
+
+**Backend** (Log4j 2):
+
+- INFO and above on stdout: `docker compose logs backend`.
+- Files in `logs/` in the working directory (`/app/logs` in the image): `info-all.log`, `debug-all.log`, and `info-rdfa.log`, `debug-rdfa.log` for RDFArchitect's own classes. Rolled over at each start and by size; the last five old files are kept. Mount a volume on `/app/logs` to keep them when the container is recreated.
+- Every REST call is logged at INFO with its path and the calling origin.
+
+**Frontend:** errors appear in the browser's developer console. The nginx access log of the frontend container is on stdout (`docker compose logs frontend`).
+
+</TabItem>
+</Tabs>
+
+## Health checks {#health-checks}
+
+- Backend: no health endpoint. Check that the gateway answers on `/`. Do not probe `/api/...`: each probe without a cookie creates a session, and with `fuseki.enabled` the session loads all Fuseki datasets.
+- Fuseki: `/$/ping` (HTTP 200 with a timestamp), `/$/metrics` (Prometheus format).
+
+## Server problems
+
+**The backend cannot reach Fuseki.**
+
+- The backend log shows `Ping failed against endpoint: <url>` and, for snapshots, `Primary snapshot store is unavailable`.
+- Check `database.http.endpoint` (`DATABASE_HTTP_ENDPOINT`). On Linux (Docker Engine), the compose file's `host.docker.internal` needs an `extra_hosts` entry ([Installation](/admin-guide/installation#docker-compose)).
+- From the backend container, `http://<endpoint>/$/ping` must answer with HTTP 200.
+- Without Fuseki, set `FUSEKI_ENABLED=false` ([Configuration](/admin-guide/configuration#backend-settings)).
+
+**`403 Forbidden` from Fuseki, or snapshot links stop working after a backend restart.**
+
+Fuseki refuses its admin API to the backend, and snapshots fall back to memory. The backend log shows `Primary snapshot store reported itself available but rejected the snapshot`. Open the admin endpoints for the backend: [Fuseki](/admin-guide/fuseki#admin-endpoints).
+
+**A snapshot link shows "Could not load snapshot".**
+
+- The snapshot was kept in memory and the backend has restarted since (see above), or the dataset was deleted.
+- The dataset has no prefixes endpoint: the backend log shows `Failed to access prefixes from endpoint`. See [prefixes service](/admin-guide/fuseki#prefixes-service).
+
+**`413 Payload Too Large` on import.**
+
+A proxy in front of the backend refuses the upload. Raise its limit and, for files over 256 MB, the backend's: [Installation](/admin-guide/installation#file-upload-size).
+
+**In an embedding application, imported schemas disappear.**
+
+The browser does not send the session cookie into the iframe. Set `same-site: none` and `secure: true`: [Embedding](/admin-guide/configuration#embedding).
+
+**Requests fail with `Timeout: could not acquire lock`.**
+
+Another request held the workspace longer than `graph.lockTimeoutSeconds` (default 30), for example a large import. Retry; if it happens often with large models, raise the value ([Configuration](/admin-guide/configuration#backend-settings)).
+
+**Users see the old version after an upgrade.**
+
+The browser cached `index.html`: [Upgrading](/admin-guide/upgrading).
+
+**The app shows "Backend unreachable".**
+
+The frontend cannot reach the backend. Check that the backend container runs and that the gateway forwards `/api` to it. With a backend on another origin, `PUBLIC_BACKEND_URL` on the frontend and `FRONTEND_URL` on the backend must match the real addresses ([Configuration](/admin-guide/configuration)).
+
+## Desktop app problems
+
+**A window says "RDFArchitect has stopped".**
+
+The app was ended or crashed. Start RDFArchitect again, then click **Reload** in the window. Unsaved work is offered under **Restore Unsaved Workspaces** at the next start ([Saving Workspaces](/user-guide/saving-workspaces)).
+
+**The window does not open.**
+
+- Without Chrome, Edge, Brave or Chromium the editor opens in the default browser.
+- Start with `--browser=none` and open the printed address yourself ([Configuration](/admin-guide/configuration#desktop-options)).
+
+**Settings or storage seem lost.**
+
+The usual port 17407 was taken, so the app used another one, and the browser keeps settings per port. Close the program that uses the port, or the older RDFArchitect version that still runs.
+
+## Getting help
+
+See [`SUPPORT.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/.github/SUPPORT.md).

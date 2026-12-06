@@ -23,9 +23,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.services.snapshot.CreateSnapshotUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@ConditionalOnBooleanProperty("snapshots.enabled")
 @RequestMapping("api/snapshots")
 @RequiredArgsConstructor
 public class AllSnapshotsRESTController {
@@ -47,6 +50,7 @@ public class AllSnapshotsRESTController {
             description = "Creates a snapshot for a dataset and persists it in the database",
             tags = {"snapshot", "dataset"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @PostMapping
     public String createSnapshot(
             @Parameter(description = "The name/url of the inquirer.")

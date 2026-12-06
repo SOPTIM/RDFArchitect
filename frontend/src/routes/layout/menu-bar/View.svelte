@@ -67,7 +67,7 @@
                 "compare",
                 ["ctrl", "shift", "c"],
                 () => (showCompareDialog = true),
-                true,
+                { closeDialogs: true },
             ),
             shortcutStore.register("migrate", ["ctrl", "shift", "m"], () =>
                 goto("/migrate"),
@@ -78,13 +78,13 @@
                 () => {
                     if (hasGraphSelected) showSHACLFullViewDialog = true;
                 },
-                hasGraphSelected,
+                { closeDialogs: hasGraphSelected },
             ),
             shortcutStore.register(
                 "validation",
                 ["ctrl", "shift", "d"],
                 () => (showValidationDialog = true),
-                true,
+                { closeDialogs: true },
             ),
         );
     });

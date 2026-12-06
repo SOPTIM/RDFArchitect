@@ -21,11 +21,12 @@
         getGeneratedShaclasString,
         replaceGraphWithGraphString,
     } from "$lib/api/generated/index.ts";
+    import { plainTextBody } from "$lib/api/plainTextBody.js";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
+    import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
     import { editorState } from "$lib/sharedState.svelte.js";
-    import TtlCodeEditor from "$lib/ttl/TtlCodeEditor.svelte";
 
     let { showDialog = $bindable() } = $props();
 
@@ -107,7 +108,7 @@
                     workspaceName: editorState.selectedWorkspace.getValue(),
                     schemaName: editorState.selectedGraph.getValue(),
                 },
-                body: customSHACL ? customSHACL : " ",
+                ...plainTextBody(customSHACL ? customSHACL : " "),
             });
 
             if (!error) {
@@ -159,25 +160,23 @@
             </div>
         </div>
 
-        <!-- Scrollable content area -->
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="flex min-h-0 flex-1 flex-col">
             {#if showGeneratedShacl}
                 {#if generatedShacl !== undefined}
-                    <TtlCodeEditor
-                        bind:value={generatedShacl}
-                        readOnly={true}
-                    />
+                    <TurtleEditor value={generatedShacl} readOnly={true} />
                 {/if}
             {:else}
                 {#if customSHACL !== undefined && customSHACLBackup !== customSHACL}
-                    <div class="mb-2 h-8 w-fit">
+                    <div class="mb-2 h-8 w-fit shrink-0">
                         <ButtonControl callOnClick={submitChanges}>
                             Save Changes
                         </ButtonControl>
                     </div>
                 {/if}
                 {#if customSHACL !== undefined}
-                    <TtlCodeEditor bind:value={customSHACL} {readOnly} />
+                    <div class="min-h-0 flex-1">
+                        <TurtleEditor bind:value={customSHACL} {readOnly} />
+                    </div>
                 {/if}
             {/if}
         </div>

@@ -83,7 +83,7 @@ public class DatasetFilter implements Filter {
             return true;
         }
         if (uri.matches(PREFIX + "[^/]+/imports(/.*)?")
-                || uri.matches(PREFIX + "[^/]+/schemas/content/imports(/.*)?")) {
+                || uri.matches(PREFIX + "[^/]+/schemas/content/imports")) {
             return true;
         }
         var datasets = databasePort.listDatasets();

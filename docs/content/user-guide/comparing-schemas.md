@@ -1,18 +1,24 @@
 ---
 title: Comparing Schemas
-sidebar_position: 10
 ---
 
 # Comparing Schemas
 
-**View → Compare Schemas** opens the compare dialog. There are three comparison modes:
+Compare two versions of a schema and see what changed.
 
-- **Stored ↔ Stored.** Compare two graphs already loaded in RDFArchitect — typical case: comparing two CGMES releases you have imported side-by-side, or a working copy against a pristine baseline.
-- **Uploaded ↔ Stored.** Compare a file on your disk against a stored graph — useful when checking a proposed new version from an external party against the version you currently have.
-- **Uploaded ↔ Uploaded.** Compare two files on disk, no storage needed.
+A comparison takes a "before" and an "after" schema and lists every difference, grouped by package and class. It is in the **View** menu ([Keyboard Shortcuts](/user-guide/keyboard-shortcuts)) and is usually the first step of a [migration](/user-guide/migration).
 
-![Compare schemas](/img/screenshots/compare.png)
+## Compare two schemas
 
-The result is a structured change list grouped by package and then by class, with badges for *added*, *removed*, *changed* at every level (package, class, attribute, association, enum entry, comment). A class change expands to show exactly which attributes or associations moved. Comment changes are whitespace-normalised, so pure reformatting does not pollute the diff.
+- Either side can be a schema in a workspace or an uploaded file, chosen with **Comparison type**.
+- **Swap** exchanges the two sides.
 
-The compare view is the recommended starting point when planning a migration.
+## Read the result
+
+![Comparison of Equipment CGMES 2.4.15 with CGMES 3.0, with the changed packages on the left and the card of the deleted class ControlArea on the right](/img/screenshots/compare.png)
+
+- The left pane lists the packages with changes, the right pane the package changes and one card per changed class, with its attributes, associations and enum entries.
+- Each change shows the old and new value with an inline diff. Added items are green, removed ones red.
+- Leading and trailing whitespace in comments is ignored.
+
+**Start Migration** opens the [migration wizard](/user-guide/migration) with both sides filled in.

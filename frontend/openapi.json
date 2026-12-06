@@ -167,6 +167,26 @@
         },
         "type" : "object"
       },
+      "AvailableNamespaceDTO" : {
+        "properties" : {
+          "configuredPrefix" : {
+            "type" : "string"
+          },
+          "generatesRdfXmlPrefix" : {
+            "type" : "boolean"
+          },
+          "iri" : {
+            "type" : "string"
+          },
+          "usedAsPredicate" : {
+            "type" : "boolean"
+          },
+          "usedAsResource" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "BelongsToCategoryDTO" : {
         "properties" : {
           "label" : {
@@ -459,11 +479,11 @@
       },
       "ClassLayoutPositionDTO" : {
         "properties" : {
-          "xposition" : {
+          "xPosition" : {
             "format" : "double",
             "type" : "number"
           },
-          "yposition" : {
+          "yPosition" : {
             "format" : "double",
             "type" : "number"
           }
@@ -478,17 +498,43 @@
             },
             "type" : "array"
           },
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticClassChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticClassChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticClassChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
       },
       "ClassPositionDTO" : {
         "properties" : {
+          "XPosition" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "YPosition" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "ZPosition" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "classUUID" : {
             "format" : "uuid",
             "type" : "string"
@@ -497,23 +543,11 @@
             "format" : "double",
             "type" : "number"
           },
-          "xposition" : {
-            "format" : "double",
-            "type" : "number"
-          },
           "yPosition" : {
             "format" : "double",
             "type" : "number"
           },
-          "yposition" : {
-            "format" : "double",
-            "type" : "number"
-          },
           "zPosition" : {
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "zposition" : {
             "format" : "int32",
             "type" : "integer"
           }
@@ -872,6 +906,43 @@
           "enumEntries" : {
             "items" : {
               "$ref" : "#/components/schemas/SemanticEnumEntryChange"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "DesktopInfoDTO" : {
+        "properties" : {
+          "application" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DesktopStatusDTO" : {
+        "properties" : {
+          "instanceId" : {
+            "type" : "string"
+          },
+          "unsavedWorkspaces" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "workspaceIds" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "workspacesWithFile" : {
+            "items" : {
+              "type" : "string"
             },
             "type" : "array"
           }
@@ -1672,6 +1743,20 @@
         },
         "type" : "object"
       },
+      "PendingFileDTO" : {
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PrefixBinding" : {
         "properties" : {
           "fileNames" : {
@@ -1742,11 +1827,32 @@
             },
             "type" : "array"
           },
+          "allChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAssociationChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
+          "changesInClass" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAssociationChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticAssociationChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticAssociationChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
@@ -1765,11 +1871,32 @@
             },
             "type" : "array"
           },
+          "allChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAttributeChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
+          "changesInClass" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticAttributeChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticAttributeChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticAttributeChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
@@ -1788,11 +1915,32 @@
             },
             "type" : "array"
           },
+          "allChanges" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticEnumEntryChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
+          "changesInClass" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SemanticEnumEntryChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
+          },
           "deletedAndRemapped" : {
             "items" : {
               "$ref" : "#/components/schemas/ResourceMappingSemanticEnumEntryChange"
             },
             "type" : "array"
+          },
+          "resourceMappings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceMappingSemanticEnumEntryChange"
+            },
+            "type" : "array",
+            "writeOnly" : true
           }
         },
         "type" : "object"
@@ -1873,6 +2021,21 @@
           },
           "uri" : {
             "$ref" : "#/components/schemas/URI"
+          }
+        },
+        "type" : "object"
+      },
+      "RecoveredWorkspaceDTO" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "savedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "workspaceName" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -2886,12 +3049,16 @@
       }
     }
   },
+  "externalDocs" : {
+    "description" : "Documentation",
+    "url" : "https://rdfarchitect.soptim.de"
+  },
   "info" : {
     "contact" : {
-      "name" : "soptim",
-      "url" : "https://www.soptim.de/"
+      "name" : "RDFArchitect on GitHub",
+      "url" : "https://github.com/SOPTIM/RDFArchitect"
     },
-    "description" : "This API provides utilities for editing RDFGraphs that model UML classes using the CIM standard.",
+    "description" : "REST API of the RDFArchitect backend. RDFArchitect edits RDFS schemas with CIM extensions and their SHACL constraints.\n\n## Public and internal operations\n\n- The definition **Public API** (top right) lists the operations external tools may rely on. They change incompatibly only in a major release.\n- All other operations serve the RDFArchitect frontend. They are internal and may change in any release.\n- Details: [Public API](https://rdfarchitect.soptim.de/reference/public-api)\n",
     "license" : {
       "name" : "Apache License 2.0",
       "url" : "https://www.apache.org/licenses/LICENSE-2.0"
@@ -2960,6 +3127,429 @@
         "summary" : "compare schemas",
         "tags" : [
           "comparison"
+        ]
+      }
+    },
+    "/api/desktop" : {
+      "get" : {
+        "description" : "Identifies the running desktop app. Only in the desktop app.",
+        "operationId" : "getDesktopInfo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DesktopInfoDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Desktop app",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/pending-files" : {
+      "post" : {
+        "description" : "Registers a workspace file on this computer to be opened, as the launcher does for a double-clicked .rdfa file. A window opened at /mainpage?open=<id> then opens it. Only in the desktop app.",
+        "operationId" : "addPendingFile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PendingFileDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PendingFileDTO"
+                }
+              }
+            },
+            "description" : "Registered"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PendingFileDTO"
+                }
+              }
+            },
+            "description" : "No readable workspace file"
+          }
+        },
+        "summary" : "Open a workspace file",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/pending-files/{fileId}" : {
+      "get" : {
+        "description" : "The content of a workspace file registered to be opened. Only in the desktop app.",
+        "operationId" : "getPendingFile",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/zip" : { }
+            },
+            "description" : "OK"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "No such pending file, or it cannot be read"
+          }
+        },
+        "summary" : "Workspace file to open",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/recovery" : {
+      "get" : {
+        "description" : "The unsaved workspaces the desktop app kept when it last stopped, newest first. Only in the desktop app.",
+        "operationId" : "listRecoveredWorkspaces",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecoveredWorkspaceDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Workspaces kept from the previous run",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/recovery/{id}" : {
+      "delete" : {
+        "description" : "Removes a copy that is not wanted. Only in the desktop app.",
+        "operationId" : "discardRecoveredWorkspace",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed"
+          },
+          "404" : {
+            "description" : "No such copy"
+          }
+        },
+        "summary" : "Discard a workspace kept from the previous run",
+        "tags" : [
+          "desktop"
+        ]
+      },
+      "get" : {
+        "description" : "The workspace file of a workspace kept from the previous run. Only in the desktop app.",
+        "operationId" : "getRecoveredWorkspace",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/zip" : { }
+            },
+            "description" : "OK"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "No such copy"
+          }
+        },
+        "summary" : "Workspace kept from the previous run",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/windows/{windowId}/goodbye" : {
+      "post" : {
+        "description" : "Tells the desktop app that a window has closed or is reloading. Only in the desktop app.",
+        "operationId" : "reportWindowClosed",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "windowId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Window closed",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/windows/{windowId}/heartbeat" : {
+      "post" : {
+        "description" : "Tells the desktop app that a window is still open, and answers which workspaces of the session hold unsaved changes. The app shuts down once no window has sent one for a while. Only in the desktop app.",
+        "operationId" : "reportWindowOpen",
+        "parameters" : [
+          {
+            "description" : "An id the window chose for itself.",
+            "in" : "path",
+            "name" : "windowId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DesktopStatusDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Window heartbeat",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/workspaces/{workspaceName}/file" : {
+      "get" : {
+        "description" : "The workspace as a workspace file, as File → Export → Workspace writes it. The X-Workspace-Version header names the version it holds, to be passed to PUT .../saved once the file is written, and X-Workspace-Id the workspace. Only in the desktop app.",
+        "operationId" : "getWorkspaceFile",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/zip" : { }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Workspace file",
+        "tags" : [
+          "desktop"
+        ]
+      },
+      "post" : {
+        "description" : "Writes the workspace to the file it was opened from on this computer and records it as saved. 409 if it has no such file. Only in the desktop app.",
+        "operationId" : "saveWorkspaceToFile",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "Saved"
+          },
+          "409" : {
+            "description" : "The workspace has no file"
+          }
+        },
+        "summary" : "Save a workspace to its file",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/workspaces/{workspaceName}/opened-from/{fileId}" : {
+      "put" : {
+        "description" : "Records that the workspace was opened from a pending file: it is saved, and Save writes to that file. The pending file is removed once this is recorded. 409 while the workspace is being changed; the pending file stays for another try. Only in the desktop app.",
+        "operationId" : "markOpenedFromPendingFile",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "Recorded"
+          },
+          "404" : {
+            "description" : "No such pending file"
+          },
+          "409" : {
+            "description" : "The workspace is being changed right now"
+          }
+        },
+        "summary" : "Workspace opened from a registered file",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/workspaces/{workspaceName}/restored-from/{id}" : {
+      "put" : {
+        "description" : "Records that the workspace was restored from a copy kept from the previous run. The copy is removed once the app keeps a copy of the restored workspace. 409 while it cannot; the copy stays for another try. Only in the desktop app.",
+        "operationId" : "markRestoredFromCopy",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "in" : "path",
+            "name" : "id",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "Recorded"
+          },
+          "404" : {
+            "description" : "No such copy"
+          },
+          "409" : {
+            "description" : "The restored workspace could not be kept right now"
+          }
+        },
+        "summary" : "Workspace restored from a kept copy",
+        "tags" : [
+          "desktop"
+        ]
+      }
+    },
+    "/api/desktop/workspaces/{workspaceName}/saved" : {
+      "put" : {
+        "description" : "Records that the workspace was saved to a file, at the version given or, without one, as it stands now. 409 while it is being changed and no version is given. Only in the desktop app.",
+        "operationId" : "markWorkspaceSaved",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The version the file holds, as X-Workspace-Version named it. Without it, the version the workspace stands on now.",
+            "in" : "query",
+            "name" : "version",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "Recorded"
+          },
+          "400" : {
+            "description" : "Not a version"
+          },
+          "409" : {
+            "description" : "The workspace is being changed right now"
+          }
+        },
+        "summary" : "Workspace saved",
+        "tags" : [
+          "desktop"
         ]
       }
     },
@@ -3644,7 +4234,8 @@
         "summary" : "Current session",
         "tags" : [
           "session"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/snapshots" : {
@@ -3690,7 +4281,8 @@
         "tags" : [
           "snapshot",
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/snapshots/{base64Token}" : {
@@ -3734,7 +4326,8 @@
         "tags" : [
           "snapshot",
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/validate/{cgmesVersion}" : {
@@ -3836,7 +4429,8 @@
         "summary" : "List datasets",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{targetWorkspaceName}/schemas/{targetSchemaName}/paste" : {
@@ -4191,7 +4785,8 @@
         "summary" : "list changes for graph",
         "tags" : [
           "workspace"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/classes/extendToSchema" : {
@@ -5112,7 +5707,8 @@
         "summary" : "Cancel an import",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       },
       "get" : {
         "description" : "Returns the progress of a running import and the result of a finished one, including the graphs that were imported, the files that failed and any warnings.",
@@ -5163,7 +5759,8 @@
         "summary" : "Get the progress of an import",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/imports/{jobId}/packages" : {
@@ -5315,7 +5912,8 @@
         "summary" : "Resolve the namespace prefix conflicts of an import",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/layout/{diagramUUID}" : {
@@ -5687,6 +6285,61 @@
         ]
       }
     },
+    "/api/workspaces/{workspaceName}/namespaces/available" : {
+      "get" : {
+        "description" : "Get the namespaces that the schemas of a specified dataset use or that the application configures, with or without a defined prefix.",
+        "operationId" : "listAvailableNamespaces",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the dataset.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The schema to inspect. If omitted, all schemas of the dataset are inspected.",
+            "in" : "query",
+            "name" : "schemaName",
+            "required" : false,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AvailableNamespaceDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List available namespaces",
+        "tags" : [
+          "dataset"
+        ]
+      }
+    },
     "/api/workspaces/{workspaceName}/namespaces/{format}" : {
       "get" : {
         "description" : "Get a list of namespaces stored in a specified dataset formatted in a specified format.",
@@ -5780,7 +6433,8 @@
         "tags" : [
           "dataset",
           "read-only"
-        ]
+        ],
+        "x-public-api" : true
       },
       "get" : {
         "description" : "Check whether dataset is read-only",
@@ -6065,7 +6719,8 @@
         "summary" : "List graphs",
         "tags" : [
           "dataset"
-        ]
+        ],
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/schemas/content/imports" : {
@@ -6151,179 +6806,8 @@
         "summary" : "Start importing multiple graphs",
         "tags" : [
           "graph"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/content/imports/{jobId}" : {
-      "delete" : {
-        "deprecated" : true,
-        "description" : "Deprecated, use the same request below /api/workspaces/{workspaceName}/imports instead. Asks a running import to stop after the file it is currently importing. The graphs imported up to that point are kept.",
-        "operationId" : "cancelGraphImport",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The id of the import job.",
-            "in" : "path",
-            "name" : "jobId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
         ],
-        "responses" : {
-          "204" : {
-            "description" : "Cancellation requested"
-          },
-          "404" : {
-            "description" : "No such import job"
-          }
-        },
-        "summary" : "Cancel an import",
-        "tags" : [
-          "graph"
-        ]
-      },
-      "get" : {
-        "deprecated" : true,
-        "description" : "Deprecated, use the same request below /api/workspaces/{workspaceName}/imports instead. Returns the progress of a running import and the result of a finished one, including the graphs that were imported, the files that failed and any warnings.",
-        "operationId" : "getImportStatusOfGraphImport",
-        "parameters" : [
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The id of the import job.",
-            "in" : "path",
-            "name" : "jobId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ImportJobStatus"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "404" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ImportJobStatus"
-                }
-              }
-            },
-            "description" : "No such import job"
-          }
-        },
-        "summary" : "Get the progress of an import",
-        "tags" : [
-          "graph"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/content/imports/{jobId}/prefix-resolutions" : {
-      "put" : {
-        "deprecated" : true,
-        "description" : "Deprecated, use the same request below /api/workspaces/{workspaceName}/imports instead. Hands an import that is waiting for namespace prefix decisions the decisions it asked for and lets it go on. A contested namespace left out of the request is imported without a prefix, leaving the prefixes of the dataset as they are.",
-        "operationId" : "resolvePrefixConflictsOfGraphImport",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The id of the import job.",
-            "in" : "path",
-            "name" : "jobId",
-            "required" : true,
-            "schema" : {
-              "format" : "uuid",
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "What to do with each contested namespace binding.",
-                "items" : {
-                  "$ref" : "#/components/schemas/PrefixResolutionDTO"
-                },
-                "type" : "array"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "Import continues"
-          },
-          "400" : {
-            "description" : "Invalid namespace prefix"
-          },
-          "404" : {
-            "description" : "No such import job"
-          },
-          "409" : {
-            "description" : "The import is not waiting for decisions"
-          }
-        },
-        "summary" : "Resolve the namespace prefix conflicts of an import",
-        "tags" : [
-          "graph"
-        ]
+        "x-public-api" : true
       }
     },
     "/api/workspaces/{workspaceName}/schemas/{schemaName}/asciidocexport/{fileEnding}" : {
@@ -8127,7 +8611,8 @@
         "summary" : "export graph",
         "tags" : [
           "graph"
-        ]
+        ],
+        "x-public-api" : true
       },
       "put" : {
         "description" : "Replace or insert an rdf-schema graph",

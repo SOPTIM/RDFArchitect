@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.Response;
 import org.rdfarchitect.services.readonly.DisableEditingUseCase;
 import org.rdfarchitect.services.readonly.EnableEditingUseCase;
@@ -112,6 +113,7 @@ public class ReadOnlyRESTController {
             description = "Disables editing for specified dataset",
             tags = {"dataset", "read-only"},
             responses = {@ApiResponse(responseCode = "200")})
+    @PublicApi
     @DeleteMapping
     public String disableEditing(
             @Parameter(description = "The name/url of the inquirer.")

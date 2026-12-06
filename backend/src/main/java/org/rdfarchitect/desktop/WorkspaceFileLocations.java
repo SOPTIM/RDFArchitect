@@ -1,0 +1,78 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.desktop;
+
+import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The file the operating system handed over for each workspace, so that Save can write to it. The
+ * browser can only write to a file it chose itself. Locations are kept by {@link
+ * DatabasePort#workspaceId}, so they stay through renames, and a workspace created anew under the
+ * same name never writes over the file of the one before.
+ */
+@Component
+@Profile("desktop")
+public class WorkspaceFileLocations {
+
+    private final DatabasePort databasePort;
+    private final Map<UUID, Path> locations = new ConcurrentHashMap<>();
+
+    public WorkspaceFileLocations(DatabasePort databasePort) {
+        this.databasePort = databasePort;
+    }
+
+    public void remember(String workspaceName, Path path) {
+        locations.put(databasePort.workspaceId(workspaceName), path);
+    }
+
+    public void forget(String workspaceName) {
+        idOf(workspaceName).ifPresent(locations::remove);
+    }
+
+    public Optional<Path> locationOf(String workspaceName) {
+        return idOf(workspaceName).map(locations::get);
+    }
+
+    /** Returns the workspaces of the current session that have a file. */
+    public List<String> workspacesWithFile() {
+        return databasePort.listDatasets().stream()
+                .filter(
+                        workspaceName ->
+                                idOf(workspaceName).map(locations::containsKey).orElse(false))
+                .sorted()
+                .toList();
+    }
+
+    private Optional<UUID> idOf(String workspaceName) {
+        try {
+            return Optional.of(databasePort.workspaceId(workspaceName));
+        } catch (ResourceNotFoundException _) {
+            return Optional.empty();
+        }
+    }
+}

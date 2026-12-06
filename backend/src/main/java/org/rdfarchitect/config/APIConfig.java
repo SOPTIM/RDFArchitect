@@ -17,6 +17,7 @@
 
 package org.rdfarchitect.config;
 
+import io.swagger.v3.oas.models.ExternalDocumentation;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
@@ -24,6 +25,8 @@ import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.servers.Server;
 
 import org.apache.tomcat.util.buf.EncodedSolidusHandling;
+import org.rdfarchitect.api.PublicApi;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +35,17 @@ import java.util.List;
 
 @Configuration
 public class APIConfig {
+
+    private static final String DESCRIPTION =
+            """
+            REST API of the RDFArchitect backend. RDFArchitect edits RDFS schemas with CIM extensions and their SHACL constraints.
+
+            ## Public and internal operations
+
+            - The definition **Public API** (top right) lists the operations external tools may rely on. They change incompatibly only in a major release.
+            - All other operations serve the RDFArchitect frontend. They are internal and may change in any release.
+            - Details: [Public API](https://rdfarchitect.soptim.de/reference/public-api)
+            """;
 
     // needed to use encoded special chars in url-parameter
     @Bean
@@ -47,18 +61,43 @@ public class APIConfig {
                         new Info()
                                 .title("RDFArchitect backend")
                                 .version(appVersionResolver.resolveVersion())
-                                .description(
-                                        "This API provides utilities for editing RDFGraphs that model UML classes using the CIM standard.")
+                                .description(DESCRIPTION)
                                 .license(
                                         new License()
                                                 .name("Apache License 2.0")
                                                 .url("https://www.apache.org/licenses/LICENSE-2.0"))
                                 .contact(
-                                        new Contact().url("https://www.soptim.de/").name("soptim")))
+                                        new Contact()
+                                                .name("RDFArchitect on GitHub")
+                                                .url("https://github.com/SOPTIM/RDFArchitect")))
+                .externalDocs(
+                        new ExternalDocumentation()
+                                .description("Documentation")
+                                .url("https://rdfarchitect.soptim.de"))
                 .servers(
                         List.of(
                                 new Server()
                                         .description("local hosted")
                                         .url("http://localhost:8080/")));
+    }
+
+    /** Lists every operation in Swagger UI. Without it, Swagger UI only offers the groups. */
+    @Bean
+    GroupedOpenApi allOperations() {
+        return GroupedOpenApi.builder()
+                .group("all")
+                .displayName("All operations")
+                .pathsToMatch("/**")
+                .build();
+    }
+
+    /** Lists the {@link PublicApi} operations, served at {@code /v3/api-docs/public}. */
+    @Bean
+    GroupedOpenApi publicOperations() {
+        return GroupedOpenApi.builder()
+                .group("public")
+                .displayName("Public API")
+                .addOpenApiMethodFilter(method -> method.isAnnotationPresent(PublicApi.class))
+                .build();
     }
 }

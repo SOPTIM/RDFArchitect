@@ -34,11 +34,23 @@
     import BrandLogo from "$lib/components/BrandLogo.svelte";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import ToastContainer from "$lib/components/ToastContainer.svelte";
-    import { PUBLIC_EMBED_SESSION_HANDSHAKE } from "$lib/config/runtime";
+    import {
+        PUBLIC_DESKTOP,
+        PUBLIC_EMBED_SESSION_HANDSHAKE,
+        PUBLIC_SHARE_SNAPSHOT_ENABLED,
+    } from "$lib/config/runtime";
+    import {
+        refreshDesktopStatus,
+        startDesktopSession,
+    } from "$lib/desktop/desktopSession.svelte.js";
+    import DesktopStoppedOverlay from "$lib/desktop/DesktopStoppedOverlay.svelte";
+    import RecoveryDialog from "$lib/desktop/RecoveryDialog.svelte";
+    import UnsavedIndicator from "$lib/desktop/UnsavedIndicator.svelte";
     import { isDialogOpen } from "$lib/dialog/openDialogs.js";
     import UndoConfirmDialog from "$lib/dialog/UndoConfirmDialog.svelte";
     import { installSessionHandshake } from "$lib/embedding/session-handshake.js";
     import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
+    import { ownsKeyboardInput } from "$lib/eventhandling/keyboardTargets.js";
     import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import {
@@ -55,6 +67,7 @@
         editorState,
         forceReloadTrigger,
     } from "../lib/sharedState.svelte.js";
+    import DesktopPendingFiles from "./DesktopPendingFiles.svelte";
     import Edit from "./layout/menu-bar/Edit.svelte";
     import File from "./layout/menu-bar/File.svelte";
     import Help from "./layout/menu-bar/Help.svelte";
@@ -102,15 +115,29 @@
         await fetchUndoRedo();
     });
 
+    // Imports upload with XMLHttpRequest, which the fetch interceptor does not see, and end in a
+    // reload of the editor.
+    $effect(() => {
+        forceReloadTrigger.subscribe();
+        void refreshDesktopStatus();
+    });
+
     onMount(() => {
         installBackendFetchInterceptor();
         probeBackendConnection();
-        loadSnapshot();
+        if (PUBLIC_SHARE_SNAPSHOT_ENABLED) {
+            loadSnapshot();
+        }
+        const stopDesktopSession = startDesktopSession();
         // Lets an embedding IDE read the workspaces of this very session; opt-in per deployment.
-        return installSessionHandshake({
+        const removeHandshake = installSessionHandshake({
             enabled: PUBLIC_EMBED_SESSION_HANDSHAKE,
             fetchSessionId: sessionId,
         });
+        return () => {
+            removeHandshake?.();
+            stopDesktopSession();
+        };
     });
 
     /** The backend session this browser is using, or null when it cannot be read. */
@@ -185,16 +212,6 @@
         goto("/mainpage");
     }
 
-    function isInputElement(target) {
-        return (
-            target instanceof HTMLElement &&
-            (target.isContentEditable ||
-                target.tagName === "INPUT" ||
-                target.tagName === "TEXTAREA" ||
-                target.tagName === "SELECT")
-        );
-    }
-
     async function handleUndoRedo(isRedo) {
         if (isRedo && !canRedo) return;
         if (!isRedo && !canUndo) return;
@@ -220,7 +237,7 @@
 
         const key = event.key.toLowerCase();
         const hasCtrl = event.ctrlKey || event.metaKey;
-        const inputFocused = isInputElement(event.target);
+        const inputFocused = ownsKeyboardInput(event.target);
 
         const hasCtrlAltViaAltGr =
             event.getModifierState("AltGraph") && isLeftAltPressed;
@@ -245,8 +262,7 @@
             }
         }
 
-        if (inputFocused) return;
-        shortcutStore.handleEvent(event);
+        shortcutStore.handleEvent(event, { typing: inputFocused });
     }
 
     /**
@@ -353,6 +369,9 @@
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pr-2">
+                    {#if PUBLIC_DESKTOP}
+                        <UnsavedIndicator />
+                    {/if}
                     {#if isWorkspaceReadOnly}
                         <!-- ButtonControl fills its parent; this one is as wide as the button. -->
                         <div class="shrink-0">
@@ -379,6 +398,11 @@
         </div>
     </div>
     <ToastContainer />
+    {#if PUBLIC_DESKTOP}
+        <DesktopStoppedOverlay />
+        <RecoveryDialog />
+        <DesktopPendingFiles />
+    {/if}
     <UndoConfirmDialog />
     <PasteClassesDialog />
 </Tooltip.Provider>

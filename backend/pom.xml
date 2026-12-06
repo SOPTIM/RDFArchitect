@@ -32,7 +32,7 @@
         <jacoco.version>0.8.16</jacoco.version>
         <git-commit-id-maven-plugin.version>10.0.1</git-commit-id-maven-plugin.version>
         <mycila-license-plugin.version>5.1.2</mycila-license-plugin.version>
-        <spotless-maven-plugin.version>3.11.0</spotless-maven-plugin.version>
+        <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <google-java-format.version>1.35.0</google-java-format.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <checkstyle.version>14.4.0</checkstyle.version>
@@ -70,7 +70,55 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>org.rdfarchitect.Launcher</mainClass>
+                    <!-- Repackaging takes provided dependencies along; Lombok is compile time only. -->
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok-mapstruct-binding</artifactId>
+                        </exclude>
+                    </excludes>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>ban-test-libraries</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <!-- Every scope but test, the provided one included, reaches the application jar. -->
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>org.springframework.boot:spring-boot-starter-test</exclude>
+                                        <exclude>org.springframework.boot:spring-boot-test*</exclude>
+                                        <exclude>org.springframework:spring-test</exclude>
+                                        <exclude>org.junit*</exclude>
+                                        <exclude>org.mockito*</exclude>
+                                        <exclude>org.assertj*</exclude>
+                                        <exclude>org.hamcrest*</exclude>
+                                        <exclude>org.awaitility*</exclude>
+                                        <exclude>org.xmlunit*</exclude>
+                                        <exclude>org.skyscreamer:jsonassert</exclude>
+                                        <exclude>com.vaadin.external.google:android-json</exclude>
+                                    </excludes>
+                                    <includes>
+                                        <include>*:*:*:*:test</include>
+                                    </includes>
+                                    <message>Test libraries must only be in the test scope; otherwise they are packaged into the application jar.</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
@@ -138,7 +186,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>license-maven-plugin</artifactId>
-                <version>2.9.0</version>
+                <version>2.10.0</version>
                 <configuration>
                     <outputDirectory>${project.basedir}</outputDirectory>
                     <thirdPartyFilename>LICENSES-THIRD-PARTY.md</thirdPartyFilename>
@@ -331,23 +379,113 @@
                 </plugins>
             </build>
         </profile>
+        <!--
+          The desktop app: one jar holding the backend and the built user interface, started by
+          DesktopLauncher. Build the frontend first (npm run build in ../frontend), then
+          `mvn -Pdesktop clean package`; desktop/build.sh does both and packages the result.
+        -->
+        <profile>
+            <id>desktop</id>
+            <properties>
+                <desktop.user-interface>${project.basedir}/../frontend/build</desktop.user-interface>
+                <!-- Release tags are lightweight, which git.properties does not resolve. -->
+                <desktop.version>${project.version}</desktop.version>
+            </properties>
+            <build>
+                <finalName>rdfarchitect-desktop</finalName>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>desktop-requires-user-interface</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <fail message="The desktop build needs the built user interface at ${desktop.user-interface}: run `npm run build` in frontend/, or point -Ddesktop.user-interface at a build.">
+                                            <condition>
+                                                <not>
+                                                    <available file="${desktop.user-interface}/index.html"/>
+                                                </not>
+                                            </condition>
+                                        </fail>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>desktop-user-interface</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/rdfarchitect-web</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${desktop.user-interface}</directory>
+                                            <excludes>
+                                                <!-- Written by RuntimeConfigController instead. -->
+                                                <exclude>env.js</exclude>
+                                            </excludes>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>desktop-version</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.basedir}/src/desktop/resources</directory>
+                                            <filtering>true</filtering>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <mainClass>org.rdfarchitect.desktop.DesktopLauncher</mainClass>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
     </parent>
     <dependencies>
         <dependency>
             <groupId>org.apache.jena</groupId>
             <artifactId>apache-jena-libs</artifactId>
             <type>pom</type>
-            <version>6.2.0</version>
+            <version>6.3.0</version>
         </dependency>
         <dependency>
             <groupId>org.apache.jena</groupId>
             <artifactId>jena-querybuilder</artifactId>
-            <version>6.2.0</version>
+            <version>6.3.0</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -368,11 +506,6 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webflux</artifactId>
-            <version>4.1.2</version>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-log4j2</artifactId>
         </dependency>
         <dependency>
@@ -388,13 +521,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <version>4.1.2</version>
+            <version>4.2.0</version>
+            <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>3.2.0</version>
+            <version>3.2.1</version>
         </dependency>
 
         <dependency>
@@ -403,6 +537,10 @@
             <version>2.4.3</version>
         </dependency>
 
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-yaml</artifactId>

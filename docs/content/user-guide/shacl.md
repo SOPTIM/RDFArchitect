@@ -1,37 +1,55 @@
 ---
-title: SHACL — Constraints
-sidebar_position: 7
+title: SHACL
 ---
 
-# SHACL — Constraints
+# SHACL
 
-SHACL (Shapes Constraint Language) is how CGMES and ENTSO-E express the data-quality rules that an exchange file must satisfy: "every `ACLineSegment` must have exactly one `length`", "every `Terminal` must reference a `ConductingEquipment`", and so on. RDFArchitect can generate, import, edit, view, and export SHACL rules; validation of instance data is done outside RDFArchitect.
+View, import and edit the SHACL constraints of a schema.
 
-![SHACL view](/img/screenshots/shacl.png)
+SHACL (Shapes Constraint Language) expresses the rules that data exchanged against a profile must meet, for example "every `ACLineSegment` has exactly one `length`". CGMES and ENTSO-E releases ship such rules as SHACL files.
 
-## Two sources of SHACL
+Every action is in the **File** or **View** menu and in the context menu of the schema or class. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
-RDFArchitect distinguishes two kinds of shapes and stores them separately:
+## Generated and custom SHACL
 
-- **Generated SHACL.** SHACL shapes that can be derived from the schema itself. They include, among other things, constraints for the multiplicity of associations and the datatype of attributes. This set is always in sync with the current state of the graph.
-- **Custom SHACL.** Shapes that you import or author separately — typically the official SHACL files that ship with a CGMES or ENTSO-E release. These can be edited freely in RDFArchitect and are *not* regenerated when the schema changes.
+Each schema has two kinds of SHACL. Every SHACL view switches between them.
 
-When you view SHACL for a graph, both sets are shown and clearly labelled.
+- **Generated Constraints** are derived from the schema, for example from multiplicities and data types. They always match the current schema and cannot be edited ([SHACL Generation](/developer-guide/internals/shacl-generation)).
+- **Custom Constraints** are shapes you import or write, typically the official SHACL of a release. They can be edited freely and do not change when the schema changes.
 
-## Viewing SHACL at graph level
+## View and edit
 
-**View → View Constraints (SHACL)** opens the full-view dialog. Two tabs: **Generated** (read-only TTL output) and **Custom** (editable TTL). The custom tab has inline TTL syntax highlighting and can be saved after editing.
+- SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
+- The class view also lists the classes that refer to this class.
+- Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
+- In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
-## Viewing SHACL at class level
+![The generated SHACL of the class ACLineSegment, with its node shape, the property shapes of bch and the classes referring to it](/img/screenshots/shacl.png)
 
-In the class editor, every attribute and association row has a SHACL icon. Clicking it opens the **property-specific constraints (SHACL) dialog** — the subset of both generated and custom shapes that target that exact property on that exact class. This is by far the fastest way to answer the question *"what constraint is enforced on this attribute?"* without leaving the class you are looking at.
+### Turtle editor {#turtle-editor}
 
-A similar dialog exists at the class level to inspect the NodeShapes and the PropertyShapes related to the properties of the selected class.
+- Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
+- The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and word completion (Ctrl+Space).
+- In the class and property views, each shape has its own editor, as tall as its text. Only the dialog scrolls vertically.
+- Generated and inherited shapes are read-only.
 
-## Importing custom SHACL
+## Datatypes of attributes {#datatypes}
 
-**File → Import → Constraints (SHACL)** uploads a SHACL file into the currently selected graph. Supported formats are the same as for schema import (TTL, RDF/XML, N-Triples); TTL is the default and recommended format.
+Generated SHACL, fixed and default values, and migrations type an attribute with a CIM primitive as follows:
 
-## Exporting SHACL
+- Most primitives map to the XSD datatype of the same name, for example `Float` to `xsd:float`.
+- `MonthDay` maps to `xsd:gMonthDay`.
+- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`.
+- `StringFixedLanguage`, `UUID` and `Version` map to `xsd:string`.
+- `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
+- Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
 
-**File → Export → Constraints (SHACL)** downloads a SHACL file. The dialog asks which workspace and graph to use, which parts to include (generated, custom, or both), and in which format. TTL is the default.
+## Import and export
+
+- Importing a file replaces the schema's custom SHACL.
+- Any RDF format works, for example RDF/XML, Turtle, N-Triples or JSON-LD. The file extension decides the format.
+- Export options: [Exporting](/user-guide/exporting#shacl).
+
+## Validating instance data
+
+RDFArchitect does not validate instance data against SHACL. Export the SHACL and run it against your data with a SHACL engine, for example Apache Jena's `shacl` command, pySHACL or TopBraid.

@@ -41,8 +41,9 @@
     const listId = crypto.randomUUID();
 
     let containerRef = $state(null);
-    let listPosition = $state("");
+    let listPosition = $state({ left: 0, top: 0, width: 0, clipTop: 0 });
     let listRequested = $state(false);
+    let anchorVisible = $state(true);
     let highlightedIndex = $state(-1);
 
     let searchTerm = $derived(
@@ -59,12 +60,14 @@
         suggestions.length === 1 &&
             String(suggestions[0]).toLowerCase() === searchTerm,
     );
-    let listOpen = $derived(
+    let listActive = $derived(
         listRequested && suggestions.length > 0 && !inputIsOnlySuggestion,
     );
+    let listOpen = $derived(listActive && anchorVisible);
 
+    // Keeps listening while the list is hidden, so it shows again when the input scrolls back.
     $effect(() => {
-        if (!listOpen) {
+        if (!listActive) {
             return;
         }
         const reposition = () => positionList();
@@ -83,7 +86,37 @@
         if (!rect) {
             return;
         }
-        listPosition = `left: ${rect.left}px; top: ${rect.bottom + 4}px; width: ${rect.width}px;`;
+        const top = rect.bottom + 4;
+        const visibleArea = scrollContainersVisibleArea();
+        anchorVisible = rect.bottom <= visibleArea.bottom + 1;
+        listPosition = {
+            left: rect.left,
+            top,
+            width: rect.width,
+            clipTop: Math.max(0, visibleArea.top - top),
+        };
+    }
+
+    /**
+     * Returns the vertical area that all scroll containers around the input show. The list is
+     * portalled to the body, so they do not clip it themselves.
+     * - Skips containers with hidden overflow, such as a dialog, because the list may overlap them.
+     * - Stops before the body, because the list is fixed to the viewport.
+     */
+    function scrollContainersVisibleArea() {
+        const area = { top: -Infinity, bottom: Infinity };
+        for (
+            let element = containerRef.parentElement;
+            element && element !== document.body;
+            element = element.parentElement
+        ) {
+            if (/auto|scroll/.test(getComputedStyle(element).overflowY)) {
+                const bounds = element.getBoundingClientRect();
+                area.top = Math.max(area.top, bounds.top);
+                area.bottom = Math.min(area.bottom, bounds.bottom);
+            }
+        }
+        return area;
     }
 
     function openList() {
@@ -215,8 +248,13 @@
         id={listId}
         role="listbox"
         data-dialog-layer
-        class="menu-surface pointer-events-auto fixed max-h-60 overflow-y-auto"
-        style={listPosition}
+        class="menu-surface combobox-menu pointer-events-auto fixed snap-y snap-mandatory scroll-py-[0.35rem] overflow-y-auto scroll-smooth"
+        style:left="{listPosition.left}px"
+        style:top="{listPosition.top}px"
+        style:width="{listPosition.width}px"
+        style:clip-path={listPosition.clipTop > 0
+            ? `inset(${listPosition.clipTop}px 0 0 0)`
+            : undefined}
         data-state="open"
         onmousedown={event => event.preventDefault()}
     >
@@ -226,7 +264,7 @@
                 role="option"
                 aria-selected={index === highlightedIndex}
                 aria-disabled={getOptionIsDisabled(option)}
-                class="menu-item truncate"
+                class="menu-item h-9 snap-start truncate"
                 class:menu-item--interactive={!getOptionIsDisabled(option)}
                 class:menu-item--disabled={getOptionIsDisabled(option)}
                 class:menu-item--highlighted={index === highlightedIndex}
@@ -243,6 +281,17 @@
 {/if}
 
 <style>
+    /* Stands out from the dialog, whose background the shared menu surface uses. */
+    .combobox-menu {
+        /* Six entries of 2.25rem plus padding and border, so no entry is cut off at the bottom. */
+        max-height: calc(6 * 2.25rem + 0.7rem + 2px);
+        background: var(--color-input-default-background);
+        border-color: var(--color-button-border);
+        box-shadow:
+            0 10px 20px -5px rgb(0 0 0 / 0.15),
+            0 4px 8px -4px rgb(0 0 0 / 0.1);
+    }
+
     .menu-item--highlighted {
         background: var(--color-button-hover-background);
         color: var(--color-button-hover-text);

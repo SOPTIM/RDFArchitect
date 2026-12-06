@@ -1,40 +1,58 @@
 ---
-title: Reviewing Changes
-sidebar_position: 9
+title: History
 ---
 
-# Reviewing Changes — Changelog, Undo, Restore
+# History
 
-Every edit you make in a workspace is tracked. Three features make this tracking visible and reversible.
+Undo changes, review what changed in a workspace, and go back to an earlier version.
 
-![Changelog](/img/screenshots/changelog.png)
+Every change to a workspace is recorded in one history for the whole workspace, across all of its schemas. Undo, redo and the changelog are in the **Edit** and **View** menus and in the context menu of a workspace. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
-## Undo / Redo
+## What the history records {#what-is-recorded}
 
-Cross-cutting, session-level undo and redo is available from **Edit → Undo** / **Redo**, from the context menu of a workspace, or with **Ctrl+Z** / **Ctrl+Y**. The history belongs to the whole workspace, not to a single schema: one linear stream of changes across every schema in it, including the ones that span two schemas at once, such as copying a class from one into another.
+| Area | Recorded |
+| --- | --- |
+| Schema content | classes, attributes, associations, enum entries, packages, profile header |
+| Schemas | importing, deleting, renaming |
+| Workspace | namespaces, [schema colors](/user-guide/working-across-schemas#schema-colors) |
+| Constraints | custom SHACL |
+| Diagrams | custom diagrams, diagram layout (not the layout a diagram gets when it is opened for the first time) |
 
-What is tracked goes beyond class, attribute, association, enum entry, package, and ontology edits. Importing, deleting, and renaming a schema, the namespace table of the workspace, custom SHACL shapes, diagrams, and diagram layout are part of the same history. The layout a diagram is given the first time you open it is not: opening a diagram is not something to undo, and it usually leaves what you can redo untouched.
+## Undo and redo {#undo-redo}
 
-Because undo reaches the whole workspace, a step can take back something you are not looking at. RDFArchitect says what it undid and in which schema, and asks first when the step would make a whole schema or diagram disappear.
+- Undo works on the whole workspace, so a step can take back a change in a schema you are not looking at. RDFArchitect says what it undid and in which schema.
+- A change that spans two schemas, such as copying a class from one into another, is one step.
+- If a step would remove a whole schema or diagram, RDFArchitect asks first.
 
-The backend keeps up to 256 changes per workspace by default (configurable) and folds older states into the state they started from as you keep editing.
+## Review changes in the changelog {#changelog}
 
-## Changelog view
+- **View > Changelog** opens it for the current schema, **Workspace Changelog** in the context menu of a workspace for the whole workspace. The tree on the left switches between the workspace and its schemas.
+- Each change expands to its added and deleted triples, labelled with their schema.
+- **Show** filters by kind of change, e.g. schema content, SHACL, layout or namespaces.
+- The change the workspace stands on is marked **Current version**.
 
-**View → Changelog** opens a dedicated page that lists the change history of the currently selected workspace: what was added, updated, or deleted, with an inline diff for each change. The left pane groups changes by class, the right pane shows the full triple-level detail of the selected change with additions in green and deletions in red, labelled with the schema each part of the change belongs to.
+![Changelog of a workspace with CGMES 3.0 Equipment, with the changed comment of the class Substation expanded to its added and deleted triples](/img/screenshots/changelog.png)
 
-This is the view to use when reviewing what happened between two editing sessions, or when preparing a release note.
+## Restore an earlier version {#restore}
 
-## Restore a previous version
+**Restore** on a change lists what will be taken back and asks for confirmation.
 
-From the changelog you can restore the workspace to any earlier point, which takes back every change made after it, in all of its schemas rather than only the one you have open.
+- **Whole workspace:** steps back through the history in all schemas. The changes taken back can be redone afterwards (**Advance**).
+- **Single schema** (a schema selected in the tree, **Restore only this schema** ticked by default):
+  - Puts back the schema's content, SHACL and diagrams as they were at that version. Other schemas stay as they are.
+  - Is recorded as a new change. It can be undone, but changes undone before it can no longer be redone.
+  - Only possible for versions after the schema was created, not e.g. for the state before its import.
+- If the workspace changes while the dialog is open, for example in another browser tab, the restore is refused and the changelog reloads.
 
-A restore of the whole workspace steps back through the history, so the changes it takes back can be redone afterwards.
+## Keep a restore point
 
-### Restore a single schema
+Before a large deletion or migration, keep a copy that does not depend on the history:
 
-In the changelog of a single schema, the restore dialog offers **Restore only this schema**. It puts back that schema's content, shapes and diagrams the way the chosen version left them and leaves the other schemas alone. Because it cannot step through the history without taking the other schemas along, it is recorded as a new change of its own: it can be undone like any other, but changes that were undone before it can no longer be redone.
+- **Desktop app:** save the workspace file (**File > Save Workspace**).
+- **Server:** export the workspace file (**File > Export > Workspace (.rdfa)**).
 
-A schema can only be restored on its own to a version from after it was created. For an older version — for example the state the workspace was loaded in, before the schema was imported — the dialog offers only the whole workspace.
+## Limitations
 
-If the workspace changes while the dialog is open, for example in another tab, the restore is refused and the changelog reloads, so that you can confirm again with what the restore would now do.
+- The history keeps up to 256 changes per workspace and merges older ones into the starting state. Administrators can change the limit (`graph.maxVersions`, see [Configuration](/admin-guide/configuration#backend-settings)).
+- Workspace files and snapshots do not contain the history. A workspace opened from a file or snapshot starts with an empty history.
+- In a read-only workspace, undo, redo and restore are disabled ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).

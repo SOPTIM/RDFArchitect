@@ -1,0 +1,77 @@
+---
+title: Importing
+---
+
+# Importing
+
+Bring schemas into a workspace: from RDFS files, or from an Enterprise Architect model.
+
+Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). Both imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+
+Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
+
+## Import a schema (RDFS) {#rdfs-import}
+
+![The Import Schema (RDFS) dialog after importing three CGMES 3.0 files, each marked as imported](/img/screenshots/import-schema.png)
+
+**Files:**
+
+- RDF/XML (`.rdf`), Turtle (`.ttl`), N-Triples (`.nt`). CGMES and ENTSO-E releases ship as RDF/XML and import as they are.
+- Several files at once, or a `.zip` archive. Every schema file in the archive, also in subfolders, becomes a schema of its own.
+- Folders cannot be imported; pack them into a `.zip`.
+
+**Behavior:**
+
+- Without a workspace chosen, the import goes into the workspace `default`.
+- A schema is named after its file without the extension. Characters not allowed in a schema name become `_` ([Schema names](/user-guide/structuring-schemas#manage-schemas)). A name already taken gets a number appended.
+- **Cancel** stops after the current file. The files read up to then are still imported.
+- Closing the dialog while the import runs works like **Cancel**.
+- If the files declare a prefix differently from the workspace, the dialog asks how to resolve it: [Prefix conflicts](/user-guide/namespaces#prefix-conflicts).
+- At the end the dialog lists files that could not be read, and properties that were imported but are not shown in the editor (properties without the CIM attribute stereotype or association data).
+- A read-only workspace takes no imports ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
+
+## Drop files onto the editor {#drop-files}
+
+Files dragged from the file manager open the import dialog with the files already selected:
+
+- **Onto the navigation tree:** imports into the active workspace.
+- **Into the middle of an empty workspace** (**No schema yet**): imports into that workspace.
+- **Into the middle of the editor when there is no workspace** (**No workspace yet**): imports into a new workspace.
+- **Onto + next to the workspace tabs:** imports into a new workspace. An Enterprise Architect export dropped here opens the [model import](#xmi-import).
+- **Onto a workspace tab:** switches to that workspace after a moment, so you can drop onto its tree.
+
+## Import a model (Enterprise Architect XMI) {#xmi-import}
+
+Imports the Enterprise Architect model that the profiles are maintained in, instead of the RDFS released from it. One export becomes one new workspace. The import is also offered as **From XMI...** in the **New Workspace** dialog.
+
+**Supported exports:**
+
+- Enterprise Architect XMI 2.5.1
+- Enterprise Architect XMI 2.1; such an export carries no diagrams
+
+Export the entire model including its metadata, so that no references are missing.
+
+**Choosing schemas:**
+
+- Every package can become a schema. A schema is the package you pick plus everything its classes need, shown per row as `26 classes + 7 dependencies`.
+- A package marked `profile` declares a namespace of its own and is taken whole, the way a release ships it.
+- A class diagram that draws a class you did not pick is greyed out.
+
+**Namespaces:**
+
+- **Model** is the namespace of nearly every resource, **Extension** that of the elements with the stereotype `Entsoe` or `European`.
+- An export carries the namespaces of the CIM generation it was made in, which are not always the ones the schema is to be written in. Check both before importing.
+- All other prefixes are taken over unchanged.
+
+**Warnings:** what could not be taken over as the export states it is reported as `n warnings`:
+
+- attributes typed with something the export does not declare
+- classes declared more than once
+- header fields that match no field of the profile header
+
+Such an attribute keeps its type as a dangling reference. Importing the package that declares the type completes it.
+
+## Limitations
+
+- Uploads are limited to 256 MB by default; a server administrator can raise the limit ([Upload size](/admin-guide/configuration#upload-size)). A CGMES profile has a few MB.
+- XMI import: multiple inheritance is not supported. A class with several superclasses keeps all of them on import, but editing the class can lose all superclasses except one.

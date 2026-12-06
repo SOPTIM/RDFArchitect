@@ -22,12 +22,32 @@ import {
 
 export const shortcutStore = {
     /**
+     * Registers a keyboard shortcut. Of several shortcuts for the same keys, the one registered
+     * last wins.
+     *
      * @param {string} id - unique identifier
      * @param {string[] | string[][]} keys - e.g. ["ctrl", "s"] or [["ctrl", "s"], ["ctrl", "shift", "s"]]
      * @param {(event: KeyboardEvent) => void} handler - receives the keydown event, e.g. to tell a held key by event.repeat
-     * @param closeDialogs define if the shortcut should close open dialogs (default: false). If true, all open dialogs will be closed before executing the handler.
+     * @param {object} [options]
+     * @param {boolean} [options.closeDialogs] closes all open dialogs before the handler runs
+     * @param {() => boolean} [options.isActive] whether the shortcut applies right now. An inactive
+     *     shortcut leaves the keys to the next shortcut registered for them.
+     * @param {boolean | (() => boolean)} [options.whileTyping] whether the shortcut also works
+     *     while the focus is in a text field
+     * @param {boolean} [options.keepsEdits] skips the unsaved-changes check, e.g. for saving
+     * @returns {() => void} unregisters the shortcut
      */
-    register(id, keys, handler, closeDialogs = false) {
+    register(
+        id,
+        keys,
+        handler,
+        {
+            closeDialogs = false,
+            isActive = null,
+            whileTyping = false,
+            keepsEdits = false,
+        } = {},
+    ) {
         // Normalize to an array of key-combinations
         if (registry[id]) {
             console.warn(
@@ -36,7 +56,16 @@ export const shortcutStore = {
         }
         const combinations = Array.isArray(keys[0]) ? keys : [keys];
         const normalizedCombos = combinations.map(normalizeCombo);
-        registry[id] = { combos: normalizedCombos, handler, closeDialogs };
+        // Deleted first, so that it counts as registered last.
+        delete registry[id];
+        registry[id] = {
+            combos: normalizedCombos,
+            handler,
+            closeDialogs,
+            isActive,
+            whileTyping,
+            keepsEdits,
+        };
         return () => this.unregister(id);
     },
 
@@ -45,26 +74,45 @@ export const shortcutStore = {
     },
 
     /**
-     * Called from the global keydown handler in +layout.svelte
-     * Returns true if a handler was executed
+     * Runs the shortcut for the keys of a keydown event; called from the global keydown handler
+     * in +layout.svelte. While typing, only shortcuts that work while typing take the keys. Keys
+     * that a shortcut claims are kept from the browser, even when no shortcut runs.
+     *
+     * @param {KeyboardEvent} event
+     * @param {{typing?: boolean}} [options] whether the focus is in a text field
+     * @returns {boolean} whether a shortcut ran
      */
-    handleEvent(event) {
+    handleEvent(event, { typing = false } = {}) {
         const normalized = normalizeEvent(event);
-        for (const { combos, handler, closeDialogs } of Object.values(
-            registry,
-        )) {
-            if (combos.includes(normalized)) {
-                event.preventDefault();
-                eventStack.guardAction(() => {
-                    if (closeDialogs) {
-                        eventStack.closeAllExcept([EventType.CLASS_EDITOR]);
-                    }
-                    handler(event);
-                });
-                return true;
-            }
+        const matching = Object.values(registry)
+            .filter(({ combos }) => combos.includes(normalized))
+            .reverse();
+        if (
+            matching.length === 0 ||
+            (typing && !matching.some(worksWhileTyping))
+        ) {
+            return false;
         }
-        return false;
+        event.preventDefault();
+        const shortcut = matching.find(
+            ({ isActive }) => !isActive || isActive(),
+        );
+        if (!shortcut || (typing && !worksWhileTyping(shortcut))) {
+            return false;
+        }
+        const { handler, closeDialogs, keepsEdits } = shortcut;
+        const run = () => {
+            if (closeDialogs) {
+                eventStack.closeAllExcept([EventType.CLASS_EDITOR]);
+            }
+            handler(event);
+        };
+        if (keepsEdits) {
+            run();
+        } else {
+            eventStack.guardAction(run);
+        }
+        return true;
     },
 };
 
@@ -80,6 +128,10 @@ const registry = {};
  */
 function isSpecialChar(key) {
     return key.length === 1 && !/[a-z0-9]/.test(key);
+}
+
+function worksWhileTyping({ whileTyping }) {
+    return typeof whileTyping === "function" ? whileTyping() : whileTyping;
 }
 
 /**

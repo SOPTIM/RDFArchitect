@@ -27,7 +27,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.controller.Response;
+import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
+import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.select.ListPrefixesUseCase;
 import org.rdfarchitect.services.update.dataset.ReplaceNamespacesUseCase;
 import org.slf4j.Logger;
@@ -39,6 +41,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -52,6 +55,7 @@ public class NamespacesRESTController {
 
     private final ListPrefixesUseCase listNamespaceUseCase;
     private final ReplaceNamespacesUseCase replaceNamespacesUseCase;
+    private final ListAvailableNamespacesUseCase listAvailableNamespacesUseCase;
 
     @Operation(
             summary = "List namespaces",
@@ -120,6 +124,57 @@ public class NamespacesRESTController {
 
         logger.info(
                 "Sending response to GET request: \"/api/workspaces/{{}}/namespaces?format=ttl\" from \"{}\".",
+                workspaceName,
+                originURL);
+        return result;
+    }
+
+    @Operation(
+            summary = "List available namespaces",
+            description =
+                    "Get the namespaces that the schemas of a specified dataset use or that the"
+                            + " application configures, with or without a defined prefix.",
+            tags = {"dataset"},
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        array =
+                                                @ArraySchema(
+                                                        schema =
+                                                                @Schema(
+                                                                        implementation =
+                                                                                AvailableNamespaceDTO
+                                                                                        .class))))
+            })
+    @GetMapping("/available")
+    public List<AvailableNamespaceDTO> listAvailableNamespaces(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
+            @Parameter(description = "The literal name of the dataset.") @PathVariable
+                    String workspaceName,
+            @Parameter(
+                            description =
+                                    "The schema to inspect. If omitted, all schemas of the dataset"
+                                            + " are inspected.")
+                    @RequestParam(required = false)
+                    String schemaName) {
+        logger.info(
+                "Received GET request: \"/api/workspaces/{{}}/namespaces/available\" from \"{}\".",
+                workspaceName,
+                originURL);
+
+        var result =
+                listAvailableNamespacesUseCase.listAvailableNamespaces(workspaceName, schemaName);
+
+        logger.info(
+                "Sending response to GET request: \"/api/workspaces/{{}}/namespaces/available\" from \"{}\".",
                 workspaceName,
                 originURL);
         return result;

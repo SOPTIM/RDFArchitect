@@ -56,13 +56,13 @@
 
 ### @sveltejs/kit
 - **Package:** @sveltejs/kit
-- **Version:** 3.2.0
+- **Version:** 3.4.1
 - **License:** MIT
 - **URL:** [https://svelte.dev](https://svelte.dev)
 
 ### @sveltejs/vite-plugin-svelte
 - **Package:** @sveltejs/vite-plugin-svelte
-- **Version:** 7.3.1
+- **Version:** 7.3.2
 - **License:** MIT
 - **URL:** [https://github.com/sveltejs/vite-plugin-svelte#readme](https://github.com/sveltejs/vite-plugin-svelte#readme)
 
@@ -80,47 +80,35 @@
 
 ### @typescript-eslint/parser
 - **Package:** @typescript-eslint/parser
-- **Version:** 8.72.2
+- **Version:** 8.74.0
 - **License:** MIT
 - **URL:** [https://typescript-eslint.io/packages/parser](https://typescript-eslint.io/packages/parser)
 
 ### @xyflow/svelte
 - **Package:** @xyflow/svelte
-- **Version:** 2.0.1
+- **Version:** 2.0.3
 - **License:** MIT
 - **URL:** [https://svelteflow.dev](https://svelteflow.dev)
 
 ### asciidoctor
 - **Package:** asciidoctor
-- **Version:** 4.2.1
+- **Version:** 4.3.0
 - **License:** MIT
 - **URL:** [https://github.com/asciidoctor/asciidoctor.js](https://github.com/asciidoctor/asciidoctor.js)
 
 ### autoprefixer
 - **Package:** autoprefixer
-- **Version:** 10.6.2
+- **Version:** 10.7.0
 - **License:** MIT
 
 ### bits-ui
 - **Package:** bits-ui
-- **Version:** 2.21.0
+- **Version:** 2.22.0
 - **License:** MIT
-
-### codemirror
-- **Package:** codemirror
-- **Version:** 6.0.2
-- **License:** MIT
-- **URL:** [https://github.com/codemirror/basic-setup](https://github.com/codemirror/basic-setup)
-
-### codemirror-lang-turtle
-- **Package:** codemirror-lang-turtle
-- **Version:** 0.0.2
-- **License:** MIT
-- **URL:** [https://github.com/aatauil/codemirror-lang-turtle](https://github.com/aatauil/codemirror-lang-turtle)
 
 ### elkjs
 - **Package:** elkjs
-- **Version:** 0.12.1
+- **Version:** 0.12.2
 - **License:** EPL-2.0 OR GPL-3.0-or-later
 - **URL:** [https://github.com/kieler/elkjs](https://github.com/kieler/elkjs)
 
@@ -183,6 +171,12 @@
 - **License:** MIT
 - **URL:** [https://github.com/mermaid-js/mermaid](https://github.com/mermaid-js/mermaid)
 
+### monaco-editor
+- **Package:** monaco-editor
+- **Version:** 0.58.0
+- **License:** MIT
+- **URL:** [https://github.com/microsoft/monaco-editor](https://github.com/microsoft/monaco-editor)
+
 ### postcss
 - **Package:** postcss
 - **Version:** 8.5.33
@@ -197,7 +191,7 @@
 
 ### prettier-plugin-svelte
 - **Package:** prettier-plugin-svelte
-- **Version:** 4.1.1
+- **Version:** 4.2.0
 - **License:** MIT
 - **URL:** [https://github.com/sveltejs/prettier-plugin-svelte#readme](https://github.com/sveltejs/prettier-plugin-svelte#readme)
 
@@ -209,7 +203,7 @@
 
 ### svelte
 - **Package:** svelte
-- **Version:** 5.57.3
+- **Version:** 5.59.2
 - **License:** MIT
 - **URL:** [https://svelte.dev](https://svelte.dev)
 
@@ -221,7 +215,7 @@
 
 ### svelte-eslint-parser
 - **Package:** svelte-eslint-parser
-- **Version:** 1.10.1
+- **Version:** 1.12.0
 - **License:** MIT
 - **URL:** [https://github.com/sveltejs/svelte-eslint-parser#readme](https://github.com/sveltejs/svelte-eslint-parser#readme)
 
@@ -251,7 +245,7 @@
 
 ### typescript-eslint
 - **Package:** typescript-eslint
-- **Version:** 8.72.2
+- **Version:** 8.74.0
 - **License:** MIT
 - **URL:** [https://typescript-eslint.io/packages/typescript-eslint](https://typescript-eslint.io/packages/typescript-eslint)
 
@@ -280,7 +274,19 @@
 
 ### vitest
 - **Package:** vitest
-- **Version:** 5.1.0
+- **Version:** 5.1.2
 - **License:** MIT
 - **URL:** [https://vitest.dev](https://vitest.dev)
+
+### vscode-oniguruma
+- **Package:** vscode-oniguruma
+- **Version:** 2.0.1
+- **License:** MIT
+- **URL:** [https://github.com/microsoft/vscode-oniguruma](https://github.com/microsoft/vscode-oniguruma)
+
+### vscode-textmate
+- **Package:** vscode-textmate
+- **Version:** 9.3.2
+- **License:** MIT
+- **URL:** [https://github.com/microsoft/vscode-textmate](https://github.com/microsoft/vscode-textmate)
 
