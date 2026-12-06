@@ -19,19 +19,16 @@
     import {
         getAssociationShacl,
         getAttributeShacl,
-        getCustomShaclNamespacesAsString,
         getGeneratedShaclNamespacesAsString,
-        replaceAssociationShacl,
-        replaceAttributeShacl,
     } from "$lib/api/generated/index.ts";
-    import { plainTextBody } from "$lib/api/plainTextBody.js";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
-    import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
-    import { ReactiveAssociation } from "$lib/models/reactive/models/reactive-association.svelte.js";
     import { ReactiveAttribute } from "$lib/models/reactive/models/reactive-attribute.svelte.js";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
     import { editorState } from "$lib/sharedState.svelte.js";
+
+    import { followFileLink } from "./constraintsFiles.js";
+    import FileLineLink from "./shaclclassspecific/FileLineLink.svelte";
 
     let {
         showDialog = $bindable(),
@@ -39,17 +36,13 @@
         classUuidOverride = null,
     } = $props();
 
-    let defaultShacl = () => ({
-        namespaces: "",
-        propertyShapes: [],
-    });
-
-    let customShacl = $state(defaultShacl());
-    let customShaclBackUp = $state("");
-    let generatedShacl = $state(defaultShacl());
+    /** One entry per constraints file that mentions the property. */
+    let fileGroups = $state([]);
+    let generated = $state({ namespaces: "", propertyShapes: [] });
     let showGeneratedShacl = $state(false);
-    let showGeneratedNamespaces = $state(false);
-    let showCustomNamespaces = $state(false);
+    /** Whose namespaces are shown: a file id, or "generated". */
+    let shownNamespaces = $state(null);
+
     let classWorkspaceName = $derived(
         editorState.selectedClassWorkspace.getValue() ??
             editorState.selectedWorkspace.getValue(),
@@ -59,192 +52,80 @@
             editorState.selectedGraph.getValue(),
     );
 
-    function getViewedClassUuid() {
-        return classUuidOverride ?? editorState.selectedClass.getProperty("id");
-    }
-
     function onOpen() {
-        const viewedClassUuid = getViewedClassUuid();
-        if (!viewedClassUuid || !property) {
-            return;
+        const classUUID =
+            classUuidOverride ?? editorState.selectedClass.getProperty("id");
+        if (classUUID && property) {
+            fetchShacl(classUUID, property.uuid.value);
         }
-        fetchShacl(viewedClassUuid, property.uuid.value);
     }
 
     function onClose() {
-        customShacl = defaultShacl();
-        customShaclBackUp = "";
-        generatedShacl = defaultShacl();
+        fileGroups = [];
+        generated = { namespaces: "", propertyShapes: [] };
         showGeneratedShacl = false;
-        showGeneratedNamespaces = false;
-        showCustomNamespaces = false;
+        shownNamespaces = null;
     }
 
-    function getType() {
-        if (property instanceof ReactiveAttribute) {
-            return "attributes";
-        } else if (property instanceof ReactiveAssociation) {
-            return "associations";
+    async function fetchShacl(classUUID, propertyUUID) {
+        const path = {
+            workspaceName: classWorkspaceName,
+            schemaName: classSchemaName,
+            classUUID,
+        };
+        const [shacl, namespaces] = await Promise.all([
+            property instanceof ReactiveAttribute
+                ? getAttributeShacl({
+                      path: { ...path, attributeUUID: propertyUUID },
+                  })
+                : getAssociationShacl({
+                      path: { ...path, associationUUID: propertyUUID },
+                  }),
+            getGeneratedShaclNamespacesAsString({
+                path: {
+                    workspaceName: classWorkspaceName,
+                    schemaName: classSchemaName,
+                },
+            }),
+        ]);
+        if (shacl.error) {
+            console.warn("Failed to fetch SHACL:", shacl.error);
+            return;
         }
-        return "";
-    }
-
-    /**
-     * fetches the SHACL rules for the selected class.
-     */
-    async function fetchShacl(newViewedClassUUID, viewedPropertyUUID) {
-        try {
-            const type = getType();
-            let res;
-            if (type === "attributes") {
-                res = await getAttributeShacl({
-                    path: {
-                        workspaceName: classWorkspaceName,
-                        schemaName: classSchemaName,
-                        classUUID: newViewedClassUUID,
-                        attributeUUID: viewedPropertyUUID,
-                    },
-                });
-            } else if (type === "associations") {
-                res = await getAssociationShacl({
-                    path: {
-                        workspaceName: classWorkspaceName,
-                        schemaName: classSchemaName,
-                        classUUID: newViewedClassUUID,
-                        associationUUID: viewedPropertyUUID,
-                    },
-                });
-            } else {
-                console.warn("Failed to fetch SHACL: property type unknown");
-                return;
-            }
-
-            if (res.error) {
-                console.warn(
-                    "Failed to fetch SHACL:",
-                    res.status,
-                    res.statusText,
-                );
-                return;
-            }
-            const data = res.data;
-            customShacl.propertyShapes = data.custom;
-            generatedShacl.propertyShapes = data.generated;
-
-            await fetchFormattedNamespaces();
-        } catch (error) {
-            console.warn("Failed to fetch SHACL:", error);
-        }
-    }
-
-    async function fetchFormattedNamespaces() {
-        try {
-            const [generatedRes, customRes] = await Promise.all([
-                getGeneratedShaclNamespacesAsString({
-                    path: {
-                        workspaceName: classWorkspaceName,
-                        schemaName: classSchemaName,
-                    },
-                }),
-                getCustomShaclNamespacesAsString({
-                    path: {
-                        workspaceName: classWorkspaceName,
-                        schemaName: classSchemaName,
-                    },
-                }),
-            ]);
-
-            if (generatedRes.error) {
-                console.warn(
-                    "Failed to fetch generated namespaces:",
-                    generatedRes.error,
-                );
-            } else {
-                generatedShacl.namespaces = await generatedRes.data;
-            }
-
-            if (customRes.error) {
-                console.warn(
-                    "Failed to fetch custom namespaces:",
-                    customRes.error,
-                );
-            } else {
-                customShacl.namespaces = await customRes.data;
-            }
-
-            customShaclBackUp = buildTtlString(customShacl);
-        } catch (error) {
-            console.warn("Failed to fetch namespaces:", error);
-        }
-    }
-
-    async function saveChanges() {
-        const ttlString = buildTtlString(customShacl);
-        const type = getType();
-        try {
-            let res;
-            if (type === "attributes") {
-                res = await replaceAttributeShacl({
-                    path: {
-                        workspaceName: classWorkspaceName,
-                        schemaName: classSchemaName,
-                        classUUID: getViewedClassUuid(),
-                        attributeUUID: property.uuid.value,
-                    },
-                    ...plainTextBody(ttlString),
-                });
-            } else if (type === "associations") {
-                res = await replaceAssociationShacl({
-                    path: {
-                        workspaceName: classWorkspaceName,
-                        schemaName: classSchemaName,
-                        classUUID: getViewedClassUuid(),
-                        associationUUID: property.uuid.value,
-                    },
-                    ...plainTextBody(ttlString),
-                });
-            } else {
-                console.warn(
-                    "Failed to save custom SHACL: property type unknown",
-                );
-                toastStore.error(
-                    "Save failed",
-                    "Could not save property constraints.",
-                );
-                return;
-            }
-
-            if (res.error) {
-                console.warn("Failed to save custom SHACL:", res.error);
-                toastStore.error(
-                    "Save failed",
-                    "Could not save property constraints.",
-                );
-            } else {
-                toastStore.success("Constraints saved");
-            }
-        } catch (error) {
-            console.warn("Failed to save custom SHACL:", error);
-            toastStore.error(
-                "Save failed",
-                "An unexpected error occurred while saving property constraints.",
-            );
-        } finally {
-            await fetchShacl(getViewedClassUuid(), property.uuid.value);
-        }
-    }
-
-    function buildTtlString(shacl) {
-        let ttlString = "";
-        if (shacl.namespaces) {
-            ttlString += shacl.namespaces;
-        }
-        for (const propertyShape of shacl.propertyShapes) {
-            ttlString += propertyShape.triples + "\n";
-        }
-        return ttlString;
+        fileGroups = shacl.data.custom;
+        generated = {
+            namespaces: namespaces.data ?? "",
+            propertyShapes: shacl.data.generated,
+        };
     }
 </script>
+
+{#snippet shapes(namespaces, propertyShapes, fileId, key)}
+    {#if namespaces?.trim()}
+        <button
+            class="w-fit font-bold hover:cursor-pointer hover:underline"
+            onclick={() =>
+                (shownNamespaces = shownNamespaces === key ? null : key)}
+        >
+            namespaces:
+        </button>
+        {#if shownNamespaces === key}
+            <TurtleEditor autoGrow readOnly value={namespaces} />
+        {/if}
+    {/if}
+    <div class="my-2 space-y-2">
+        {#each propertyShapes as propertyShape}
+            <FileLineLink {fileId} line={propertyShape.line} />
+            <TurtleEditor
+                autoGrow
+                readOnly
+                value={propertyShape.triples.trim()}
+            />
+        {:else}
+            <p>No Constraints (SHACL) found.</p>
+        {/each}
+    </div>
+{/snippet}
 
 <ActionDialog
     bind:showDialog
@@ -256,103 +137,61 @@
 >
     <div class="flex h-full flex-col space-y-2">
         {#if property}
-            <div class="shrink-0">
-                <div class="flex h-9 w-full space-x-2">
-                    <div class="text-nowrap">
-                        <ButtonControl
-                            callOnClick={() => (showGeneratedShacl = true)}
-                            variant={showGeneratedShacl ? "" : "inline"}
-                        >
-                            Generated Constraints
-                        </ButtonControl>
-                    </div>
-                    <div class="text-nowrap">
-                        <ButtonControl
-                            callOnClick={() => (showGeneratedShacl = false)}
-                            variant={showGeneratedShacl ? "inline" : ""}
-                        >
-                            Custom Constraints
-                        </ButtonControl>
-                    </div>
+            <div class="flex h-9 w-full shrink-0 space-x-2">
+                <div class="text-nowrap">
+                    <ButtonControl
+                        callOnClick={() => (showGeneratedShacl = true)}
+                        variant={showGeneratedShacl ? "" : "inline"}
+                    >
+                        Generated Constraints
+                    </ButtonControl>
+                </div>
+                <div class="text-nowrap">
+                    <ButtonControl
+                        callOnClick={() => (showGeneratedShacl = false)}
+                        variant={showGeneratedShacl ? "inline" : ""}
+                    >
+                        Files
+                    </ButtonControl>
                 </div>
             </div>
-            <div class="min-h-0 flex-1 overflow-y-auto rounded">
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+            <div
+                class="flex min-h-0 flex-1 flex-col overflow-y-auto rounded"
+                onclick={event =>
+                    followFileLink(
+                        event,
+                        classWorkspaceName,
+                        () => (showDialog = false),
+                    )}
+            >
                 {#if showGeneratedShacl}
-                    <div class="flex flex-col">
-                        {#if generatedShacl.namespaces.trim().length === 0}
-                            <p class="">No namespaces found.</p>
-                        {:else}
-                            <button
-                                class="w-fit font-bold hover:cursor-pointer hover:underline"
-                                onclick={() => {
-                                    showGeneratedNamespaces =
-                                        !showGeneratedNamespaces;
-                                }}
-                            >
-                                namespaces:
-                            </button>
-                        {/if}
-                        {#if showGeneratedNamespaces}
-                            <TurtleEditor
-                                autoGrow
-                                readOnly
-                                value={generatedShacl.namespaces}
-                            />
-                        {/if}
-                        <div class="my-2 space-y-2">
-                            {#if generatedShacl.propertyShapes.length === 0}
-                                <p class="">No Constraints (SHACL) found.</p>
-                            {/if}
-                            {#each generatedShacl.propertyShapes as propertyShape}
-                                <TurtleEditor
-                                    autoGrow
-                                    readOnly
-                                    value={propertyShape.triples.trim()}
-                                />
-                            {/each}
-                        </div>
-                    </div>
+                    {@render shapes(
+                        generated.namespaces,
+                        generated.propertyShapes,
+                        null,
+                        "generated",
+                    )}
                 {:else}
-                    <div class="flex h-full flex-col">
-                        {#if buildTtlString(customShacl) !== customShaclBackUp}
-                            <div class="w-fit">
-                                <ButtonControl callOnClick={saveChanges}>
-                                    Save Changes
-                                </ButtonControl>
-                            </div>
-                        {/if}
-                        {#if customShacl.namespaces.trim().length === 0}
-                            <p class="">No namespaces found.</p>
-                        {:else}
-                            <button
-                                class="w-fit font-bold hover:underline"
-                                onclick={() => {
-                                    showCustomNamespaces =
-                                        !showCustomNamespaces;
-                                }}
-                            >
-                                namespaces:
-                            </button>
-                        {/if}
-                        {#if showCustomNamespaces}
-                            <TurtleEditor
-                                autoGrow
-                                bind:value={customShacl.namespaces}
+                    <p class="font-semibold">
+                        Files that mention "{property.label.value}"
+                    </p>
+                    {#each fileGroups as group (group.fileId)}
+                        <div class="mt-2">
+                            <FileLineLink
+                                fileId={group.fileId}
+                                label={group.fileName}
                             />
-                        {/if}
-                        <div class="my-2 space-y-2">
-                            {#if customShacl.propertyShapes.length === 0}
-                                <p class="">No Constraints (SHACL) found.</p>
-                            {/if}
-                            {#each customShacl.propertyShapes as propertyShape}
-                                <TurtleEditor
-                                    autoGrow
-                                    bind:value={propertyShape.triples}
-                                    documentKey={propertyShape.id}
-                                />
-                            {/each}
                         </div>
-                    </div>
+                        {@render shapes(
+                            group.namespaces,
+                            group.propertyShapes,
+                            group.fileId,
+                            group.fileId,
+                        )}
+                    {:else}
+                        <p>No constraints file mentions this property.</p>
+                    {/each}
                 {/if}
             </div>
         {/if}

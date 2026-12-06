@@ -16,9 +16,7 @@
   -->
 
 <script>
-    import { replaceGraphWithFile } from "$lib/api/generated/index.ts";
-    import ButtonControl from "$lib/components/ButtonControl.svelte";
-    import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
+    import FileSelectButton from "$lib/components/FileSelectButton.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import {
@@ -26,62 +24,51 @@
         forceReloadTrigger,
     } from "$lib/sharedState.svelte.js";
 
-    let {
-        showDialog = $bindable(),
-        lockedWorkspaceName,
-        lockedSchemaName,
-    } = $props();
-    const fileInputId = `actual-file-input-shacl-upload-${crypto.randomUUID()}`;
-    let workspaceName = $state("");
-    let schemaName = $state("");
+    import { importFile } from "./constraintsFiles.js";
+
+    let { showDialog = $bindable(), lockedWorkspaceName = null } = $props();
+
+    let workspaceName = $state(null);
     let file = $state(null);
+    /** The file whose name the upload has, while the user decides whether to replace it. */
+    let holder = $state(null);
+    let showReplaceDialog = $state(false);
 
-    const lockedWorkspaceNameValue = $derived(lockedWorkspaceName);
-    const lockedSchemaNameValue = $derived(lockedSchemaName);
-    let disableSubmit = $derived(!file || !workspaceName || !schemaName);
-
-    async function onOpen() {
-        if (showDialog) {
-            workspaceName =
-                lockedWorkspaceNameValue ??
-                editorState.selectedWorkspace.getValue();
-            schemaName =
-                lockedSchemaNameValue ?? editorState.selectedGraph.getValue();
-            file = null;
-        }
+    function onOpen() {
+        workspaceName =
+            lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
+        file = null;
     }
 
-    async function importGraph() {
-        replaceGraphWithFile({
-            path: { workspaceName: workspaceName, schemaName: schemaName },
-            body: { file },
-        })
-            .then(res => {
-                if (!res.error) {
-                    console.log("successfully inserted data");
-                    toastStore.success(
-                        "Constraints imported",
-                        `"${file.name}" was applied to "${schemaName}".`,
-                    );
-                } else {
-                    console.log("failed to insert SHACL file");
-                    toastStore.error(
-                        "Import failed",
-                        `Could not import "${file.name}".`,
-                    );
-                }
-            })
-            .catch(e => {
-                console.log("failed to insert SHACL file:");
-                console.log(e);
-                toastStore.error(
-                    "Import failed",
-                    "An unexpected error occurred while uploading the SHACL file.",
-                );
-            })
-            .finally(() => {
-                forceReloadTrigger.trigger();
-            });
+    async function importSelected() {
+        const outcome = await importFile(workspaceName, file);
+        if (outcome.conflict) {
+            holder = outcome.conflict;
+            showReplaceDialog = true;
+            return;
+        }
+        report(outcome);
+    }
+
+    async function replaceHolder() {
+        report(await importFile(workspaceName, file, holder));
+    }
+
+    function report(outcome) {
+        if (outcome.file) {
+            toastStore.success(
+                "Constraints imported",
+                `"${outcome.file.name}" is in the workspace "${workspaceName}".`,
+            );
+            forceReloadTrigger.trigger();
+        } else if (outcome.stale || outcome.conflict) {
+            toastStore.error(
+                "Import failed",
+                `"${holder.name}" was changed meanwhile. Import the file again.`,
+            );
+        } else {
+            toastStore.error("Import failed", outcome.error);
+        }
     }
 </script>
 
@@ -89,46 +76,36 @@
     bind:showDialog
     {onOpen}
     primaryLabel="Import"
-    disablePrimary={disableSubmit}
-    onPrimary={importGraph}
+    disablePrimary={!file || !workspaceName}
+    onPrimary={importSelected}
     title="Import Constraints (SHACL)"
 >
-    <div class="mx-2 flex h-full flex-col">
-        <WorkspaceAndGraphSelection
-            bind:workspace={workspaceName}
-            bind:graph={schemaName}
-            {lockedWorkspaceName}
-            {lockedSchemaName}
-            displayAsCard={false}
-        />
-        <input
-            class="hidden"
-            type="file"
-            id={fileInputId}
-            onchange={event => {
-                file = event.target.files[0];
-            }}
-        />
-        <div class="mt-4 flex h-9 w-full space-x-4">
-            <div class="h-9 w-24">
-                <ButtonControl
-                    height={9}
-                    callOnClick={() => {
-                        document.getElementById(fileInputId).click();
-                    }}
+    <div class="mx-2 flex h-full flex-col space-y-4">
+        <p>
+            {#if workspaceName}
+                Adds a constraints file to the workspace <span
+                    class="font-semibold"
                 >
-                    Select File
-                </ButtonControl>
-            </div>
-            <div class="h-9 w-full content-center">
-                <p class="break-all">
-                    {#if file}
-                        {file.name}
-                    {:else}
-                        No file selected
-                    {/if}
-                </p>
-            </div>
-        </div>
+                    {workspaceName}
+                </span>
+                . Turtle, RDF/XML and N-Triples are accepted.
+            {:else}
+                Select a workspace first.
+            {/if}
+        </p>
+        <FileSelectButton bind:file />
     </div>
+</ActionDialog>
+
+<ActionDialog
+    bind:showDialog={showReplaceDialog}
+    title={`Replace "${holder?.name}"?`}
+    primaryLabel="Replace"
+    primaryVariant="danger"
+    onPrimary={replaceHolder}
+>
+    <p class="mx-2">
+        The workspace already has a file with this name. Replacing it changes
+        its text; undo brings the old text back.
+    </p>
 </ActionDialog>

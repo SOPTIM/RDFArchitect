@@ -21,7 +21,9 @@
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { ClassType, editorState } from "$lib/sharedState.svelte.js";
 
+    import { followFileLink } from "../constraintsFiles.js";
     import ClassReferencedVia from "./ClassReferencedVia.svelte";
+    import FileLineLink from "./FileLineLink.svelte";
     import SHACLShapeTtlRenderer from "./SHACLShapeTtlRenderer.svelte";
 
     let {
@@ -38,7 +40,8 @@
         derivedPropertyShapes: [],
     });
 
-    let customShacl = $state(defaultShacl());
+    /** One entry per constraints file that mentions the class. */
+    let fileGroups = $state([]);
     let generatedShacl = $state(defaultShacl());
     let showGeneratedShacl = $state(false);
     let fetchKey = $state(0);
@@ -48,7 +51,7 @@
     }
 
     function onClose() {
-        customShacl = defaultShacl();
+        fileGroups = [];
         generatedShacl = defaultShacl();
         fetchKey = 0;
     }
@@ -71,7 +74,7 @@
                 return;
             }
 
-            customShacl = data.custom;
+            fileGroups = data.custom;
             generatedShacl = data.generated;
             fetchKey++;
         } catch (error) {
@@ -118,13 +121,22 @@
                             callOnClick={() => (showGeneratedShacl = false)}
                             variant={showGeneratedShacl ? "inline" : ""}
                         >
-                            Custom Constraints
+                            Files
                         </ButtonControl>
                     </div>
                 </div>
 
                 <!-- scrollable content area -->
-                <div class="min-h-0 w-full flex-1 overflow-y-auto">
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+                <div
+                    class="min-h-0 w-full flex-1 overflow-y-auto"
+                    onclick={event =>
+                        followFileLink(
+                            event,
+                            workspaceName,
+                            () => (showDialog = false),
+                        )}
+                >
                     {#key fetchKey}
                         {#if showGeneratedShacl}
                             <SHACLShapeTtlRenderer
@@ -132,16 +144,28 @@
                                 nodeShapesList={generatedShacl.nodeShapes}
                                 propertyShapesWrapperList={generatedShacl.propertyShapes}
                                 derivedPropertyShapesWrapperList={generatedShacl.derivedPropertyShapes}
-                                readOnly={true}
                             />
                         {:else}
-                            <SHACLShapeTtlRenderer
-                                namespaces={customShacl?.namespaces}
-                                nodeShapesList={customShacl?.nodeShapes}
-                                propertyShapesWrapperList={customShacl?.propertyShapes}
-                                derivedPropertyShapesWrapperList={customShacl?.derivedPropertyShapes}
-                                readOnly={false}
-                            />
+                            <p class="font-semibold">
+                                Files that mention "{reactiveClass.label.value}"
+                            </p>
+                            {#each fileGroups as group (group.fileId)}
+                                <div class="mt-2">
+                                    <FileLineLink
+                                        fileId={group.fileId}
+                                        label={group.fileName}
+                                    />
+                                    <SHACLShapeTtlRenderer
+                                        namespaces={group.namespaces}
+                                        nodeShapesList={group.nodeShapes}
+                                        propertyShapesWrapperList={group.propertyShapes}
+                                        derivedPropertyShapesWrapperList={group.derivedPropertyShapes}
+                                        fileId={group.fileId}
+                                    />
+                                </div>
+                            {:else}
+                                <p>No constraints file mentions this class.</p>
+                            {/each}
                         {/if}
                     {/key}
                 </div>

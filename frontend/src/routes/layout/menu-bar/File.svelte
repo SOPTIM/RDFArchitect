@@ -100,7 +100,9 @@
             shortcutStore.register(
                 "shaclImport",
                 ["ctrl", "shift", "i"],
-                () => (showSHACLUploadDialog = true),
+                () =>
+                    (showSHACLUploadDialog =
+                        hasWorkspaceSelected && !isWorkspaceReadOnly),
                 { closeDialogs: true },
             ),
             shortcutStore.register(
@@ -255,6 +257,7 @@
                 </Menubar.Item.Button>
                 <Menubar.Item.Button
                     onSelect={() => (showSHACLUploadDialog = true)}
+                    disabled={!hasWorkspaceSelected || isWorkspaceReadOnly}
                     faIcon={faUpload}
                     altText="Ctrl+Shift+I"
                 >

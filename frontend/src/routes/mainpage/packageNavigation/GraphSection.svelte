@@ -361,7 +361,6 @@
                             showSHACLFullViewDialog = true;
                         }}
                         faIcon={faEye}
-                        altText="Ctrl+Shift+L"
                     >
                         View
                     </ContextMenu.Item.Button>
@@ -462,7 +461,6 @@
 <SHACLUploadDialog
     bind:showDialog={showSHACLUploadDialog}
     lockedWorkspaceName={workspaceNavEntry.id}
-    lockedSchemaName={graphNavEntry.id}
 />
 <SHACLExportDialog
     bind:showDialog={showSHACLExportDialog}

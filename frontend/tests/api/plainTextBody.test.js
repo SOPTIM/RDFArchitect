@@ -17,18 +17,17 @@
 
 import { expect, test, vi } from "vitest";
 
-import { replaceGraphWithGraphString } from "../../src/lib/api/generated/index.ts";
+import { createSnapshot } from "../../src/lib/api/generated/index.ts";
 import { plainTextBody } from "../../src/lib/api/plainTextBody.js";
 
-const TURTLE = '@prefix ex: <http://example.org/> .\nex:a ex:b "c" .\n';
+const TEXT = 'a "workspace"\nname';
 
 async function sentRequest(options) {
     const fetch = vi
         .fn()
         .mockResolvedValue(new Response(null, { status: 200 }));
-    await replaceGraphWithGraphString({
+    await createSnapshot({
         baseUrl: "http://backend.test",
-        path: { workspaceName: "ws", schemaName: "eq" },
         fetch,
         ...options,
     });
@@ -36,14 +35,14 @@ async function sentRequest(options) {
 }
 
 test("plainTextBody_sentWithTheGeneratedClient_arrivesUnquotedAsTextPlain", async () => {
-    const request = await sentRequest(plainTextBody(TURTLE));
+    const request = await sentRequest(plainTextBody(TEXT));
 
-    expect(await request.text()).toBe(TURTLE);
+    expect(await request.text()).toBe(TEXT);
     expect(request.headers.get("Content-Type")).toBe("text/plain");
 });
 
 test("plainTextBody_notUsed_generatedClientSendsTheTextQuoted", async () => {
-    const request = await sentRequest({ body: TURTLE });
+    const request = await sentRequest({ body: TEXT });
 
-    expect(await request.text()).toBe(JSON.stringify(TURTLE));
+    expect(await request.text()).toBe(JSON.stringify(TEXT));
 });
