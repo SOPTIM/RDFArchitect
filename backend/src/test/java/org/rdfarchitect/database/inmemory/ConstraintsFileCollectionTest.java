@@ -22,6 +22,7 @@ import static org.rdfarchitect.database.inmemory.WorkspaceFixtures.GRAPH_A;
 import static org.rdfarchitect.database.inmemory.WorkspaceFixtures.WORKSPACE;
 import static org.rdfarchitect.rdf.TestRDFUtils.triple;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,6 +130,27 @@ class ConstraintsFileCollectionTest {
                 .findFirst()
                 .orElseThrow()
                 .values();
+    }
+
+    @Test
+    void constraintsGraph_isParsedOncePerRevision() {
+        put("a.ttl", "<urn:s> <urn:p> <urn:old> .");
+        var old = graph();
+        var again = graph();
+        put("a.ttl", "<urn:s> <urn:p> <urn:new> .");
+        var changed = graph();
+        put("a.ttl", "not turtle");
+
+        assertThat(again).isSameAs(old);
+        assertThat(changed).isNotSameAs(old);
+        assertThat(changed.contains(triple("urn:s urn:p urn:new"))).isTrue();
+        assertThat(graph()).isNull();
+    }
+
+    private Graph graph() {
+        try (var transaction = workspace.begin(ReadWrite.READ)) {
+            return transaction.constraintsGraph(transaction.constraintsFiles().get(ID));
+        }
     }
 
     private void put(String name, String text) {

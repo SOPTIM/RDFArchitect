@@ -26,15 +26,6 @@ import java.io.ByteArrayOutputStream;
 public interface SHACLExportUseCase {
 
     /**
-     * Export the custom SHACL graph for a given graph identifier.
-     *
-     * @param graphIdentifier The identifier of the graph to export SHACL for.
-     * @param format The format to export the SHACL graph in.
-     * @return A ByteArrayOutputStream containing the exported SHACL graph.
-     */
-    ByteArrayOutputStream exportCustomSHACLGraph(GraphIdentifier graphIdentifier, RDFFormat format);
-
-    /**
      * Export the generated SHACL graph for a given graph identifier with a specific shape URI.
      *
      * @param graphIdentifier The identifier of the graph to export SHACL for.
@@ -44,29 +35,7 @@ public interface SHACLExportUseCase {
     ByteArrayOutputStream exportGeneratedSHACLGraph(
             GraphIdentifier graphIdentifier, RDFFormat format);
 
-    /**
-     * Export the combined SHACL graph for a given graph identifier with a specific shape URI. This
-     * includes both custom and generated SHACL shapes. If a ressource exists in both custom and
-     * generated SHACL, the custom SHACL will be used.
-     *
-     * @param graphIdentifier The identifier of the graph to export SHACL for.
-     * @param format The format to export the SHACL graph in.
-     * @return A ByteArrayOutputStream containing the exported SHACL graph.
-     */
-    ByteArrayOutputStream exportCombinedSHACLGraph(
-            GraphIdentifier graphIdentifier, RDFFormat format);
-
     ByteArrayOutputStream exportGeneratedSHACLGraph(Graph graph, RDFFormat format);
-
-    /**
-     * Export the custom SHACL namespaces for a given graph identifier.
-     *
-     * @param graphIdentifier The identifier of the graph to export SHACL namespaces for.
-     * @param format The format to export the SHACL namespaces in.
-     * @return A ByteArrayOutputStream containing the exported SHACL namespaces.
-     */
-    ByteArrayOutputStream exportCustomSHACLNamespaces(
-            GraphIdentifier graphIdentifier, RDFFormat format);
 
     /**
      * Export the generated SHACL namespaces for a given graph identifier.

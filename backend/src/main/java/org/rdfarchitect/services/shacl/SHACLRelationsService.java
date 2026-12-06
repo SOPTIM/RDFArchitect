@@ -1,0 +1,204 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.services.shacl;
+
+import lombok.RequiredArgsConstructor;
+
+import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.Model;
+import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.api.dto.shacl.ClassSHACLDTO;
+import org.rdfarchitect.api.dto.shacl.FileClassRelationsDTO;
+import org.rdfarchitect.api.dto.shacl.FilePropertyShapesDTO;
+import org.rdfarchitect.api.dto.shacl.PropertySHACLDTO;
+import org.rdfarchitect.database.ConstraintsFile;
+import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.shacl.PropertyShapeToClassAssigner;
+import org.rdfarchitect.shacl.SHACLFromCIMGenerator;
+import org.rdfarchitect.shacl.SHACLShapesFetcher;
+import org.rdfarchitect.shacl.dto.PropertyShape;
+import org.rdfarchitect.shacl.dto.PropertyShapesWrapper;
+import org.rdfarchitect.shacl.dto.SHACLToClassRelations;
+import org.springframework.stereotype.Service;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * Finds the SHACL shapes that mention a class or property, in each constraints file on its own and
+ * in the shapes generated from the schema. Files are never merged, because shape IRIs of different
+ * files may collide.
+ */
+@Service
+@RequiredArgsConstructor
+public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHACLGetShapeUseCase {
+
+    private final DatabasePort databasePort;
+
+    /** A constraints file that parses, with its graph as a model. */
+    private record ParsedFile(ConstraintsFile file, Model model) {
+
+        String namespaces() {
+            return prefixesAsTurtle(model);
+        }
+
+        Map<String, Integer> lines() {
+            return TurtleSubjectLines.linesBySubject(file.text());
+        }
+    }
+
+    @Override
+    public ClassSHACLDTO getSHACLToClassRelations(GraphIdentifier graphIdentifier, UUID classUUID) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var ontology = ontology(transaction, graphIdentifier);
+            ontology.setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
+            var classUri = resourceOf(ontology, classUUID).getURI();
+            var custom =
+                    parsedFiles(transaction)
+                            .map(parsed -> fileRelations(parsed, ontology, classUri, classUUID))
+                            .filter(Objects::nonNull)
+                            .toList();
+            var generated =
+                    new SHACLFromCIMGenerator(ontology, SHACLExportService.SHACL_NAMESPACE, true)
+                            .generateForClassOnly(classUUID);
+            return new ClassSHACLDTO(custom, relations(ontology, generated, classUri, classUUID));
+        }
+    }
+
+    @Override
+    public PropertySHACLDTO getPropertySHACL(GraphIdentifier graphIdentifier, UUID propertyUUID) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var ontology = ontology(transaction, graphIdentifier);
+            var property = resourceOf(ontology, propertyUUID);
+            var classUUID =
+                    property.getPropertyResourceValue(RDFS.domain)
+                            .getProperty(RDFA.uuid)
+                            .getString();
+            var custom =
+                    parsedFiles(transaction)
+                            .map(
+                                    parsed -> {
+                                        var shapes =
+                                                new SHACLShapesFetcher(parsed.model())
+                                                        .getPropertyShapesOfProperty(
+                                                                ontology, property.getURI());
+                                        if (shapes.isEmpty()) {
+                                            return null;
+                                        }
+                                        setLines(shapes, parsed.lines());
+                                        return new FilePropertyShapesDTO(
+                                                parsed.file().getId(),
+                                                parsed.file().getName(),
+                                                parsed.namespaces(),
+                                                shapes);
+                                    })
+                            .filter(Objects::nonNull)
+                            .toList();
+            var generated =
+                    new SHACLFromCIMGenerator(ontology, SHACLExportService.SHACL_NAMESPACE, true)
+                            .generateForClassOnly(UUID.fromString(classUUID));
+            return new PropertySHACLDTO(
+                    custom,
+                    new SHACLShapesFetcher(generated)
+                            .getPropertyShapesOfProperty(ontology, property.getURI()));
+        }
+    }
+
+    /** Returns the file's shapes that mention the class, {@code null} if there are none. */
+    private static FileClassRelationsDTO fileRelations(
+            ParsedFile parsed, Model ontology, String classUri, UUID classUUID) {
+        var relations = relations(ontology, parsed.model(), classUri, classUUID);
+        if (relations.getNodeShapes().isEmpty()
+                && relations.getPropertyShapes().isEmpty()
+                && relations.getDerivedPropertyShapes().isEmpty()) {
+            return null;
+        }
+        var lines = parsed.lines();
+        relations.getNodeShapes().forEach(shape -> shape.setLine(lines.get(shape.getId())));
+        Stream.of(relations.getPropertyShapes(), relations.getDerivedPropertyShapes())
+                .flatMap(List::stream)
+                .map(PropertyShapesWrapper::getPropertyShapes)
+                .forEach(shapes -> setLines(shapes, lines));
+        return new FileClassRelationsDTO(
+                parsed.file().getId(),
+                parsed.file().getName(),
+                relations.getNamespaces(),
+                relations.getNodeShapes(),
+                relations.getPropertyShapes(),
+                relations.getDerivedPropertyShapes());
+    }
+
+    private static SHACLToClassRelations relations(
+            Model ontology, Model shacl, String classUri, UUID classUUID) {
+        var assigner = new PropertyShapeToClassAssigner(shacl, ontology);
+        return SHACLToClassRelations.builder()
+                .namespaces(prefixesAsTurtle(shacl))
+                .nodeShapes(new SHACLShapesFetcher(shacl).getNodeShapesOfClass(classUri))
+                .propertyShapes(assigner.getPropertyShapes(classUUID))
+                .derivedPropertyShapes(assigner.getDerivedPropertyShapesOfClass(classUUID))
+                .build();
+    }
+
+    private static String prefixesAsTurtle(Model model) {
+        var prefixes = ModelFactory.createDefaultModel().setNsPrefixes(model);
+        var out = new ByteArrayOutputStream();
+        prefixes.write(out, Lang.TTL.getName());
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private static void setLines(List<PropertyShape> shapes, Map<String, Integer> lines) {
+        shapes.forEach(shape -> shape.setLine(lines.get(shape.getId())));
+    }
+
+    /** The files that parse, ordered by name. */
+    private static Stream<ParsedFile> parsedFiles(WorkspaceTransaction transaction) {
+        return transaction.constraintsFiles().values().stream()
+                .sorted(Comparator.comparing(ConstraintsFile::getName))
+                .map(file -> new ParsedFile(file, modelOf(transaction, file)))
+                .filter(parsed -> parsed.model() != null);
+    }
+
+    private static Model modelOf(WorkspaceTransaction transaction, ConstraintsFile file) {
+        var graph = transaction.constraintsGraph(file);
+        return graph == null ? null : ModelFactory.createModelForGraph(graph);
+    }
+
+    private static Model ontology(
+            WorkspaceTransaction transaction, GraphIdentifier graphIdentifier) {
+        return ModelFactory.createModelForGraph(
+                transaction.graph(graphIdentifier.schemaName()).getRdfGraph());
+    }
+
+    private static Resource resourceOf(Model ontology, UUID uuid) {
+        return ontology.listSubjectsWithProperty(RDFA.uuid, uuid.toString()).next();
+    }
+}

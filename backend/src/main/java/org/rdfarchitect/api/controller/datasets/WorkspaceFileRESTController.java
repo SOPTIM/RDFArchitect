@@ -59,7 +59,7 @@ public class WorkspaceFileRESTController {
             summary = "export workspace",
             description =
                     "Exports the whole workspace as a workspace file: every graph with its"
-                            + " custom SHACL, layout and custom diagrams, and the workspace's"
+                            + " layout and custom diagrams, and the workspace's constraints files,"
                             + " prefixes, diagrams, layout and cross-profile colours.",
             tags = {"dataset"},
             responses = {

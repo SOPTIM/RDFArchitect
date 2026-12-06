@@ -15,16 +15,17 @@
  *
  */
 
-package org.rdfarchitect.shacl.dto;
+package org.rdfarchitect.api.dto.shacl;
 
-import lombok.Data;
-import lombok.experimental.Accessors;
+import org.rdfarchitect.shacl.dto.PropertyShape;
 
-@Data
-@Accessors(chain = true)
-public class CustomAndGeneratedTuple<T> {
+import java.util.List;
 
-    private T custom;
-
-    private T generated;
-}
+/**
+ * The SHACL property shapes that mention an attribute or association.
+ *
+ * @param custom the shapes of each constraints file that mentions the property, ordered by file
+ *     name
+ * @param generated the shapes generated from the schema
+ */
+public record PropertySHACLDTO(List<FilePropertyShapesDTO> custom, List<PropertyShape> generated) {}

@@ -15,17 +15,23 @@
  *
  */
 
-package org.rdfarchitect.rdf.merge;
+package org.rdfarchitect.api.dto.shacl;
 
-import org.apache.jena.rdf.model.Model;
+import org.rdfarchitect.shacl.dto.NodeShape;
+import org.rdfarchitect.shacl.dto.PropertyShapesWrapper;
 
-public interface ModelMerger {
+import java.util.List;
+import java.util.UUID;
 
-    /**
-     * Merges two RDF models into one.
-     *
-     * @param primary the source graph to merge from
-     * @param secondary the target graph to merge into
-     */
-    Model merge(Model primary, Model secondary);
-}
+/**
+ * The shapes of one constraints file that mention a class.
+ *
+ * @param namespaces the prefixes the file declares, as Turtle
+ */
+public record FileClassRelationsDTO(
+        UUID fileId,
+        String fileName,
+        String namespaces,
+        List<NodeShape> nodeShapes,
+        List<PropertyShapesWrapper> propertyShapes,
+        List<PropertyShapesWrapper> derivedPropertyShapes) {}

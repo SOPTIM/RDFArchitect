@@ -22,6 +22,7 @@ import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.irix.IRIxResolver;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
@@ -29,6 +30,7 @@ import org.apache.jena.riot.RDFParserBuilder;
 import org.apache.jena.riot.RiotParseException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.apache.jena.riot.system.StreamRDFLib;
+import org.apache.jena.sparql.graph.GraphFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -105,6 +107,20 @@ public final class ConstraintsFile {
     /** Returns the stored text. */
     public String text() {
         return new String(bytes(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Parses the text into a new graph, with the prefixes it declares.
+     *
+     * @return the graph, {@code null} if the text does not parse
+     */
+    public Graph parseGraph() {
+        if (parseError != null) {
+            return null;
+        }
+        var graph = GraphFactory.createDefaultGraph();
+        parser(bytes()).parse(graph);
+        return graph;
     }
 
     /**

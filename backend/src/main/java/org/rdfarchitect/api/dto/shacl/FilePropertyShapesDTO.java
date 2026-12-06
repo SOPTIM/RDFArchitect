@@ -15,17 +15,17 @@
  *
  */
 
-package org.rdfarchitect.services.shacl;
+package org.rdfarchitect.api.dto.shacl;
 
-import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.shacl.dto.PropertyShape;
 
-public interface SHACLDeleteShapeUseCase {
+import java.util.List;
+import java.util.UUID;
 
-    /**
-     * Delete a SHACL shape from the graph.
-     *
-     * @param graphIdentifier The graph identifier
-     * @param shaclShapeURI The URI of the SHACL shape to delete
-     */
-    void deleteSHACLShape(GraphIdentifier graphIdentifier, String shaclShapeURI);
-}
+/**
+ * The property shapes of one constraints file that mention an attribute or association.
+ *
+ * @param namespaces the prefixes the file declares, as Turtle
+ */
+public record FilePropertyShapesDTO(
+        UUID fileId, String fileName, String namespaces, List<PropertyShape> propertyShapes) {}

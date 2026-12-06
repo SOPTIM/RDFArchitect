@@ -17,6 +17,7 @@
 
 package org.rdfarchitect.database.inmemory;
 
+import org.apache.jena.graph.Graph;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.rdf.graph.wrapper.SnapshotParticipant;
@@ -40,6 +41,8 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
 
     private final Map<UUID, ConstraintsFile> files = new ConcurrentHashMap<>();
 
+    private final Map<String, Graph> graphsByRevision = new ConcurrentHashMap<>();
+
     ConstraintsFileCollection(WorkspaceTransactionContext txnContext) {
         super(txnContext);
     }
@@ -51,6 +54,18 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
     Map<UUID, ConstraintsFile> get() {
         beginChange();
         return files;
+    }
+
+    /**
+     * Returns the graph of a file, parsed once per revision. Drops the graphs of revisions the
+     * collection no longer holds, so the cache stays as large as the current files.
+     */
+    Graph graph(ConstraintsFile file) {
+        var held = files.values().stream().map(ConstraintsFile::getRevision).toList();
+        graphsByRevision.keySet().retainAll(held);
+        return file.getParseError() != null
+                ? null
+                : graphsByRevision.computeIfAbsent(file.getRevision(), _ -> file.parseGraph());
     }
 
     @Override
