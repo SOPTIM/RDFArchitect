@@ -98,7 +98,7 @@ public class ConstraintsFileService
         }
         var baseName = FilenameUtils.getName(fileName);
         var lang = RDFFileLanguages.of(baseName);
-        if (!IMPORTED_LANGUAGES.contains(lang)) {
+        if (lang == null || !IMPORTED_LANGUAGES.contains(lang)) {
             throw new ResponseStatusException(
                     HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                     "'" + baseName + "' is not a Turtle, RDF/XML or N-Triples file.");
@@ -110,6 +110,17 @@ public class ConstraintsFileService
                                 UUID.randomUUID(),
                                 FilenameUtils.removeExtension(baseName) + ".ttl",
                                 asTurtle(content, lang));
+        var parseError = imported.getParseError();
+        if (parseError != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "'%s' does not parse: line %d, column %d: %s"
+                            .formatted(
+                                    baseName,
+                                    parseError.line(),
+                                    parseError.column(),
+                                    parseError.message()));
+        }
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             if (replaceFileId == null) {
                 requireFreeName(transaction, imported);

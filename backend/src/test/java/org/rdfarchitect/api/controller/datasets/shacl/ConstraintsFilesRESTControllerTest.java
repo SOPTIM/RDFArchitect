@@ -191,6 +191,9 @@ class ConstraintsFilesRESTControllerTest {
                 "EQ.rdf        | turtle   | 400 | none",
                 "EQ.jsonld     | turtle   | 415 | none",
                 "EQ.trig       | turtle   | 415 | none",
+                "EQ.xyz        | turtle   | 415 | none",
+                "EQ            | turtle   | 415 | none",
+                "EQ.ttl        | broken   | 400 | none",
             })
     void importFile_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
@@ -199,6 +202,7 @@ class ConstraintsFilesRESTControllerTest {
                     case "rdfxml" -> RDF_XML;
                     case "ntriples" ->
                             "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n";
+                    case "broken" -> "<urn:s> <urn:p>";
                     default -> "\uFEFF" + TEXT;
                 };
 
