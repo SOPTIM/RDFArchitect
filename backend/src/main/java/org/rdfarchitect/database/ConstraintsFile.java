@@ -24,6 +24,7 @@ import lombok.Getter;
 
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.riot.RDFParserBuilder;
 import org.apache.jena.riot.RiotParseException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.apache.jena.riot.system.StreamRDFLib;
@@ -32,6 +33,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -100,25 +103,49 @@ public final class ConstraintsFile {
 
     /** Returns the stored text. */
     public String text() {
+        return new String(bytes(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Decodes UTF-8 bytes, refusing malformed ones rather than replacing them.
+     *
+     * @param bytes the bytes to decode
+     * @return the text, {@code null} if the bytes are not valid UTF-8
+     */
+    public static String decodeUtf8(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException _) {
+            return null;
+        }
+    }
+
+    private byte[] bytes() {
         try (var in = new InflaterInputStream(new ByteArrayInputStream(deflatedText))) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return in.readAllBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    /** Reads bytes rather than a string, because Jena skips a byte order mark only there. */
     private static ParseError parse(byte[] text) {
         try {
-            RDFParser.source(new ByteArrayInputStream(text))
-                    .lang(Lang.TURTLE)
-                    .resolveURIs(false)
-                    .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
-                    .parse(StreamRDFLib.sinkNull());
+            parser(text).parse(StreamRDFLib.sinkNull());
             return null;
         } catch (RiotParseException e) {
             return new ParseError(e.getLine(), e.getCol(), e.getOriginalMessage());
         }
+    }
+
+    /**
+     * Reads bytes rather than a string, because Jena skips a byte order mark only there. Keeps IRIs
+     * as written instead of resolving them against a base.
+     */
+    private static RDFParserBuilder parser(byte[] text) {
+        return RDFParser.source(new ByteArrayInputStream(text))
+                .lang(Lang.TURTLE)
+                .resolveURIs(false)
+                .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError());
     }
 
     private static String sha256Hex(byte[] bytes) {

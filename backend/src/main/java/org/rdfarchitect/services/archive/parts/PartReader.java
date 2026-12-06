@@ -30,13 +30,11 @@ import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -124,12 +122,11 @@ public final class PartReader {
         if (content == null) {
             return null;
         }
-        try {
-            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString();
-        } catch (CharacterCodingException _) {
+        var text = ConstraintsFile.decodeUtf8(content);
+        if (text == null) {
             problem(name, "the file is not valid UTF-8.");
-            return null;
         }
+        return text;
     }
 
     /** Returns whether the file is there, for a part that files of an older version lack. */
