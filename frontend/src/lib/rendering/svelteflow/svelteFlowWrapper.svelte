@@ -94,7 +94,7 @@
         propertyContextMenu,
         propertySelection,
     } from "./interaction/propertyInteraction.svelte.js";
-    import { layoutDiagram } from "./layout/elkLayout.js";
+    import { layoutDiagram, prewarmLayout } from "./layout/elkLayout.js";
 
     let {
         nodes: inputNodes,
@@ -309,6 +309,7 @@
             edges: useEdges(),
             useNodesInitialized: useNodesInitialized(),
         };
+        prewarmLayout();
 
         const el = containerEl;
         el.addEventListener("pointerdown", onContainerPointerDown, true);
