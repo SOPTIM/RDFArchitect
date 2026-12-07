@@ -98,7 +98,7 @@
 
 ### autoprefixer
 - **Package:** autoprefixer
-- **Version:** 10.7.0
+- **Version:** 10.7.1
 - **License:** MIT
 
 ### bits-ui
@@ -114,13 +114,13 @@
 
 ### eslint
 - **Package:** eslint
-- **Version:** 10.15.0
+- **Version:** 10.16.0
 - **License:** MIT
 - **URL:** [https://eslint.org](https://eslint.org)
 
 ### eslint-config-prettier
 - **Package:** eslint-config-prettier
-- **Version:** 10.1.8
+- **Version:** 10.1.9
 - **License:** MIT
 - **URL:** [https://github.com/prettier/eslint-config-prettier#readme](https://github.com/prettier/eslint-config-prettier#readme)
 
@@ -167,7 +167,7 @@
 
 ### mermaid
 - **Package:** mermaid
-- **Version:** 12.3.0
+- **Version:** 12.4.0
 - **License:** MIT
 - **URL:** [https://github.com/mermaid-js/mermaid](https://github.com/mermaid-js/mermaid)
 
@@ -179,7 +179,7 @@
 
 ### postcss
 - **Package:** postcss
-- **Version:** 8.5.33
+- **Version:** 8.5.34
 - **License:** MIT
 - **URL:** [https://postcss.org/](https://postcss.org/)
 
@@ -268,7 +268,7 @@
 
 ### vite
 - **Package:** vite
-- **Version:** 8.3.8
+- **Version:** 8.4.0
 - **License:** MIT
 - **URL:** [https://vite.dev](https://vite.dev)
 
