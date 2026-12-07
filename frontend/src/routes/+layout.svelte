@@ -242,6 +242,15 @@
         const hasCtrlAltViaAltGr =
             event.getModifierState("AltGraph") && isLeftAltPressed;
         if (hasCtrl || hasCtrlAltViaAltGr) {
+            // Selected page text is copied by the browser, not as the selected class.
+            if (
+                key === "c" &&
+                !event.shiftKey &&
+                !event.altKey &&
+                window.getSelection()?.isCollapsed === false
+            ) {
+                return;
+            }
             if (key === "z" || key === "y") {
                 if (inputFocused) return;
                 if (isDialogOpen()) {
