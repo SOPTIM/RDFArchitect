@@ -40,7 +40,7 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 | New Package | Alt+N |
 | Edit Package | Ctrl+Shift+K |
 | Rename the selected schema, or the workspace | Shift+F6 |
-| Copy Class | Ctrl+C |
+| Copy Class (while text is selected, Ctrl+C copies the text instead) | Ctrl+C |
 | Paste | Ctrl+V |
 | Paste without Attributes/Enum Entries | Ctrl+Shift+V |
 | Paste without Associations | Ctrl+Alt+V |
