@@ -15,8 +15,8 @@
  *
  */
 
-import ElkWorkerURL from "elkjs/lib/elk-worker.js?url";
-import ELK from "elkjs/lib/elk.bundled.js"; //keep this import! the 'elkjs' import has a bug
+import ELK from "elkjs/lib/elk-api.js";
+import ElkWorkerURL from "elkjs/lib/elk-worker.min.js?url";
 
 const LAYOUT_OPTIONS = {
     //BASE
@@ -72,6 +72,16 @@ function initializeELK() {
         });
     }
     return elk;
+}
+
+/**
+ * Starts the layout worker, so that the first layout does not have to wait for it to load. A
+ * failure is ignored here, since the next layout reports it.
+ */
+export function prewarmLayout() {
+    initializeELK()
+        ?.knownLayoutAlgorithms()
+        .catch(() => {});
 }
 
 /**

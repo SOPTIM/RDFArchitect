@@ -62,6 +62,7 @@ vi.mock("@xyflow/svelte", async importOriginal => {
 
 vi.mock("$lib/rendering/svelteflow/layout/elkLayout.js", () => ({
     layoutDiagram: vi.fn(),
+    prewarmLayout: vi.fn(),
 }));
 
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
