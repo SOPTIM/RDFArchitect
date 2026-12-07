@@ -12,7 +12,7 @@ This guide applies to the desktop app and the server alike. Where they differ, t
 
 ## Layout {#layout}
 
-- **Toolbar:** the menus **File**, **Edit**, **View** and **Help**, the [search field](#search), and **Enable Editing** while the workspace is [read-only](/user-guide/structuring-schemas#read-only).
+- **Toolbar:** the menus **File**, **Edit**, **View** and **Help**, the [search field](#search), and **Enable Editing** while the workspace is [read-only](/user-guide/structuring-schemas#read-only). In a window narrower than 1024 pixels, **Enable Editing** shows only a lock icon.
 - **Workspace tabs** below the toolbar ([Workspaces as tabs](#workspace-tabs)).
 - **Navigation tree** on the left ([Navigation tree](#navigation-tree)).
 - **Diagram** in the middle: the package or diagram selected in the tree ([Diagrams](/user-guide/diagrams)).
@@ -62,6 +62,7 @@ The search field finds classes, attributes, associations, enum entries and packa
 - Results appear from three characters on; case does not matter.
 - A result for an attribute, association or enum entry opens its class.
 - Results from external packages are marked **[external]**.
+- In a window narrower than 768 pixels, the field folds into a magnifier button so that the menu bar keeps its room. Click it or press **Ctrl+F** to open the field below the toolbar, and **Esc** to close it again.
 
 ![Search results for "Terminal" across the CGMES 3.0 Equipment and Topology schemas of a workspace](/img/screenshots/search.png)
 

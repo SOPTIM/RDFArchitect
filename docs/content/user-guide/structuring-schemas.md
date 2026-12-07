@@ -25,7 +25,7 @@ A workspace starts read-only when it is:
 - loaded from the server's database at the start of a session, if the administrator set this up ([Configuration](/admin-guide/configuration))
 - opened from a workspace file that was saved while it was read-only
 
-**Enable Editing** in the toolbar, or **Edit > Enable Editing**, makes it editable. On a workspace loaded from a snapshot, this changes only your copy; the stored snapshot stays as it is.
+**Enable Editing** in the toolbar (only a lock icon in a window narrower than 1024 pixels), or **Edit > Enable Editing**, makes it editable. On a workspace loaded from a snapshot, this changes only your copy; the stored snapshot stays as it is.
 
 ## Schemas {#manage-schemas}
 
