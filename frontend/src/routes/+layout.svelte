@@ -125,6 +125,13 @@
         void refreshDesktopStatus();
     });
 
+    $effect(() =>
+        versionControlStore.subscribe(() => {
+            canUndo = versionControlStore.knownSteppable("undo");
+            canRedo = versionControlStore.knownSteppable("redo");
+        }),
+    );
+
     onMount(() => {
         installBackendFetchInterceptor();
         const snapshotToken = PUBLIC_SHARE_SNAPSHOT_ENABLED
@@ -234,10 +241,9 @@
     }
 
     async function fetchUndoRedo() {
-        const workspaceName = editorState.selectedWorkspace.getValue();
-        await versionControlStore.refreshAfterReload(workspaceName);
-        canUndo = await versionControlStore.canUndo(workspaceName);
-        canRedo = await versionControlStore.canRedo(workspaceName);
+        await versionControlStore.refreshAfterReload(
+            editorState.selectedWorkspace.getValue(),
+        );
     }
 
     async function reload() {

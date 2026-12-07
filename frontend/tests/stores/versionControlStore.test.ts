@@ -166,6 +166,62 @@ describe("versionControlStore", () => {
     });
 
     // -------------------------------------------------------------------------
+    describe("knownSteppable", () => {
+        test("knownSteppable_beforeAnyAnswer_returnsFalseWithoutAsking", () => {
+            expect(store.knownSteppable("undo", WORKSPACE)).toBe(false);
+            expect(api.canUndo).not.toHaveBeenCalled();
+        });
+
+        test("knownSteppable_afterRefresh_returnsTheAnswerOfTheBackend", async () => {
+            vi.mocked(api.canUndo).mockResolvedValue({
+                data: true,
+                error: undefined,
+            });
+            vi.mocked(api.canRedo).mockResolvedValue({
+                data: false,
+                error: undefined,
+            });
+
+            await store.refresh(WORKSPACE);
+
+            expect(store.knownSteppable("undo", WORKSPACE)).toBe(true);
+            expect(store.knownSteppable("redo", WORKSPACE)).toBe(false);
+        });
+    });
+
+    // -------------------------------------------------------------------------
+    describe("refreshAfterSave", () => {
+        beforeEach(() => {
+            vi.mocked(editorState.selectedWorkspace.getValue).mockReturnValue(
+                WORKSPACE,
+            );
+            vi.mocked(api.canUndo).mockResolvedValue({
+                data: true,
+                error: undefined,
+            });
+            vi.mocked(api.canRedo).mockResolvedValue({
+                data: false,
+                error: undefined,
+            });
+        });
+
+        test("refreshAfterSave_savedChange_asksForTheHistoryEnds", async () => {
+            const result = { data: [] };
+
+            expect(store.refreshAfterSave(result)).toBe(result);
+            await vi.waitFor(() =>
+                expect(store.knownSteppable("undo", WORKSPACE)).toBe(true),
+            );
+        });
+
+        test("refreshAfterSave_failedRequest_asksNothing", () => {
+            store.refreshAfterSave({ error: new Error("failed") });
+
+            expect(api.canUndo).not.toHaveBeenCalled();
+        });
+    });
+
+    // -------------------------------------------------------------------------
     describe("refresh", () => {
         test("updates state based on the explicit workspace", async () => {
             vi.mocked(api.canUndo).mockResolvedValue({

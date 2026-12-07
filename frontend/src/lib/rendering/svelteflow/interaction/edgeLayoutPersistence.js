@@ -23,6 +23,7 @@ import {
     updateDiagramLayout,
     updateEdgeLayouts,
 } from "$lib/api/generated/index.ts";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 import { EDGE_INTERACTION_CONFIG } from "./edgeInteractionConfig.js";
 import {
@@ -605,6 +606,7 @@ export class EdgeLayoutPersistence {
             ? Promise.all(earlierRequests).then(send)
             : send();
         const request = sent
+            .then(versionControlStore.refreshAfterSave)
             .then(({ error }) => {
                 if (error) {
                     throw error;
