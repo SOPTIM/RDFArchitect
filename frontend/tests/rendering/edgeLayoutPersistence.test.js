@@ -32,6 +32,7 @@ import {
     createBendPoint,
     createDockingPoint,
 } from "$lib/rendering/svelteflow/interaction/edgePointOperations.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 const GRAPH_TARGET = {
     workspaceName: "ds",
@@ -94,6 +95,10 @@ function persistenceFor(
     };
     return { state, persistence, show };
 }
+
+vi.mock("$lib/stores/versionControlStore.ts", () => ({
+    versionControlStore: { refreshAfterSave: vi.fn(result => result) },
+}));
 
 vi.mock("$lib/api/generated/index.ts", () => ({
     updateClassPositions: vi.fn(),
@@ -450,6 +455,16 @@ describe("EdgeLayoutPersistence", () => {
         edgePointDrag.active = false;
         persistence.saveAll({ keepalive: true });
         expect(sentEdges(updateEdgeLayouts)[0].points[0].x).toBe(5);
+    });
+
+    test("saveDiagramLayout_classesMoved_refreshesTheUndoState", async () => {
+        const { persistence } = persistenceFor([edge("e")]);
+        const classes = [{ classUUID: "c", xPosition: 1, yPosition: 2 }];
+
+        persistence.saveDiagramLayout({ classes, labels: [] });
+        await settle();
+
+        expect(versionControlStore.refreshAfterSave).toHaveBeenCalledTimes(1);
     });
 
     test("saves classes that moved without any edge or label over the class route", async () => {

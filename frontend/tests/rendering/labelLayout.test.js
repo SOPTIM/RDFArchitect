@@ -78,6 +78,10 @@ function dropped(labelNode, dx, dy) {
     };
 }
 
+vi.mock("$lib/stores/versionControlStore.ts", () => ({
+    versionControlStore: { refreshAfterSave: vi.fn(result => result) },
+}));
+
 vi.mock("$lib/api/generated/index.ts", () => ({
     updateDatasetLabelPositions: vi.fn(() => Promise.resolve({})),
     updateLabelPositions: vi.fn(() => Promise.resolve({})),

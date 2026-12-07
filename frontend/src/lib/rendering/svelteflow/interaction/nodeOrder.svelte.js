@@ -20,6 +20,7 @@ import {
     updateDatasetClassPositions,
 } from "$lib/api/generated/index.ts";
 import { editorState } from "$lib/sharedState.svelte.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 import { LABEL_NODE_TYPE } from "../diagram/labelNodes.js";
 
@@ -173,7 +174,7 @@ export class NodeOrderController {
                     diagramUUID: editorState.selectedDiagram.getProperty("id"),
                 },
                 body: classPositionDTOList,
-            });
+            }).then(versionControlStore.refreshAfterSave);
         } else {
             updateDatasetClassPositions({
                 path: {
@@ -181,7 +182,7 @@ export class NodeOrderController {
                     diagramUUID: editorState.selectedDiagram.getProperty("id"),
                 },
                 body: classPositionDTOList,
-            });
+            }).then(versionControlStore.refreshAfterSave);
         }
     }
 }

@@ -22,6 +22,7 @@ import {
     updateLabelPositions,
 } from "$lib/api/generated/index.ts";
 import { renderOptions } from "$lib/renderOptions.svelte.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 import {
     buildLabelNodes,
@@ -263,7 +264,9 @@ export class LabelLayoutController {
                       path: { workspaceName, diagramUUID },
                       body: labelPositionDTOList,
                   })
-        ).finally(() => this.#requestsInFlight.delete(request));
+        )
+            .then(versionControlStore.refreshAfterSave)
+            .finally(() => this.#requestsInFlight.delete(request));
         this.#requestsInFlight.add(request);
     }
 }
