@@ -4,7 +4,7 @@ import { importSchemas } from '../support/backend.js';
 import { openPackage } from '../support/editor.js';
 import { CGMES } from '../support/profiles.js';
 import { saveElementScreenshot } from '../support/screenshot.js';
-import { hideRepeatedResults, search, searchArea } from '../support/search.js';
+import { search, searchArea } from '../support/search.js';
 
 const RESULT_ROWS = 10;
 
@@ -20,7 +20,6 @@ test('search', async ({ page }) => {
   });
 
   const results = await search(page, 'Terminal');
-  await hideRepeatedResults(results);
   // Shows more results than the list does by default and ends the list on a full row.
   await results.evaluate((list, rowCount) => {
     list.style.maxHeight = 'none';
