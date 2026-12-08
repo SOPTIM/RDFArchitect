@@ -110,7 +110,10 @@ These files are generated and MUST NOT be edited by hand. When the trigger appli
 
 ### Writing tests
 
-- A bug fix MUST come with a regression test that fails without the fix and passes with it.
+- A bug fix SHOULD come with a regression test that fails without the fix and passes with it, if the bug can be reproduced with the existing test setup.
+- Tests SHOULD only cover the changed behavior. A focused test per fix or behavior is preferred over many variations of the same case.
+- Existing tests and test files SHOULD be extended before new ones are created.
+- Tests SHOULD NOT be written that only check that a mocked dependency was called or that a method passes its arguments through unchanged.
 - Realistic test input SHOULD come from the public ENTSO-E profiles in `external/entsoe-application-profiles-library/` or be written as small synthetic fixtures.
 - Test data MUST NOT contain internal, customer or otherwise non-public data, even if the user provides such data as an example. Use it to understand the problem and write a generic test instead.
 
