@@ -1,11 +1,13 @@
-# Finds the external packages of the schema in the default graph, and the classes, attributes and
-# associations in them, whose label contains a search term. An external package has a UUID but no
-# label. A resource with several stereotypes or packages spans several rows.
-# Parameters:
-# - ?searchTerm: the text to search for, case-insensitive
-# - ?packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
-#   for resources in the package ?filterPackageUUID
-# - ?filterPackageUUID: the UUID of the package for the mode "uuid", otherwise ""
+# Finds the external packages of the schema in the default graph, the classes, attributes and
+# associations in them, and the associations from a class of the schema to an external class,
+# whose label contains a search term. An external package has a UUID but no label. Every result
+# has an external package, so the mode "none" matches nothing. A resource with several stereotypes
+# or packages spans several rows.
+# Parameters, named without "?" because ParameterizedSparqlString also replaces them in comments:
+# - searchTerm: the text to search for, case-insensitive
+# - packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
+#   for resources in the package filterPackageUUID
+# - filterPackageUUID: the UUID of the package for the mode "uuid", otherwise ""
 PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>

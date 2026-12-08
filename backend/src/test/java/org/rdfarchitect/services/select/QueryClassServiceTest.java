@@ -64,6 +64,7 @@ class QueryClassServiceTest {
     private static final String CLASS_UUID = "43836908-c7f7-4749-bb8b-3ac9250de655";
     private static final String ENUM_PATH = "src/test/java/org/rdfarchitect/services/select/";
     private static final String ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e2f";
+    private static final String SUB_ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e30";
     private final GraphIdentifier enumGraphIdentifier =
             new GraphIdentifier("default", "http://example.org/enums");
 
@@ -88,7 +89,7 @@ class QueryClassServiceTest {
     void getClassInformation_enumEntryWithTwoStereotypes_returnsEntryOnce() {
         loadEnumEntries();
 
-        var classDTO = queryClassService.getClassInformation(enumGraphIdentifier, ENUM_UUID, true);
+        var classDTO = queryClassService.getClassInformation(enumGraphIdentifier, ENUM_UUID, false);
 
         assertThat(classDTO.getEnumEntries())
                 .extracting(EnumEntryDTO::getLabel)
@@ -104,9 +105,22 @@ class QueryClassServiceTest {
     void getClassInformation_enumEntryWithoutStereotype_returnsEntry() {
         loadEnumEntries();
 
-        var classDTO = queryClassService.getClassInformation(enumGraphIdentifier, ENUM_UUID, true);
+        var classDTO = queryClassService.getClassInformation(enumGraphIdentifier, ENUM_UUID, false);
 
         assertThat(classDTO.getEnumEntries()).extracting(EnumEntryDTO::getLabel).contains("c");
+    }
+
+    @Test
+    @DisplayName("lists an inherited enum entry with several stereotypes once")
+    void getClassInformation_inheritedEnumEntryWithTwoStereotypes_returnsEntryOnce() {
+        loadEnumEntries();
+
+        var classDTO =
+                queryClassService.getClassInformation(enumGraphIdentifier, SUB_ENUM_UUID, true);
+
+        assertThat(classDTO.getSuperClass().getEnumEntries())
+                .extracting(EnumEntryDTO::getLabel)
+                .containsExactlyInAnyOrder("a", "b", "c");
     }
 
     @Test

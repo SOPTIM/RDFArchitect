@@ -1,11 +1,11 @@
 # Finds the classes, attributes, associations, enum entries and packages of the schema in the
 # default graph whose label contains a search term. A resource with several stereotypes, labels or
 # packages spans several rows.
-# Parameters:
-# - ?searchTerm: the text to search for, case-insensitive
-# - ?packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
-#   for resources in the package ?filterPackageUUID
-# - ?filterPackageUUID: the UUID of the package for the mode "uuid", otherwise ""
+# Parameters, named without "?" because ParameterizedSparqlString also replaces them in comments:
+# - searchTerm: the text to search for, case-insensitive
+# - packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
+#   for resources in the package filterPackageUUID
+# - filterPackageUUID: the UUID of the package for the mode "uuid", otherwise ""
 PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
