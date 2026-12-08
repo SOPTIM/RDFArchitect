@@ -27,11 +27,11 @@ import org.rdfarchitect.models.cim.CIMQuerySolutionParser;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
-import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 import org.rdfarchitect.models.search.data.ResultType;
 import org.rdfarchitect.models.search.data.SearchResult;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,35 +40,41 @@ import java.util.UUID;
 public class SearchResultObjectFactory {
 
     /**
-     * Creates a List of {@link SearchResult SearchResults} .
+     * Creates a List of {@link SearchResult SearchResults} with one result per URI. A resource with
+     * several stereotypes, labels or packages spans several rows.
      *
      * @param graphIdentifier {@link GraphIdentifier} with workspaceName and schemaName of the graph
      *     to be searched.
      * @param queryResultSet {@link ResultSet} with results bound to variables from {@link
      *     CIMQueryVars CIMQueryVars}.
-     * @return List of {@link SearchResult SearchResults}
+     * @return List of {@link SearchResult SearchResults}, in the order of the rows.
      */
     public static List<SearchResult> createSearchResultObjectList(
             GraphIdentifier graphIdentifier, ResultSet queryResultSet) {
-        var resultList = new ArrayList<SearchResult>();
+        var rowsByUri = new LinkedHashMap<URI, List<QuerySolution>>();
         while (queryResultSet.hasNext()) {
-            resultList.add(createSearchResult(graphIdentifier, queryResultSet.next()));
+            var row = queryResultSet.next();
+            var uri = new CIMQuerySolutionParser(row).getURI(CIMQueryVars.URI);
+            rowsByUri.computeIfAbsent(uri, key -> new ArrayList<>()).add(row);
         }
-        return resultList;
+        return rowsByUri.values().stream()
+                .map(rows -> createSearchResult(graphIdentifier, rows))
+                .toList();
     }
 
     /**
-     * Creates a {@link SearchResult} from a given graph, prefixMapping, and querySolution.
+     * Creates a {@link SearchResult} from the rows of one resource. The values come from the first
+     * row; a property is an attribute if any row has an attribute stereotype.
      *
      * @param graphIdentifier {@link GraphIdentifier} with workspaceName and schemaName of the graph
      *     to be searched.
-     * @param querySolution {@link QuerySolution} with results bound to variables from {@link
-     *     CIMQueryVars CIMQueryVars}.
-     * @return {@link CIMClassUMLAdapted}
+     * @param rows {@link QuerySolution QuerySolutions} of one resource with results bound to
+     *     variables from {@link CIMQueryVars CIMQueryVars}.
+     * @return {@link SearchResult}
      */
-    public static SearchResult createSearchResult(
-            GraphIdentifier graphIdentifier, QuerySolution querySolution) {
-        var parser = new CIMQuerySolutionParser(querySolution);
+    private static SearchResult createSearchResult(
+            GraphIdentifier graphIdentifier, List<QuerySolution> rows) {
+        var parser = new CIMQuerySolutionParser(rows.getFirst());
 
         ResultType type;
         UUID packageUUID = null;
@@ -91,7 +97,6 @@ public class SearchResultObjectFactory {
                 }
             }
             case "Property" -> {
-                var stereotype = parser.getStereotype(CIMQueryVars.STEREOTYPE);
                 var domain = parser.getDomain(CIMQueryVars.DOMAIN_URI, CIMQueryVars.DOMAIN_LABEL);
                 var domainUUID = parser.getDomainUUID(CIMQueryVars.DOMAIN_UUID);
                 var pack =
@@ -99,10 +104,7 @@ public class SearchResultObjectFactory {
                                 CIMQueryVars.PACKAGE_URI,
                                 CIMQueryVars.PACKAGE_LABEL,
                                 CIMQueryVars.PACKAGE_UUID);
-                type =
-                        (stereotype != null && stereotype.getStereotype().contains("attribute"))
-                                ? ResultType.ATTRIBUTE
-                                : ResultType.ASSOCIATION;
+                type = hasAttributeStereotype(rows) ? ResultType.ATTRIBUTE : ResultType.ASSOCIATION;
                 parentClassUri = domain.getUri();
                 parentClassUUID = domainUUID;
                 if (pack != null) {
@@ -142,5 +144,14 @@ public class SearchResultObjectFactory {
                 .packageUUID(packageUUID)
                 .packageLabel(packageLabel)
                 .build();
+    }
+
+    private static boolean hasAttributeStereotype(List<QuerySolution> rows) {
+        return rows.stream()
+                .map(row -> new CIMQuerySolutionParser(row).getStereotype(CIMQueryVars.STEREOTYPE))
+                .anyMatch(
+                        stereotype ->
+                                stereotype != null
+                                        && stereotype.getStereotype().contains("attribute"));
     }
 }

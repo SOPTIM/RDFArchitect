@@ -19,14 +19,12 @@ package org.rdfarchitect.services;
 
 import lombok.RequiredArgsConstructor;
 
-import org.apache.jena.query.QueryFactory;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.query.ResultSet;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
-import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.inmemory.InMemorySparqlExecutor;
-import org.rdfarchitect.models.cim.queries.CIMQueryVars;
-import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.queries.templates.SparqlTemplateLoader;
 import org.rdfarchitect.models.search.SearchFilter;
 import org.rdfarchitect.models.search.SearchResultObjectFactory;
 import org.rdfarchitect.models.search.data.SearchResult;
@@ -43,161 +41,11 @@ public class SearchService implements SearchUseCase {
 
     private final DatabasePort databasePort;
 
-    private static final String GRAPH = "graph";
-    private static final String FILTER_PACKAGE = "filterPackage";
-    private static final String PACKAGE_CONSTRAINT = "packageConstraint";
-    private static final String SPARQL_INTERNAL_QUERY =
-            """
-                      PREFIX  cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
-                      PREFIX  rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-                      PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                      PREFIX  cim:  <http://iec.ch/TC57/2013/CIM-schema-cim16#>
+    /** Package UUID in a {@link SearchFilter} that selects resources without a package. */
+    private static final String WITHOUT_PACKAGE = "default";
 
-                      SELECT  ?uri ?uuid ?label ?typeURI ?typeUUID ?typeLabel ?packageURI ?packageLabel ?packageUUID
-                              ?domainURI ?domainLabel ?domainUUID ?stereotype
-                      graph
-                      WHERE
-                      {
-                        filterPackage
-                        FILTER contains(lcase(str(?label)), lcase("searchQuery"))
-                        ?uri <http://example.org#uuid> ?uuid ;
-                             rdfs:label ?label ;
-                             rdf:type ?typeURI .
-                        OPTIONAL { ?typeURI rdfs:label ?typeLabel }
-
-                        OPTIONAL {
-                          ?typeURI <http://example.org#uuid> ?typeUUID.
-                          ?typeURI cims:belongsToCategory ?packageURI.
-                          ?packageURI rdfs:label ?packageLabel.
-                          ?packageURI <http://example.org#uuid> ?packageUUID
-                        }
-
-                        OPTIONAL {
-                          ?uri rdfs:domain ?domainURI.
-                          ?domainURI rdfs:label ?domainLabel.
-                          ?domainURI <http://example.org#uuid> ?domainUUID
-                          OPTIONAL {
-                            ?domainURI cims:belongsToCategory ?packageURI.
-                            ?packageURI rdfs:label ?packageLabel.
-                            ?packageURI <http://example.org#uuid> ?packageUUID
-                          }
-                        }
-
-                        OPTIONAL { ?uri cims:stereotype ?stereotype }
-
-                        OPTIONAL {
-                          ?uri cims:belongsToCategory ?packageURI.
-                          ?packageURI rdfs:label ?packageLabel.
-                          ?packageURI <http://example.org#uuid> ?packageUUID
-                        }
-
-                          # Filter um externe Elemente zu entfernen
-                        FILTER(
-                          (
-                              !EXISTS { ?uri cims:belongsToCategory ?anyPackage }
-                              &&
-                              !EXISTS { ?uri rdfs:domain ?anyDomain }
-                          )
-                          ||
-                          EXISTS {
-                              ?uri cims:belongsToCategory ?somePackage.
-                              ?somePackage rdfs:label ?somePackageLabel.
-                          }
-                          ||
-                          EXISTS {
-                              ?uri rdfs:domain ?someDomain.
-                              ?someDomain cims:belongsToCategory ?somePackage.
-                              ?somePackage rdfs:label ?somePackageLabel.
-                          }
-                        )
-
-                        packageConstraint
-                        }
-                      ORDER BY ?label
-              """;
-
-    private static final String SPARQL_EXTERNAL_QUERY =
-            """
-                      PREFIX  cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
-                      PREFIX  rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-                      PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                      PREFIX  cim:  <http://iec.ch/TC57/2013/CIM-schema-cim16#>
-
-                      SELECT DISTINCT ?uri ?uuid ?label ?typeURI ?typeUUID ?typeLabel ?packageURI
-                              (IF(CONTAINS(STR(?packageURI), "#"),
-                                  STRAFTER(STR(?packageURI), "#"),
-                                  STR(?packageURI)) AS ?packageLabel)
-                              ?packageUUID ?domainURI ?domainLabel ?domainUUID ?stereotype
-                      graph
-                      WHERE
-                      {
-                        filterPackage
-                        {
-                          # FALL Externe Packages
-                          ?uri <http://example.org#uuid> ?uuid .
-                          FILTER NOT EXISTS {
-                              ?uri rdfs:label ?anyLabel ;
-                                  rdf:type ?anyType .
-                          }
-
-                          BIND(?uri AS ?packageURI)
-                          BIND(?uuid AS ?packageUUID)
-                          BIND(<http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#ClassCategory> AS ?typeURI)
-                          BIND("ClassCategory" AS ?typeLabel)
-                          BIND(IF(CONTAINS(STR(?uri), "#"),
-                                  STRAFTER(STR(?uri), "#"),
-                                  STR(?uri)) AS ?label)
-
-                          FILTER contains(lcase(str(?label)), lcase("searchQuery"))
-                        }
-
-                        UNION
-
-                        {
-                          # FALL alle anderen externen Elemente
-                          ?uri <http://example.org#uuid> ?uuid ;
-                               rdfs:label ?label ;
-                               rdf:type ?typeURI .
-                          FILTER contains(lcase(str(?label)), lcase("searchQuery"))
-
-                          OPTIONAL { ?typeURI rdfs:label ?typeLabel }
-                          OPTIONAL { ?typeURI <http://example.org#uuid> ?typeUUID }
-                          OPTIONAL { ?uri cims:stereotype ?stereotype }
-
-                          {
-                            # FALL externe Klasse
-                            ?uri cims:belongsToCategory ?packageURI .
-                            ?packageURI <http://example.org#uuid> ?packageUUID .
-                            FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
-                          }
-
-                          UNION
-
-                          {
-                            # FALL externe Attribute oder Assoziationen
-                            ?uri rdfs:domain ?domainURI .
-                            ?domainURI rdfs:label ?domainLabel .
-                            ?domainURI <http://example.org#uuid> ?domainUUID .
-
-                            {
-                              # SUB-FALL externes Attribut und Assoziation zwischen externen Klassen
-                              ?domainURI cims:belongsToCategory ?packageURI .
-                            }
-                            UNION
-                            {
-                              # SUB-FALL Assoziation von nicht-externer Klasse zu externer Klasse
-                              ?uri rdfs:range ?rangeURI .
-                              ?rangeURI cims:belongsToCategory ?packageURI .
-                            }
-
-                            ?packageURI <http://example.org#uuid> ?packageUUID .
-                            FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
-                          }
-                        }
-                        packageConstraint
-                      }
-                      ORDER BY ?label
-              """;
+    private static final String INTERNAL_SEARCH_TEMPLATE = "search/internal-search";
+    private static final String EXTERNAL_SEARCH_TEMPLATE = "search/external-search";
 
     @Override
     public SearchResults search(String query, SearchFilter filter) {
@@ -255,73 +103,31 @@ public class SearchService implements SearchUseCase {
             SearchFilter filter,
             List<SearchResult> searchResults,
             List<SearchResult> externalSearchResults) {
-        var from = "FROM <" + SchemaIri.of(graphIdentifier.schemaName()) + ">";
-        var specificInternalQuery = SPARQL_INTERNAL_QUERY.replace(GRAPH, from);
-        var specificExternalQuery = SPARQL_EXTERNAL_QUERY.replace(GRAPH, from);
-        specificInternalQuery = specificInternalQuery.replace("searchQuery", query);
-        specificExternalQuery = specificExternalQuery.replace("searchQuery", query);
-        var internalQueryWithPackageConstraint =
-                appendPackageConstraint(filter, specificInternalQuery);
-        var externalQueryWithPackageConstraint =
-                appendPackageConstraint(filter, specificExternalQuery);
-        var internalQueryObject = QueryFactory.create(internalQueryWithPackageConstraint);
-        var externalQueryObject = QueryFactory.create(externalQueryWithPackageConstraint);
-        var internalResultSet =
-                InMemorySparqlExecutor.executeSingleQuery(
-                        databasePort,
-                        graphIdentifier,
-                        internalQueryObject,
-                        graphIdentifier.schemaName());
-        var externalResultSet =
-                InMemorySparqlExecutor.executeSingleQuery(
-                        databasePort,
-                        graphIdentifier,
-                        externalQueryObject,
-                        graphIdentifier.schemaName());
-
         searchResults.addAll(
                 SearchResultObjectFactory.createSearchResultObjectList(
-                        graphIdentifier, internalResultSet));
+                        graphIdentifier,
+                        runSearch(INTERNAL_SEARCH_TEMPLATE, graphIdentifier, query, filter)));
         externalSearchResults.addAll(
                 SearchResultObjectFactory.createSearchResultObjectList(
-                        graphIdentifier, externalResultSet));
+                        graphIdentifier,
+                        runSearch(EXTERNAL_SEARCH_TEMPLATE, graphIdentifier, query, filter)));
     }
 
-    private String appendPackageConstraint(SearchFilter filter, String query) {
-        if (filter.getPackageUUID() == null) {
-            return query.replace(FILTER_PACKAGE, "").replace(PACKAGE_CONSTRAINT, "");
-        }
+    private ResultSet runSearch(
+            String template, GraphIdentifier graphIdentifier, String query, SearchFilter filter) {
+        var searchQuery = SparqlTemplateLoader.loadTemplate(template);
+        searchQuery.setLiteral("searchTerm", query);
+        var packageUUID = filter.getPackageUUID();
+        searchQuery.setLiteral("packageFilterMode", packageFilterMode(packageUUID));
+        searchQuery.setLiteral("filterPackageUUID", Objects.requireNonNullElse(packageUUID, ""));
+        return InMemorySparqlExecutor.executeSingleQuery(
+                databasePort, graphIdentifier, searchQuery.asQuery(), null);
+    }
 
-        if (Objects.equals(filter.getPackageUUID(), "default")) {
-            return query.replace(FILTER_PACKAGE, "")
-                    .replace(
-                            PACKAGE_CONSTRAINT,
-                            "FILTER ("
-                                    + "NOT EXISTS { "
-                                    + CIMQueryVars.URI
-                                    + " <"
-                                    + CIMS.belongsToCategory
-                                    + "> "
-                                    + "?any }"
-                                    + "NOT EXISTS { "
-                                    + CIMQueryVars.TYPE_URI
-                                    + " <"
-                                    + CIMS.belongsToCategory
-                                    + "> "
-                                    + "?any }"
-                                    + "NOT EXISTS { "
-                                    + CIMQueryVars.DOMAIN_URI
-                                    + " <"
-                                    + CIMS.belongsToCategory
-                                    + "> "
-                                    + "?any })");
+    private static String packageFilterMode(String packageUUID) {
+        if (packageUUID == null) {
+            return "any";
         }
-
-        var packageFilter =
-                "OPTIONAL {%n" + "  ?filterPackage  <http://example.org#uuid>  \"%s\" .%n" + "}%n";
-        return query.replace(FILTER_PACKAGE, packageFilter.formatted(filter.getPackageUUID()))
-                .replace(
-                        PACKAGE_CONSTRAINT,
-                        "FILTER (!BOUND(?filterPackage) || ?packageURI = ?filterPackage)");
+        return WITHOUT_PACKAGE.equals(packageUUID) ? "none" : "uuid";
     }
 }

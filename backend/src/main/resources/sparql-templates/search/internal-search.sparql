@@ -1,0 +1,71 @@
+# Finds the classes, attributes, associations, enum entries and packages of the schema in the
+# default graph whose label contains a search term. A resource with several stereotypes, labels or
+# packages spans several rows.
+# Parameters:
+# - ?searchTerm: the text to search for, case-insensitive
+# - ?packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
+#   for resources in the package ?filterPackageUUID
+# - ?filterPackageUUID: the UUID of the package for the mode "uuid", otherwise ""
+PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT ?uri ?uuid ?label ?typeURI ?typeUUID ?typeLabel ?packageURI ?packageLabel ?packageUUID
+       ?domainURI ?domainLabel ?domainUUID ?stereotype
+WHERE {
+  ?uri <http://example.org#uuid> ?uuid ;
+       rdfs:label ?label ;
+       rdf:type ?typeURI .
+  FILTER contains(lcase(str(?label)), lcase(?searchTerm))
+  OPTIONAL { ?typeURI rdfs:label ?typeLabel }
+
+  OPTIONAL {
+    ?typeURI <http://example.org#uuid> ?typeUUID .
+    ?typeURI cims:belongsToCategory ?packageURI .
+    ?packageURI rdfs:label ?packageLabel .
+    ?packageURI <http://example.org#uuid> ?packageUUID
+  }
+
+  OPTIONAL {
+    ?uri rdfs:domain ?domainURI .
+    ?domainURI rdfs:label ?domainLabel .
+    ?domainURI <http://example.org#uuid> ?domainUUID
+    OPTIONAL {
+      ?domainURI cims:belongsToCategory ?packageURI .
+      ?packageURI rdfs:label ?packageLabel .
+      ?packageURI <http://example.org#uuid> ?packageUUID
+    }
+  }
+
+  OPTIONAL { ?uri cims:stereotype ?stereotype }
+
+  OPTIONAL {
+    ?uri cims:belongsToCategory ?packageURI .
+    ?packageURI rdfs:label ?packageLabel .
+    ?packageURI <http://example.org#uuid> ?packageUUID
+  }
+
+  # Skips external resources: their packages have no label. The external search finds them.
+  FILTER(
+    (
+      !EXISTS { ?uri cims:belongsToCategory ?anyPackage }
+      && !EXISTS { ?uri rdfs:domain ?anyDomain }
+    )
+    || EXISTS {
+      ?uri cims:belongsToCategory ?somePackage .
+      ?somePackage rdfs:label ?somePackageLabel .
+    }
+    || EXISTS {
+      ?uri rdfs:domain ?someDomain .
+      ?someDomain cims:belongsToCategory ?somePackage .
+      ?somePackage rdfs:label ?somePackageLabel .
+    }
+  )
+
+  FILTER(
+    ?packageFilterMode = "any"
+    || (?packageFilterMode = "none" && !BOUND(?packageURI))
+    || (?packageFilterMode = "uuid" && str(?packageUUID) = ?filterPackageUUID)
+  )
+}
+ORDER BY ?label
