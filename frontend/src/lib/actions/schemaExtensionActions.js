@@ -27,7 +27,13 @@
  * cross-profile view, and picks the schema to copy from itself.
  */
 
-import { extendToSchema, listSchemas } from "$lib/api/generated/index";
+import { corePackageIris } from "$lib/actions/corePackages.js";
+import {
+    extendToSchema,
+    listSchemas,
+    previewExtendToSchema,
+} from "$lib/api/generated/index";
+import { askForCorePackage } from "$lib/corePackageRequest.svelte.js";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 import {
     ClassType,
@@ -97,23 +103,42 @@ export async function loadClassSchemas(workspaceName, classUuids) {
 
 /**
  * Creates the stubs of the given classes in another schema. Classes that the
- * target schema already defines are kept as they are.
+ * target schema already defines are kept as they are. With inheritance, asks
+ * for the Core package of the new superclasses where it is not clear.
  *
- * @returns {Promise<Array<Object>|null>} one result per class, null on failure
+ * @param {string} workspaceName the workspace of the classes
+ * @param {string[]} classUuids the classes to extend
+ * @param {string} targetSchemaName the schema to extend into
+ * @param {boolean} withInheritance whether the superclasses are created as well
+ * @param {string} [targetLabel] the label of the target schema, shown when asking
+ * @returns {Promise<Array<Object>|null>} one result per class, null on failure or when cancelled
  */
 export async function extendClassesToSchema(
     workspaceName,
     classUuids,
     targetSchemaName,
     withInheritance = false,
+    targetLabel = null,
 ) {
     try {
+        const choice = withInheritance
+            ? await chooseCorePackage(
+                  workspaceName,
+                  classUuids,
+                  targetSchemaName,
+                  targetLabel,
+              )
+            : { superClassPackage: null };
+        if (!choice) {
+            return null;
+        }
         const { data, error } = await extendToSchema({
             path: { workspaceName: workspaceName },
             body: {
                 schemaName: String(targetSchemaName),
                 classUUIDs: classUuids,
                 withInheritance,
+                superClassPackage: choice.superClassPackage,
             },
         });
         if (error) {
@@ -148,6 +173,51 @@ export async function extendClassesToSchema(
 }
 
 /**
+ * Returns the package for the superclasses an extension creates: the single
+ * Core package of the target schema, otherwise the one the user picks.
+ *
+ * @returns {Promise<{superClassPackage: string|null}|null>} the package IRI, null for the default package, or null instead of an object on failure or when cancelled
+ */
+async function chooseCorePackage(
+    workspaceName,
+    classUuids,
+    targetSchemaName,
+    targetLabel,
+) {
+    const schemaName = String(targetSchemaName);
+    const { data: superClassIris, error } = await previewExtendToSchema({
+        path: { workspaceName },
+        body: { schemaName, classUUIDs: classUuids },
+    });
+    if (error) {
+        console.error("failed to preview the class extension:", error);
+        toastStore.error(
+            "Could not extend class",
+            "The superclasses to create could not be determined.",
+        );
+        return null;
+    }
+    if (!superClassIris?.length) {
+        return { superClassPackage: null };
+    }
+    const packages = await packageStore.getPackages(workspaceName, schemaName);
+    const cores = corePackageIris(packages);
+    if (cores.length === 1) {
+        return { superClassPackage: cores[0] };
+    }
+    return askForCorePackage({
+        workspaceName,
+        targetLabel: targetLabel ?? schemaName,
+        superClassIris,
+        corePackageIris: cores,
+        packageIris: [
+            ...(packages?.internal ?? []),
+            ...(packages?.external ?? []),
+        ].map(pkg => (pkg.prefix ?? "") + pkg.label),
+    });
+}
+
+/**
  * Extends the classes into the target schema and moves the selection there. In
  * the cross-profile diagram the diagram stays as it is and only the class
  * editor switches over to the target schema.
@@ -165,6 +235,7 @@ export async function extendToSchemaAndReveal({
         classUuids,
         targetSchemaName,
         withInheritance,
+        targetLabel,
     );
     if (!results) {
         return null;
