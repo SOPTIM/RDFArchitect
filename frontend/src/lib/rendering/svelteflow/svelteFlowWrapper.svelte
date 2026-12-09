@@ -61,6 +61,7 @@
         elevateEdges,
         isRaisedBySelection,
         getDiagramBounds,
+        classesWithoutLayout,
         hasNoLayout,
         onlySelectedEdgeId,
     } from "./diagram/diagramElements.js";
@@ -203,6 +204,12 @@
     let diagramWithoutLayout = $derived(hasNoLayout(nodes));
     let applyLayout = $derived(
         nodesInitialized.current && !layouted && diagramWithoutLayout,
+    );
+    let hasClassesToPlace = $derived(
+        !diagramWithoutLayout && classesWithoutLayout(nodes).length > 0,
+    );
+    let applyPlacement = $derived(
+        nodesInitialized.current && !layouted && hasClassesToPlace,
     );
 
     $effect(() => {
@@ -396,7 +403,9 @@
     function applyAutoLayoutIfNeeded() {
         if (applyLayout) {
             applyELKLayout();
-        } else if (!diagramWithoutLayout) {
+        } else if (applyPlacement) {
+            placeClassesWithoutLayout();
+        } else if (!diagramWithoutLayout && !hasClassesToPlace) {
             isLoading = false;
             fitInitiallyIfNeeded();
         }
@@ -492,14 +501,14 @@
         }
         labelLayout.reset();
         const nextNodes = [...inputNodes];
-        const nextWithoutLayout = hasNoLayout(nextNodes);
+        const nextNeedsLayout = classesWithoutLayout(nextNodes).length > 0;
 
         nodeOrderCtrl.sync(nextNodes);
         nodes = nodeOrderCtrl.applyZIndices(nextNodes);
         selectionZKey = selectionContentKey(selectedNodeIdSet());
         edges = nextEdges;
         dockingPointsCheckPending = true;
-        resetDiagramSyncState(nextWithoutLayout);
+        resetDiagramSyncState(nextNeedsLayout);
     }
 
     function selectedNodeIdSet() {
@@ -512,13 +521,9 @@
         return [...idSet].sort().join("|");
     }
 
-    function resetDiagramSyncState(withoutLayoutAfterSync) {
+    function resetDiagramSyncState(needsLayoutAfterSync) {
         layouted = false;
-
-        // Keep the loading state active until persisted positions or ELK layout
-        if (!withoutLayoutAfterSync) {
-            isLoading = false;
-        }
+        isLoading = needsLayoutAfterSync;
     }
 
     function focusRequestedClassInDiagram() {
@@ -798,22 +803,52 @@
         if (isLoading) {
             return;
         }
+        await runPartialLayout({ classIds, edgeIds });
+    }
+
+    /**
+     * Places the classes without layout, e.g. classes just added to the diagram, when the diagram is
+     * loaded. The placement is saved as automatic, so it becomes part of the latest step in the
+     * history, usually the one that brought the classes into the diagram.
+     */
+    async function placeClassesWithoutLayout() {
+        layouted = true;
+        await runPartialLayout({
+            classIds: untrack(() => classesWithoutLayout(nodes)),
+            automatic: true,
+        });
+        await tick();
+        fitInitiallyIfNeeded();
+    }
+
+    async function runPartialLayout({
+        classIds = [],
+        edgeIds = [],
+        automatic = false,
+    }) {
         isLoading = true;
         const laidOutInput = inputNodes;
         try {
-            const { positions, routes } = await computePartialLayout({
-                classNodes,
-                edges,
-                classIds: new Set(classIds),
-                edgeIds: new Set(edgeIds),
-            });
+            const [{ positions, routes }] = await Promise.all([
+                computePartialLayout({
+                    classNodes,
+                    edges,
+                    classIds: new Set(classIds),
+                    edgeIds: new Set(edgeIds),
+                }),
+                refreshReadOnlyState(),
+            ]);
             if (inputNodes !== laidOutInput) {
                 return;
             }
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
                 positions.has(node.id)
-                    ? { ...node, position: positions.get(node.id) }
+                    ? {
+                          ...node,
+                          position: positions.get(node.id),
+                          data: { ...node.data, hasLayout: true },
+                      }
                     : node,
             );
             edges = applyLayoutedEdges(
@@ -827,6 +862,7 @@
             edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(placedClasses),
                 labels: labelLayout.manuallyPlacedLabelsOf(placedClasses),
+                automatic,
             });
             labelLayout.sync(nodes, edges);
         } catch (error) {
