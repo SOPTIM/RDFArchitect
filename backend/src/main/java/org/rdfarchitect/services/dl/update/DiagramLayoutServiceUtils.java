@@ -41,6 +41,20 @@ import java.util.UUID;
 public class DiagramLayoutServiceUtils {
 
     /**
+     * Checks whether a diagram has no class positions yet, so that a layout of it is the first one
+     * it gets. A missing diagram has none either, and a diagram created together with its package
+     * has none until it is opened.
+     *
+     * @param diagramLayoutModel the model holding the diagram layout
+     * @param diagramUUID the uuid of the diagram
+     * @return whether the diagram has no class positions
+     */
+    public static boolean hasNoClassLayout(Model diagramLayoutModel, UUID diagramUUID) {
+        return DLObjectFetcher.fetchDiagramClassDOs(diagramLayoutModel, new MRID(diagramUUID))
+                .isEmpty();
+    }
+
+    /**
      * Records a layout change, unless it is the one a diagram gets the first time it is opened.
      *
      * <p>That first layout is computed by the editor and sent back without the user doing anything,
@@ -48,7 +62,7 @@ public class DiagramLayoutServiceUtils {
      * stored, or every visit would lay the diagram out anew.
      *
      * @param transaction the transaction to commit
-     * @param firstLayout whether the diagram had no layout data before
+     * @param firstLayout whether the diagram had no class positions before
      * @param message what the change did
      */
     public static void commitLayout(
