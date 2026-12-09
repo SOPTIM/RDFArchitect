@@ -38,6 +38,12 @@ public class NodeDataDTO {
 
     private boolean outsidePackage;
 
+    /**
+     * Whether the class has a position of its own in the diagram. A class without one is sent at
+     * (0, 0) until the editor places it.
+     */
+    private boolean hasLayout;
+
     private String belongsToCategory;
     private List<String> stereotypes;
     private List<AttributeDTO> attributes;

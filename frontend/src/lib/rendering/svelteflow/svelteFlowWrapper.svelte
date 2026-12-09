@@ -61,7 +61,7 @@
         elevateEdges,
         isRaisedBySelection,
         getDiagramBounds,
-        hasDefaultNodeLayout,
+        hasNoLayout,
         onlySelectedEdgeId,
     } from "./diagram/diagramElements.js";
     import { LABEL_NODE_TYPE, labelsOf } from "./diagram/labelNodes.js";
@@ -200,9 +200,9 @@
     let classNodes = $derived(
         nodes.filter(node => node.type !== LABEL_NODE_TYPE),
     );
-    let hasDefaultLayout = $derived(hasDefaultNodeLayout(nodes));
+    let diagramWithoutLayout = $derived(hasNoLayout(nodes));
     let applyLayout = $derived(
-        nodesInitialized.current && !layouted && hasDefaultLayout,
+        nodesInitialized.current && !layouted && diagramWithoutLayout,
     );
 
     $effect(() => {
@@ -396,7 +396,7 @@
     function applyAutoLayoutIfNeeded() {
         if (applyLayout) {
             applyELKLayout();
-        } else if (!hasDefaultLayout) {
+        } else if (!diagramWithoutLayout) {
             isLoading = false;
             fitInitiallyIfNeeded();
         }
@@ -492,14 +492,14 @@
         }
         labelLayout.reset();
         const nextNodes = [...inputNodes];
-        const nextHasDefaultLayout = hasDefaultNodeLayout(nextNodes);
+        const nextWithoutLayout = hasNoLayout(nextNodes);
 
         nodeOrderCtrl.sync(nextNodes);
         nodes = nodeOrderCtrl.applyZIndices(nextNodes);
         selectionZKey = selectionContentKey(selectedNodeIdSet());
         edges = nextEdges;
         dockingPointsCheckPending = true;
-        resetDiagramSyncState(nextHasDefaultLayout);
+        resetDiagramSyncState(nextWithoutLayout);
     }
 
     function selectedNodeIdSet() {
@@ -512,11 +512,11 @@
         return [...idSet].sort().join("|");
     }
 
-    function resetDiagramSyncState(hasDefaultLayoutAfterSync) {
+    function resetDiagramSyncState(withoutLayoutAfterSync) {
         layouted = false;
 
         // Keep the loading state active until persisted positions or ELK layout
-        if (!hasDefaultLayoutAfterSync) {
+        if (!withoutLayoutAfterSync) {
             isLoading = false;
         }
     }
@@ -750,7 +750,10 @@
             if (inputNodes !== laidOutInput) {
                 return;
             }
-            nodes = [...layoutedNodes];
+            nodes = layoutedNodes.map(node => ({
+                ...node,
+                data: { ...node.data, hasLayout: true },
+            }));
             edges = applyLayoutedEdges(
                 edges,
                 layoutedEdges,

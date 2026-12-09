@@ -975,6 +975,39 @@ class EdgeLayoutTest {
     }
 
     @Test
+    void renderCrossProfileDiagram_oneClassPlaced_marksOnlyItAsLaidOut() {
+        var customDiagramService =
+                new CustomDiagramService(
+                        databasePort, workspaceName -> List.of(), syncDiagramLayoutService);
+        var renderer =
+                new RenderMergedDiagramSvelteFlowService(
+                        databasePort,
+                        customDiagramService,
+                        new QueryDiagramLayoutService(databasePort),
+                        new RenderCIMFacadeCollectionSvelteFlowService(),
+                        workspaceName -> List.of());
+        var diagramUUID =
+                customDiagramService
+                        .getCrossProfileDiagram(
+                                DATASET,
+                                true,
+                                CIMProfileModels.loadAll(databasePort, Map.of(), DATASET, null))
+                        .getDiagramId();
+        var diagramLayout = new DiagramLayoutDTO();
+        diagramLayout.setClasses(List.of(position(merged("Sub"), 120, 80)));
+        new UpdateDiagramLayoutService(databasePort)
+                .updateDiagramLayout(DATASET, diagramUUID, diagramLayout);
+
+        var nodes = ((SvelteFlowDTO) renderer.renderCrossProfileDiagram(DATASET)).getNodes();
+
+        assertThat(nodes)
+                .filteredOn(node -> node.getData().isHasLayout())
+                .extracting(node -> node.getId())
+                .containsExactly(merged("Sub"));
+        assertThat(nodes).hasSizeGreaterThan(1);
+    }
+
+    @Test
     void concurrentSavesOfAWorkspaceDiagram_keepOneDiagramObjectPerClass() throws Exception {
         var customDiagramService =
                 new CustomDiagramService(
