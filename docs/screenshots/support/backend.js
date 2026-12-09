@@ -36,6 +36,21 @@ export async function importSchemas(request, workspace, schemas) {
 }
 
 /**
+ * Creates an empty schema in a workspace, as **Edit > New > Schema** does.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the schema
+ *   lands in the session of the page
+ * @param {string} workspace name of the workspace
+ * @param {string} schema name of the new schema
+ * @returns {Promise<void>}
+ */
+export async function createEmptySchema(request, workspace, schema) {
+  await ensureOk(
+    request.put(`${workspaceUrl(workspace)}/schemas/${encodeURIComponent(schema)}/content`),
+    'Schema not created',
+  );
+}
+
+/**
  * Sets the schema colors of a workspace, so that the colors of a screenshot do not depend on the
  * random colors the editor assigns.
  * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change
