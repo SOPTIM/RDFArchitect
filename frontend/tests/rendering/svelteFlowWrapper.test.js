@@ -94,7 +94,7 @@ describe("svelteFlowWrapper", () => {
         document.body.innerHTML = "";
     });
 
-    async function mountDiagram(nodes) {
+    async function mountDiagram(nodes, { measure = true } = {}) {
         diagramNodes = writable(nodes);
         const currentNodes = fromStore(diagramNodes);
         component = mount(SvelteFlowWrapper, {
@@ -113,7 +113,9 @@ describe("svelteFlowWrapper", () => {
             },
         });
         flushSync();
-        await measureNodes();
+        if (measure) {
+            await measureNodes();
+        }
     }
 
     async function measureNodes() {
@@ -222,6 +224,44 @@ describe("svelteFlowWrapper", () => {
         await new Promise(resolve => setTimeout(resolve));
 
         expect(layoutDiagram).not.toHaveBeenCalled();
+        expect(computePartialLayout).not.toHaveBeenCalled();
+    });
+
+    test("mount_someClassesWithoutLayout_placesOnlyThemAsAnAutomaticLayout", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        computePartialLayout.mockResolvedValue({
+            positions: new Map([["new", { x: 400, y: 60 }]]),
+            routes: new Map(),
+        });
+
+        await mountDiagram([
+            classNode("a", 10, 20),
+            classNode("new", 0, 0, false),
+        ]);
+        await vi.waitFor(() => expect(save).toHaveBeenCalled());
+
+        expect(layoutDiagram).not.toHaveBeenCalled();
+        expect([...computePartialLayout.mock.calls[0][0].classIds]).toEqual([
+            "new",
+        ]);
+        expect(computePartialLayout).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0]).toMatchObject({
+            automatic: true,
+            classes: [expect.objectContaining({ classUUID: "new" })],
+        });
+    });
+
+    test("mount_someClassesWithoutLayout_showsTheLoadingStateBeforeTheyAreMeasured", async () => {
+        await mountDiagram(
+            [classNode("a", 10, 20), classNode("new", 0, 0, false)],
+            { measure: false },
+        );
+
+        expect(loading.isLoading).toBe(true);
+        expect(computePartialLayout).not.toHaveBeenCalled();
     });
 
     test("applyPartialLayout_whileALayoutRuns_ignoresTheSecondCall", async () => {

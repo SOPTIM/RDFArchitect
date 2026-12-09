@@ -39,6 +39,18 @@ export function hasLayout(node) {
 }
 
 /**
+ * Returns the ids of the classes of the diagram that are not laid out yet.
+ *
+ * @param {Array} diagramNodes the diagram nodes
+ * @returns {Array<string>} the ids of the classes without layout
+ */
+export function classesWithoutLayout(diagramNodes) {
+    return diagramNodes
+        .filter(node => node.type !== LABEL_NODE_TYPE && !hasLayout(node))
+        .map(node => node.id);
+}
+
+/**
  * Returns whether no class of the diagram is laid out yet, so that the whole diagram has to be
  * laid out.
  *

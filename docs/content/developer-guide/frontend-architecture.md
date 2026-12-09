@@ -91,6 +91,7 @@ The diagram is laid out in two ways, both in `lib/rendering/svelteflow/layout/`.
   - `freeSpotSearch.js` then moves each group to a free spot near that position: next to a placed neighbor or on a grid around it, scored by distance, edge length, crossings and edges running under the group.
   - A new class without an edge to a placed class goes next to a placed class connected to it by an attribute type, in either direction, or else right of the diagram. Attributes name their type by label only, so only labels that are unique in the diagram count.
   - A self-association that is routed gets its default loop again.
+  - When the diagram is loaded, e.g. after classes were added or pasted, `svelteFlowWrapper.svelte` places the classes without layout this way, under the loading overlay. It saves the result as an automatic layout, so it becomes part of the latest step in the history; if no class has a layout yet, the full layout runs instead.
 - `edgeRouter.js` routes edges around the classes, which keep their positions. A route is the cheapest path over the corners of the classes near the straight line between its two classes; bends and crossings with other edges cost extra. `partialLayout.js` runs it in a web worker of its own (`edgeRouter.worker.js`), so that routing many long edges does not freeze the page.
 - `layoutGeometry.js` holds the rectangle and segment geometry and the grid indexes both of them use.
 
