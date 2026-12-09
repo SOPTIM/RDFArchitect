@@ -37,9 +37,10 @@ A workspace starts read-only when it is:
 ## Packages
 
 - A new package's label gets the prefix `Package_`, as in CGMES. The editor shows labels without it; [**File > Settings**](/user-guide/editor#settings) can show it.
-- Label and namespace together must not be the IRI of an existing class or package.
+- Label and namespace together, with the prefix, must not be the IRI of an existing class or package of the schema. If they are the IRI of an external package, the new package takes its place.
 - **default** holds the classes that belong to no package. It cannot be edited or deleted.
-- Packages marked **External** belong to another schema that classes of this schema refer to. They cannot be edited or deleted here.
+- Packages marked **External** belong to another schema that classes of this schema refer to. They cannot be deleted here.
+- **Edit Package** on an external package has a **Create Package** button instead of **Save**. It defines the package in this schema with the label, namespace and comment from the editor. Its classes then belong to it, and links to the package and its diagram stay valid.
 
 ## Classes {#manage-classes}
 

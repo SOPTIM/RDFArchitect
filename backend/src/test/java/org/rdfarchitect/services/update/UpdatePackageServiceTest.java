@@ -178,6 +178,32 @@ class UpdatePackageServiceTest {
     }
 
     @Test
+    void addPackage_iriOfExternalPackage_keepsUuidOfExternalPackage() {
+        // given
+        var externalUuid = UUID.randomUUID();
+        var graph = GraphFactory.createDefaultGraph();
+        var model = ModelFactory.createModelForGraph(graph);
+        model.createResource("http://example.com#Package_Core")
+                .addProperty(RDFA.uuid, externalUuid.toString());
+        when(mockGraphWithContext.getRdfGraph()).thenReturn(graph);
+        var dto = PackageDTO.builder().prefix("http://example.com#").label("Package_Core").build();
+
+        try (MockedStatic<CIMUpdates> mockedStatic = mockStatic(CIMUpdates.class)) {
+            ArgumentCaptor<CIMPackage> captor = ArgumentCaptor.forClass(CIMPackage.class);
+            mockedStatic
+                    .when(() -> CIMUpdates.insertPackage(eq(graph), any(), captor.capture()))
+                    .thenAnswer(_ -> null);
+
+            // when
+            var uuid = service.addPackage(new GraphIdentifier("default", "test"), dto);
+
+            // then
+            assertThat(uuid).isEqualTo(externalUuid);
+            assertThat(captor.getValue().getUuid()).isEqualTo(externalUuid);
+        }
+    }
+
+    @Test
     void replacePackage_validPackage_replacesPackage() {
         var dto =
                 PackageDTO.builder()

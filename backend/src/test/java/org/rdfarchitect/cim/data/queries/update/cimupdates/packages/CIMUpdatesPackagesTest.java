@@ -36,11 +36,14 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 public class CIMUpdatesPackagesTest extends CIMUpdatesTestBase {
 
     private static final String PACKAGE_FILE_PATH = "packages/package.ttl";
     private static final String PACKAGE_AND_CLASS_FILE_PATH = "packages/package_and_class.ttl";
+    private static final String EXTERNAL_PACKAGE_AND_CLASS_FILE_PATH =
+            "packages/external_package_and_class.ttl";
 
     private static CIMPackage packageRequired;
 
@@ -131,6 +134,50 @@ public class CIMUpdatesPackagesTest extends CIMUpdatesTestBase {
                                                 NodeFactory.createURI(EXISTING_CLASS_URI),
                                                 CIMS.belongsToCategory.asNode(),
                                                 NodeFactory.createURI(OTHER_PACKAGE_URI)))
+                        .isTrue();
+            }
+        }
+
+        @Test
+        void replacePackage_externalPackageWithNewIri_createsPackageAndMovesClasses() {
+            // given
+            addGraphFromFile(EXTERNAL_PACKAGE_AND_CLASS_FILE_PATH);
+            var renamedPackage =
+                    packageRequired.toBuilder()
+                            .uri(new URI(OTHER_PACKAGE_URI))
+                            .label(new RDFSLabel(OTHER_PACKAGE_LABEL, "en"))
+                            .build();
+
+            // when
+            executeWriteTransaction(
+                    graph ->
+                            CIMUpdates.replacePackage(
+                                    graph,
+                                    databasePort.getPrefixMapping(DATASET_NAME),
+                                    renamedPackage));
+
+            // then
+            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
+                var graph = transaction.graph(GRAPH_URI).getRdfGraph();
+                assertThat(graph.contains(NodeFactory.createURI(PACKAGE_URI), Node.ANY, Node.ANY))
+                        .isFalse();
+                assertThat(
+                                graph.contains(
+                                        NodeFactory.createURI(OTHER_PACKAGE_URI),
+                                        RDF.type.asNode(),
+                                        CIMS.classCategory.asNode()))
+                        .isTrue();
+                assertThat(
+                                graph.contains(
+                                        NodeFactory.createURI(OTHER_PACKAGE_URI),
+                                        RDFA.uuid.asNode(),
+                                        NodeFactory.createLiteralString(MY_UUID.toString())))
+                        .isTrue();
+                assertThat(
+                                graph.contains(
+                                        NodeFactory.createURI(EXISTING_CLASS_URI),
+                                        CIMS.belongsToCategory.asNode(),
+                                        NodeFactory.createURI(OTHER_PACKAGE_URI)))
                         .isTrue();
             }
         }

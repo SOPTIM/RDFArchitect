@@ -15,6 +15,10 @@
   -
   -->
 <script>
+    import { faPlus } from "@fortawesome/free-solid-svg-icons";
+
+    import { createPackageAndSelect } from "$lib/actions/packageActions.js";
+    import FaIconButton from "$lib/components/FaIconButton.svelte";
     import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
@@ -43,6 +47,8 @@
     let isNewPackage = $state(true);
     let namespaces = $state([]);
     let packages = $state([]);
+
+    let isExternal = $derived(!!pack?.external);
 
     async function onOpen() {
         namespaces =
@@ -91,15 +97,10 @@
             return;
         }
 
-        const apiPackage = mapReactivePackageToPackageDto(pkg);
-        apiPackage.label = restorePackageLabelPrefix(
-            apiPackage.label,
-            pack?.label,
-        );
         const res = await packageStore.savePackage(
             workspaceName,
             schemaName,
-            apiPackage,
+            toPackageDto(),
         );
 
         if (!res.error) {
@@ -109,6 +110,26 @@
 
         return res;
     }
+
+    function toPackageDto() {
+        const apiPackage = mapReactivePackageToPackageDto(pkg);
+        apiPackage.label = restorePackageLabelPrefix(
+            apiPackage.label,
+            pack?.label,
+        );
+        return apiPackage;
+    }
+
+    async function createExternalPackage() {
+        const { error } = await createPackageAndSelect(
+            workspaceName,
+            schemaName,
+            toPackageDto(),
+        );
+        if (!error) {
+            showDialog = false;
+        }
+    }
 </script>
 
 <ModifyDataDialog
@@ -116,14 +137,15 @@
     {onOpen}
     saveChanges={savePackage}
     discardChanges={() => pkg.reset()}
-    hasChanges={isNewPackage || pkg?.isModified}
+    hasChanges={!isExternal && (isNewPackage || pkg?.isModified)}
     isValid={pkg?.isValid}
-    {readonly}
+    readonly={readonly || isExternal}
     title={isNewPackage
         ? "New Package"
         : readonly
           ? `View Package "${pkg.label.value}"`
           : `Edit Package "${pkg.label.backup}"`}
+    titleBadge={isExternal ? { text: "External", variant: "external" } : null}
 >
     {#if pkg}
         <div class="mx-2 flex h-full flex-col">
@@ -174,6 +196,18 @@
                 )}
             />
             <ViolationMessages violations={pkg.comment.violations} />
+            {#if isExternal && !readonly}
+                <div class="mt-4 flex justify-end">
+                    <FaIconButton
+                        containerClass=""
+                        callOnClick={createExternalPackage}
+                        disabled={!pkg.isValid}
+                        icon={faPlus}
+                        text="Create Package"
+                        title="Add this package to the schema"
+                    />
+                </div>
+            {/if}
         </div>
     {/if}
 </ModifyDataDialog>

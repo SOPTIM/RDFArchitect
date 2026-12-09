@@ -108,9 +108,7 @@
         readonly ? "View Package" : "Edit Package",
     );
     const packageActionIcon = $derived(readonly ? faEye : faPencil);
-    const disablePackageAction = $derived(
-        readonly ? false : isProtectedPackage,
-    );
+    const disablePackageAction = $derived(packageNavEntry?.data.uuid == null);
     const hasClasses = $derived(packageNavEntry?.children?.length > 0);
     $effect(() => {
         if (selectionTrigger && isPackageSelected && !wasPackageSelected) {
