@@ -15,6 +15,8 @@
  *
  */
 
+import { LAYOUT_SPACING } from "../layout/layoutConfig.js";
+
 /**
  * Central configuration for edge interaction behaviour (bend points, docking
  * points and the auto-pan while dragging them). Kept separate from the geometric edge
@@ -41,7 +43,7 @@ export const EDGE_INTERACTION_CONFIG = {
     edgeHitRadiusPx: 20,
 
     /** How far (in flow units) the default loop of a self-association reaches above its class. */
-    selfLoopHeightPx: 50,
+    selfLoopHeightPx: LAYOUT_SPACING.selfLoop,
 
     /**
      * Maximum perpendicular distance (in flow units) of a bend point to the

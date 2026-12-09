@@ -18,6 +18,8 @@
 import ELK from "elkjs/lib/elk-api.js";
 import ElkWorkerURL from "elkjs/lib/elk-worker.min.js?url";
 
+import { LAYOUT_SPACING } from "./layoutConfig.js";
+
 const LAYOUT_OPTIONS = {
     //BASE
     "elk.algorithm": "layered",
@@ -43,12 +45,16 @@ const LAYOUT_OPTIONS = {
     "elk.layered.highDegreeNodes.threshold": "10",
 
     //SPACING
-    "elk.layered.spacing.edgeEdgeBetweenLayers": "20",
-    "elk.spacing.edgeNode": "40",
-    "elk.spacing.edgeEdge": "20",
-    "elk.layered.spacing.nodeNodeBetweenLayers": "80",
-    "elk.spacing.nodeNode": "60",
-    "elk.spacing.nodeSelfLoop": "50",
+    "elk.layered.spacing.edgeEdgeBetweenLayers": String(
+        LAYOUT_SPACING.edgeToEdgeBetweenLayers,
+    ),
+    "elk.spacing.edgeNode": String(LAYOUT_SPACING.edgeToClass),
+    "elk.spacing.edgeEdge": String(LAYOUT_SPACING.edgeToEdge),
+    "elk.layered.spacing.nodeNodeBetweenLayers": String(
+        LAYOUT_SPACING.betweenLayers,
+    ),
+    "elk.spacing.nodeNode": String(LAYOUT_SPACING.classToClass),
+    "elk.spacing.nodeSelfLoop": String(LAYOUT_SPACING.selfLoop),
 };
 
 /**
