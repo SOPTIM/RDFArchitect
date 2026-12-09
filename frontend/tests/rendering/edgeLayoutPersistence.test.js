@@ -481,4 +481,18 @@ describe("EdgeLayoutPersistence", () => {
             body: classes,
         });
     });
+
+    test("saveDiagramLayout_automaticClassesWithoutEdges_sendsTheLayoutAsAutomatic", async () => {
+        const { persistence } = persistenceFor([edge("e")]);
+        const classes = [{ classUUID: "c", xPosition: 1, yPosition: 2 }];
+
+        persistence.saveDiagramLayout({ classes, labels: [], automatic: true });
+        await settle();
+
+        expect(updateClassPositions).not.toHaveBeenCalled();
+        expect(updateDiagramLayout.mock.calls[0][0].body).toMatchObject({
+            classes,
+            automatic: true,
+        });
+    });
 });
