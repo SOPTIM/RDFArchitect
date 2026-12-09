@@ -19,7 +19,10 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { fromStore, writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
+import { EdgeLayoutPersistence } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
 import { layoutDiagram } from "$lib/rendering/svelteflow/layout/elkLayout.js";
+import { computePartialLayout } from "$lib/rendering/svelteflow/layout/partialLayout.js";
 import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
 
@@ -63,6 +66,10 @@ vi.mock("@xyflow/svelte", async importOriginal => {
 vi.mock("$lib/rendering/svelteflow/layout/elkLayout.js", () => ({
     layoutDiagram: vi.fn(),
     prewarmLayout: vi.fn(),
+}));
+
+vi.mock("$lib/rendering/svelteflow/layout/partialLayout.js", () => ({
+    computePartialLayout: vi.fn(),
 }));
 
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
@@ -163,5 +170,95 @@ describe("svelteFlowWrapper", () => {
 
         expect(fitsAfterLayout).toBeGreaterThan(0);
         expect(fitCount()).toBe(fitsAfterLayout);
+    });
+
+    test("applyPartialLayout_whileALayoutRuns_ignoresTheSecondCall", async () => {
+        let finish;
+        computePartialLayout.mockImplementation(
+            () => new Promise(resolve => (finish = resolve)),
+        );
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)]);
+
+        const first = component.applyPartialLayout({ classIds: ["a"] });
+        await component.applyPartialLayout({ classIds: ["b"] });
+        finish({ positions: new Map(), routes: new Map() });
+        await first;
+        computePartialLayout.mockResolvedValue({
+            positions: new Map(),
+            routes: new Map(),
+        });
+        await component.applyPartialLayout({ classIds: ["b"] });
+
+        expect(computePartialLayout).toHaveBeenCalledTimes(2);
+        expect(
+            computePartialLayout.mock.calls.map(([input]) => [
+                ...input.classIds,
+            ]),
+        ).toEqual([["a"], ["b"]]);
+    });
+
+    test("applyPartialLayout_layoutFails_showsAnErrorAndUnblocks", async () => {
+        const showError = vi.spyOn(toastStore, "error");
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        computePartialLayout.mockRejectedValueOnce(new Error("broken"));
+        await mountDiagram([classNode("a", 10, 20)]);
+
+        await component.applyPartialLayout({ classIds: ["a"] });
+        computePartialLayout.mockResolvedValue({
+            positions: new Map(),
+            routes: new Map(),
+        });
+        await component.applyPartialLayout({ classIds: ["a"] });
+
+        expect(showError).toHaveBeenCalledWith(
+            "Layout failed",
+            "The classes could not be placed automatically.",
+        );
+        expect(computePartialLayout).toHaveBeenCalledTimes(2);
+    });
+
+    test("applyPartialLayout_classPlaced_savesItsNewPositionInOneRequest", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        computePartialLayout.mockResolvedValue({
+            positions: new Map([["b", { x: 500, y: 60 }]]),
+            routes: new Map(),
+        });
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)]);
+
+        await component.applyPartialLayout({ classIds: ["b"] });
+
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(save.mock.calls[0][0].classes).toEqual([
+            expect.objectContaining({
+                classUUID: "b",
+                xPosition: 500,
+                yPosition: 60,
+            }),
+        ]);
+    });
+
+    test("applyPartialLayout_otherDiagramLoadedMeanwhile_dropsTheResult", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        let finish;
+        computePartialLayout.mockImplementation(
+            () => new Promise(resolve => (finish = resolve)),
+        );
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)]);
+
+        const running = component.applyPartialLayout({ classIds: ["b"] });
+        await reloadDiagram([classNode("c", 10, 20)]);
+        finish({
+            positions: new Map([["b", { x: 500, y: 60 }]]),
+            routes: new Map(),
+        });
+        await running;
+
+        expect(save).not.toHaveBeenCalled();
     });
 });

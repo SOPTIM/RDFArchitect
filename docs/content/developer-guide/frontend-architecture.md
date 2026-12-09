@@ -81,6 +81,21 @@ To identify a property, the rendering DTOs carry the UUID of every attribute, as
 
 Edges are drawn as polylines through their edge points (`components/edge/PolylineEdge.svelte`, geometry in `edgeUtils.ts`): the docking points that pin the ends of an edge to the class border, and the bend points in between. The backend delivers the stored edge points of every edge, which `diagram/diagramElements.js` flattens. The edge points are edited by `interaction/edgePoints.svelte.js` (context menu, Ctrl+Q and Ctrl+Shift+Q) and by the handles in `EdgePointHandles.svelte`; pure point operations live in `interaction/edgePointOperations.js`. `interaction/edgeLayoutPersistence.js` saves an edge once it is deselected, holds edges back while a class or a point is dragged, sends the requests of one edge one after another, and flushes unsaved edges on `pagehide`. The automatic layout in `layout/elkLayout.js` (ELK Layered, in a web worker) runs only when every class sits at (0,0) or when **Reset Layout** is clicked. Only the elkjs API is loaded on the main thread, ELK itself runs in the worker, which is started when a diagram opens so that the first layout does not wait for it to load.
 
+## Diagram layout
+
+The diagram is laid out in two ways, both in `lib/rendering/svelteflow/layout/`. The full layout with ELK arranges the whole diagram anew, the partial layout only places single classes and routes single edges and leaves everything else where it is. Settings that several modules share or that are tuned together, such as the spacing between classes or all settings of the partial layout, are kept in `layoutConfig.js`; other settings, such as the default label placement, stay in their module.
+
+- `elkLayout.js` lays out the whole diagram with ELK Layered, see [Diagram interaction](#diagram-interaction).
+- `partialLayout.js` places the given classes and routes their edges and further given edges. `svelteFlowWrapper.svelte` runs it through `applyPartialLayout`, blocks the diagram with the loading overlay meanwhile, and saves the result in one request, so it is one step in the history.
+  - New classes are placed in groups of classes connected among each other. ELK lays out only the new classes and their neighborhood, at most two edges away. A group with placed neighbors keeps the offset to them that this layout gives it; any other group keeps only its own arrangement.
+  - `freeSpotSearch.js` then moves each group to a free spot near that position: next to a placed neighbor or on a grid around it, scored by distance, edge length, crossings and edges running under the group.
+  - A new class without an edge to a placed class goes next to a placed class connected to it by an attribute type, in either direction, or else right of the diagram. Attributes name their type by label only, so only labels that are unique in the diagram count.
+  - A self-association that is routed gets its default loop again.
+- `edgeRouter.js` routes edges around the classes, which keep their positions. A route is the cheapest path over the corners of the classes near the straight line between its two classes; bends and crossings with other edges cost extra. `partialLayout.js` runs it in a web worker of its own (`edgeRouter.worker.js`), so that routing many long edges does not freeze the page.
+- `layoutGeometry.js` holds the rectangle and segment geometry and the grid indexes both of them use.
+
+The result of the partial layout depends only on the diagram, not on the order of its nodes and edges: edges are ordered by the objects they connect, because edge ids change whenever a diagram is loaded.
+
 ## Svelte script ordering
 
 The repository enforces a specific script-block ordering (imports → props → constants → state → derived → effects → lifecycle → functions). The full rationale and ESLint rule are in [`frontend/docs/script-structure.md`](https://github.com/SOPTIM/RDFArchitect/blob/main/frontend/docs/script-structure.md). The custom rule lives at `frontend/eslint-rules/rules/svelte-script-order/`. When in doubt, run `npm run format` and follow whatever the auto-fixer produces.
