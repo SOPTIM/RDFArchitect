@@ -22,6 +22,7 @@ import {
     EDGE_Z_INDEX,
     ELEVATED_EDGE_Z_INDEX,
     elevateEdges,
+    hasNoLayout,
     isRaisedBySelection,
     onlySelectedEdgeId,
 } from "$lib/rendering/svelteflow/diagram/diagramElements.js";
@@ -164,5 +165,32 @@ describe("onlySelectedEdgeId", () => {
                 { id: "b", selected: true },
             ]),
         ).toBeNull();
+    });
+});
+
+describe("hasNoLayout", () => {
+    const classAt = (id, x, hasLayout) => ({
+        id,
+        type: "class",
+        position: { x, y: 0 },
+        data: { hasLayout },
+    });
+
+    test("hasNoLayout_noClassLaidOut_returnsTrue", () => {
+        expect(
+            hasNoLayout([classAt("a", 100, false), classAt("b", 0, false)]),
+        ).toBe(true);
+    });
+
+    test("hasNoLayout_oneClassLaidOutAtTheOrigin_returnsFalse", () => {
+        expect(
+            hasNoLayout([classAt("a", 0, true), classAt("b", 0, false)]),
+        ).toBe(false);
+    });
+
+    test("hasNoLayout_onlyLabels_returnsFalse", () => {
+        expect(
+            hasNoLayout([{ id: "l", type: "label", position: { x: 0, y: 0 } }]),
+        ).toBe(false);
     });
 });

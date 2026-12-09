@@ -122,6 +122,7 @@ class LazyDiagramLayoutTest {
                         node -> {
                             assertThat(node.getPosition().getX()).isZero();
                             assertThat(node.getPosition().getY()).isZero();
+                            assertThat(node.getData().isHasLayout()).isFalse();
                         });
     }
 
@@ -146,6 +147,26 @@ class LazyDiagramLayoutTest {
                         .orElseThrow();
         assertThat(gadget.getPosition().getX()).isEqualTo(120.0F);
         assertThat(gadget.getPosition().getY()).isEqualTo(340.0F);
+        assertThat(gadget.getData().isHasLayout()).isTrue();
+        assertThat(nodes)
+                .filteredOn(node -> !node.getId().equals(gadgetUUID))
+                .allSatisfy(node -> assertThat(node.getData().isHasLayout()).isFalse());
+    }
+
+    @Test
+    void getRenderingData_classStoredAtTheOrigin_marksItAsNotLaidOut() {
+        var packageUUID = onlyPackageUUID();
+        var gadgetUUID = nodeUUID("Gadget", renderPackage(packageUUID));
+        sendPosition(packageUUID, gadgetUUID, 0.0F, 0.0F);
+
+        var gadget =
+                renderPackage(packageUUID).stream()
+                        .filter(node -> node.getId().equals(gadgetUUID))
+                        .findFirst()
+                        .orElseThrow();
+
+        assertThat(diagramExists(packageUUID)).isTrue();
+        assertThat(gadget.getData().isHasLayout()).isFalse();
     }
 
     private UUID onlyPackageUUID() {

@@ -108,6 +108,7 @@ The templates below show the triples RDFArchitect writes for each element. Value
 ```
 
 - A class has exactly one `DiagramObject` per diagram, and that `DiagramObject` has exactly one point, which marks the top left corner of the box of the class.
+- A class that is added to a diagram without a position, for example to a custom diagram, gets its point at (0, 0) until the editor places it. A point at (0, 0) therefore means that the class is not laid out yet. Rendering (`RenderCIMFacadeCollectionSvelteFlowService.hasLayout`) is the only place that reads it so; the rendering data carry the result as `hasLayout` in the data of each class node, and the editor only looks at that flag.
 - `zPosition` is the layer of the class: a class with a higher value is drawn above a class with a lower one. A class that is added to a diagram gets the highest value of the diagram plus one, and a point without `zPosition` counts as 0.
 - Every class has a glue point of its own, and the docking points of its edges reference the same glue point, see [Edge points](#edge-points).
 

@@ -37,12 +37,12 @@ const flow = vi.hoisted(() => ({
     nodesInitialized: null,
 }));
 
-function classNode(id, x, y) {
+function classNode(id, x, y, hasLayout = true) {
     return {
         id,
         type: "class",
         position: { x, y },
-        data: { label: id, attributes: [], enumEntries: [] },
+        data: { label: id, attributes: [], enumEntries: [], hasLayout },
     };
 }
 
@@ -82,6 +82,7 @@ vi.mock("$lib/stores/workspaceStore.ts", () => ({
 describe("svelteFlowWrapper", () => {
     let component;
     let diagramNodes;
+    const loading = { isLoading: false };
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -103,6 +104,12 @@ describe("svelteFlowWrapper", () => {
                     return currentNodes.current;
                 },
                 edges: [],
+                get isLoading() {
+                    return loading.isLoading;
+                },
+                set isLoading(value) {
+                    loading.isLoading = value;
+                },
             },
         });
         flushSync();
@@ -161,7 +168,10 @@ describe("svelteFlowWrapper", () => {
             })),
             layoutedEdges: [],
         }));
-        await mountDiagram([classNode("a", 0, 0), classNode("b", 0, 0)]);
+        await mountDiagram([
+            classNode("a", 0, 0, false),
+            classNode("b", 0, 0, false),
+        ]);
         await vi.waitFor(() => expect(layoutDiagram).toHaveBeenCalled());
         await new Promise(resolve => setTimeout(resolve));
         const fitsAfterLayout = fitCount();
@@ -170,6 +180,48 @@ describe("svelteFlowWrapper", () => {
 
         expect(fitsAfterLayout).toBeGreaterThan(0);
         expect(fitCount()).toBe(fitsAfterLayout);
+    });
+
+    test("mount_classesWithoutLayoutAwayFromTheOrigin_laysOutTheDiagram", async () => {
+        layoutDiagram.mockImplementation(async classNodes => ({
+            nodes: classNodes,
+            layoutedEdges: [],
+        }));
+
+        await mountDiagram([
+            classNode("a", 10, 20, false),
+            classNode("b", 300, 40, false),
+        ]);
+
+        await vi.waitFor(() => expect(layoutDiagram).toHaveBeenCalled());
+    });
+
+    test("reload_afterAutoLayout_endsTheLoadingState", async () => {
+        layoutDiagram.mockImplementation(async classNodes => ({
+            nodes: classNodes.map((node, index) => ({
+                ...node,
+                position: { x: index * 300, y: 40 },
+            })),
+            layoutedEdges: [],
+        }));
+        await mountDiagram([
+            classNode("a", 0, 0, false),
+            classNode("b", 0, 0, false),
+        ]);
+        await vi.waitFor(() => expect(layoutDiagram).toHaveBeenCalled());
+        await new Promise(resolve => setTimeout(resolve));
+
+        loading.isLoading = true;
+        await triggerReload();
+
+        expect(loading.isLoading).toBe(false);
+    });
+
+    test("mount_laidOutClassesAtTheOrigin_keepsTheirPositions", async () => {
+        await mountDiagram([classNode("a", 0, 0), classNode("b", 0, 0)]);
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(layoutDiagram).not.toHaveBeenCalled();
     });
 
     test("applyPartialLayout_whileALayoutRuns_ignoresTheSecondCall", async () => {

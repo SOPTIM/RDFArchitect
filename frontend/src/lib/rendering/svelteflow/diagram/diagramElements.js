@@ -27,14 +27,29 @@ export const EDGE_Z_INDEX = -1;
  */
 export const ELEVATED_EDGE_Z_INDEX = 1_500_000;
 
-export function hasDefaultNodeLayout(diagramNodes) {
+/**
+ * Returns whether a class has a position of its own, as the backend reports with `hasLayout`. A
+ * class without one is shown at (0, 0) until it is placed.
+ *
+ * @param {object} node a class node
+ * @returns {boolean} whether the class is laid out
+ */
+export function hasLayout(node) {
+    return node?.data?.hasLayout === true;
+}
+
+/**
+ * Returns whether no class of the diagram is laid out yet, so that the whole diagram has to be
+ * laid out.
+ *
+ * @param {Array} diagramNodes the diagram nodes
+ * @returns {boolean} whether the diagram has classes and none of them is laid out
+ */
+export function hasNoLayout(diagramNodes) {
     const classNodes = diagramNodes.filter(
         node => node.type !== LABEL_NODE_TYPE,
     );
-    return (
-        classNodes.length > 0 &&
-        classNodes.every(node => node.position.x === 0 && node.position.y === 0)
-    );
+    return classNodes.length > 0 && !classNodes.some(hasLayout);
 }
 
 /**

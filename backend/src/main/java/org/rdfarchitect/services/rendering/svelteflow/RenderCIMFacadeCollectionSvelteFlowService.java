@@ -28,6 +28,7 @@ import org.rdfarchitect.api.dto.rendering.svelteflow.sub.EnumEntryDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.NodeDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.NodeDataDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.SuperClassDTO;
+import org.rdfarchitect.dl.data.dto.DiagramObjectPoint;
 import org.rdfarchitect.dl.data.dto.relations.DiagramObjectStyle;
 import org.rdfarchitect.dl.data.dto.relations.XYZPosition;
 import org.rdfarchitect.models.cim.data.dto.facade.ICIMAssociation;
@@ -202,6 +203,18 @@ public class RenderCIMFacadeCollectionSvelteFlowService
         return merged;
     }
 
+    /**
+     * Whether a class has a position of its own in the diagram. A class without a point, or with
+     * its point at (0, 0), has none: classes are added to a diagram at (0, 0) until the editor
+     * places them.
+     */
+    private static boolean hasLayout(DiagramObjectPoint classPoint) {
+        if (classPoint == null || classPoint.getPosition() == null) {
+            return false;
+        }
+        return classPoint.getPosition().getX() != 0 || classPoint.getPosition().getY() != 0;
+    }
+
     private NodeDTO assembleMergedNode(
             MergedFacadeClass merged,
             Map<String, MergedFacadeClass> allClasses,
@@ -216,6 +229,7 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                 NodeDataDTO.builder()
                         .schemaName(merged.sources().getFirst().schemaName())
                         .label(merged.label())
+                        .hasLayout(hasLayout(dop))
                         .belongsToCategory(null)
                         .stereotypes(mergedStereotypes(merged))
                         .attributes(mergedAttributes(merged))
@@ -469,6 +483,7 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                                 renderContext
                                         .outsidePackageUris()
                                         .contains(cimClass.getUri().toString()))
+                        .hasLayout(hasLayout(dop))
                         .belongsToCategory(
                                 cimClass.getBelongsToCategory() != null
                                         ? cimClass.getBelongsToCategory().getLabel().getValue()
