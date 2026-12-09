@@ -95,6 +95,7 @@
         propertySelection,
     } from "./interaction/propertyInteraction.svelte.js";
     import { layoutDiagram, prewarmLayout } from "./layout/elkLayout.js";
+    import { computePartialLayout } from "./layout/partialLayout.js";
 
     let {
         nodes: inputNodes,
@@ -770,6 +771,66 @@
             toastStore.error(
                 "Layout failed",
                 "The diagram could not be laid out automatically.",
+            );
+        } finally {
+            if (inputNodes === laidOutInput) {
+                isLoading = false;
+            }
+        }
+    }
+
+    /**
+     * Places the given classes into the current layout and routes their edges and the given edges,
+     * while every other class keeps its position, see {@link computePartialLayout}. The diagram is
+     * blocked with the loading overlay meanwhile, like during {@link applyELKLayout}; a call while a
+     * layout is running is ignored. The result is saved in one request, so it is one step in the
+     * history. A result that finishes after another diagram was loaded is dropped.
+     *
+     * @param {object} options what to lay out
+     * @param {Iterable<string>} [options.classIds] the ids of the classes to place; they have to be
+     *     measured
+     * @param {Iterable<string>} [options.edgeIds] the ids of further edges to route
+     */
+    export async function applyPartialLayout({ classIds = [], edgeIds = [] }) {
+        if (isLoading) {
+            return;
+        }
+        isLoading = true;
+        const laidOutInput = inputNodes;
+        try {
+            const { positions, routes } = await computePartialLayout({
+                classNodes,
+                edges,
+                classIds: new Set(classIds),
+                edgeIds: new Set(edgeIds),
+            });
+            if (inputNodes !== laidOutInput) {
+                return;
+            }
+            edgeLayouts.beginNodeDrag();
+            nodes = nodes.map(node =>
+                positions.has(node.id)
+                    ? { ...node, position: positions.get(node.id) }
+                    : node,
+            );
+            edges = applyLayoutedEdges(
+                edges,
+                routes,
+                EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
+            );
+            const placedClasses = classNodes.filter(node =>
+                positions.has(node.id),
+            );
+            edgeLayouts.saveDiagramLayout({
+                classes: toClassPositionDTOs(placedClasses),
+                labels: labelLayout.manuallyPlacedLabelsOf(placedClasses),
+            });
+            labelLayout.sync(nodes, edges);
+        } catch (error) {
+            console.error("Placing classes failed:", error);
+            toastStore.error(
+                "Layout failed",
+                "The classes could not be placed automatically.",
             );
         } finally {
             if (inputNodes === laidOutInput) {
