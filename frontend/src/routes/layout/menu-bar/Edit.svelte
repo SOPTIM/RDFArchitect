@@ -380,7 +380,7 @@
         }
 
         if (packageId === "default") {
-            selectedPackageDetails = null;
+            selectedPackageDetails = { uuid: null, label: "default" };
             return;
         }
 

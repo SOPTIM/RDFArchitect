@@ -35,7 +35,11 @@ const EXTERNAL_PACKAGE = {
 let mounted = null;
 let target = null;
 
-async function open(readonly) {
+async function open(
+    readonly,
+    pack = EXTERNAL_PACKAGE,
+    title = 'Package "Wires"',
+) {
     target = document.createElement("div");
     document.body.appendChild(target);
     mounted = mount(PackageEditorDialog, {
@@ -44,13 +48,11 @@ async function open(readonly) {
             showDialog: true,
             workspaceName: "cgmes",
             schemaName: "Equipment",
-            pack: EXTERNAL_PACKAGE,
+            pack,
             readonly,
         },
     });
-    await vi.waitFor(() =>
-        expect(document.body.textContent).toContain('Package "Wires"'),
-    );
+    await vi.waitFor(() => expect(document.body.textContent).toContain(title));
 }
 
 function button(label) {
@@ -126,5 +128,15 @@ describe("PackageEditorDialog", () => {
         await open(true);
 
         expect(button("Create Package")).toBeUndefined();
+    });
+
+    test("viewPackage_defaultPackage_showsInfoWithoutFields", async () => {
+        await open(false, { label: "default" }, "Default package");
+
+        expect(document.body.textContent).toContain(
+            "Holds the classes of this schema that belong to no package",
+        );
+        expect(document.querySelector("input")).toBeNull();
+        expect(button("Save")).toBeUndefined();
     });
 });

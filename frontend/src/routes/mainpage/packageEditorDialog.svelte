@@ -15,9 +15,11 @@
   -
   -->
 <script>
+    import { faFolder } from "@fortawesome/free-regular-svg-icons";
     import { faPlus } from "@fortawesome/free-solid-svg-icons";
 
     import { createPackageAndSelect } from "$lib/actions/packageActions.js";
+    import EmptyStateCard from "$lib/components/EmptyStateCard.svelte";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
@@ -49,8 +51,12 @@
     let packages = $state([]);
 
     let isExternal = $derived(!!pack?.external);
+    let isDefault = $derived(!!pack && pack.uuid == null);
 
     async function onOpen() {
+        if (isDefault) {
+            return;
+        }
         namespaces =
             await workspaceStore.getSelectableNamespaces(workspaceName);
 
@@ -136,18 +142,30 @@
     bind:showDialog
     {onOpen}
     saveChanges={savePackage}
-    discardChanges={() => pkg.reset()}
-    hasChanges={!isExternal && (isNewPackage || pkg?.isModified)}
+    discardChanges={() => pkg?.reset()}
+    hasChanges={!isExternal && !isDefault && (isNewPackage || pkg?.isModified)}
     isValid={pkg?.isValid}
-    readonly={readonly || isExternal}
-    title={isNewPackage
-        ? "New Package"
-        : readonly
-          ? `View Package "${pkg.label.value}"`
-          : `Edit Package "${pkg.label.backup}"`}
+    readonly={readonly || isExternal || isDefault}
+    size={isDefault ? "w-full max-w-md" : undefined}
+    title={isDefault
+        ? null
+        : isNewPackage
+          ? "New Package"
+          : readonly
+            ? `View Package "${pkg.label.value}"`
+            : `Edit Package "${pkg.label.backup}"`}
     titleBadge={isExternal ? { text: "External", variant: "external" } : null}
 >
-    {#if pkg}
+    {#if isDefault}
+        <div class="mx-2">
+            <EmptyStateCard
+                plain
+                icon={faFolder}
+                title="Default package"
+                description="Holds the classes of this schema that belong to no package. It has no label, namespace or comment, so there is nothing to edit."
+            />
+        </div>
+    {:else if pkg}
         <div class="mx-2 flex h-full flex-col">
             <!-- LABEL -->
             <TextEditControl
