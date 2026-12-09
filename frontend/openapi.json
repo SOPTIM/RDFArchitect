@@ -1067,6 +1067,20 @@
         },
         "type" : "object"
       },
+      "ExtendToSchemaPreviewRequest" : {
+        "properties" : {
+          "classUUIDs" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "schemaName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ExtendToSchemaRequest" : {
         "properties" : {
           "classUUIDs" : {
@@ -1076,6 +1090,9 @@
             "type" : "array"
           },
           "schemaName" : {
+            "type" : "string"
+          },
+          "superClassPackage" : {
             "type" : "string"
           },
           "withInheritance" : {
@@ -4810,7 +4827,7 @@
     },
     "/api/workspaces/{workspaceName}/classes/extendToSchema" : {
       "post" : {
-        "description" : "Creates a stub of every given class in another graph of the same dataset, optionally stubbing their superclasses as well. The classes may come from different graphs and are addressed either by the uuid they carry there or by the uuid of their merged class. Classes that are already defined in the target graph are left untouched.",
+        "description" : "Creates a stub of every given class in another graph of the same dataset, optionally stubbing their superclasses as well. The classes may come from different graphs and are addressed either by the uuid they carry there or by the uuid of their merged class. Classes that are already defined in the target graph are left untouched. Each stub is placed in the package with the IRI of its source package, which is created where needed. New superclass stubs are all placed in the package that superClassPackage names, created where needed, or in the default package if it is empty.",
         "operationId" : "extendToSchema",
         "parameters" : [
           {
@@ -4859,6 +4876,62 @@
           }
         },
         "summary" : "Extend classes into another schema",
+        "tags" : [
+          "class"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/classes/extendToSchema/preview" : {
+      "post" : {
+        "description" : "Lists the superclasses that extending the given classes with their inheritance would create in another graph, as IRIs sorted by local name. Nothing is changed.",
+        "operationId" : "previewExtendToSchema",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the dataset.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExtendToSchemaPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Preview extending classes with their superclasses",
         "tags" : [
           "class"
         ]
