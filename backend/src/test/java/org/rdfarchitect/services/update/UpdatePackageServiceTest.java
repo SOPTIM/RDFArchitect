@@ -25,6 +25,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.Property;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.vocabulary.RDF;
@@ -46,6 +47,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
+import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.graph.DeltaCompressible;
 import org.rdfarchitect.rdf.graph.wrapper.RDFGraphDelta;
@@ -181,11 +183,7 @@ class UpdatePackageServiceTest {
     void addPackage_iriOfExternalPackage_keepsUuidOfExternalPackage() {
         // given
         var externalUuid = UUID.randomUUID();
-        var graph = GraphFactory.createDefaultGraph();
-        var model = ModelFactory.createModelForGraph(graph);
-        model.createResource("http://example.com#Package_Core")
-                .addProperty(RDFA.uuid, externalUuid.toString());
-        when(mockGraphWithContext.getRdfGraph()).thenReturn(graph);
+        var graph = graphWithReferencedIri(externalUuid, CIMS.belongsToCategory);
         var dto = PackageDTO.builder().prefix("http://example.com#").label("Package_Core").build();
 
         try (MockedStatic<CIMUpdates> mockedStatic = mockStatic(CIMUpdates.class)) {
@@ -201,6 +199,38 @@ class UpdatePackageServiceTest {
             assertThat(uuid).isEqualTo(externalUuid);
             assertThat(captor.getValue().getUuid()).isEqualTo(externalUuid);
         }
+    }
+
+    @Test
+    void addPackage_iriOfExternalSuperclass_getsNewUuid() {
+        // given
+        var externalUuid = UUID.randomUUID();
+        var graph = graphWithReferencedIri(externalUuid, RDFS.subClassOf);
+        var dto = PackageDTO.builder().prefix("http://example.com#").label("Package_Core").build();
+
+        try (MockedStatic<CIMUpdates> mockedStatic = mockStatic(CIMUpdates.class)) {
+            // when
+            var uuid = service.addPackage(new GraphIdentifier("default", "test"), dto);
+
+            // then
+            assertThat(uuid).isNotEqualTo(externalUuid);
+        }
+    }
+
+    /**
+     * A graph in which a class references http://example.com#Package_Core, which only has a uuid.
+     */
+    private Graph graphWithReferencedIri(UUID uuid, Property reference) {
+        var graph = GraphFactory.createDefaultGraph();
+        var model = ModelFactory.createModelForGraph(graph);
+        var referenced =
+                model.createResource("http://example.com#Package_Core")
+                        .addProperty(RDFA.uuid, uuid.toString());
+        model.createResource("http://example.com#Terminal")
+                .addProperty(RDF.type, RDFS.Class)
+                .addProperty(reference, referenced);
+        when(mockGraphWithContext.getRdfGraph()).thenReturn(graph);
+        return graph;
     }
 
     @Test

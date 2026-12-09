@@ -151,7 +151,8 @@ public class UpdatePackageService
     /** Returns the uuid of the IRI if classes reference it as a package that is not defined. */
     private static Optional<UUID> findExternalPackageUuid(Graph graph, CIMPackage newPackage) {
         var uri = newPackage.getUri().toNode();
-        if (!graph.contains(uri, RDFA.uuid.asNode(), Node.ANY)) {
+        if (!graph.contains(uri, RDFA.uuid.asNode(), Node.ANY)
+                || !graph.contains(Node.ANY, CIMS.belongsToCategory.asNode(), uri)) {
             return Optional.empty();
         }
         var resource = ModelFactory.createModelForGraph(graph).wrapAsResource(uri);
