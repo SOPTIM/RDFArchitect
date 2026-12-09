@@ -26,13 +26,28 @@ Every action is in the context menu of the schema, class or **Merged View**. Sho
 
 ## Extend a class into another schema
 
-**Extend in Schema** creates the selected classes in another schema, so they can be edited there.
+**Extend Class** in the context menu of a class creates the selected classes in another schema, so they can be edited there. It has two variants, each with the list of target schemas:
 
-- The new class is a stub: same IRI, label, comment, package, superclass and stereotypes, but abstract and without attributes, associations or enum entries.
-- **Extend with Inheritance** also creates the superclasses. Without it, a superclass the target schema does not define stays a reference there.
-- A package the target schema does not have stays a reference, shown as an external package.
+- **Without Inheritance**: creates the classes only. A superclass the target schema does not define stays a reference there.
+- **With Inheritance**: also creates the superclasses.
+
+The new classes:
+
+- A new class is a stub: same IRI, label, comment, superclass and stereotypes, but abstract and without attributes, associations or enum entries.
+- A class goes into the package with the IRI of its source package. The target schema gets that package, with the comment of the source package, if it does not have it; an external package with that IRI becomes a package of the schema. A class without package stays in the default package.
+- Classes the target schema already defines are left as they are, including their package.
 - Schemas that already define the classes cannot be chosen.
 - If the schemas that define the class disagree on label, superclass, package, stereotypes or comment, a dialog asks which schema to copy from. This happens when extending from the merged view or with **Create Class in Schema**.
+
+The Core package:
+
+- With inheritance, all new superclasses go into one package, by default the Core package (IRI ending in `Package_Core`), or into the default package. Superclasses the target schema already defines stay where they are.
+- If the target schema has exactly one Core package, it is used.
+- Otherwise a dialog lists the superclasses that are copied and asks for the target package: a package with namespace and label, the label preset to `Core` and the namespace to an existing Core package or the namespace of the superclasses, or the default package. It shows the resulting package and whether it exists or is created.
+- Closing the dialog creates nothing.
+- One extension, with the packages it creates, is one step for undo.
+
+![The dialog for the superclasses of ACLineSegment](/img/screenshots/core-package-dialog.png)
 
 ## The merged view
 
