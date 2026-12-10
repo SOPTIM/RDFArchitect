@@ -89,7 +89,7 @@ public class ClassLayoutDataRESTController {
                 originURL);
 
         var resolvedPackageUUID =
-                !diagramUUID.equals("default") ? UUID.fromString(diagramUUID) : null;
+                diagramUUID.equals("default") ? null : UUID.fromString(diagramUUID);
 
         updateClassPositionsUseCase.updateClassPositions(
                 new GraphIdentifier(workspaceName, schemaName),
