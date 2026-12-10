@@ -4270,7 +4270,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "description" : "The name of the workspace",
+                "description" : "The name of the workspace.",
                 "type" : "string"
               }
             }
@@ -4313,7 +4313,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "base64Token",
             "required" : true,
@@ -4590,7 +4590,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4631,7 +4631,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4684,7 +4684,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4727,7 +4727,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4770,7 +4770,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4817,7 +4817,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4873,7 +4873,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5011,7 +5011,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5050,7 +5050,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5091,7 +5091,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5132,7 +5132,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5174,7 +5174,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5219,7 +5219,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5267,7 +5267,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5315,7 +5315,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5375,7 +5375,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5438,7 +5438,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5503,7 +5503,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5689,7 +5689,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5727,7 +5727,7 @@
         "operationId" : "getImportStatus",
         "parameters" : [
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5874,7 +5874,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5944,7 +5944,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6008,7 +6008,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6076,7 +6076,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6144,7 +6144,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6212,7 +6212,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6256,7 +6256,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6313,7 +6313,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6368,7 +6368,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6420,7 +6420,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6463,7 +6463,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6505,7 +6505,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6549,7 +6549,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6592,7 +6592,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6644,7 +6644,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6704,7 +6704,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6762,7 +6762,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6838,7 +6838,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6905,7 +6905,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6968,7 +6968,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7031,7 +7031,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7090,7 +7090,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7159,7 +7159,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7231,7 +7231,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7301,7 +7301,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7376,7 +7376,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7457,7 +7457,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7525,7 +7525,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7606,7 +7606,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7677,7 +7677,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7752,7 +7752,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7834,7 +7834,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7902,7 +7902,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7983,7 +7983,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8056,7 +8056,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8138,7 +8138,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8199,7 +8199,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8260,7 +8260,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8332,7 +8332,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8396,7 +8396,7 @@
             }
           },
           {
-            "description" : "The literal name of the base dataset.",
+            "description" : "The literal name of the base workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8414,7 +8414,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset to compare against.",
+            "description" : "The literal name of the workspace to compare against.",
             "in" : "query",
             "name" : "otherWorkspace",
             "required" : true,
@@ -8453,7 +8453,7 @@
         ]
       },
       "post" : {
-        "description" : "Compare a given graph with the specified graph from the dataset",
+        "description" : "Compare a given graph with the specified graph from the workspace",
         "operationId" : "compareSchemas",
         "parameters" : [
           {
@@ -8467,7 +8467,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8541,7 +8541,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8591,7 +8591,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8641,7 +8641,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8709,7 +8709,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8764,7 +8764,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8830,7 +8830,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8900,7 +8900,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8954,7 +8954,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9011,7 +9011,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9078,7 +9078,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9147,7 +9147,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9219,7 +9219,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9293,7 +9293,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9360,7 +9360,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9433,7 +9433,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9510,7 +9510,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9587,7 +9587,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9664,7 +9664,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9714,7 +9714,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9764,7 +9764,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9825,7 +9825,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9888,7 +9888,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9943,7 +9943,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9993,7 +9993,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10057,7 +10057,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10118,7 +10118,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10179,7 +10179,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10252,7 +10252,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10307,7 +10307,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10378,7 +10378,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10441,7 +10441,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10502,7 +10502,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10553,7 +10553,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10602,7 +10602,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10673,7 +10673,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10721,7 +10721,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10767,7 +10767,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10830,7 +10830,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10889,7 +10889,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10961,7 +10961,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11012,7 +11012,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11064,7 +11064,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11112,7 +11112,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11167,7 +11167,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11219,7 +11219,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11283,7 +11283,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11335,7 +11335,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11391,7 +11391,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11434,7 +11434,7 @@
             }
           },
           {
-            "description" : "The name of the workspace",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
