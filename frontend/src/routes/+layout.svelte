@@ -244,6 +244,8 @@
         await versionControlStore.refreshAfterReload(
             editorState.selectedWorkspace.getValue(),
         );
+        canUndo = versionControlStore.knownSteppable("undo");
+        canRedo = versionControlStore.knownSteppable("redo");
     }
 
     async function reload() {
