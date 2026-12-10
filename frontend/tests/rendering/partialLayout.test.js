@@ -407,8 +407,8 @@ describe("computePartialLayout", () => {
     test("computePartialLayout_otherEdgeRunsThroughTheProposedSpot_placesTheClassBesideThatEdge", async () => {
         const nodes = [
             classNode("a", 0, 0),
-            classNode("p", 210, -400, 40, 40),
-            classNode("q", 210, 400, 40, 40),
+            classNode("p", 210, -400, { width: 40, height: 40 }),
+            classNode("q", 210, 400, { width: 40, height: 40 }),
             classNode("new", 0, 0),
         ];
         const throughSpot = {
