@@ -60,7 +60,7 @@ The search field finds classes, attributes, associations, enum entries and packa
 
 - The picker at the start of the field sets the scope: all workspaces, the current workspace, schema or package.
 - Results appear from three characters on; case does not matter.
-- A result for an attribute, association or enum entry opens its class.
+- A result for an attribute, association or enum entry opens the class that declares it, with that row highlighted in the class editor.
 - Results from external packages are marked **[external]**.
 - In a window narrower than 768 pixels, the field folds into a magnifier button so that the menu bar keeps its room. Click it or press **Ctrl+F** to open the field below the toolbar, and **Esc** to close it again.
 

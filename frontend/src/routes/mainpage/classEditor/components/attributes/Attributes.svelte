@@ -96,6 +96,7 @@
                 groups={inheritedAttributes}
                 label="Inherited attributes"
                 colspan={readonly ? 4 : 5}
+                propertiesOf={group => group.attributes}
             >
                 {#snippet rows(group)}
                     {#each group.attributes as attribute}

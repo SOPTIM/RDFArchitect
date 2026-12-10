@@ -114,6 +114,10 @@ export function createClassEditorContextValue(getSource, openClass = () => {}) {
         get reactiveClass() {
             return getSource().reactiveClass;
         },
+        // The uuid of the class the rows belong to, for reveal requests that name a class.
+        get openClassUuid() {
+            return getSource().reactiveClass?.uuid?.value ?? null;
+        },
         get targetClassInfos() {
             return data().targetClassInfos;
         },
