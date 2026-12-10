@@ -813,12 +813,14 @@
      */
     async function placeClassesWithoutLayout() {
         layouted = true;
-        await runPartialLayout({
+        const applied = await runPartialLayout({
             classIds: untrack(() => classesWithoutLayout(nodes)),
             automatic: true,
         });
-        await tick();
-        fitInitiallyIfNeeded();
+        if (applied) {
+            await tick();
+            fitInitiallyIfNeeded();
+        }
     }
 
     async function runPartialLayout({
@@ -839,7 +841,7 @@
                 refreshReadOnlyState(),
             ]);
             if (inputNodes !== laidOutInput) {
-                return;
+                return false;
             }
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
@@ -863,14 +865,17 @@
                 classes: toClassPositionDTOs(placedClasses),
                 labels: labelLayout.manuallyPlacedLabelsOf(placedClasses),
                 automatic,
+                edgeIds: new Set(routes.keys()),
             });
             labelLayout.sync(nodes, edges);
+            return true;
         } catch (error) {
             console.error("Placing classes failed:", error);
             toastStore.error(
                 "Layout failed",
                 "The classes could not be placed automatically.",
             );
+            return false;
         } finally {
             if (inputNodes === laidOutInput) {
                 isLoading = false;

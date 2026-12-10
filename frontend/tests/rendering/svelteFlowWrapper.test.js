@@ -255,6 +255,35 @@ describe("svelteFlowWrapper", () => {
         });
     });
 
+    test("reload_whileClassesArePlaced_fitsOnlyTheNewDiagramAfterItsOwnPlacement", async () => {
+        const finishes = [];
+        computePartialLayout.mockImplementation(
+            () => new Promise(resolve => finishes.push(resolve)),
+        );
+        const placed = id => ({
+            positions: new Map([[id, { x: 400, y: 60 }]]),
+            routes: new Map(),
+        });
+        await mountDiagram([
+            classNode("a", 10, 20),
+            classNode("newA", 0, 0, false),
+        ]);
+        await vi.waitFor(() => expect(finishes).toHaveLength(1));
+
+        await reloadDiagram([
+            classNode("b", 10, 20),
+            classNode("newB", 0, 0, false),
+        ]);
+        await vi.waitFor(() => expect(finishes).toHaveLength(2));
+        finishes[0](placed("newA"));
+        await new Promise(resolve => setTimeout(resolve));
+        const fitsAfterDroppedPlacement = fitCount();
+        finishes[1](placed("newB"));
+        await vi.waitFor(() => expect(fitCount()).toBe(1));
+
+        expect(fitsAfterDroppedPlacement).toBe(0);
+    });
+
     test("mount_someClassesWithoutLayout_showsTheLoadingStateBeforeTheyAreMeasured", async () => {
         await mountDiagram(
             [classNode("a", 10, 20), classNode("new", 0, 0, false)],
