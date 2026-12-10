@@ -468,7 +468,7 @@ public class Workspace {
      */
     public WorkspaceHistoryStep restoreToVersion(
             UUID versionId, RevertScope scope, HistoryPosition expectedPosition) {
-        try (var transaction = begin(ReadWrite.WRITE)) {
+        try (var _ = begin(ReadWrite.WRITE)) {
             if (expectedPosition != null && !expectedPosition.admits(historyPosition())) {
                 throw new RestoreTargetChangedException();
             }
@@ -596,7 +596,7 @@ public class Workspace {
         var heldThen = Collections.newSetFromMap(new IdentityHashMap<GraphWithContext, Boolean>());
         try {
             heldThen.addAll(graphs.graphsAt(graphSetVersionsIn(since)));
-        } catch (GraphVersionControlException beyondRetention) {
+        } catch (GraphVersionControlException _) {
             // Folded into the oldest state kept: no graph can be restored that far on its own.
             return Set.of();
         }

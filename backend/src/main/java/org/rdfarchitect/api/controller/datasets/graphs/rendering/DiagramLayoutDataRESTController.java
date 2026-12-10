@@ -156,6 +156,6 @@ public class DiagramLayoutDataRESTController {
     }
 
     private static UUID resolveDiagramUUID(String diagramUUID) {
-        return !diagramUUID.equals("default") ? UUID.fromString(diagramUUID) : null;
+        return diagramUUID.equals("default") ? null : UUID.fromString(diagramUUID);
     }
 }
