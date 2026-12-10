@@ -18,9 +18,8 @@
 package org.rdfarchitect.database;
 
 /**
- * How the graphs of a workspace are told apart on its cross-profile diagram: a colour per graph,
- * which takes part in the transaction and can be undone like any other change. The id of the
- * diagram they are drawn on is not a colour and is asked of the transaction instead.
+ * How the graphs of a workspace are told apart wherever they are shown: a colour per graph, which
+ * takes part in the transaction and can be undone like any other change.
  *
  * <p>What a caller may do with the colours, as opposed to what the implementation also has to offer
  * its workspace. The implementation is a transaction participant and therefore carries {@code
@@ -28,7 +27,7 @@ package org.rdfarchitect.database;
  * drives the transaction, and calling them from outside would cut a version that no changelog entry
  * names.
  */
-public interface CrossProfileColors {
+public interface WorkspaceColors {
 
     /**
      * Returns the colour a graph is drawn in.

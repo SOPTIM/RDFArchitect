@@ -63,7 +63,7 @@ public class CustomDatasetDiagramsRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The uuid of the diagram.") @PathVariable String diagramId) {
         logger.info(
@@ -90,7 +90,7 @@ public class CustomDatasetDiagramsRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The uuid of the diagram.") @PathVariable String diagramId,
             @Parameter(description = "DTO for the diagram to be replaced.") @RequestBody
@@ -119,7 +119,7 @@ public class CustomDatasetDiagramsRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The uuid of the diagram.") @PathVariable String diagramId) {
         logger.info(

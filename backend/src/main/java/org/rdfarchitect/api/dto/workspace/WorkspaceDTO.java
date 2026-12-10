@@ -15,15 +15,19 @@
  *
  */
 
-package org.rdfarchitect.api.dto.cross_profile_diagram;
+package org.rdfarchitect.api.dto.workspace;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-import java.util.Map;
+import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
+
+import java.util.List;
 
 @Data
 @AllArgsConstructor
-public class CrossProfileDiagramColorDataDTO {
-    Map<String, String> schemaColors;
+public class WorkspaceDTO {
+    private String name;
+    private boolean readOnly;
+    private List<CIMPrefixPair> prefixes;
 }

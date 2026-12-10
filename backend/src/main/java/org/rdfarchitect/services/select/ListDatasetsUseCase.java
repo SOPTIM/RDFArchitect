@@ -17,7 +17,7 @@
 
 package org.rdfarchitect.services.select;
 
-import org.rdfarchitect.api.dto.DatasetDTO;
+import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 
 import java.util.List;
 
@@ -29,5 +29,5 @@ public interface ListDatasetsUseCase {
      *
      * @return List of dataset objects
      */
-    List<DatasetDTO> listDatasets();
+    List<WorkspaceDTO> listDatasets();
 }

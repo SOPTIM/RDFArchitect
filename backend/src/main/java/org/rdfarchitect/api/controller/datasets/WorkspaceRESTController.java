@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.PublicApi;
 import org.rdfarchitect.api.controller.Response;
-import org.rdfarchitect.api.dto.DatasetDTO;
+import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.services.select.ListDatasetsUseCase;
 import org.rdfarchitect.services.update.dataset.CreateDatasetUseCase;
 import org.rdfarchitect.services.update.dataset.DeleteDatasetUseCase;
@@ -48,9 +48,9 @@ import java.util.List;
 @RestController
 @RequestMapping("api/workspaces")
 @RequiredArgsConstructor
-public class DatasetRESTController {
+public class WorkspaceRESTController {
 
-    private static final Logger logger = LoggerFactory.getLogger(DatasetRESTController.class);
+    private static final Logger logger = LoggerFactory.getLogger(WorkspaceRESTController.class);
 
     private final ListDatasetsUseCase listDatasetsUseCase;
     private final CreateDatasetUseCase createDatasetUseCase;
@@ -65,7 +65,7 @@ public class DatasetRESTController {
             responses = {@ApiResponse(responseCode = "200")})
     @PublicApi
     @GetMapping
-    public List<DatasetDTO> listDatasets(
+    public List<WorkspaceDTO> listDatasets(
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(
                             value = HttpHeaders.ORIGIN,
@@ -96,7 +96,7 @@ public class DatasetRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received PUT request: \"/api/workspaces/{{}}\" from \"{}\".",
@@ -125,7 +125,7 @@ public class DatasetRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The literal name to rename the dataset to.") @RequestParam
                     String newWorkspaceName) {
@@ -156,7 +156,7 @@ public class DatasetRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received DELETE request: \"/api/workspaces/{{}}\" from \"{}\".",

@@ -16,8 +16,8 @@
  */
 
 import {
-    getCrossProfileColors,
-    updateCrossProfileColors,
+    getWorkspaceColors,
+    updateWorkspaceColors,
 } from "$lib/api/generated/index.ts";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 import { renderOptions } from "$lib/renderOptions.svelte.js";
@@ -52,7 +52,7 @@ function createSchemaColors() {
     const pendingLoads = new Map();
 
     async function load(workspaceName) {
-        const { data, error } = await getCrossProfileColors({
+        const { data, error } = await getWorkspaceColors({
             path: { workspaceName: workspaceName },
         });
         if (error) {
@@ -178,7 +178,7 @@ async function put(workspaceName, colorsByGraph) {
         return Object.keys(colorsByGraph).length === 0;
     }
     try {
-        const { error } = await updateCrossProfileColors({
+        const { error } = await updateWorkspaceColors({
             path: { workspaceName: workspaceName },
             body: { schemaColors: payload },
         });

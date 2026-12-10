@@ -55,7 +55,7 @@ public class SchemaComparisonRESTController {
 
     @Operation(
             summary = "compare schemas",
-            description = "Compare a given graph with the specified graph from the dataset",
+            description = "Compare a given graph with the specified graph from the workspace",
             tags = {"comparison"},
             responses = {
                 @ApiResponse(
@@ -79,7 +79,7 @@ public class SchemaComparisonRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The name of the schema.") @PathVariable String schemaName,
             @Parameter(description = "The file containing the graph to be compared.")
@@ -129,11 +129,11 @@ public class SchemaComparisonRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the base dataset.") @PathVariable
+            @Parameter(description = "The literal name of the base workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The name of the base schema.") @PathVariable
                     String schemaName,
-            @Parameter(description = "The literal name of the dataset to compare against.")
+            @Parameter(description = "The literal name of the workspace to compare against.")
                     @RequestParam("otherWorkspace")
                     String otherWorkspace,
             @Parameter(description = "The name of the schema to compare against.")

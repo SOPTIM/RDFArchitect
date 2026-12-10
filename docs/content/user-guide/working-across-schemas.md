@@ -11,7 +11,7 @@ How to work with profiles that build on each other, such as an ENTSO-E Network C
 - Several schemas can define the same class, each with its own properties. `IdentifiedObject.name`, for example, is defined in several CGMES profiles.
 - The functions below work within a workspace, so put profiles that belong together into one workspace.
 
-Every action is in the context menu of the schema, class or **Merged View**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+Every action is in the context menu of the workspace, schema or class. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ## Show properties from other schemas
 
@@ -47,7 +47,9 @@ Every action is in the context menu of the schema, class or **Merged View**. Sho
 
 ## Schema colors {#schema-colors}
 
-Every schema gets a color automatically. It can be changed per schema, or for all schemas of the workspace in one dialog. Colors are saved with the workspace.
+Every schema gets a color automatically. Colors belong to the workspace and are saved with it.
+
+- **Edit Schema Colors** changes the colors of all schemas of the workspace in one dialog. It is in the **Edit** menu and in the context menu of the workspace.
 
 The color is used for:
 

@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { schemaColors } from "$lib/graphColors.svelte.js";
 import { graphStore } from "$lib/stores/graphStore.ts";
 
-import SchemaColorsDialog from "../../src/routes/mainpage/packageNavigation/SchemaColorsDialog.svelte";
+import SchemaColorsDialog from "../../src/routes/mainpage/workspaceActions/SchemaColorsDialog.svelte";
 
 const CURRENT = {
     name: "Equipment",

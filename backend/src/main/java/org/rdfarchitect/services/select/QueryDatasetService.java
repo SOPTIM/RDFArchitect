@@ -33,8 +33,8 @@ import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.api.dto.DatasetDTO;
 import org.rdfarchitect.api.dto.GraphDTO;
+import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.WorkspaceTransaction;
@@ -237,8 +237,8 @@ public class QueryDatasetService
     }
 
     @Override
-    public List<DatasetDTO> listDatasets() {
-        var result = new ArrayList<DatasetDTO>();
+    public List<WorkspaceDTO> listDatasets() {
+        var result = new ArrayList<WorkspaceDTO>();
         for (var workspaceName : databasePort.listDatasets()) {
             var readonly = databasePort.isReadOnly(workspaceName);
             var prefixMapping = databasePort.getPrefixMapping(workspaceName);
@@ -247,7 +247,7 @@ public class QueryDatasetService
             for (var prefix : prefixMapping.getNsPrefixMap().entrySet()) {
                 prefixPairs.add(new CIMPrefixPair(prefix.getKey() + ":", prefix.getValue()));
             }
-            result.add(new DatasetDTO(workspaceName, readonly, prefixPairs));
+            result.add(new WorkspaceDTO(workspaceName, readonly, prefixPairs));
         }
         return result;
     }

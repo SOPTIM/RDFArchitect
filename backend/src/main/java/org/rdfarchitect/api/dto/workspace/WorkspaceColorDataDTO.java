@@ -15,19 +15,15 @@
  *
  */
 
-package org.rdfarchitect.api.dto;
+package org.rdfarchitect.api.dto.workspace;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
-
-import java.util.List;
+import java.util.Map;
 
 @Data
 @AllArgsConstructor
-public class DatasetDTO {
-    private String name;
-    private boolean readOnly;
-    private List<CIMPrefixPair> prefixes;
+public class WorkspaceColorDataDTO {
+    Map<String, String> schemaColors;
 }

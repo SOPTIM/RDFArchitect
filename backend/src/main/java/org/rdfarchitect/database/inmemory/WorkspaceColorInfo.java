@@ -15,11 +15,9 @@
  *
  */
 
-package org.rdfarchitect.database.inmemory.diagrams;
+package org.rdfarchitect.database.inmemory;
 
-import lombok.Getter;
-
-import org.rdfarchitect.database.CrossProfileColors;
+import org.rdfarchitect.database.WorkspaceColors;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.rdf.graph.wrapper.SnapshotParticipant;
 import org.rdfarchitect.rdf.graph.wrapper.WorkspaceTransactionContext;
@@ -27,24 +25,17 @@ import org.rdfarchitect.rdf.graph.wrapper.WorkspaceTransactionContext;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-/** The colour each graph is drawn in on the cross-profile diagram of a workspace. */
-public class CrossProfileDiagramInfo extends SnapshotParticipant<Map<String, String>>
-        implements CrossProfileColors {
-
-    @Getter private volatile UUID crossProfileDiagramUUID = UUID.randomUUID();
+/** The colour each graph is assigned in a workspace. */
+public class WorkspaceColorInfo extends SnapshotParticipant<Map<String, String>>
+        implements WorkspaceColors {
 
     private final ConcurrentMap<String, String> colors = new ConcurrentHashMap<>();
 
-    public CrossProfileDiagramInfo(WorkspaceTransactionContext txnContext) {
+    public WorkspaceColorInfo(WorkspaceTransactionContext txnContext) {
         super(txnContext);
-    }
-
-    public void setCrossProfileDiagramUUID(UUID crossProfileDiagramUUID) {
-        this.crossProfileDiagramUUID = crossProfileDiagramUUID;
     }
 
     /**

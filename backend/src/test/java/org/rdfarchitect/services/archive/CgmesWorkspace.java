@@ -120,7 +120,7 @@ final class CgmesWorkspace {
                     .getCustomDiagrams()
                     .put(graphDiagram.getDiagramId(), graphDiagram);
             transaction.diagrams().put(workspaceDiagram.getDiagramId(), workspaceDiagram);
-            transaction.crossProfileColors().setColor(firstGraph, HAND_PICKED_COLOR);
+            transaction.workspaceColors().setColor(firstGraph, HAND_PICKED_COLOR);
             transaction.commit("Set up the workspace");
         }
 

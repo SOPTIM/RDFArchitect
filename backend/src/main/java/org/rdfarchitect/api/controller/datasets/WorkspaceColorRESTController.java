@@ -15,14 +15,14 @@
  *
  */
 
-package org.rdfarchitect.api.controller.datasets.diagrams;
+package org.rdfarchitect.api.controller.datasets;
 
 import io.swagger.v3.oas.annotations.Parameter;
 
 import lombok.RequiredArgsConstructor;
 
-import org.rdfarchitect.api.dto.cross_profile_diagram.CrossProfileDiagramColorDataDTO;
-import org.rdfarchitect.services.diagrams.CrossProfileColorUseCase;
+import org.rdfarchitect.api.dto.workspace.WorkspaceColorDataDTO;
+import org.rdfarchitect.services.WorkspaceColorUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -35,60 +35,60 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/workspaces/{workspaceName}/crossprofilediagramColors")
+@RequestMapping("/api/workspaces/{workspaceName}/colors")
 @RequiredArgsConstructor
-public class CrossProfileDiagramColorRestController {
+public class WorkspaceColorRESTController {
 
     private static final Logger logger =
-            LoggerFactory.getLogger(CrossProfileDiagramColorRestController.class);
+            LoggerFactory.getLogger(WorkspaceColorRESTController.class);
 
-    private final CrossProfileColorUseCase colorUseCase;
+    private final WorkspaceColorUseCase colorUseCase;
 
     @GetMapping
-    public CrossProfileDiagramColorDataDTO getCrossProfileColors(
+    public WorkspaceColorDataDTO getWorkspaceColors(
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(
                             value = HttpHeaders.ORIGIN,
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The literal name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
-                "Received GET request: \"/api/workspaces/{{}}/crossprofilediagramColors\" from \"{}\"",
+                "Received GET request: \"/api/workspaces/{{}}/colors\" from \"{}\"",
                 workspaceName,
                 originURL);
 
-        var result = colorUseCase.getCrossProfileColors(workspaceName);
+        var result = colorUseCase.getWorkspaceColors(workspaceName);
 
         logger.info(
-                "Sending response to GET request: \"/api/workspaces/{{}}/crossprofilediagramColors\" from \"{}\"",
+                "Sending response to GET request: \"/api/workspaces/{{}}/colors\" from \"{}\"",
                 workspaceName,
                 originURL);
         return result;
     }
 
     @PutMapping
-    public void updateCrossProfileColors(
+    public void updateWorkspaceColors(
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(
                             value = HttpHeaders.ORIGIN,
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The literal name of the workspace.") @PathVariable
                     String workspaceName,
-            @RequestBody CrossProfileDiagramColorDataDTO colorData) {
+            @RequestBody WorkspaceColorDataDTO colorData) {
 
         logger.info(
-                "Received PUT request: \"/api/workspaces/{{}}/crossprofilediagramColors\" from \"{}\"",
+                "Received PUT request: \"/api/workspaces/{{}}/colors\" from \"{}\"",
                 workspaceName,
                 originURL);
 
-        colorUseCase.replaceCrossProfileColors(workspaceName, colorData);
+        colorUseCase.replaceWorkspaceColors(workspaceName, colorData);
 
         logger.info(
-                "Sending response to PUT request: \"/api/workspaces/{{}}/crossprofilediagramColors\" from \"{}\"",
+                "Sending response to PUT request: \"/api/workspaces/{{}}/colors\" from \"{}\"",
                 workspaceName,
                 originURL);
     }

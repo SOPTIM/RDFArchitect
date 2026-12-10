@@ -23,7 +23,6 @@ import org.apache.jena.shared.PrefixMapping;
 import org.rdfarchitect.database.GraphContext;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
-import org.rdfarchitect.database.inmemory.diagrams.CrossProfileDiagramInfo;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagramCollection;
 import org.rdfarchitect.exception.database.ResourceConflictException;
@@ -39,7 +38,7 @@ import java.util.UUID;
 
 /**
  * A running transaction on a workspace, and the only place where the graphs of one are created,
- * renamed and deleted: those changes reach the graph collection, the prefixes and the cross-profile
+ * renamed and deleted: those changes reach the graph collection, the prefixes and the schema
  * colours together, which is something only a transaction can promise.
  *
  * <p>Handed out by {@link Workspace#begin(ReadWrite)}, which has already taken the lock and told
@@ -55,7 +54,7 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     private final GraphCollection graphs;
     private final CustomDiagramCollection customDiagrams;
     private final DiagramLayoutDelta diagramLayout;
-    private final CrossProfileDiagramInfo crossProfileDiagramInfo;
+    private final WorkspaceColorInfo workspaceColorInfo;
     private final WorkspacePrefixes prefixes;
 
     private boolean closed;
@@ -67,7 +66,7 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
         this.graphs = workspace.getGraphs();
         this.customDiagrams = workspace.getCustomDiagrams();
         this.diagramLayout = workspace.getDiagramLayout();
-        this.crossProfileDiagramInfo = workspace.getCrossProfileDiagramInfo();
+        this.workspaceColorInfo = workspace.getWorkspaceColorInfo();
         this.prefixes = workspace.getPrefixes();
     }
 
@@ -92,18 +91,18 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     }
 
     @Override
-    public CrossProfileDiagramInfo crossProfileColors() {
-        return crossProfileDiagramInfo;
+    public WorkspaceColorInfo workspaceColors() {
+        return workspaceColorInfo;
     }
 
     @Override
     public UUID crossProfileDiagramId() {
-        return crossProfileDiagramInfo.getCrossProfileDiagramUUID();
+        return workspace.getCrossProfileDiagramUUID();
     }
 
     @Override
     public void setCrossProfileDiagramId(UUID crossProfileDiagramId) {
-        crossProfileDiagramInfo.setCrossProfileDiagramUUID(crossProfileDiagramId);
+        workspace.setCrossProfileDiagramUUID(crossProfileDiagramId);
     }
 
     @Override
@@ -115,13 +114,13 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     public void createGraph(String schemaName, Graph newGraph) {
         graphs.put(schemaName, new GraphWithContext(newGraph, txnContext));
         prefixes.addAll(newGraph.getPrefixMapping());
-        crossProfileDiagramInfo.setColor(schemaName, CrossProfileUtils.generateRandomDarkColor());
+        workspaceColorInfo.setColor(schemaName, CrossProfileUtils.generateRandomDarkColor());
     }
 
     @Override
     public void deleteGraph(String schemaName) {
         graphs.remove(schemaName);
-        crossProfileDiagramInfo.removeColor(schemaName);
+        workspaceColorInfo.removeColor(schemaName);
     }
 
     @Override
@@ -138,7 +137,7 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
         }
         graphs.rename(oldSchemaName, newSchemaName);
         renameGraphInDiagrams(oldSchemaName, newSchemaName);
-        crossProfileDiagramInfo.renameGraph(oldSchemaName, newSchemaName);
+        workspaceColorInfo.renameGraph(oldSchemaName, newSchemaName);
     }
 
     @Override
