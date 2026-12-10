@@ -385,13 +385,13 @@ class WorkspaceTest {
     }
 
     @Test
-    void rename_movesCrossProfileColorToNewUri() {
+    void rename_movesWorkspaceColorToNewUri() {
         // Arrange
         Workspace workspace = new Workspace(WORKSPACE);
         exampleGraphs = List.of(createExampleGraph());
         createGraph(workspace, "http://example.org/graph1", exampleGraphs.getFirst());
         try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-            transaction.crossProfileColors().setColor("http://example.org/graph1", "#123456");
+            transaction.workspaceColors().setColor("http://example.org/graph1", "#123456");
             transaction.commit("assigned a colour");
         }
 
@@ -400,14 +400,14 @@ class WorkspaceTest {
 
         // Assert
         try (var transaction = workspace.begin(ReadWrite.READ)) {
-            var info = transaction.crossProfileColors();
+            var info = transaction.workspaceColors();
             assertThat(info.getColor("http://example.org/graph2")).isEqualTo("#123456");
             assertThat(info.getColor("http://example.org/graph1")).isNull();
         }
     }
 
     @Test
-    void delete_removesCrossProfileColor() {
+    void delete_removesWorkspaceColor() {
         // Otherwise a graph renamed onto the URI later, if it had no colour of its own, would be
         // drawn in the deleted one's.
         Workspace workspace = new Workspace(WORKSPACE);
@@ -417,19 +417,19 @@ class WorkspaceTest {
         deleteGraph(workspace, "http://example.org/graph1");
 
         try (var transaction = workspace.begin(ReadWrite.READ)) {
-            assertThat(transaction.crossProfileColors().getColor("http://example.org/graph1"))
+            assertThat(transaction.workspaceColors().getColor("http://example.org/graph1"))
                     .isNull();
         }
     }
 
     @Test
-    void delete_undone_bringsTheCrossProfileColorBack() {
+    void delete_undone_bringsTheWorkspaceColorBack() {
         // Arrange
         Workspace workspace = new Workspace(WORKSPACE);
         exampleGraphs = List.of(createExampleGraph());
         createGraph(workspace, "http://example.org/graph1", exampleGraphs.getFirst());
         try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-            transaction.crossProfileColors().setColor("http://example.org/graph1", "#123456");
+            transaction.workspaceColors().setColor("http://example.org/graph1", "#123456");
             transaction.commit("assigned a colour");
         }
         deleteGraph(workspace, "http://example.org/graph1");
@@ -439,7 +439,7 @@ class WorkspaceTest {
 
         // Assert
         try (var transaction = workspace.begin(ReadWrite.READ)) {
-            assertThat(transaction.crossProfileColors().getColor("http://example.org/graph1"))
+            assertThat(transaction.workspaceColors().getColor("http://example.org/graph1"))
                     .isEqualTo("#123456");
         }
     }

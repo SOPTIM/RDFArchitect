@@ -29,7 +29,6 @@ import org.rdfarchitect.config.GraphCompressionConfig;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
-import org.rdfarchitect.database.inmemory.diagrams.CrossProfileDiagramInfo;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagramCollection;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.exception.graph.GraphTransactionException;
@@ -91,6 +90,11 @@ public class Workspace {
     /** Stays the same through every change and rename; a workspace created anew gets another. */
     @Getter private final UUID id = UUID.randomUUID();
 
+    /** Identifies the merged diagram, which exists without being stored as a custom diagram. */
+    @Getter(AccessLevel.PACKAGE)
+    @Setter(AccessLevel.PACKAGE)
+    private volatile UUID crossProfileDiagramUUID = UUID.randomUUID();
+
     private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
 
     private final WorkspaceChangeLog changeLog;
@@ -116,7 +120,7 @@ public class Workspace {
     private final DiagramLayoutDelta diagramLayout;
 
     @Getter(AccessLevel.PACKAGE)
-    private final CrossProfileDiagramInfo crossProfileDiagramInfo;
+    private final WorkspaceColorInfo workspaceColorInfo;
 
     @Getter(AccessLevel.PACKAGE)
     private final WorkspacePrefixes prefixes;
@@ -130,7 +134,7 @@ public class Workspace {
         this.graphs = new GraphCollection(txnContext);
         this.customDiagrams = new CustomDiagramCollection(txnContext);
         this.diagramLayout = new DiagramLayoutDelta(txnContext);
-        this.crossProfileDiagramInfo = new CrossProfileDiagramInfo(txnContext);
+        this.workspaceColorInfo = new WorkspaceColorInfo(txnContext);
         this.prefixes = new WorkspacePrefixes(txnContext);
     }
 
@@ -261,7 +265,7 @@ public class Workspace {
         if (participant == customDiagrams) {
             return ParticipantId.ofWorkspace(ParticipantId.Kind.DIAGRAMS);
         }
-        if (participant == crossProfileDiagramInfo) {
+        if (participant == workspaceColorInfo) {
             return ParticipantId.ofWorkspace(ParticipantId.Kind.COLORS);
         }
         if (participant == prefixes) {

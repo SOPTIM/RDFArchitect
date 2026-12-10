@@ -86,7 +86,7 @@ public final class CIMProfileModels {
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
             graphCopy = GraphUtils.deepCopy(transaction.graph(schemaName).getRdfGraph());
-            color = transaction.crossProfileColors().getColor(schemaName);
+            color = transaction.workspaceColors().getColor(schemaName);
         }
 
         var model = new CIMModelFacade(schemaName, ModelFactory.createModelForGraph(graphCopy));

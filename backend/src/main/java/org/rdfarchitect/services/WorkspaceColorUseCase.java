@@ -15,24 +15,25 @@
  *
  */
 
-package org.rdfarchitect.services.diagrams;
+package org.rdfarchitect.services;
 
-import org.rdfarchitect.api.dto.cross_profile_diagram.CrossProfileDiagramColorDataDTO;
+import org.rdfarchitect.api.dto.workspace.WorkspaceColorDataDTO;
 
-public interface CrossProfileColorUseCase {
+public interface WorkspaceColorUseCase {
 
     /**
-     * Returns the colors of the graphs used in the cross profile diagram.
+     * Returns the colors that the graphs are assigned in the workspace.
      *
-     * @param workspaceName The dataset of the diagram.
+     * @param workspaceName The name of the workspace.
      * @return The colors of the graphs.
      */
-    CrossProfileDiagramColorDataDTO getCrossProfileColors(String workspaceName);
+    WorkspaceColorDataDTO getWorkspaceColors(String workspaceName);
 
     /**
-     * Replaces the colors of the graphs used in the cross profile diagram.
+     * Replaces the colors that the graphs are assigned in the workspace.
      *
-     * @param workspaceName The dataset of the diagram.
+     * @param workspaceName The name of the workspace.
+     * @param dto The new colors to use.
      */
-    void replaceCrossProfileColors(String workspaceName, CrossProfileDiagramColorDataDTO dto);
+    void replaceWorkspaceColors(String workspaceName, WorkspaceColorDataDTO dto);
 }

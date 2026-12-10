@@ -74,7 +74,7 @@ class ExportWorkspaceServiceTest {
                     new CustomDiagram(
                             diagramId, "Core", List.of(new ClassInDiagram(classUuid, CORE)));
             transaction.graph(CORE).getCustomDiagrams().put(diagramId, diagram);
-            transaction.crossProfileColors().setColor(CORE, "#abcdef");
+            transaction.workspaceColors().setColor(CORE, "#abcdef");
             transaction.commit("Set up the workspace");
         }
     }

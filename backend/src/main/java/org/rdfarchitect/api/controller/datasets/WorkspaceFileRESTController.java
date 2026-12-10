@@ -60,7 +60,7 @@ public class WorkspaceFileRESTController {
             description =
                     "Exports the whole workspace as a workspace file: every graph with its"
                             + " custom SHACL, layout and custom diagrams, and the workspace's"
-                            + " prefixes, diagrams, layout and cross-profile colours.",
+                            + " prefixes, diagrams, layout and schema colours.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(

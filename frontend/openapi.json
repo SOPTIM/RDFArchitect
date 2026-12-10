@@ -778,17 +778,6 @@
         },
         "type" : "object"
       },
-      "CrossProfileDiagramColorDataDTO" : {
-        "properties" : {
-          "schemaColors" : {
-            "additionalProperties" : {
-              "type" : "string"
-            },
-            "type" : "object"
-          }
-        },
-        "type" : "object"
-      },
       "CrossProfileDiagramDTO" : {
         "properties" : {
           "classes" : {
@@ -3003,6 +2992,17 @@
         },
         "type" : "object"
       },
+      "WorkspaceColorDataDTO" : {
+        "properties" : {
+          "schemaColors" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          }
+        },
+        "type" : "object"
+      },
       "WorkspaceDTO" : {
         "properties" : {
           "name" : {
@@ -4900,6 +4900,89 @@
         ]
       }
     },
+    "/api/workspaces/{workspaceName}/colors" : {
+      "get" : {
+        "operationId" : "getWorkspaceColors",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceColorDataDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "workspace-color-rest-controller"
+        ]
+      },
+      "put" : {
+        "operationId" : "updateWorkspaceColors",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WorkspaceColorDataDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [
+          "workspace-color-rest-controller"
+        ]
+      }
+    },
     "/api/workspaces/{workspaceName}/content" : {
       "get" : {
         "description" : "Export a file storing all RDFSchema graphs from a dataset",
@@ -4978,89 +5061,6 @@
         },
         "tags" : [
           "cross-profile-diagram-rest-controller"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/crossprofilediagramColors" : {
-      "get" : {
-        "operationId" : "getCrossProfileColors",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CrossProfileDiagramColorDataDTO"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "cross-profile-diagram-color-rest-controller"
-        ]
-      },
-      "put" : {
-        "operationId" : "updateCrossProfileColors",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CrossProfileDiagramColorDataDTO"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "cross-profile-diagram-color-rest-controller"
         ]
       }
     },
@@ -5477,7 +5477,7 @@
     },
     "/api/workspaces/{workspaceName}/export" : {
       "get" : {
-        "description" : "Exports the whole workspace as a workspace file: every graph with its custom SHACL, layout and custom diagrams, and the workspace's prefixes, diagrams, layout and cross-profile colours.",
+        "description" : "Exports the whole workspace as a workspace file: every graph with its custom SHACL, layout and custom diagrams, and the workspace's prefixes, diagrams, layout and schema colours.",
         "operationId" : "exportWorkspace",
         "parameters" : [
           {
