@@ -1,0 +1,30 @@
+PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX ex:   <http://example.org#>
+
+ex:E
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "E"@en ;
+    cims:stereotype           <http://iec.ch/TC57/NonStandard/UML#enumeration> ;
+    <http://example.org#uuid> "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e2f" .
+
+ex:E.a
+    rdf:type        ex:E ;
+    rdfs:label      "a"@en ;
+    cims:stereotype "enum", "European" .
+
+ex:E.b
+    rdf:type        ex:E ;
+    rdfs:label      "b"@en, "b"@de ;
+    cims:stereotype "enum" .
+
+ex:E.c
+    rdf:type   ex:E ;
+    rdfs:label "c"@en .
+
+ex:F
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "F"@en ;
+    rdfs:subClassOf           ex:E ;
+    <http://example.org#uuid> "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e30" .

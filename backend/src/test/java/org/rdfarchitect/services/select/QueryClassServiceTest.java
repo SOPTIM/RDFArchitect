@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.ClassDTO;
 import org.rdfarchitect.api.dto.ClassMapper;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
+import org.rdfarchitect.api.dto.enumentries.EnumEntryDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
@@ -61,6 +62,11 @@ class QueryClassServiceTest {
     private static final String PATH = "src/test/java/org/rdfarchitect/services/update/";
     private static final String PREFIX = "http://example.org#";
     private static final String CLASS_UUID = "43836908-c7f7-4749-bb8b-3ac9250de655";
+    private static final String ENUM_PATH = "src/test/java/org/rdfarchitect/services/select/";
+    private static final String ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e2f";
+    private static final String SUB_ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e30";
+    private final GraphIdentifier enumGraphIdentifier =
+            new GraphIdentifier("default", "http://example.org/enums");
 
     @BeforeEach
     void setUp() {
@@ -76,6 +82,45 @@ class QueryClassServiceTest {
                         .setGraphName(graphIdentifier.schemaName())
                         .build();
         TestWorkspaces.createGraph(databasePort, graphIdentifier, graphSource.graph());
+    }
+
+    @Test
+    @DisplayName("lists an enum entry with several stereotypes or labels once")
+    void getClassInformation_enumEntryWithTwoStereotypes_returnsEntryOnce() {
+        loadEnumEntries();
+
+        var classDTO = queryClassService.getClassInformation(enumGraphIdentifier, ENUM_UUID, false);
+
+        assertThat(classDTO.getEnumEntries())
+                .extracting(EnumEntryDTO::getLabel)
+                .containsExactlyInAnyOrder("a", "b", "c");
+        assertThat(classDTO.getEnumEntries())
+                .filteredOn(entry -> entry.getLabel().equals("a"))
+                .extracting(EnumEntryDTO::getStereotype)
+                .containsExactly("enum");
+    }
+
+    @Test
+    @DisplayName("lists an enum entry that has no stereotype")
+    void getClassInformation_enumEntryWithoutStereotype_returnsEntry() {
+        loadEnumEntries();
+
+        var classDTO = queryClassService.getClassInformation(enumGraphIdentifier, ENUM_UUID, false);
+
+        assertThat(classDTO.getEnumEntries()).extracting(EnumEntryDTO::getLabel).contains("c");
+    }
+
+    @Test
+    @DisplayName("lists an inherited enum entry with several stereotypes once")
+    void getClassInformation_inheritedEnumEntryWithTwoStereotypes_returnsEntryOnce() {
+        loadEnumEntries();
+
+        var classDTO =
+                queryClassService.getClassInformation(enumGraphIdentifier, SUB_ENUM_UUID, true);
+
+        assertThat(classDTO.getSuperClass().getEnumEntries())
+                .extracting(EnumEntryDTO::getLabel)
+                .containsExactlyInAnyOrder("a", "b", "c");
     }
 
     @Test
@@ -131,6 +176,15 @@ class QueryClassServiceTest {
     void listSuperClasses_classWithoutASuperClass_isEmpty() {
         assertThat(queryClassService.listSuperClasses(graphIdentifier, UUID.fromString(CLASS_UUID)))
                 .isEmpty();
+    }
+
+    private void loadEnumEntries() {
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(readMultipartFileFromFile(ENUM_PATH, "enum-entries.ttl"))
+                        .setGraphName(enumGraphIdentifier.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, enumGraphIdentifier, graphSource.graph());
     }
 
     /** The uuid the graph minted for the resource named {@code label} under {@link #PREFIX}. */

@@ -28,7 +28,7 @@
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
-    import { editorState } from "$lib/sharedState.svelte.js";
+    import { DiagramType, editorState } from "$lib/sharedState.svelte.js";
     import {
         navigateToClass,
         navigateToPackage,
@@ -109,10 +109,18 @@
                     : null,
             packageUUID:
                 selectedFilter.value === "package"
-                    ? editorState.selectedDiagram.getProperty("id")
+                    ? getSelectedPackageUUID()
                     : null,
         };
         fetchSearchResults(trimmedQuery, body);
+    }
+
+    // Other diagrams have no package, so the package scope searches the whole schema there.
+    function getSelectedPackageUUID() {
+        const diagram = editorState.selectedDiagram;
+        return diagram.getProperty("type") === DiagramType.PACKAGE
+            ? diagram.getProperty("id")
+            : null;
     }
 
     async function fetchSearchResults(query, body) {

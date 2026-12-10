@@ -19,24 +19,6 @@ export async function search(page, text) {
 }
 
 /**
- * Removes results that repeat an earlier result in the browser only, e.g. a class that the search
- * lists once per stereotype.
- * @param {import('@playwright/test').Locator} results the list of results
- * @returns {Promise<void>}
- */
-export async function hideRepeatedResults(results) {
-  await results.getByRole('button').evaluateAll(rows => {
-    const seen = new Set();
-    for (const row of rows) {
-      if (seen.has(row.innerText)) {
-        row.style.display = 'none';
-      }
-      seen.add(row.innerText);
-    }
-  });
-}
-
-/**
  * Returns the search field and its list of results, e.g. to take a screenshot of both.
  * @param {import('@playwright/test').Page} page the page
  * @returns {import('@playwright/test').Locator} the field and the results

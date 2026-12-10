@@ -1,0 +1,86 @@
+# Finds the external packages of the schema in the default graph, the classes, attributes and
+# associations in them, and the associations from a class of the schema to an external class,
+# whose label contains a search term. An external package has a UUID but no label. Every result
+# has an external package, so the mode "none" matches nothing. A resource with several stereotypes
+# or packages spans several rows.
+# Parameters, named without "?" because ParameterizedSparqlString also replaces them in comments:
+# - searchTerm: the text to search for, case-insensitive
+# - packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
+#   for resources in the package filterPackageUUID
+# - filterPackageUUID: the UUID of the package for the mode "uuid", otherwise ""
+PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+SELECT DISTINCT ?uri ?uuid ?label ?typeURI ?typeUUID ?typeLabel ?packageURI
+       (IF(contains(str(?packageURI), "#"),
+           strafter(str(?packageURI), "#"),
+           str(?packageURI)) AS ?packageLabel)
+       ?packageUUID ?domainURI ?domainLabel ?domainUUID ?stereotype
+WHERE {
+  {
+    # External packages
+    ?uri <http://example.org#uuid> ?uuid .
+    FILTER NOT EXISTS {
+      ?uri rdfs:label ?anyLabel ;
+           rdf:type ?anyType .
+    }
+
+    BIND(?uri AS ?packageURI)
+    BIND(?uuid AS ?packageUUID)
+    BIND(cims:ClassCategory AS ?typeURI)
+    BIND("ClassCategory" AS ?typeLabel)
+    BIND(IF(contains(str(?uri), "#"),
+            strafter(str(?uri), "#"),
+            str(?uri)) AS ?label)
+
+    FILTER contains(lcase(str(?label)), lcase(?searchTerm))
+  }
+  UNION
+  {
+    # Other external resources
+    ?uri <http://example.org#uuid> ?uuid ;
+         rdfs:label ?label ;
+         rdf:type ?typeURI .
+    FILTER contains(lcase(str(?label)), lcase(?searchTerm))
+
+    OPTIONAL { ?typeURI rdfs:label ?typeLabel }
+    OPTIONAL { ?typeURI <http://example.org#uuid> ?typeUUID }
+    OPTIONAL { ?uri cims:stereotype ?stereotype }
+
+    {
+      # External classes
+      ?uri cims:belongsToCategory ?packageURI .
+      ?packageURI <http://example.org#uuid> ?packageUUID .
+      FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
+    }
+    UNION
+    {
+      # External attributes and associations
+      ?uri rdfs:domain ?domainURI .
+      ?domainURI rdfs:label ?domainLabel .
+      ?domainURI <http://example.org#uuid> ?domainUUID .
+
+      {
+        # Attributes of external classes and associations between external classes
+        ?domainURI cims:belongsToCategory ?packageURI .
+      }
+      UNION
+      {
+        # Associations from a class of the schema to an external class
+        ?uri rdfs:range ?rangeURI .
+        ?rangeURI cims:belongsToCategory ?packageURI .
+      }
+
+      ?packageURI <http://example.org#uuid> ?packageUUID .
+      FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
+    }
+  }
+
+  FILTER(
+    ?packageFilterMode = "any"
+    || (?packageFilterMode = "none" && !BOUND(?packageURI))
+    || (?packageFilterMode = "uuid" && str(?packageUUID) = ?filterPackageUUID)
+  )
+}
+ORDER BY ?label
