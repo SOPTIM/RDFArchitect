@@ -14,33 +14,30 @@
   -    limitations under the License.
   -
   -->
+
 <script>
-    import { URI } from "$lib/models/dto/index.ts";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
 
-    let {
-        nodeShapesList = $bindable(),
-        readOnly = false,
-        expanded = false,
-    } = $props();
+    import FileLineLink from "../FileLineLink.svelte";
+
+    let { nodeShapesList, fileId = null, expanded = false } = $props();
 
     let showNodeShapes = $state(Array(nodeShapesList.length).fill(expanded));
 </script>
 
-{#if nodeShapesList}
-    {#each nodeShapesList as nodeShape, i}
-        <div class="ml-4">
-            <button
-                class="w-fit hover:cursor-pointer hover:underline"
-                onmousedown={() => {
-                    showNodeShapes[i] = !showNodeShapes[i];
-                }}
-            >
-                {new URI(nodeShape.id).suffix + ":"}
-            </button>
-        </div>
-        {#if showNodeShapes[i]}
-            <TurtleEditor autoGrow {readOnly} bind:value={nodeShape.triples} />
-        {/if}
-    {/each}
-{/if}
+{#each nodeShapesList as nodeShape, i}
+    <div class="ml-4">
+        <button
+            class="w-fit hover:cursor-pointer hover:underline"
+            onmousedown={() => {
+                showNodeShapes[i] = !showNodeShapes[i];
+            }}
+        >
+            {nodeShape.id.split(/[#/]/).pop() + ":"}
+        </button>
+        <FileLineLink {fileId} line={nodeShape.line} />
+    </div>
+    {#if showNodeShapes[i]}
+        <TurtleEditor autoGrow readOnly value={nodeShape.triples} />
+    {/if}
+{/each}

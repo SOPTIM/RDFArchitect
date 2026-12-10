@@ -15,17 +15,19 @@
  *
  */
 
-package org.rdfarchitect.services.shacl;
+package org.rdfarchitect.services.shacl.files;
 
-import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.ConstraintsFile;
 
-public interface SHACLDeleteShapeUseCase {
+import java.util.List;
+
+public interface ListConstraintsFilesUseCase {
 
     /**
-     * Delete a SHACL shape from the graph.
+     * Lists the constraints files of a workspace.
      *
-     * @param graphIdentifier The graph identifier
-     * @param shaclShapeURI The URI of the SHACL shape to delete
+     * @param workspaceName the workspace
+     * @return the files, ordered by name
      */
-    void deleteSHACLShape(GraphIdentifier graphIdentifier, String shaclShapeURI);
+    List<ConstraintsFile> listConstraintsFiles(String workspaceName);
 }

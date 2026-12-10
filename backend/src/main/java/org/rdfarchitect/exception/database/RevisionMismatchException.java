@@ -15,16 +15,14 @@
  *
  */
 
-package org.rdfarchitect.shacl.dto;
+package org.rdfarchitect.exception.database;
 
-import lombok.Data;
-import lombok.experimental.Accessors;
+import org.springframework.http.HttpStatus;
 
-@Data
-@Accessors(chain = true)
-public class CustomAndGeneratedTuple<T> {
+/** Thrown when a write expects a revision of a resource that is no longer the current one. */
+public class RevisionMismatchException extends DatabaseException {
 
-    private T custom;
-
-    private T generated;
+    public RevisionMismatchException(String errorMessage) {
+        super(HttpStatus.PRECONDITION_FAILED, errorMessage);
+    }
 }

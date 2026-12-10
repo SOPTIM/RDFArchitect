@@ -17,32 +17,20 @@
 
 package org.rdfarchitect.services.shacl;
 
+import org.rdfarchitect.api.dto.shacl.ClassSHACLDTO;
 import org.rdfarchitect.database.GraphIdentifier;
-import org.rdfarchitect.shacl.dto.CustomAndGeneratedTuple;
-import org.rdfarchitect.shacl.dto.PropertyShapesWrapper;
-import org.rdfarchitect.shacl.dto.SHACLToClassRelations;
 
-import java.util.List;
 import java.util.UUID;
 
 public interface SHACLGetClassRelationsUseCase {
 
     /**
-     * Get shacl shapes with their relations to a class.
+     * Returns the SHACL shapes that mention a class: those of each constraints file that parses and
+     * mentions it, and those generated from the schema.
      *
-     * @param graphIdentifier The graph identifier of the graph.
-     * @param classUUID The uri of the class.
-     * @return The relations of the class.
+     * @param graphIdentifier the schema of the class
+     * @param classUUID the uuid of the class
+     * @return the shapes
      */
-    CustomAndGeneratedTuple<SHACLToClassRelations> getSHACLToClassRelations(
-            GraphIdentifier graphIdentifier, UUID classUUID);
-
-    /**
-     * Get all property shapes related to a class.
-     *
-     * @param graphIdentifier Identifier to specify, which graph the class is in.
-     * @param classUUID The uuid of the class to get property shapes for.
-     * @return A list of property shapes related to the class.
-     */
-    List<PropertyShapesWrapper> getPropertyShapes(GraphIdentifier graphIdentifier, UUID classUUID);
+    ClassSHACLDTO getSHACLToClassRelations(GraphIdentifier graphIdentifier, UUID classUUID);
 }

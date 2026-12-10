@@ -20,6 +20,7 @@ package org.rdfarchitect.shacl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,8 @@ class SHACLShapesFetcherTest {
                                         Lang.TURTLE)
                                 .toGraph());
 
-        var shape = new SHACLShapesFetcher(shapes).getPropertyShape("urn:Shape");
+        var shape =
+                new SHACLShapesFetcher(shapes).getPropertyShape(shapes.getResource("urn:Shape"));
 
         assertThat(shape.getTriples()).contains("rdf:rest").contains("\"a\"");
     }
@@ -68,7 +70,9 @@ class SHACLShapesFetcherTest {
     @ParameterizedTest
     @CsvSource({"0.1, 0.1", "3, 3.0"})
     void getPropertyShape_numericOrder_returnsItsValue(String order, double expected) {
-        var propertyShape = fetcherForShapeWithOrder(order).getPropertyShape(SHAPE_URI);
+        var propertyShape =
+                fetcherForShapeWithOrder(order)
+                        .getPropertyShape(ResourceFactory.createResource(SHAPE_URI));
 
         assertThat(propertyShape.getOrder()).isEqualTo(expected);
     }
@@ -76,7 +80,9 @@ class SHACLShapesFetcherTest {
     @ParameterizedTest
     @ValueSource(strings = {"\"first\"", "\"abc\"^^xsd:decimal", "<http://ex.org/order>"})
     void getPropertyShape_invalidOrder_returnsZero(String order) {
-        var propertyShape = fetcherForShapeWithOrder(order).getPropertyShape(SHAPE_URI);
+        var propertyShape =
+                fetcherForShapeWithOrder(order)
+                        .getPropertyShape(ResourceFactory.createResource(SHAPE_URI));
 
         assertThat(propertyShape.getOrder()).isZero();
     }

@@ -21,15 +21,19 @@ import org.apache.jena.query.Dataset;
 import org.apache.jena.query.DatasetFactory;
 import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.rdf.model.Model;
+import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.shacl.vocabulary.SHACLM;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.CIMClassRelationFinder;
+import org.rdfarchitect.shacl.dto.PropertyShape;
 import org.rdfarchitect.shacl.dto.PropertyShapesWrapper;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @SuppressWarnings("java:S1192")
 public class PropertyShapeToClassAssigner {
@@ -240,16 +244,15 @@ public class PropertyShapeToClassAssigner {
             var propertyShapes = new ArrayList<PropertyShapesWrapper>();
             while (results.hasNext()) {
                 var querySolution = results.next();
-                var propertyShapeUri = querySolution.getResource("?PropertyShape").getURI();
+                var propertyShape = querySolution.getResource("?PropertyShape");
                 var propertyShapeFetcher =
                         new SHACLShapesFetcher(dataset.getNamedModel(SHACL_GRAPH_URI));
-                var propertyShapesOfProperty =
-                        propertyShapeFetcher.getPropertyShape(propertyShapeUri);
+                var propertyShapesOfProperty = propertyShapeFetcher.getPropertyShape(propertyShape);
                 var propertyShapeWrapper =
                         PropertyShapesWrapper.builder()
                                 .domain(classUUID)
                                 .propertyType("sparql")
-                                .label(new URI(propertyShapeUri).getSuffix())
+                                .label(labelOf(propertyShape))
                                 .propertyShapes(new ArrayList<>(List.of(propertyShapesOfProperty)))
                                 .build();
                 propertyShapes.add(propertyShapeWrapper);
@@ -266,9 +269,13 @@ public class PropertyShapeToClassAssigner {
      */
     private void addRemainingPropertyShapes(
             UUID classUUID, List<PropertyShapesWrapper> propertyShapesWrapperList) {
-        var querySb =
-                new StringBuilder(
-                        """
+        var knownShapes =
+                propertyShapesWrapperList.stream()
+                        .flatMap(wrapper -> wrapper.getPropertyShapes().stream())
+                        .map(PropertyShape::getId)
+                        .collect(Collectors.toSet());
+        var query =
+                """
                 PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                 PREFIX  sh:   <http://www.w3.org/ns/shacl#>
                 PREFIX  rdfs: <http://www.w3.org/2000/01/rdf-schema#>
@@ -282,21 +289,9 @@ public class PropertyShapeToClassAssigner {
                     GRAPH <SHACL_GRAPH_URI> {
                         ?NodeShape  sh:targetClass ?classUri;
                                     sh:property ?propertyShape.
-                """);
-        for (var propertyShapesWrapper : propertyShapesWrapperList) {
-            for (var propertyShape : propertyShapesWrapper.getPropertyShapes()) {
-                querySb.append("       FILTER(?PropertyShape != <")
-                        .append(propertyShape.getId())
-                        .append(">)\n");
-            }
-        }
-        querySb.append(
-                """
                     }
                 }
-                """);
-        var query =
-                querySb.toString()
+                """
                         .replace("CLASS_UUID", classUUID.toString())
                         .replace("RDFA_UUID", RDFA.uuid.getURI())
                         .replace("SHACL_GRAPH_URI", SHACL_GRAPH_URI)
@@ -307,30 +302,47 @@ public class PropertyShapeToClassAssigner {
         try (var qexec = QueryExecutionFactory.create(query, dataset)) {
             var results = qexec.execSelect();
             while (results.hasNext()) {
-                var querySolution = results.next();
-                var propertyShapeUri = querySolution.getResource("propertyShape").getURI();
+                var propertyShape = results.next().getResource("propertyShape");
+                if (knownShapes.contains(propertyShape.toString())) {
+                    continue;
+                }
                 // Check if the property shape is a super class attribute
-                String localName = new URI(propertyShapeUri).getSuffix();
+                var label = labelOf(propertyShape);
                 boolean isSuperClassAttribute =
                         superClasses.stream()
                                 .map(sc -> sc.getLabel().getValue())
-                                .anyMatch(localName::startsWith);
+                                .anyMatch(label::startsWith);
                 if (isSuperClassAttribute) {
                     continue;
                 }
                 var propertyShapeFetcher =
                         new SHACLShapesFetcher(dataset.getNamedModel(SHACL_GRAPH_URI));
-                var propertyShapesOfProperty =
-                        propertyShapeFetcher.getPropertyShape(propertyShapeUri);
+                var propertyShapesOfProperty = propertyShapeFetcher.getPropertyShape(propertyShape);
                 var propertyShapeWrapper =
                         PropertyShapesWrapper.builder()
                                 .domain(classUUID)
                                 .propertyType("other")
-                                .label(new URI(propertyShapeUri).getSuffix())
+                                .label(label)
                                 .propertyShapes(new ArrayList<>(List.of(propertyShapesOfProperty)))
                                 .build();
                 propertyShapesWrapperList.add(propertyShapeWrapper);
             }
         }
+    }
+
+    /**
+     * Returns the name a shape is shown under: its local name, or for a blank node the local name
+     * of its path, or "anonymous shape" for a path that is no IRI.
+     */
+    private String labelOf(Resource shape) {
+        if (shape.isURIResource()) {
+            return new URI(shape.getURI()).getSuffix();
+        }
+        var path =
+                shape.inModel(dataset.getNamedModel(SHACL_GRAPH_URI))
+                        .getPropertyResourceValue(SHACLM.path);
+        return path != null && path.isURIResource()
+                ? new URI(path.getURI()).getSuffix()
+                : "anonymous shape";
     }
 }

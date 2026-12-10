@@ -1,0 +1,193 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.database;
+
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+
+import org.apache.jena.graph.Graph;
+import org.apache.jena.irix.IRIxResolver;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFParser;
+import org.apache.jena.riot.RDFParserBuilder;
+import org.apache.jena.riot.RiotParseException;
+import org.apache.jena.riot.system.ErrorHandlerFactory;
+import org.apache.jena.riot.system.StreamRDFLib;
+import org.apache.jena.sparql.graph.GraphFactory;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.UUID;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
+
+/**
+ * A Turtle file of SHACL constraints in a workspace, stored as written.
+ *
+ * <p>Immutable, so that versions of the workspace share the files they did not change. The text is
+ * kept deflated, because every version in the history holds one.
+ */
+@Getter
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public final class ConstraintsFile {
+
+    @EqualsAndHashCode.Include private final UUID id;
+
+    @EqualsAndHashCode.Include private final String name;
+
+    /** The lowercase hex SHA-256 of the text's UTF-8 bytes. */
+    @EqualsAndHashCode.Include private final String revision;
+
+    /** Where the text stops being Turtle, or {@code null} if it parses. */
+    private final ParseError parseError;
+
+    @Getter(AccessLevel.NONE)
+    private final byte[] deflatedText;
+
+    /**
+     * Where and why a text does not parse as Turtle.
+     *
+     * @param line the line Jena's parser stopped at, {@code -1} if unknown
+     * @param column the column Jena's parser stopped at, {@code -1} if unknown
+     * @param message the parser's message
+     */
+    public record ParseError(long line, long column, String message) {}
+
+    /**
+     * Creates a file and parses its text once.
+     *
+     * @param id the file's id
+     * @param name the file's name, which has to follow {@link SchemaNames#validate}
+     * @param text the text to store
+     * @throws org.rdfarchitect.exception.graph.InvalidSchemaNameException if the name is invalid
+     */
+    public ConstraintsFile(UUID id, String name, String text) {
+        var bytes = text.getBytes(StandardCharsets.UTF_8);
+        this(id, SchemaNames.validate(name), sha256Hex(bytes), parse(bytes), deflate(bytes));
+    }
+
+    /**
+     * Returns this file under another name, sharing its text.
+     *
+     * @param newName the new name, which has to follow {@link SchemaNames#validate}
+     * @return the renamed file
+     * @throws org.rdfarchitect.exception.graph.InvalidSchemaNameException if the name is invalid
+     */
+    public ConstraintsFile withName(String newName) {
+        return new ConstraintsFile(
+                id, SchemaNames.validate(newName), revision, parseError, deflatedText);
+    }
+
+    /** Returns the stored text. */
+    public String text() {
+        return new String(bytes(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Parses the text into a new graph, with the prefixes it declares.
+     *
+     * @return the graph, {@code null} if the text does not parse
+     */
+    public Graph parseGraph() {
+        if (parseError != null) {
+            return null;
+        }
+        var graph = GraphFactory.createDefaultGraph();
+        parser(bytes()).parse(graph);
+        return graph;
+    }
+
+    /**
+     * Decodes UTF-8 bytes, refusing malformed ones rather than replacing them.
+     *
+     * @param bytes the bytes to decode
+     * @return the text, {@code null} if the bytes are not valid UTF-8
+     */
+    public static String decodeUtf8(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException _) {
+            return null;
+        }
+    }
+
+    private byte[] bytes() {
+        try (var in = new InflaterInputStream(new ByteArrayInputStream(deflatedText))) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static ParseError parse(byte[] text) {
+        try {
+            parser(text).parse(StreamRDFLib.sinkNull());
+            return null;
+        } catch (RiotParseException e) {
+            return new ParseError(e.getLine(), e.getCol(), e.getOriginalMessage());
+        }
+    }
+
+    /**
+     * Returns how constraints files resolve IRIs: against a base the text declares, never against
+     * one of the system, so a text means the same on every machine. A relative IRI without a base
+     * is kept as written.
+     *
+     * @return a new resolver, because a base the text declares changes it
+     */
+    public static IRIxResolver iriResolver() {
+        return IRIxResolver.create().noBase().allowRelative(true).build();
+    }
+
+    /** Reads bytes rather than a string, because Jena skips a byte order mark only there. */
+    private static RDFParserBuilder parser(byte[] text) {
+        return RDFParser.source(new ByteArrayInputStream(text))
+                .lang(Lang.TURTLE)
+                .resolver(iriResolver())
+                .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError());
+    }
+
+    private static String sha256Hex(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static byte[] deflate(byte[] bytes) {
+        var deflated = new ByteArrayOutputStream();
+        try (var out = new DeflaterOutputStream(deflated)) {
+            out.write(bytes);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return deflated.toByteArray();
+    }
+}

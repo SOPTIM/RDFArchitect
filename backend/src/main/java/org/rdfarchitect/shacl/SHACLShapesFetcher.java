@@ -21,6 +21,7 @@ import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
+import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shacl.vocabulary.SHACLM;
@@ -132,16 +133,16 @@ public class SHACLShapesFetcher {
     /**
      * Returns a string representation a propertyShape and its constraints.
      *
-     * @param propertyShapeUri the uri of the property shape
+     * @param propertyShape the property shape, named or a blank node
      * @return a string representation of the property shape and its constraints
      */
-    public PropertyShape getPropertyShape(String propertyShapeUri) {
+    public PropertyShape getPropertyShape(Resource propertyShape) {
         var model = ModelFactory.createDefaultModel();
-        copySHACLShapeToNewModel(shaclModel, model, shaclModel.getResource(propertyShapeUri));
+        copySHACLShapeToNewModel(shaclModel, model, propertyShape);
         model.setNsPrefixes(shaclModel);
         return PropertyShape.builder()
-                .id(propertyShapeUri)
-                .triples(modelToTtlString(model, propertyShapeUri, false))
+                .id(propertyShape.toString())
+                .triples(modelToTtlString(model, propertyShape.toString(), false))
                 .order(getPropertyShapeOrder(model))
                 .build();
     }

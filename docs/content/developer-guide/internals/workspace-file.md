@@ -32,6 +32,9 @@ A zip archive named `.rdfa`, not `.zip`: the schema import unpacks every zip.
 |-- colors.json                ColorsPart
 |-- diagrams.json              WorkspaceDiagramsPart
 |-- layout.ttl                 LayoutPart
+|-- shacl/                     ConstraintsFilesPart
+|   |-- index.json             ids and names of the constraints files
+|   `-- <id>.ttl               one stored text per file
 `-- schemas/
     `-- <schema name>/         one folder per schema
         |-- schema.ttl         SchemaPart
@@ -56,9 +59,13 @@ Contents:
   - `defaultPackageMRID`: the default package the workspace layout belongs to
   - `customDiagrams`: the workspace diagrams, each with `diagramId`, `name` and `classes` (schema name -> class UUIDs)
 - `layout.ttl`: the layout of the workspace diagrams and the cross-profile diagram, as Diagram Layout triples ([Diagram Layout](/developer-guide/mappings/diagram-layout)).
+- `shacl/`: the constraints files of the workspace.
+  - `index.json`: `{"files": [{"id": "<uuid>", "name": "<name>"}]}`, ordered by name, written also without files
+  - `<id>.ttl`: the stored text as UTF-8 bytes, also when it does not parse
+  - The import rejects the file if the index does not parse, an id or a name is listed twice, a name is invalid, an entry has no text, a text has no entry, or a text is not UTF-8.
 - `schemas/<schema name>/`:
   - `schema.ttl`: the schema graph with its `rdfa:uuid` triples
-  - `shacl.ttl`: the custom SHACL of the schema; generated SHACL is not stored
+  - `shacl.ttl`: empty. Format 1.0 holds the schema's custom SHACL here and requires the file. The import turns one with triples into a constraints file named `<schema name>-shacl.ttl`, written as Turtle by Jena. Generated SHACL is not stored.
   - `layout.ttl`: the layout of the schema's package and schema diagrams
   - `diagrams.json`: `defaultPackageMRID` and `customDiagrams` of the schema, each with `diagramId`, `name` and `classes` (class UUIDs of this schema only)
 
@@ -99,7 +106,7 @@ flowchart TD
 
 ## Compatibility {#compatibility}
 
-`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.0`, written to every manifest.
+`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.1`, written to every manifest.
 
 | File written in | Import |
 | --- | --- |
@@ -111,14 +118,15 @@ What makes this work:
 
 - Unknown JSON fields are ignored; unknown files are never read.
 - Every JSON field is required unless marked `@JsonSetter(nulls = Nulls.SET)`. A missing required field rejects the file like broken JSON.
-- Every file of a part is required: `PartReader` reports a missing file as a problem.
+- Every file of a part is required: `PartReader` reports a missing file as a problem. A part for a file added in a later minor version checks `PartReader.has` first and accepts the file's absence, as `ConstraintsFilesPart` does for `shacl/`.
 
 Rules for changing the format:
 
 - Something an older importer can ignore (a new optional field, a new file): new minor version.
 - Something an older importer cannot ignore: new major version. Older files then no longer import.
 - Every released version keeps importing, tested against a fixed `workspace-format-<version>.rdfa` (`WorkspaceArchiveFormat10CompatibilityTest`). Never regenerate these files.
-- A new field needs `Nulls.SET`. A new file needs a part that accepts its absence; `PartReader` has no optional read yet.
+- A new field needs `Nulls.SET`. A new file needs a part that accepts its absence (`PartReader.has`).
+- A file an older importer requires keeps being written, even when it is empty, as `shacl.ttl` is.
 
 ## Add a part
 

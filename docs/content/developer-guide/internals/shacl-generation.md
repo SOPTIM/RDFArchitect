@@ -10,11 +10,10 @@ Which shapes are generated from a schema, by which builder, and where to start w
 
 - `shacl/SHACLFromCIMGenerator`: the generator. `generate()` for a schema, `generateForClassOnly(classUUID)` for the shapes in the class editor.
 - `services/shacl/SHACLGenerateService`: `GET .../shacl/generate/string`.
-- `services/shacl/SHACLStoringService`: generated (`GET .../shacl/generate/file`), custom and combined export, and the shapes of one class.
+- `services/shacl/SHACLExportService`: `GET .../shacl/generate/file` and the generated prefixes.
+- `services/shacl/SHACLRelationsService`: the shapes in the class and property dialogs, generated ones and those of the constraints files ([Constraints files](#constraints-files)).
 
 All callers pass `closed = true` and the prefix `rdfash:` (`http://example.com/shacl#`, `RDFA.NS_PREFIX_SHACL`, `RDFA.NS_URI_SHACL`).
-
-The combined export merges custom and generated SHACL with `ModelResourceExclusiveMerge`: a generated subject whose IRI occurs anywhere in the custom SHACL (subject or object) is left out. Blank nodes are copied with the statement that references them.
 
 ## What is generated
 
@@ -80,3 +79,12 @@ A generator that throws is logged as a warning and skipped. Its message goes int
 1. Reproduce it in `SHACLFromCIMGeneratorTest` (`backend/src/test/java/org/rdfarchitect/shacl/`). It generates shapes from `testdata/ontology.ttl` and validates the instance files in `testdata/` against them, with `closed` on and off. Add an instance file that should pass or fail, and a test case.
 2. Fix the generator or builder. A new shape type is a new `PropertyShapeFromCIMPropertyGenerator` plus builder, added to the `propertyConverters` list in `SHACLFromCIMGenerator`.
 3. Order: `CIMPropertySHACLUtilsTest`.
+
+## Constraints files {#constraints-files}
+
+Hand-written SHACL lives in the workspace's constraints files, not in a schema.
+
+- `database/ConstraintsFile`: immutable; id, name, revision (SHA-256 of the UTF-8 text), parse error, and the deflated text. IRIs resolve only against a base the text declares (`ConstraintsFile.iriResolver`).
+- `database/inmemory/ConstraintsFileCollection`: the workspace's files as one history participant (`ParticipantId.Kind.SHACL`, workspace-scoped). It caches parsed graphs by revision (`WorkspaceTransaction.constraintsGraph`) and drops the graphs of revisions it no longer holds.
+- `services/shacl/files/ConstraintsFileService`: the REST use cases under `/api/workspaces/{workspaceName}/shacl/files`.
+- `services/shacl/SHACLRelationsService`: runs `SHACLShapesFetcher` and `PropertyShapeToClassAssigner` on each file that parses, never on a merged graph, and adds each shape's line from `TurtleSubjectLines`.

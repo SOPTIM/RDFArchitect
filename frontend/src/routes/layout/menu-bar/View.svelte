@@ -35,20 +35,16 @@
     } from "$lib/sharedState.svelte.js";
 
     import CompareDialog from "../../compare/CompareDialog.svelte";
-    import SHACLFullViewDialog from "../../shacl/SHACLFullViewDialog.svelte";
     import ValidationDialog from "../../validate/ValidationDialog.svelte";
 
     import { goto } from "$app/navigation";
 
     const shortcutsUnregister = [];
 
-    let showSHACLFullViewDialog = $state(false);
     let showCompareDialog = $state(false);
     let showValidationDialog = $state(false);
 
     let selectedWorkspace = $derived(editorState.selectedWorkspace.getValue());
-    let selectedGraph = $derived(editorState.selectedGraph.getValue());
-    let hasGraphSelected = $derived(!!selectedWorkspace && selectedGraph);
 
     $effect(async () => {
         editorState.selectedDiagram.subscribe();
@@ -72,13 +68,8 @@
             shortcutStore.register("migrate", ["ctrl", "shift", "m"], () =>
                 goto("/migrate"),
             ),
-            shortcutStore.register(
-                "shaclFullView",
-                ["ctrl", "shift", "l"],
-                () => {
-                    if (hasGraphSelected) showSHACLFullViewDialog = true;
-                },
-                { closeDialogs: hasGraphSelected },
+            shortcutStore.register("shacl", ["ctrl", "shift", "l"], () =>
+                goto("/shacl"),
             ),
             shortcutStore.register(
                 "validation",
@@ -133,8 +124,8 @@
             Validate Workspace
         </Menubar.Item.Button>
         <Menubar.Item.Button
-            onSelect={() => (showSHACLFullViewDialog = true)}
-            disabled={!hasGraphSelected}
+            onSelect={() => goto("/shacl")}
+            disabled={!selectedWorkspace}
             faIcon={faEye}
             altText="Ctrl+Shift+L"
         >
@@ -142,6 +133,5 @@
         </Menubar.Item.Button>
     </Menubar.Content>
 </Menubar.Menu>
-<SHACLFullViewDialog bind:showDialog={showSHACLFullViewDialog} />
 <CompareDialog bind:showDialog={showCompareDialog} />
 <ValidationDialog bind:showDialog={showValidationDialog} />

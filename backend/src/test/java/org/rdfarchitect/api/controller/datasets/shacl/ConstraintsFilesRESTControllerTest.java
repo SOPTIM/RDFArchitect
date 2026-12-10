@@ -1,0 +1,297 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.api.controller.datasets.shacl;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.apache.jena.query.ReadWrite;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.rdfarchitect.config.SchemaConfig;
+import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
+import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
+import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.exception.handlers.GenericExceptionHandler;
+import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
+import org.rdfarchitect.services.shacl.files.ConstraintsFileService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockPart;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
+class ConstraintsFilesRESTControllerTest {
+
+    private static final String FILES = "/api/workspaces/ws/shacl/files";
+    private static final String TEXT = "<urn:s> <urn:p> <urn:o> .\r\n";
+    private static final String RDF_XML =
+            """
+            <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+              <rdf:Description rdf:about="urn:s"><rdf:type rdf:resource="urn:o"/></rdf:Description>
+            </rdf:RDF>
+            """;
+
+    private final ObjectMapper json = new ObjectMapper();
+    private DatabasePort databasePort;
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        SessionContext.setSessionId(UUID.randomUUID().toString());
+        databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        databasePort.createDataset("ws");
+        var service = new ConstraintsFileService(databasePort);
+        mockMvc =
+                MockMvcBuilders.standaloneSetup(
+                                new ConstraintsFilesRESTController(
+                                        service, service, service, service, service, service,
+                                        service))
+                        .setControllerAdvice(new GenericExceptionHandler())
+                        .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        SessionContext.clear();
+    }
+
+    @Test
+    void lifecycle_eachChangeIsOneNamedStep() throws Exception {
+        var created = body(create("a.ttl", "").andExpect(status().isCreated()));
+        var id = created.get("id").asText();
+
+        mockMvc.perform(
+                        put(FILES + "/" + id)
+                                .header(HttpHeaders.IF_MATCH, etag(created))
+                                .contentType("text/turtle")
+                                .content(TEXT))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"" + revisionOf(TEXT) + "\""));
+        mockMvc.perform(
+                        patch(FILES + "/" + id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\": \"b.ttl\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("b.ttl"));
+        mockMvc.perform(get(FILES + "/" + id))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ETAG, "\"" + revisionOf(TEXT) + "\""))
+                .andExpect(
+                        header().string(
+                                        HttpHeaders.CONTENT_DISPOSITION,
+                                        "attachment; filename=\"b.ttl\"; filename*=UTF-8''b.ttl"))
+                .andExpect(
+                        result ->
+                                assertThat(
+                                                result.getResponse()
+                                                        .getContentAsString(StandardCharsets.UTF_8))
+                                        .isEqualTo(TEXT));
+        mockMvc.perform(delete(FILES + "/" + id)).andExpect(status().isNoContent());
+
+        assertThat(databasePort.listChanges("ws"))
+                .extracting(WorkspaceChangeLogEntry::message)
+                .startsWith(
+                        "Deleted b.ttl",
+                        "Renamed a.ttl to b.ttl",
+                        "Changed a.ttl",
+                        "Created a.ttl");
+    }
+
+    @Test
+    void createAndRename_takenName_answerConflictWithTheHolder() throws Exception {
+        var holder = body(create("a.ttl", TEXT));
+        var other = body(create("b.ttl", ""));
+
+        create("a.ttl", "")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.id").value(holder.get("id").asText()));
+        mockMvc.perform(
+                        patch(FILES + "/" + other.get("id").asText())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\": \"a.ttl\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.revision").value(revisionOf(TEXT)));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            nullValues = "none",
+            value = {
+                "current | text/turtle                    | 200",
+                "*       | text/turtle;charset=UTF-8      | 200",
+                "stale   | text/turtle                    | 412",
+                "none    | text/turtle                    | 400",
+                "current | text/turtle;charset=ISO-8859-1 | 415",
+            })
+    void replaceText_checksRevisionAndCharset(String ifMatch, String contentType, int expected)
+            throws Exception {
+        var file = body(create("a.ttl", ""));
+        var request =
+                put(FILES + "/" + file.get("id").asText()).contentType(contentType).content(TEXT);
+        if (ifMatch != null) {
+            request.header(
+                    HttpHeaders.IF_MATCH,
+                    switch (ifMatch) {
+                        case "current" -> etag(file);
+                        case "stale" -> "\"" + revisionOf("older") + "\"";
+                        default -> ifMatch;
+                    });
+        }
+
+        mockMvc.perform(request).andExpect(status().is(expected));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            nullValues = "none",
+            value = {
+                "upload/EQ.ttl | turtle   | 201 | EQ.ttl",
+                "EQ.RDF        | rdfxml   | 201 | EQ.ttl",
+                "EQ.nt         | ntriples | 201 | EQ.ttl",
+                "EQ.rdf        | turtle   | 400 | none",
+                "EQ.jsonld     | turtle   | 415 | none",
+                "EQ.trig       | turtle   | 415 | none",
+                "EQ.xyz        | turtle   | 415 | none",
+                "EQ            | turtle   | 415 | none",
+                "EQ.ttl        | broken   | 400 | none",
+            })
+    void importFile_storesUnderTheNameOfItsFormat(
+            String uploadName, String content, int expected, String storedName) throws Exception {
+        var bytes =
+                switch (content) {
+                    case "rdfxml" -> RDF_XML;
+                    case "ntriples" ->
+                            "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n";
+                    case "broken" -> "<urn:s> <urn:p>";
+                    default -> "\uFEFF" + TEXT;
+                };
+
+        var result = importFile(uploadName, bytes).andExpect(status().is(expected));
+
+        if (storedName != null) {
+            var file = file(UUID.fromString(body(result).get("id").asText()));
+            assertThat(file.getName()).isEqualTo(storedName);
+            assertThat(file.getParseError()).isNull();
+            assertThat(file.text()).doesNotStartWith("\uFEFF").contains("urn:s");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            nullValues = "none",
+            value = {
+                "known   | current | EQ.ttl    | 200",
+                "known   | stale   | EQ.ttl    | 412",
+                "known   | current | Other.ttl | 409",
+                "unknown | current | EQ.ttl    | 404",
+                "known   | none    | EQ.ttl    | 400",
+            })
+    void importFile_replacingAFile_checksIdNameAndRevision(
+            String fileId, String revision, String uploadName, int expected) throws Exception {
+        var existing = body(create("EQ.ttl", ""));
+        var request = multipart(FILES + "/import").file(upload(uploadName, TEXT));
+        part(
+                request,
+                "replaceFileId",
+                fileId.equals("known")
+                        ? existing.get("id").asText()
+                        : UUID.randomUUID().toString());
+        if (revision != null) {
+            part(
+                    request,
+                    "replaceRevision",
+                    revision.equals("current")
+                            ? existing.get("revision").asText()
+                            : revisionOf("older"));
+        }
+
+        mockMvc.perform(request).andExpect(status().is(expected));
+
+        assertThat(file(UUID.fromString(existing.get("id").asText())).text())
+                .isEqualTo(expected == 200 ? TEXT : "");
+    }
+
+    private static void part(
+            MockMultipartHttpServletRequestBuilder request, String name, String value) {
+        request.part(new MockPart(name, value.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private ResultActions create(String name, String text) throws Exception {
+        return mockMvc.perform(
+                post(FILES)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                json.writeValueAsString(
+                                        json.createObjectNode()
+                                                .put("name", name)
+                                                .put("text", text))));
+    }
+
+    private ResultActions importFile(String uploadName, String content) throws Exception {
+        return mockMvc.perform(multipart(FILES + "/import").file(upload(uploadName, content)));
+    }
+
+    private static MockMultipartFile upload(String uploadName, String content) {
+        return new MockMultipartFile(
+                "file", uploadName, null, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private JsonNode body(ResultActions result) throws Exception {
+        return json.readTree(result.andReturn().getResponse().getContentAsString());
+    }
+
+    private ConstraintsFile file(UUID id) {
+        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.READ)) {
+            return transaction.constraintsFiles().get(id);
+        }
+    }
+
+    private static String etag(JsonNode file) {
+        return "\"" + file.get("revision").asText() + "\"";
+    }
+
+    private static String revisionOf(String text) {
+        return new ConstraintsFile(UUID.randomUUID(), "x.ttl", text).getRevision();
+    }
+}

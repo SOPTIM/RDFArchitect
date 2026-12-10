@@ -26,9 +26,9 @@ classDiagram
     Workspace "1" *-- "*" Namespace : shared by its schemas
     Workspace "1" *-- "*" WorkspaceDiagram : classes of several schemas
     Workspace "1" *-- "*" SchemaColor : one per schema
+    Workspace "1" *-- "*" ConstraintsFile : SHACL as written
     Workspace : readOnly
     Schema "1" *-- "0..1" ProfileHeader
-    Schema "1" *-- "0..1" CustomSHACL
     Schema "1" *-- "*" Package
     Schema "1" *-- "*" SchemaDiagram
     Package "1" o-- "*" Class
@@ -41,7 +41,7 @@ classDiagram
     SchemaDiagram "1" *-- "0..1" Layout : DL
     WorkspaceDiagram "1" *-- "0..1" Layout : DL
     note for Package "internal, external or default"
-    note for CustomSHACL "generated SHACL is not stored"
+    note for ConstraintsFile "generated SHACL is not stored"
 ```
 
 The navigation tree in the editor shows the same hierarchy.
@@ -50,6 +50,7 @@ The navigation tree in the editor shows the same hierarchy.
 
 - The outermost container, shown as a tab in the editor.
 - Holds any number of schemas and the namespaces they share.
+- Holds the constraints files: SHACL files such as the official ones of a release, kept as written ([SHACL](/user-guide/shacl)).
 - Undo, redo and the changelog cover a whole workspace, across all of its schemas ([History](/user-guide/history)).
 - Diagrams of your own can span all schemas of a workspace ([Diagrams](/user-guide/diagrams#custom-diagrams)).
 - Can be read-only ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
@@ -59,7 +60,7 @@ The navigation tree in the editor shows the same hierarchy.
 One profile, for example the Equipment profile (EQ) of CGMES. A schema has:
 
 - a **profile header**, the ontology metadata such as title, version and keyword ([Profile Header](/user-guide/profile-header))
-- **generated SHACL**, derived from the schema, and **custom SHACL** that you import or write ([SHACL](/user-guide/shacl))
+- **generated SHACL**, derived from the schema ([SHACL](/user-guide/shacl))
 
 The navigation tree shows a schema under the title from its profile header, or its keyword if it has no title, otherwise under the schema name.
 
@@ -128,5 +129,5 @@ Details: [Diagram Layout](/developer-guide/mappings/diagram-layout).
 
 ### Typical setup {#typical-setup}
 
-- **A CGMES release:** one workspace for the release, one schema per profile (EQ, TP, SSH, SV, ...). The official SHACL of each profile is imported as custom SHACL of its schema.
+- **A CGMES release:** one workspace for the release, one schema per profile (EQ, TP, SSH, SV, ...). The official SHACL files of the release are imported as constraints files of the workspace.
 - **A Network Code Profile:** the profile is an extension of a CGMES version. The CGMES packages it uses appear as external packages: their classes are visible and can be referenced, but not edited.

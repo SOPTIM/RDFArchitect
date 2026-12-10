@@ -33,10 +33,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
@@ -47,16 +50,20 @@ import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 class WorkspaceArchiveReaderTest {
 
     private static final String CORE = "core";
     private static final String EXTENSION = "extension";
+    private static final UUID FILE_ID = UUID.randomUUID();
+    private static final String FILE_TEXT = "shacl/" + FILE_ID + ".ttl";
 
     private static final String SCHEMA =
             """
@@ -92,6 +99,9 @@ class WorkspaceArchiveReaderTest {
                     .getDiagramLayoutModel()
                     .createResource("_" + classUuid)
                     .addProperty(RDF.type, RDF.Property);
+            transaction
+                    .constraintsFiles()
+                    .put(FILE_ID, new ConstraintsFile(FILE_ID, "rules.ttl", "# rules"));
             transaction.commit("Set up the workspace");
         }
         archive =
@@ -142,7 +152,7 @@ class WorkspaceArchiveReaderTest {
         assertThat(problems)
                 .singleElement()
                 .asString()
-                .contains("format " + formatVersion, "RDFArchitect 1.2.3", "reads format 1.0");
+                .contains("format " + formatVersion, "RDFArchitect 1.2.3", "reads format 1.1");
     }
 
     @Test
@@ -211,6 +221,32 @@ class WorkspaceArchiveReaderTest {
                                 assertThat(problem)
                                         .startsWith("diagrams.json: diagram " + workspaceDiagramId)
                                         .contains("\"gone\""));
+    }
+
+    static Stream<Arguments> brokenConstraintsFiles() {
+        var other = UUID.randomUUID();
+        return Stream.of(
+                Arguments.of(
+                        index(FILE_ID, "rules.ttl", FILE_ID, "copy.ttl"),
+                        "shacl/index.json: the id " + FILE_ID + " is listed twice."),
+                Arguments.of(
+                        index(FILE_ID, "rules.ttl", other, "rules.ttl"),
+                        "shacl/index.json: \"rules.ttl\" is not a valid or unique name."),
+                Arguments.of(
+                        index(FILE_ID, "rules.ttl", other, "../rules.ttl"),
+                        "shacl/index.json: \"../rules.ttl\" is not a valid or unique name."),
+                Arguments.of(
+                        index(FILE_ID, "rules.ttl", other, "other.ttl"),
+                        "shacl/" + other + ".ttl is missing."),
+                Arguments.of(index(), FILE_TEXT + ": not listed in shacl/index.json."));
+    }
+
+    @ParameterizedTest
+    @MethodSource("brokenConstraintsFiles")
+    void read_brokenConstraintsFiles_isRejected(String index, String problem) {
+        archive.put(WorkspaceArchiveFormat.CONSTRAINTS_FILES_INDEX, index);
+
+        assertThat(problemsOf(zip(archive))).containsExactly(problem);
     }
 
     @Test
@@ -351,6 +387,17 @@ class WorkspaceArchiveReaderTest {
                         .getProblems();
 
         assertThat(problems).containsExactly("The workspace file unpacks to more than 1 MB.");
+    }
+
+    /** Returns {@code shacl/index.json} listing the given ids and names, alternating. */
+    private static String index(Object... idsAndNames) {
+        var entries = new ArrayList<String>();
+        for (var i = 0; i < idsAndNames.length; i += 2) {
+            entries.add(
+                    "{\"id\": \"%s\", \"name\": \"%s\"}"
+                            .formatted(idsAndNames[i], idsAndNames[i + 1]));
+        }
+        return "{\"files\": [" + String.join(", ", entries) + "]}";
     }
 
     private static WorkspaceArchive read(Map<String, String> files) {

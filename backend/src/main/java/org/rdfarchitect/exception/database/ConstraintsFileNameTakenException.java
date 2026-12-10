@@ -15,20 +15,21 @@
  *
  */
 
-package org.rdfarchitect.services.shacl;
+package org.rdfarchitect.exception.database;
 
-import org.rdfarchitect.database.GraphIdentifier;
+import lombok.Getter;
 
-public interface SHACLReplaceShapeUseCase {
+import org.rdfarchitect.database.ConstraintsFile;
 
-    /**
-     * Deletes a SHACL shape from a graph and inserts SHACL coded as Turtle. Prefix changes are not
-     * adopted.
-     *
-     * @param graphIdentifier the identifier of the graph
-     * @param shaclShapeURI the uri of the SHACL shape
-     * @param shaclToInsert the shacl to insert
-     */
-    void replaceSHACLShape(
-            GraphIdentifier graphIdentifier, String shaclShapeURI, String shaclToInsert);
+/** Thrown when a constraints file would get a name another file of the workspace holds. */
+@Getter
+public class ConstraintsFileNameTakenException extends ResourceConflictException {
+
+    /** The file that holds the name. */
+    private final transient ConstraintsFile holder;
+
+    public ConstraintsFileNameTakenException(ConstraintsFile holder, String message) {
+        super(message);
+        this.holder = holder;
+    }
 }

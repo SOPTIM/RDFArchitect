@@ -14,12 +14,15 @@
   -    limitations under the License.
   -
   -->
+
 <script>
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
 
+    import FileLineLink from "../FileLineLink.svelte";
+
     let {
-        propertyShapesWrapperList = $bindable(),
-        readOnly = false,
+        propertyShapesWrapperList,
+        fileId = null,
         expanded = false,
     } = $props();
 
@@ -28,28 +31,25 @@
     );
 </script>
 
-{#if propertyShapesWrapperList}
-    {#each propertyShapesWrapperList as shapesWrapper, i}
-        <div class="ml-4">
-            <button
-                class="w-fit hover:cursor-pointer hover:underline"
-                onmousedown={() => {
-                    showPropertyShapes[i] = !showPropertyShapes[i];
-                }}
-            >
-                {shapesWrapper.label + ":"}
-            </button>
-        </div>
-        <div class="space-y-4">
-            {#if showPropertyShapes[i]}
-                {#each shapesWrapper.propertyShapes as propertyShape}
-                    <TurtleEditor
-                        autoGrow
-                        {readOnly}
-                        bind:value={propertyShape.triples}
-                    />
-                {/each}
-            {/if}
-        </div>
-    {/each}
-{/if}
+{#each propertyShapesWrapperList as shapesWrapper, i}
+    <div class="ml-4">
+        <button
+            class="w-fit hover:cursor-pointer hover:underline"
+            onmousedown={() => {
+                showPropertyShapes[i] = !showPropertyShapes[i];
+            }}
+        >
+            {shapesWrapper.label + ":"}
+        </button>
+        {#each shapesWrapper.propertyShapes as propertyShape}
+            <FileLineLink {fileId} line={propertyShape.line} />
+        {/each}
+    </div>
+    <div class="space-y-4">
+        {#if showPropertyShapes[i]}
+            {#each shapesWrapper.propertyShapes as propertyShape}
+                <TurtleEditor autoGrow readOnly value={propertyShape.triples} />
+            {/each}
+        {/if}
+    </div>
+{/each}

@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
@@ -122,17 +123,12 @@ class AvailableNamespacesServiceTest {
     }
 
     @Test
-    void listAvailableNamespaces_customShacl_ignoresIt() {
+    void listAvailableNamespaces_constraintsFile_ignoresIt() {
         createGraph("http://example.org/schema", SCHEMA);
         try (var transaction = databasePort.beginTransaction(WORKSPACE, ReadWrite.WRITE)) {
-            var shacl = transaction.graph("http://example.org/schema").getCustomSHACL();
-            parse(SHACL).find().forEachRemaining(shacl::add);
+            var file = new ConstraintsFile(UUID.randomUUID(), "shapes.ttl", SHACL);
+            transaction.constraintsFiles().put(file.getId(), file);
             transaction.commit("added shacl");
-        }
-        // The check below is negative, so it only means something if the shapes were stored.
-        try (var transaction = databasePort.beginTransaction(WORKSPACE, ReadWrite.READ)) {
-            assertThat(transaction.graph("http://example.org/schema").getCustomSHACL().size())
-                    .isEqualTo(1);
         }
 
         var iris = iris(service.listAvailableNamespaces(WORKSPACE, null));

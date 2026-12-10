@@ -15,19 +15,16 @@
  *
  */
 
-package org.rdfarchitect.services.shacl;
+package org.rdfarchitect.api.dto.shacl;
 
-import org.apache.jena.graph.Graph;
-import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.shacl.dto.SHACLToClassRelations;
 
-public interface SHACLInsertUseCase {
+import java.util.List;
 
-    /**
-     * Insert a custom SHACL graph into the database.
-     *
-     * @param graphIdentifier The graph identifier the Ontology graph the SHACL graph is associated
-     *     with.
-     * @param shacl The SHACL graph to insert.
-     */
-    void replaceCustomSHACLGraph(GraphIdentifier graphIdentifier, Graph shacl);
-}
+/**
+ * The SHACL shapes that mention a class.
+ *
+ * @param custom the shapes of each constraints file that mentions the class, ordered by file name
+ * @param generated the shapes generated from the schema
+ */
+public record ClassSHACLDTO(List<FileClassRelationsDTO> custom, SHACLToClassRelations generated) {}

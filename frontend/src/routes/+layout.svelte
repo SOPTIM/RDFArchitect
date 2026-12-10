@@ -85,7 +85,10 @@
      * What to call a page in the toolbar. Only for pages that are laid out like the editor and
      * would otherwise be mistaken for it; the editor itself puts its search there instead.
      */
-    const PAGE_TITLES = { "/changelog": "Changelog" };
+    const PAGE_TITLES = {
+        "/changelog": "Changelog",
+        "/shacl": "Constraints (SHACL)",
+    };
 
     let canUndo = $state(false);
     let canRedo = $state(false);

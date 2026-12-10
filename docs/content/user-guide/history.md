@@ -15,7 +15,7 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 | Schema content | classes, attributes, associations, enum entries, packages, profile header |
 | Schemas | importing, deleting, renaming |
 | Workspace | namespaces, [schema colors](/user-guide/working-across-schemas#schema-colors) |
-| Constraints | custom SHACL |
+| Constraints | constraints files: creating, changing, renaming, deleting |
 | Diagrams | custom diagrams, diagram layout (not the layout a diagram gets when it is opened for the first time) |
 
 ## Undo and redo {#undo-redo}
@@ -28,6 +28,7 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 
 - **View > Changelog** opens it for the current schema, **Workspace Changelog** in the context menu of a workspace for the whole workspace. The tree on the left switches between the workspace and its schemas.
 - Each change expands to its added and deleted triples, labelled with their schema.
+- A change to a [constraints file](/user-guide/shacl) is listed under the workspace, for example "Changed EQ.ttl" or "Renamed a.ttl to b.ttl". It shows the file name and the start of its revision, not the text.
 - **Show** filters by kind of change, e.g. schema content, SHACL, layout or namespaces.
 - The change the workspace stands on is marked **Current version**.
 
@@ -39,7 +40,7 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 
 - **Whole workspace:** steps back through the history in all schemas. The changes taken back can be redone afterwards (**Advance**).
 - **Single schema** (a schema selected in the tree, **Restore only this schema** ticked by default):
-  - Puts back the schema's content, SHACL and diagrams as they were at that version. Other schemas stay as they are.
+  - Puts back the schema's content and diagrams as they were at that version. Other schemas and the constraints files stay as they are.
   - Is recorded as a new change. It can be undone, but changes undone before it can no longer be redone.
   - Only possible for versions after the schema was created, not e.g. for the state before its import.
 - If the workspace changes while the dialog is open, for example in another browser tab, the restore is refused and the changelog reloads.

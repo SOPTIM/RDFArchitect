@@ -73,7 +73,7 @@ import java.util.stream.Stream;
 
 /**
  * A workspace: a set of named graphs with a shared prefix mapping, its own custom diagrams and
- * layout, and the transaction and changelog that all of them take part in.
+ * layout, its constraints files, and the transaction and changelog that all of them take part in.
  *
  * <p>The transaction belongs here rather than to the individual graph, so that a change touching
  * several graphs commits or rolls back as a whole. One lock guards the whole workspace, following
@@ -121,6 +121,9 @@ public class Workspace {
     @Getter(AccessLevel.PACKAGE)
     private final WorkspacePrefixes prefixes;
 
+    @Getter(AccessLevel.PACKAGE)
+    private final ConstraintsFileCollection constraintsFiles;
+
     public Workspace(String workspaceName) {
         this.txnContext = new WorkspaceTransactionContext(workspaceName);
         this.changeLog =
@@ -132,6 +135,7 @@ public class Workspace {
         this.diagramLayout = new DiagramLayoutDelta(txnContext);
         this.crossProfileDiagramInfo = new CrossProfileDiagramInfo(txnContext);
         this.prefixes = new WorkspacePrefixes(txnContext);
+        this.constraintsFiles = new ConstraintsFileCollection(txnContext);
     }
 
     /**
@@ -270,15 +274,15 @@ public class Workspace {
         if (participant == diagramLayout) {
             return ParticipantId.ofWorkspace(ParticipantId.Kind.DL);
         }
+        if (participant == constraintsFiles) {
+            return ParticipantId.ofWorkspace(ParticipantId.Kind.SHACL);
+        }
         return null;
     }
 
     private static ParticipantId.Kind kindWithin(GraphWithContext graph, Object participant) {
         if (participant == graph.getRdfGraph()) {
             return ParticipantId.Kind.RDF;
-        }
-        if (participant == graph.getCustomSHACL()) {
-            return ParticipantId.Kind.SHACL;
         }
         if (participant == graph.getDiagramLayout()) {
             return ParticipantId.Kind.DL;

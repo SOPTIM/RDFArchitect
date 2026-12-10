@@ -20,13 +20,12 @@ package org.rdfarchitect.services.archive;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.rdf.model.ModelFactory;
-import org.apache.jena.riot.RDFDataMgr;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.dl.ClassPositionDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.api.dto.rendering.svelteflow.SvelteFlowDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.NodeDTO;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
@@ -45,6 +44,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -112,9 +112,11 @@ final class CgmesWorkspace {
                 new CustomDiagram(UUID.randomUUID(), "Workspace diagram", shownClasses);
         try (var transaction = databasePort.beginTransaction(workspace, ReadWrite.WRITE)) {
             var shacl =
-                    ModelFactory.createModelForGraph(
-                            transaction.graph(firstGraph).getCustomSHACL());
-            RDFDataMgr.read(shacl, CGMES.resolve(TOPOLOGY_SHACL).toString());
+                    new ConstraintsFile(
+                            UUID.randomUUID(),
+                            "Topology-SHACL.ttl",
+                            new String(read(TOPOLOGY_SHACL), StandardCharsets.UTF_8));
+            transaction.constraintsFiles().put(shacl.getId(), shacl);
             transaction
                     .graph(firstGraph)
                     .getCustomDiagrams()
@@ -179,13 +181,16 @@ final class CgmesWorkspace {
     }
 
     private static MockMultipartFile file(String profile) {
-        var path = CGMES.resolve(profile);
+        return new MockMultipartFile(
+                "files",
+                CGMES.resolve(profile).getFileName().toString(),
+                "application/rdf+xml",
+                read(profile));
+    }
+
+    private static byte[] read(String file) {
         try {
-            return new MockMultipartFile(
-                    "files",
-                    path.getFileName().toString(),
-                    "application/rdf+xml",
-                    Files.readAllBytes(path));
+            return Files.readAllBytes(CGMES.resolve(file));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

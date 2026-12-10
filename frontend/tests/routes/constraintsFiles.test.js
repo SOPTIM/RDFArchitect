@@ -1,0 +1,120 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import {
+    createFile,
+    importFile,
+    renameFile,
+    saveText,
+} from "../../src/routes/shacl/constraintsFiles.js";
+
+const api = vi.hoisted(() => ({
+    createConstraintsFile: vi.fn(),
+    importConstraintsFile: vi.fn(),
+    renameConstraintsFile: vi.fn(),
+    replaceConstraintsFileText: vi.fn(),
+}));
+
+const STORED = { id: "f1", name: "EQ.ttl", revision: "new" };
+const HOLDER = { id: "f2", name: "EQ.ttl", revision: "r2" };
+const UPLOAD = new File(["text"], "EQ.ttl");
+
+function answer(status, body) {
+    return status < 400
+        ? { data: body, error: undefined, response: { status } }
+        : { data: undefined, error: body, response: { status } };
+}
+
+vi.mock("$lib/api/generated/index.ts", () => api);
+vi.mock("$lib/workspaceState.svelte.js", () => ({ workspaceState: {} }));
+vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
+
+afterEach(() => vi.clearAllMocks());
+
+describe("constraintsFiles", () => {
+    test.each([
+        {
+            name: "saveText_currentRevision_sendsQuotedIfMatch",
+            call: () => saveText("ws", "f1", "text", "abc"),
+            sdk: "replaceConstraintsFileText",
+            reply: answer(200, STORED),
+            request: { headers: { "If-Match": '"abc"' }, body: "text" },
+            outcome: { file: STORED },
+        },
+        {
+            name: "saveText_overwrite_sendsWildcardIfMatch",
+            call: () => saveText("ws", "f1", "text", "*"),
+            sdk: "replaceConstraintsFileText",
+            reply: answer(200, STORED),
+            request: { headers: { "If-Match": "*" } },
+            outcome: { file: STORED },
+        },
+        {
+            name: "saveText_staleRevision_returnsStale",
+            call: () => saveText("ws", "f1", "text", "old"),
+            sdk: "replaceConstraintsFileText",
+            reply: answer(412, { detail: "stale" }),
+            request: { headers: { "If-Match": '"old"' } },
+            outcome: { stale: true },
+        },
+        {
+            name: "createFile_nameTaken_returnsHolder",
+            call: () => createFile("ws", "EQ.ttl"),
+            sdk: "createConstraintsFile",
+            reply: answer(409, HOLDER),
+            request: { body: { name: "EQ.ttl", text: "" } },
+            outcome: { conflict: HOLDER },
+        },
+        {
+            name: "renameFile_nameTaken_returnsHolder",
+            call: () => renameFile("ws", "f1", "EQ.ttl"),
+            sdk: "renameConstraintsFile",
+            reply: answer(409, HOLDER),
+            request: { body: { name: "EQ.ttl" } },
+            outcome: { conflict: HOLDER },
+        },
+        {
+            name: "importFile_replace_sendsFileAndRevision",
+            call: () => importFile("ws", UPLOAD, HOLDER),
+            sdk: "importConstraintsFile",
+            reply: answer(200, STORED),
+            request: {
+                body: {
+                    file: UPLOAD,
+                    replaceFileId: "f2",
+                    replaceRevision: "r2",
+                },
+            },
+            outcome: { file: STORED },
+        },
+        {
+            name: "importFile_doesNotParse_returnsBackendMessage",
+            call: () => importFile("ws", UPLOAD),
+            sdk: "importConstraintsFile",
+            reply: answer(400, { detail: "Line 3: bad token" }),
+            request: { body: { file: UPLOAD } },
+            outcome: { error: "Line 3: bad token" },
+        },
+    ])("$name", async ({ call, sdk, reply, request, outcome }) => {
+        api[sdk].mockResolvedValue(reply);
+
+        expect(await call()).toEqual(outcome);
+        expect(api[sdk]).toHaveBeenCalledWith(expect.objectContaining(request));
+    });
+});

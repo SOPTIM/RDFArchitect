@@ -66,6 +66,20 @@ public class SchemaNames {
     }
 
     /**
+     * Returns whether {@code name} is a valid graph name as it is, without surrounding whitespace.
+     *
+     * @param name the name to check
+     * @return whether {@link #validate} accepts it unchanged
+     */
+    public static boolean isValid(String name) {
+        try {
+            return validate(name).equals(name);
+        } catch (InvalidSchemaNameException _) {
+            return false;
+        }
+    }
+
+    /**
      * Turns the name of a file into a valid graph name. A file that is a valid file name on Linux
      * or macOS may still hold a character a graph name must not, or be a name Windows reserves; it
      * is imported anyway, under a name with each such character replaced by {@code _} and a {@code

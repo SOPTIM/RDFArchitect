@@ -15,17 +15,11 @@
  *
  */
 
-package org.rdfarchitect.rdf.merge;
+package org.rdfarchitect.api.dto.shacl;
 
-import org.apache.jena.rdf.model.Model;
-
-public interface ModelMerger {
-
-    /**
-     * Merges two RDF models into one.
-     *
-     * @param primary the source graph to merge from
-     * @param secondary the target graph to merge into
-     */
-    Model merge(Model primary, Model secondary);
-}
+/**
+ * A constraints file to create.
+ *
+ * @param text the Turtle text, stored as given
+ */
+public record CreateConstraintsFileRequestDTO(String name, String text) {}

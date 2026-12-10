@@ -20,7 +20,10 @@ package org.rdfarchitect.exception.graph;
 import org.rdfarchitect.database.SchemaNames;
 import org.springframework.http.HttpStatus;
 
-/** Exception is thrown when a graph is to be given a name it cannot have. */
+/**
+ * Exception is thrown when a graph or a constraints file is to be given a name it cannot have. Both
+ * follow the rules of {@link SchemaNames}.
+ */
 public class InvalidSchemaNameException extends GraphException {
 
     public InvalidSchemaNameException(String name) {
@@ -28,7 +31,7 @@ public class InvalidSchemaNameException extends GraphException {
                 HttpStatus.BAD_REQUEST,
                 "'"
                         + name
-                        + "' is not a valid schema name. A schema name must not be empty, must not"
+                        + "' is not a valid name. A name must not be empty, must not"
                         + " be longer than "
                         + SchemaNames.MAX_LENGTH
                         + " characters, must not contain any of \\ / : * ? \" < > | ; or control"
