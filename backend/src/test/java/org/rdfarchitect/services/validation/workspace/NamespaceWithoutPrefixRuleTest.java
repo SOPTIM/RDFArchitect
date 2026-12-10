@@ -23,9 +23,9 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
 import org.rdfarchitect.api.dto.validation.IssueOccurrenceDTO;
 import org.rdfarchitect.api.dto.validation.ValidationSeverity;
+import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.validation.workspace.rule.NamespaceWithoutPrefixRule;
 

@@ -27,7 +27,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.controller.Response;
-import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
+import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.select.ListPrefixesUseCase;
@@ -83,7 +83,7 @@ public class NamespacesRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received GET request: \"/api/workspaces/{{}}/namespaces\" from \"{}\".",
@@ -112,7 +112,7 @@ public class NamespacesRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The format of the namespaces.") @PathVariable String format) {
         logger.info(
@@ -157,7 +157,7 @@ public class NamespacesRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(
                             description =
@@ -193,7 +193,7 @@ public class NamespacesRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The new Namespaces.") @RequestBody
                     List<CIMPrefixPair> namespaces) {

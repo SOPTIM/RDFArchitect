@@ -15,7 +15,7 @@
  *
  */
 
-package org.rdfarchitect.api.dto;
+package org.rdfarchitect.api.dto.workspace;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -26,7 +26,7 @@ import java.util.List;
 
 @Data
 @AllArgsConstructor
-public class DatasetDTO {
+public class WorkspaceDTO {
     private String name;
     private boolean readOnly;
     private List<CIMPrefixPair> prefixes;

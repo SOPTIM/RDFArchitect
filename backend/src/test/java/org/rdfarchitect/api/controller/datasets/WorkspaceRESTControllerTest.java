@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.controller.Response;
-import org.rdfarchitect.api.dto.DatasetDTO;
+import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.services.select.ListDatasetsUseCase;
 import org.rdfarchitect.services.update.dataset.CreateDatasetUseCase;
 import org.rdfarchitect.services.update.dataset.DeleteDatasetUseCase;
@@ -32,13 +32,13 @@ import org.springframework.http.HttpHeaders;
 
 import java.util.List;
 
-class DatasetRESTControllerTest {
+class WorkspaceRESTControllerTest {
 
     private ListDatasetsUseCase listDatasetsUseCase;
     private CreateDatasetUseCase createDatasetUseCase;
     private DeleteDatasetUseCase deleteDatasetUseCase;
     private RenameDatasetUseCase renameDatasetUseCase;
-    private DatasetRESTController controller;
+    private WorkspaceRESTController controller;
 
     @BeforeEach
     void setUp() {
@@ -47,7 +47,7 @@ class DatasetRESTControllerTest {
         deleteDatasetUseCase = mock(DeleteDatasetUseCase.class);
         renameDatasetUseCase = mock(RenameDatasetUseCase.class);
         controller =
-                new DatasetRESTController(
+                new WorkspaceRESTController(
                         listDatasetsUseCase,
                         createDatasetUseCase,
                         deleteDatasetUseCase,
@@ -56,8 +56,8 @@ class DatasetRESTControllerTest {
 
     @Test
     void listDatasets_returnsValueFromUseCase() {
-        var dataset1 = new DatasetDTO("dataset-a", false, List.of());
-        var dataset2 = new DatasetDTO("dataset-b", false, List.of());
+        var dataset1 = new WorkspaceDTO("dataset-a", false, List.of());
+        var dataset2 = new WorkspaceDTO("dataset-b", false, List.of());
         when(listDatasetsUseCase.listDatasets()).thenReturn(List.of(dataset1, dataset2));
 
         var result = controller.listDatasets(HttpHeaders.ORIGIN);

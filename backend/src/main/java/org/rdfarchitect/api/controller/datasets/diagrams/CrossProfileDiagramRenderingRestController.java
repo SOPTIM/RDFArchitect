@@ -50,7 +50,7 @@ public class CrossProfileDiagramRenderingRestController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received GET request: \"/api/workspaces/{{}}/crossprofilediagramRendering\" from \"{}\"",
