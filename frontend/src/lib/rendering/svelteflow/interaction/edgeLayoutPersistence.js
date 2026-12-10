@@ -318,15 +318,18 @@ export class EdgeLayoutPersistence {
      * Saves the given classes and labels together with the unsaved edges of the shown diagram, or
      * with all of its edges, e.g. after the diagram was laid out anew. The backend then drops the
      * points of the edges hidden by a filter, which do not fit the new layout. Classes that moved
-     * without any edge or label are saved on their own. An automatic layout, which the editor
-     * made without the user, e.g. placing classes just added to the diagram, becomes part of the
-     * latest step in the history instead of a step of its own.
+     * without any edge or label are saved on their own. Given `edgeIds`, only these of the unsaved
+     * edges are saved, e.g. the edges a partial layout routed, and the others wait for their own
+     * save. An automatic layout, which the editor made without the user, e.g. placing classes just
+     * added to the diagram, becomes part of the latest step in the history instead of a step of its
+     * own.
      */
     saveDiagramLayout({
         classes = [],
         labels = [],
         allEdges = false,
         automatic = false,
+        edgeIds = null,
     }) {
         this.#nodeDragActive = false;
         const edges = this.#getEdges();
@@ -347,7 +350,9 @@ export class EdgeLayoutPersistence {
                 this.#takeUnsavedEdges(
                     [...this.#unsavedEdges]
                         .filter(
-                            ([, unsaved]) => unsaved.target === this.#target,
+                            ([edgeId, unsaved]) =>
+                                unsaved.target === this.#target &&
+                                (!edgeIds || edgeIds.has(edgeId)),
                         )
                         .map(([edgeId]) => edgeId),
                 ).map(unsaved => unsaved.edge),
