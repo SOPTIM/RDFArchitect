@@ -21,19 +21,23 @@ import { editorState } from "$lib/sharedState.svelte.js";
 export const PROPERTY_HIGHLIGHT_MS = 2500;
 
 /**
+ * The highlighted row. Taking a request hands the highlight over, so only one row carries it.
+ * Raw, because the rows are compared by identity and `$state` would store a proxy of them.
+ */
+let revealedRow = $state.raw(null);
+
+/**
  * Creates the reveal state of one attribute/association/enum entry row.
  *
  * The row calls `sync` with the uuid it currently shows whenever the pending request changes. It
  * passes the plain uuid value (`attribute.uuid.value`), not the `ReactiveValueWrapper`.
  *
  * @param {() => (HTMLElement | null)} getRow returns the row element to scroll into view
- * @param {() => string[]} getOpenClassUuids returns the uuids the class the row belongs to is
- *     known by
+ * @param {() => (string | null)} getOpenClassUuid returns the uuid of the class the row belongs to
  * @returns {{revealed: boolean, sync: (uuid: string | null | undefined) => void}} whether the row
  *     is highlighted, and the call that keeps that in step with the pending request
  */
-export function createPropertyReveal(getRow, getOpenClassUuids) {
-    let revealed = $state(false);
+export function createPropertyReveal(getRow, getOpenClassUuid) {
     let revealedUuid = null;
     let fadeTimeout = null;
 
@@ -41,12 +45,14 @@ export function createPropertyReveal(getRow, getOpenClassUuids) {
         clearTimeout(fadeTimeout);
         fadeTimeout = null;
         revealedUuid = null;
-        revealed = false;
+        if (revealedRow === reveal) {
+            revealedRow = null;
+        }
     }
 
-    return {
+    const reveal = {
         get revealed() {
-            return revealed;
+            return revealedRow === reveal;
         },
 
         sync(uuid) {
@@ -58,17 +64,19 @@ export function createPropertyReveal(getRow, getOpenClassUuids) {
             if (!request?.propertyUuid) {
                 return;
             }
-            if (!claimPropertyFocus(uuid, getOpenClassUuids())) {
+            if (!claimPropertyFocus(uuid, getOpenClassUuid())) {
                 stop();
                 return;
             }
             clearTimeout(fadeTimeout);
-            revealed = true;
             revealedUuid = uuid;
+            revealedRow = reveal;
             scrollRowIntoView(getRow());
             fadeTimeout = setTimeout(stop, PROPERTY_HIGHLIGHT_MS);
         },
     };
+
+    return reveal;
 }
 
 /**
@@ -76,13 +84,13 @@ export function createPropertyReveal(getRow, getOpenClassUuids) {
  * the request in place.
  *
  * @param {(string | null | undefined)[]} uuids the uuids of the rows to check
- * @param {string[]} openClassUuids the uuids the class the rows belong to is known by
+ * @param {string | null} openClassUuid the uuid of the class the rows belong to
  * @returns {boolean} whether one of them is the requested property
  */
-export function containsFocusedProperty(uuids, openClassUuids) {
+export function containsFocusedProperty(uuids, openClassUuid) {
     const request = editorState.focusedProperty.getValue();
     return (
-        isForOpenClass(request, openClassUuids) &&
+        isForOpenClass(request, openClassUuid) &&
         uuids.includes(request.propertyUuid)
     );
 }
@@ -93,12 +101,12 @@ export function containsFocusedProperty(uuids, openClassUuids) {
  * The request is consumed by the first row that claims it, so a property rendered more than once
  * highlights a single row, and a class editor opened later does not pick up a stale request.
  */
-function claimPropertyFocus(uuid, openClassUuids) {
+function claimPropertyFocus(uuid, openClassUuid) {
     const request = editorState.focusedProperty.getValue();
     if (!uuid || request?.propertyUuid !== uuid) {
         return false;
     }
-    if (!isForOpenClass(request, openClassUuids)) {
+    if (!isForOpenClass(request, openClassUuid)) {
         return false;
     }
     editorState.clearFocusedProperty();
@@ -112,12 +120,31 @@ function claimPropertyFocus(uuid, openClassUuids) {
  * row carries the uuid the property has on the class it comes from. Both would otherwise take a
  * request meant for another class.
  */
-function isForOpenClass(request, openClassUuids) {
+function isForOpenClass(request, openClassUuid) {
+    if (!request?.propertyUuid || !request.classUuid || !openClassUuid) {
+        return false;
+    }
     return (
-        !!request?.propertyUuid &&
-        !!request.classUuid &&
-        (openClassUuids ?? []).includes(request.classUuid)
+        request.classUuid === openClassUuid ||
+        otherUuidsOfOpenClass(openClassUuid).includes(request.classUuid)
     );
+}
+
+/**
+ * The further uuids a diagram may name the open class by: the ones it has in the other schemas,
+ * and the one a merged diagram shows it under.
+ *
+ * They are looked up on their own and already describe the class that is loading next while the
+ * rows of the previous one are still on screen, so they only count while they name the open class
+ * itself.
+ */
+function otherUuidsOfOpenClass(openClassUuid) {
+    const openClass = editorState.openClassOccurrences.getValue();
+    const knownUuids = [
+        ...(openClass?.occurrences ?? []).map(entry => entry.classUUID),
+        openClass?.mergedUuid,
+    ].filter(Boolean);
+    return knownUuids.includes(openClassUuid) ? knownUuids : [];
 }
 
 /** Scrolls a just-revealed row into view, after the class editor has finished laying out. */

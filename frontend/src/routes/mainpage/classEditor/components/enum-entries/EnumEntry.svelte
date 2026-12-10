@@ -38,7 +38,7 @@
 
     const reveal = createPropertyReveal(
         () => row,
-        () => classEditorContext.openClassUuids,
+        () => classEditorContext.openClassUuid,
     );
 
     let row = $state(null);

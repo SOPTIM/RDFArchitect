@@ -102,7 +102,8 @@ export const editorState = {
     selectedClassGraph: new StateValuePair(),
     selectedClass: new StateObjectPair({ type: null, id: null }),
     focusedClassUUID: new StateValuePair(),
-    // An attribute/association/enum entry the class editor should reveal once, then forget. Names the class it is meant for
+    // An attribute/association/enum entry the class editor should reveal once, then forget,
+    // together with the class it is meant for.
     focusedProperty: new StateObjectPair({
         classUuid: null,
         propertyUuid: null,
@@ -120,10 +121,11 @@ export const editorState = {
         schemaName: null,
     }),
     // The class the class editor has open, with the uuid it carries in every
-    // schema that defines it. Lets the navigation highlight all of them.
+    // schema that defines it and the one a merged diagram shows it under.
     openClassOccurrences: new StateObjectPair({
         workspaceName: null,
         activeSchemaName: null,
+        mergedUuid: null,
         occurrences: [],
     }),
 
@@ -162,6 +164,7 @@ export const editorState = {
         this.openClassOccurrences.updateValue({
             workspaceName: null,
             activeSchemaName: null,
+            mergedUuid: null,
             occurrences: [],
         });
     },

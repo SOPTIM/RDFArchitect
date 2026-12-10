@@ -47,7 +47,7 @@
             visible &&
             containsFocusedProperty(
                 propertyUuids(),
-                classEditorContext.openClassUuids,
+                classEditorContext.openClassUuid,
             )
         ) {
             expanded = true;
