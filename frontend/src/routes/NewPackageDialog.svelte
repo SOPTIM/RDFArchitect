@@ -16,13 +16,14 @@
   -->
 
 <script>
-    import SelectEditControl from "$lib/components/SelectEditControl.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { Package } from "$lib/models/dto";
+    import { isInvalidNamespace } from "$lib/models/reactive/validity-rules/validityFunctions.js";
     import { DiagramType } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { packageStore } from "$lib/stores/packageStore.ts";
@@ -56,6 +57,11 @@
     let packages = $state([]);
     let classes = $state([]);
 
+    let namespaceViolations = $derived(
+        packageURINamespace
+            ? isInvalidNamespace(packageURINamespace, namespaces)
+            : [],
+    );
     let packageIri = $derived(packageURINamespace + packageLabel);
     let resourceIriAlreadyExists = $derived(
         !!packageIri &&
@@ -68,12 +74,15 @@
         !selectedWorkspaceName ||
             !selectedSchemaName ||
             !packageURINamespace ||
+            namespaceViolations.length > 0 ||
             !packageLabel ||
             resourceIriAlreadyExists,
     );
 
     $effect(async () => {
-        namespaces = await workspaceStore.getNamespaces(selectedWorkspaceName);
+        namespaces = await workspaceStore.getSelectableNamespaces(
+            selectedWorkspaceName,
+        );
         packageURINamespace = null;
     });
 
@@ -94,7 +103,9 @@
         if (!selectedWorkspaceName) {
             return;
         }
-        namespaces = await workspaceStore.getNamespaces(selectedWorkspaceName);
+        namespaces = await workspaceStore.getSelectableNamespaces(
+            selectedWorkspaceName,
+        );
 
         if (selectedSchemaName) {
             await getResources(selectedWorkspaceName, selectedSchemaName);
@@ -206,18 +217,18 @@
         <label for={domIds.packageURINamespace} class="mt-3 mb-1 block text-sm">
             Namespace
         </label>
-        <SelectEditControl
+        <NamespaceSelect
             id={domIds.packageURINamespace}
-            bind:value={packageURINamespace}
-            options={namespaces}
+            value={packageURINamespace}
+            {namespaces}
+            callOnChange={namespace => (packageURINamespace = namespace)}
+            warn={namespaceViolations.length > 0}
             disabled={!selectedWorkspaceName}
             placeholder={selectedWorkspaceName
-                ? "Select namespace"
+                ? "Select or enter a namespace"
                 : "Select a workspace first"}
-            getOptionValue={namespace => namespace.prefix}
-            getOptionLabel={namespace =>
-                `${namespace.substitutedPrefix} (${namespace.prefix})`}
         />
+        <ViolationMessages violations={namespaceViolations} />
 
         <label for={domIds.packageLabel} class="mt-3 mb-1 block text-sm">
             Package Label

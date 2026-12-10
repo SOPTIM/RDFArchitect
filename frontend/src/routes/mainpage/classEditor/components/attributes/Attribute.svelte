@@ -24,7 +24,7 @@
     import { getContext, onMount } from "svelte";
 
     import FaIconButton from "$lib/components/FaIconButton.svelte";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import ResourceSelect from "$lib/components/ResourceSelect.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
@@ -60,14 +60,6 @@
     });
 
     onMount(() => (readonly = classEditorContext.readOnly));
-
-    function getDatatypeLabelByUri(uri) {
-        const datatype = classEditorContext.getDatatypeByUri(uri);
-        if (!datatype) {
-            return uri;
-        }
-        return datatype.label;
-    }
 </script>
 
 <tr
@@ -90,23 +82,19 @@
         />
     </td>
     <td class="w-fit">
-        <SearchableSelect
+        <ResourceSelect
             placeholder="type label..."
-            value={getDatatypeLabelByUri(attribute.datatype.value)}
+            value={attribute.datatype.value}
+            resources={classEditorContext.datatypes}
+            namespaces={classEditorContext.namespaces}
+            getValue={datatype => datatype.prefix + datatype.label}
+            getIri={datatype => datatype.prefix + datatype.label}
+            findByValue={classEditorContext.getDatatypeByUri}
+            callOnChange={newDatatype =>
+                (attribute.datatype.value = newDatatype)}
             highlight={attribute.datatype.isModified}
             warn={!attribute.datatype.isValid}
-            optionObjectList={classEditorContext.datatypes}
-            accessDisplayData={datatype => datatype.label}
-            accessIdentifier={datatype =>
-                classEditorContext.getSubstitutedNamespace(datatype.prefix) +
-                ":" +
-                datatype.label}
-            callOnChange={newDatatype =>
-                (attribute.datatype.value = newDatatype?.prefix
-                    ? newDatatype.prefix + newDatatype.label
-                    : (newDatatype ?? null))}
             readonly={readonly || inherited}
-            tooltip={attribute.datatype.value}
             buttons={getControlButtonsForReactiveObject(
                 attribute.datatype,
                 readonly || inherited,

@@ -21,8 +21,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import SnapshotDialog from "../../src/routes/SnapshotDialog.svelte";
 
 const WORKSPACES = vi.hoisted(() => [
-    { label: "cgmes", readOnly: false, prefixes: [] },
-    { label: "nc", readOnly: false, prefixes: [] },
+    { label: "cgmes", readOnly: false, namespaces: [] },
+    { label: "nc", readOnly: false, namespaces: [] },
 ]);
 
 const createSnapshot = vi.hoisted(() => vi.fn());

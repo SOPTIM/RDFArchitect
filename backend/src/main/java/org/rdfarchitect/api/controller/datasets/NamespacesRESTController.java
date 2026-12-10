@@ -28,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.controller.Response;
 import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.select.ListPrefixesUseCase;
 import org.rdfarchitect.services.update.dataset.ReplaceNamespacesUseCase;
@@ -72,11 +72,11 @@ public class NamespacesRESTController {
                                                         schema =
                                                                 @Schema(
                                                                         implementation =
-                                                                                CIMPrefixPair
+                                                                                NamespaceDTO
                                                                                         .class))))
             })
     @GetMapping
-    public List<CIMPrefixPair> listNamespaces(
+    public List<NamespaceDTO> listNamespaces(
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(
                             value = HttpHeaders.ORIGIN,
@@ -196,7 +196,7 @@ public class NamespacesRESTController {
             @Parameter(description = "The literal name of the dataset.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The new Namespaces.") @RequestBody
-                    List<CIMPrefixPair> namespaces) {
+                    List<NamespaceDTO> namespaces) {
         logger.info(
                 "Received PUT request: \"/api/workspaces/{{}}/namespaces\" from \"{}\".",
                 workspaceName,

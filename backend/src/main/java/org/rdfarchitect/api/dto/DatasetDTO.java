@@ -17,6 +17,8 @@
 
 package org.rdfarchitect.api.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -29,5 +31,16 @@ import java.util.List;
 public class DatasetDTO {
     private String name;
     private boolean readOnly;
+
+    /**
+     * The namespaces of the workspace with the prefix in {@code substitutedPrefix} and the URI in
+     * {@code prefix}.
+     *
+     * @deprecated Use {@link #namespaces}. Removed in the next major release.
+     */
+    @Deprecated
+    @Schema(deprecated = true)
     private List<CIMPrefixPair> prefixes;
+
+    private List<NamespaceDTO> namespaces;
 }

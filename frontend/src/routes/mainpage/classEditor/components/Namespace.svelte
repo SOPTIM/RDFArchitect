@@ -18,11 +18,10 @@
     import { getContext, onMount } from "svelte";
     import { v4 as uuid } from "uuid";
 
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
-    import { getNsPrefixNsUriString } from "$lib/utils/namespace.js";
 
     let { namespace } = $props();
 
@@ -37,16 +36,8 @@
         readonly = classEditorContext.readOnly;
     });
 
-    $effect(() => {
-        editorState.selectedContext.subscribe();
-        namespaces = classEditorContext.namespaces;
-        reactiveClass = classEditorContext.reactiveClass;
-    });
-
     onMount(() => {
         readonly = classEditorContext.readOnly;
-        namespaces = classEditorContext.namespaces;
-        reactiveClass = classEditorContext.reactiveClass;
     });
 
     function trickleDownNamespaceChange(newNamespaceUri) {
@@ -87,23 +78,19 @@
         <label for={id}>Namespace</label>
     </td>
     <td class="flex w-full flex-col space-x-1">
-        <SearchableSelect
+        <NamespaceSelect
             {id}
-            value={classEditorContext.getSubstitutedNamespace(namespace.value)}
+            value={namespace.value}
             highlight={namespace.isModified}
             warn={!namespace.isValid}
-            optionObjectList={namespaces}
-            accessDisplayData={namespace => namespace.substitutedPrefix}
-            accessIdentifier={getNsPrefixNsUriString}
-            callOnChange={namespace =>
-                trickleDownNamespaceChange(namespace?.prefix ?? namespace)}
+            {namespaces}
+            callOnChange={trickleDownNamespaceChange}
             {readonly}
             buttons={getControlButtonsForReactiveObject(
                 namespace,
                 readonly,
                 trickleDownNamespaceChange,
             )}
-            tooltip={namespace.value}
         />
         <ViolationMessages violations={namespace.violations} />
     </td>

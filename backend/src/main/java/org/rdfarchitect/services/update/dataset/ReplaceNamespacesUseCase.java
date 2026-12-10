@@ -17,7 +17,7 @@
 
 package org.rdfarchitect.services.update.dataset;
 
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 
 import java.util.List;
 
@@ -28,6 +28,7 @@ public interface ReplaceNamespacesUseCase {
      *
      * @param workspaceName the name of the dataset
      * @param namespaces the list of namespaces to set
+     * @throws IllegalArgumentException if a prefix occurs twice or a namespace has no URI
      */
-    void replaceNamespaces(String workspaceName, List<CIMPrefixPair> namespaces);
+    void replaceNamespaces(String workspaceName, List<NamespaceDTO> namespaces);
 }

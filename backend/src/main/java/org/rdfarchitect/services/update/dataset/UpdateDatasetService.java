@@ -21,8 +21,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.database.DatabasePort;
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.rdf.RDFUtils;
 import org.springframework.stereotype.Service;
 
@@ -54,15 +54,18 @@ public class UpdateDatasetService
     }
 
     @Override
-    public void replaceNamespaces(String workspaceName, List<CIMPrefixPair> namespaces) {
+    public void replaceNamespaces(String workspaceName, List<NamespaceDTO> namespaces) {
         var prefixMapping = new PrefixMappingImpl();
         for (var namespace : namespaces) {
-            var substitutedPrefix = RDFUtils.withoutColon(namespace.getSubstitutedPrefix());
-            if (prefixMapping.getNsPrefixURI(substitutedPrefix) != null) {
-                throw new IllegalArgumentException(
-                        "Duplicate namespace prefix detected: " + substitutedPrefix);
+            var prefix = RDFUtils.withoutColon(namespace.prefix());
+            if (namespace.uri() == null || namespace.uri().isBlank()) {
+                throw new IllegalArgumentException("Missing namespace URI for prefix: " + prefix);
             }
-            prefixMapping.setNsPrefix(substitutedPrefix, namespace.getPrefix());
+            if (prefixMapping.getNsPrefixURI(prefix) != null) {
+                throw new IllegalArgumentException(
+                        "Duplicate namespace prefix detected: " + prefix);
+            }
+            prefixMapping.setNsPrefix(prefix, namespace.uri());
         }
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             transaction.setPrefixes(prefixMapping);

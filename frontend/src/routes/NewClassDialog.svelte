@@ -19,18 +19,21 @@
     import { untrack } from "svelte";
     import { v4 as uuidv4 } from "uuid";
 
-    import SelectEditControl from "$lib/components/SelectEditControl.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
+    import PackageSelect from "$lib/components/PackageSelect.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { ReactiveValueWrapper } from "$lib/models/reactive/reactive-wrappers/reactive-value-wrapper.svelte.js";
-    import { isInvalidClassLabel } from "$lib/models/reactive/validity-rules/validityFunctions.js";
+    import {
+        isInvalidClassLabel,
+        isInvalidNamespace,
+    } from "$lib/models/reactive/validity-rules/validityFunctions.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
     import { packageStore } from "$lib/stores/packageStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
-    import { getPackageDisplayLabel } from "$lib/utils/package-label.js";
 
     import {
         ClassType,
@@ -67,7 +70,8 @@
     let workspaceName = $state(null);
     let schemaName = $state(null);
 
-    let classPackage = $state(null);
+    /** The UUID of the package, null for the default package, or typed text that matches no package. */
+    let packageValue = $state(null);
     let classURINamespace = $state(null);
 
     let className = $state(null);
@@ -75,12 +79,14 @@
     let namespaces = $state([]);
 
     let compareClasses = $state([]);
+    const classPackage = $derived(findPackage(packageValue));
 
     let disableSubmit = $derived(
         !workspaceName ||
             !schemaName ||
             !classPackage ||
             !classURINamespace?.value ||
+            !classURINamespace.isValid ||
             !className?.value ||
             (className?.violations.length ?? 0) > 0,
     );
@@ -96,9 +102,9 @@
     });
 
     async function onWorkspaceOrGraphChanged(ds, graph) {
-        namespaces = await workspaceStore.getNamespaces(ds);
+        namespaces = await workspaceStore.getSelectableNamespaces(ds);
         if (classURINamespace) classURINamespace.value = null;
-        classPackage = null;
+        packageValue = null;
 
         if (!ds || !graph) {
             packages = [];
@@ -133,12 +139,19 @@
         return pkg;
     }
 
+    function findPackage(packageUuid) {
+        if (packageUuid == null) return DEFAULT_PACKAGE;
+        return packages.find(pkg => pkg.uuid === packageUuid) ?? null;
+    }
+
     async function onOpen() {
         workspaceName =
             lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
         schemaName = lockedSchemaName ?? editorState.selectedGraph.getValue();
 
-        classURINamespace = new ReactiveValueWrapper(null);
+        classURINamespace = new ReactiveValueWrapper(null, namespace =>
+            namespace ? isInvalidNamespace(namespace, namespaces) : [],
+        );
         className = new ReactiveValueWrapper("", label =>
             isInvalidClassLabel(label, classURINamespace, compareClasses),
         );
@@ -146,25 +159,28 @@
         if (!workspaceName || !schemaName) {
             return;
         }
-        namespaces = await workspaceStore.getNamespaces(workspaceName);
+        namespaces =
+            await workspaceStore.getSelectableNamespaces(workspaceName);
 
         await getPackages(workspaceName, schemaName);
         compareClasses = await getClasses(workspaceName, schemaName, false);
 
-        classPackage = packageSelectionLocked
+        packageValue = packageSelectionLocked
             ? applyLockedPackage()
             : findInitiallySelectedPackage();
     }
 
     function applyLockedPackage() {
         packages = [normalizedLockedPackage];
-        return normalizedLockedPackage;
+        return normalizedLockedPackage.uuid;
     }
 
     function findInitiallySelectedPackage() {
         const diagramId = editorState.selectedDiagram.getProperty("id");
         const selectedPackageUUID = diagramId === "default" ? null : diagramId;
-        return packages.find(pkg => pkg.uuid === selectedPackageUUID) ?? null;
+        return packages.some(pkg => pkg.uuid === selectedPackageUUID)
+            ? selectedPackageUUID
+            : null;
     }
 
     function onClose() {
@@ -178,7 +194,7 @@
         classURINamespace = null;
         schemaName = null;
         packages = [];
-        classPackage = null;
+        packageValue = null;
     }
 
     async function getPackages(workspaceName, schemaName) {
@@ -281,33 +297,36 @@
         <label for={domIds.classPackage} class="mt-3 mb-1 block text-sm">
             Package
         </label>
-        <SelectEditControl
+        <PackageSelect
             id={domIds.classPackage}
-            bind:value={classPackage}
-            options={packages}
+            value={packageValue}
+            {packages}
+            {namespaces}
+            callOnChange={packageUuid => (packageValue = packageUuid)}
+            warn={!classPackage}
             disabled={packageSelectionLocked || !workspaceName || !schemaName}
             placeholder={workspaceName && schemaName
-                ? "Select package"
+                ? "default"
                 : "Select a schema first"}
-            getOptionLabel={pkg => getPackageDisplayLabel(pkg.label)}
         />
 
         <label for={domIds.classURINamespace} class="mt-3 mb-1 block text-sm">
             Namespace
         </label>
         {#if className && classURINamespace}
-            <SelectEditControl
+            <NamespaceSelect
                 id={domIds.classURINamespace}
-                bind:value={classURINamespace.value}
-                options={namespaces}
+                value={classURINamespace.value}
+                {namespaces}
+                callOnChange={namespace =>
+                    (classURINamespace.value = namespace)}
+                warn={!classURINamespace.isValid}
                 disabled={!workspaceName}
                 placeholder={workspaceName
-                    ? "Select namespace"
+                    ? "Select or enter a namespace"
                     : "Select a workspace first"}
-                getOptionValue={namespace => namespace.prefix}
-                getOptionLabel={namespace =>
-                    `${namespace.substitutedPrefix} (${namespace.prefix})`}
             />
+            <ViolationMessages violations={classURINamespace.violations} />
             <label for={domIds.className} class="mt-3 mb-1 block text-sm">
                 Name
             </label>

@@ -20,7 +20,7 @@
     import { v4 as uuid } from "uuid";
 
     import { claimFocus } from "$lib/actions/claimFocus.js";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import ResourceSelect from "$lib/components/ResourceSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { superClassFocusRequest } from "$lib/propertyEditorRequest.svelte.js";
@@ -51,20 +51,9 @@
         readonly = classEditorContext.readOnly;
     });
 
-    $effect(() => {
-        editorState.selectedContext.subscribe();
-        classes = classEditorContext.classes;
-    });
-
     onMount(() => {
         readonly = classEditorContext.readOnly;
-        classes = classEditorContext.classes;
     });
-
-    function getSuperClassLabel(superClassUuid) {
-        const cls = classEditorContext.getClassByUuid(superClassUuid);
-        return cls ? cls.label : superClassUuid;
-    }
 </script>
 
 <tr>
@@ -72,22 +61,17 @@
         <label for={id}>Derived from</label>
     </td>
     <td class="flex w-full flex-col space-x-1" use:claimFocus={focusToken}>
-        <SearchableSelect
+        <ResourceSelect
             {id}
-            value={getSuperClassLabel(superClass.value)}
+            value={superClass.value}
             highlight={superClass.isModified}
             warn={!superClass.isValid}
-            optionObjectList={classes}
-            accessDisplayData={cls => cls.label}
-            accessIdentifier={cls =>
-                classEditorContext.getSubstitutedNamespace(cls.prefix) +
-                ":" +
-                cls.label}
-            callOnChange={newSuperClass =>
-                (superClass.value =
-                    newSuperClass?.uuid !== undefined
-                        ? newSuperClass.uuid
-                        : newSuperClass)}
+            resources={classes}
+            namespaces={classEditorContext.namespaces}
+            getValue={cls => cls.uuid}
+            getIri={cls => cls.prefix + cls.label}
+            findByValue={classEditorContext.getClassByUuid}
+            callOnChange={newSuperClass => (superClass.value = newSuperClass)}
             {readonly}
             buttons={getControlButtonsForReactiveObject(superClass, readonly)}
         />

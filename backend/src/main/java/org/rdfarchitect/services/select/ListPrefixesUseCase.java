@@ -17,13 +17,19 @@
 
 package org.rdfarchitect.services.select;
 
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 
 import java.util.List;
 
 public interface ListPrefixesUseCase {
 
-    List<CIMPrefixPair> listPrefixes(String workspaceName);
+    /**
+     * Lists the namespaces of a workspace that have a prefix.
+     *
+     * @param workspaceName the name of the workspace
+     * @return the namespaces with their prefix
+     */
+    List<NamespaceDTO> listPrefixes(String workspaceName);
 
     String listFormattedPrefixes(String workspaceName, String format);
 }

@@ -22,11 +22,13 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.shared.PrefixMapping;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.WorkspaceTransaction;
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.services.update.dataset.UpdateDatasetService;
 
 import java.util.List;
@@ -65,8 +67,8 @@ class UpdateDatasetServiceTest {
     void replaceNamespaces_validNamespaces_callsSetPrefixMapping() {
         var namespaces =
                 List.of(
-                        mockCIMPrefixPair("ex:", "http://example.org/"),
-                        mockCIMPrefixPair("foaf:", "http://xmlns.com/foaf/0.1/"));
+                        new NamespaceDTO("ex:", "http://example.org/"),
+                        new NamespaceDTO("foaf:", "http://xmlns.com/foaf/0.1/"));
 
         service.replaceNamespaces("test-dataset", namespaces);
 
@@ -78,18 +80,32 @@ class UpdateDatasetServiceTest {
     void replaceNamespaces_duplicatePrefix_throwsException() {
         var namespaces =
                 List.of(
-                        mockCIMPrefixPair("ex:", "http://example.org/"),
-                        mockCIMPrefixPair("ex:", "http://example.com/"));
+                        new NamespaceDTO("ex:", "http://example.org/"),
+                        new NamespaceDTO("ex:", "http://example.com/"));
 
         assertThrows(
                 IllegalArgumentException.class,
                 () -> service.replaceNamespaces("test-dataset", namespaces));
     }
 
-    private CIMPrefixPair mockCIMPrefixPair(String substitutedPrefix, String prefix) {
-        var pair = mock(CIMPrefixPair.class);
-        when(pair.getSubstitutedPrefix()).thenReturn(substitutedPrefix);
-        when(pair.getPrefix()).thenReturn(prefix);
-        return pair;
+    @Test
+    void replaceNamespaces_missingUri_throwsException() {
+        var namespaces = List.of(new NamespaceDTO("ex", null));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.replaceNamespaces("test-dataset", namespaces));
+        verify(transaction, never()).setPrefixes(any());
+    }
+
+    @Test
+    void replaceNamespaces_prefixWithColon_storesPrefixWithoutColon() {
+        var namespaces = List.of(new NamespaceDTO("ex:", "http://example.org/"));
+        var captor = ArgumentCaptor.forClass(PrefixMapping.class);
+
+        service.replaceNamespaces("test-dataset", namespaces);
+
+        verify(transaction).setPrefixes(captor.capture());
+        assertEquals("http://example.org/", captor.getValue().getNsPrefixURI("ex"));
     }
 }

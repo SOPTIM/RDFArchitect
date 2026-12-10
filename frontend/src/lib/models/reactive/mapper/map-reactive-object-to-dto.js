@@ -21,6 +21,7 @@ import { ReactiveClass } from "$lib/models/reactive/models/reactive-class.svelte
 import { ReactiveEnumEntry } from "$lib/models/reactive/models/reactive-enum-entry.svelte.js";
 import { ReactiveNamespace } from "$lib/models/reactive/models/reactive-namespace.svelte.js";
 import { ReactivePackage } from "$lib/models/reactive/models/reactive-package.svelte.js";
+import { withoutColon } from "$lib/utils/namespace.js";
 
 /**
  * Maps a ReactiveClass to a class DTO for API submission
@@ -284,15 +285,15 @@ export function mapReactiveEnumEntryToEnumEntryDto(enumEntry, domainIri) {
 /**
  * Maps a ReactiveNamespace to a namespace DTO for API submission
  * @param namespace - The reactive namespace instance or a plain object of it
- * @returns {{prefix: *, substitutedPrefix: *}} The namespace DTO
+ * @returns {{prefix: string, uri: string}} The namespace DTO, with the prefix without a colon
  */
 export function mapReactiveNamespaceToNamespaceDto(namespace) {
     if (namespace instanceof ReactiveNamespace) {
         namespace = namespace.getPlainObject();
     }
     return {
-        prefix: namespace.iri,
-        substitutedPrefix: namespace.prefix,
+        prefix: withoutColon(namespace.prefix),
+        uri: namespace.iri,
     };
 }
 

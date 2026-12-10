@@ -19,14 +19,14 @@
 
     import { claimFocus } from "$lib/actions/claimFocus.js";
     import CheckBoxEditControl from "$lib/components/CheckBoxEditControl.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import NumberInputControl from "$lib/components/NumberInputControl.svelte";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import ResourceSelect from "$lib/components/ResourceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { FocusField } from "$lib/propertyEditorRequest.svelte.js";
-    import { getNsPrefixNsUriString } from "$lib/utils/namespace.js";
 
     const { association, focusField = null } = $props();
 
@@ -58,19 +58,12 @@
     <!-- Row 2: Namespace -->
     <div class="col-start-1 row-start-2 pl-2">
         <span class="mb-1">Namespace:</span>
-        <SearchableSelect
+        <NamespaceSelect
             placeholder="namespace..."
-            value={classEditorContext.getSubstitutedNamespace(
-                association.namespace.value,
-            )}
-            optionObjectList={classEditorContext.namespaces}
-            accessDisplayData={namespace => namespace.substitutedPrefix}
-            accessIdentifier={getNsPrefixNsUriString}
+            value={association.namespace.value}
+            namespaces={classEditorContext.namespaces}
             callOnChange={newNamespace =>
-                (association.namespace.value =
-                    newNamespace?.prefix !== undefined
-                        ? newNamespace.prefix
-                        : newNamespace)}
+                (association.namespace.value = newNamespace)}
             highlight={association.namespace.isModified}
             warn={!association.namespace.isValid}
             {readonly}
@@ -78,7 +71,6 @@
                 association.namespace,
                 readonly,
             )}
-            tooltip={association.namespace.value}
         />
         <ViolationMessages violations={association.namespace.violations} />
     </div>
@@ -105,22 +97,16 @@
 
     <!-- Row 4: Target -->
     <div class="col-start-1 row-start-4 pl-2">
-        <SearchableSelect
+        <ResourceSelect
             label="Target:"
             placeholder="Target"
-            value={classEditorContext.getClassByUuid(association.target.value)
-                ?.label ?? association.target.value}
-            optionObjectList={classes}
-            accessDisplayData={cls => {
-                return cls.label;
-            }}
-            accessIdentifier={cls =>
-                classEditorContext.getSubstitutedNamespace(cls.prefix) +
-                ":" +
-                cls.label}
-            callOnChange={newTarget =>
-                (association.target.value =
-                    newTarget?.uuid !== undefined ? newTarget.uuid : newTarget)}
+            value={association.target.value}
+            resources={classes}
+            namespaces={classEditorContext.namespaces}
+            getValue={cls => cls.uuid}
+            getIri={cls => cls.prefix + cls.label}
+            findByValue={classEditorContext.getClassByUuid}
+            callOnChange={newTarget => (association.target.value = newTarget)}
             highlight={association.target.isModified}
             warn={!association.target.isValid}
             {readonly}
@@ -128,7 +114,6 @@
                 association.target,
                 readonly,
             )}
-            tooltip={association.target.value}
         />
         <ViolationMessages violations={association.target.violations} />
     </div>

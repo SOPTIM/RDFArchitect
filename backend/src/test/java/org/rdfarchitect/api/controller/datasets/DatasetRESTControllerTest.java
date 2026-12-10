@@ -56,8 +56,8 @@ class DatasetRESTControllerTest {
 
     @Test
     void listDatasets_returnsValueFromUseCase() {
-        var dataset1 = new DatasetDTO("dataset-a", false, List.of());
-        var dataset2 = new DatasetDTO("dataset-b", false, List.of());
+        var dataset1 = new DatasetDTO("dataset-a", false, List.of(), List.of());
+        var dataset2 = new DatasetDTO("dataset-b", false, List.of(), List.of());
         when(listDatasetsUseCase.listDatasets()).thenReturn(List.of(dataset1, dataset2));
 
         var result = controller.listDatasets(HttpHeaders.ORIGIN);
