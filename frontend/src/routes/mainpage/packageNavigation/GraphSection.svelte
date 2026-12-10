@@ -34,8 +34,6 @@
         faCircleCheck,
         faListCheck,
         faEyeDropper,
-        faPalette,
-        faSliders,
         faPen,
     } from "@fortawesome/free-solid-svg-icons";
     import { getContext } from "svelte";
@@ -58,6 +56,7 @@
     import SHACLFullViewDialog from "../../shacl/SHACLFullViewDialog.svelte";
     import SHACLUploadDialog from "../../shacl/SHACLUploadDialog.svelte";
     import ValidationDialog from "../../validate/ValidationDialog.svelte";
+    import PickSchemaColorDialog from "../workspaceActions/PickSchemaColorDialog.svelte";
     import CustomGraphDiagramDialog from "./custom-diagram-dialogs/CustomGraphDiagramDialog.svelte";
     import CustomDiagramsSection from "./CustomDiagramsSection.svelte";
     import OntologyDialog from "./ontology-editor-dialog/OntologyDialog.svelte";
@@ -66,8 +65,6 @@
         graphHighlight,
         isSelectedGraph,
     } from "./packageNavigationUtils.svelte.js";
-    import PickSchemaColorDialog from "./PickSchemaColorDialog.svelte";
-    import SchemaColorsDialog from "./SchemaColorsDialog.svelte";
 
     import { goto } from "$app/navigation";
 
@@ -91,7 +88,6 @@
     let showDeleteDependenciesDialog = $state(false);
     let showValidationDialog = $state(false);
     let showEditOntologyDialog = $state(false);
-    let showSchemaColorsDialog = $state(false);
     let showPickColorDialog = $state(false);
     let showDocumentationExportDialog = $state(false);
 
@@ -209,29 +205,14 @@
                 New Schema Diagram
             </ContextMenu.Item.Button>
             <ContextMenu.Separator />
-            <ContextMenu.SubMenu.Root>
-                <ContextMenu.SubMenu.Trigger faIcon={faPalette}>
-                    Schema Color
-                </ContextMenu.SubMenu.Trigger>
-                <ContextMenu.SubMenu.Content>
-                    <ContextMenu.Item.Button
-                        onSelect={() => {
-                            showPickColorDialog = true;
-                        }}
-                        faIcon={faEyeDropper}
-                    >
-                        Pick Color
-                    </ContextMenu.Item.Button>
-                    <ContextMenu.Item.Button
-                        onSelect={() => {
-                            showSchemaColorsDialog = true;
-                        }}
-                        faIcon={faSliders}
-                    >
-                        Manage All Colors
-                    </ContextMenu.Item.Button>
-                </ContextMenu.SubMenu.Content>
-            </ContextMenu.SubMenu.Root>
+            <ContextMenu.Item.Button
+                onSelect={() => {
+                    showPickColorDialog = true;
+                }}
+                faIcon={faEyeDropper}
+            >
+                Pick Schema Color
+            </ContextMenu.Item.Button>
             {#if !readonly}
                 <ContextMenu.Separator />
                 {#if ontology?.uuid}
@@ -470,10 +451,6 @@
     lockedSchemaName={graphNavEntry.id}
 />
 <SHACLFullViewDialog bind:showDialog={showSHACLFullViewDialog} />
-<SchemaColorsDialog
-    bind:showDialog={showSchemaColorsDialog}
-    workspaceName={workspaceNavEntry.id}
-/>
 <PickSchemaColorDialog
     bind:showDialog={showPickColorDialog}
     workspaceName={workspaceNavEntry.id}
