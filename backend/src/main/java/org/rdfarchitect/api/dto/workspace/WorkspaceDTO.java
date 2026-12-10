@@ -15,7 +15,7 @@
  *
  */
 
-package org.rdfarchitect.api.dto;
+package org.rdfarchitect.api.dto.workspace;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -28,7 +28,7 @@ import java.util.List;
 
 @Data
 @AllArgsConstructor
-public class DatasetDTO {
+public class WorkspaceDTO {
     private String name;
     private boolean readOnly;
 
