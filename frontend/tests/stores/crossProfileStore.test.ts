@@ -32,12 +32,6 @@ const MOCK_DIAGRAM = {
     diagramId: "diag-123",
     classes: [],
 };
-const MOCK_COLORS = {
-    schemaColors: {
-        graph1: "#ffffff",
-        graph2: "#000000",
-    },
-};
 const MOCK_RENDERING_DATA = { format: "SVELTEFLOW" as const };
 
 // ---------------------------------------------------------------------------
@@ -147,10 +141,6 @@ describe("crossProfileStore", () => {
         });
         vi.mocked(api.getCrossProfileDiagram).mockResolvedValue({
             data: MOCK_DIAGRAM,
-            error: undefined,
-        });
-        vi.mocked(api.getCrossProfileColors).mockResolvedValue({
-            data: MOCK_COLORS,
             error: undefined,
         });
 

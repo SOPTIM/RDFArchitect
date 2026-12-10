@@ -70,11 +70,11 @@ public interface WorkspaceTransaction extends AutoCloseable {
     DiagramLayout layout();
 
     /**
-     * Returns the colours the graphs of the workspace are drawn in on its cross-profile diagram.
+     * Returns the colours the graphs of the workspace are drawn in.
      *
-     * @return the cross-profile colours
+     * @return the schema colours of the workspace
      */
-    CrossProfileColors crossProfileColors();
+    WorkspaceColors workspaceColors();
 
     /**
      * Returns the id of the workspace's cross-profile diagram. It identifies the workspace's merged

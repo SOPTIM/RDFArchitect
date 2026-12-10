@@ -15,7 +15,7 @@
  *
  */
 
-package org.rdfarchitect.api.dto.cross_profile_diagram;
+package org.rdfarchitect.api.dto.workspace;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -24,6 +24,6 @@ import java.util.Map;
 
 @Data
 @AllArgsConstructor
-public class CrossProfileDiagramColorDataDTO {
+public class WorkspaceColorDataDTO {
     Map<String, String> schemaColors;
 }
