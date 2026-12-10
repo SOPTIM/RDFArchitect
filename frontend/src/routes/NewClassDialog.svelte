@@ -20,7 +20,7 @@
     import { v4 as uuidv4 } from "uuid";
 
     import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
-    import SelectEditControl from "$lib/components/SelectEditControl.svelte";
+    import PackageSelect from "$lib/components/PackageSelect.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
@@ -34,7 +34,6 @@
     import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
     import { packageStore } from "$lib/stores/packageStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
-    import { getPackageDisplayLabel } from "$lib/utils/package-label.js";
 
     import {
         ClassType,
@@ -71,7 +70,8 @@
     let workspaceName = $state(null);
     let schemaName = $state(null);
 
-    let classPackage = $state(null);
+    /** The UUID of the package, null for the default package, or typed text that matches no package. */
+    let packageValue = $state(null);
     let classURINamespace = $state(null);
 
     let className = $state(null);
@@ -79,6 +79,7 @@
     let namespaces = $state([]);
 
     let compareClasses = $state([]);
+    const classPackage = $derived(findPackage(packageValue));
 
     let disableSubmit = $derived(
         !workspaceName ||
@@ -103,7 +104,7 @@
     async function onWorkspaceOrGraphChanged(ds, graph) {
         namespaces = await workspaceStore.getSelectableNamespaces(ds);
         if (classURINamespace) classURINamespace.value = null;
-        classPackage = null;
+        packageValue = null;
 
         if (!ds || !graph) {
             packages = [];
@@ -138,6 +139,11 @@
         return pkg;
     }
 
+    function findPackage(packageUuid) {
+        if (packageUuid == null) return DEFAULT_PACKAGE;
+        return packages.find(pkg => pkg.uuid === packageUuid) ?? null;
+    }
+
     async function onOpen() {
         workspaceName =
             lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
@@ -159,20 +165,22 @@
         await getPackages(workspaceName, schemaName);
         compareClasses = await getClasses(workspaceName, schemaName, false);
 
-        classPackage = packageSelectionLocked
+        packageValue = packageSelectionLocked
             ? applyLockedPackage()
             : findInitiallySelectedPackage();
     }
 
     function applyLockedPackage() {
         packages = [normalizedLockedPackage];
-        return normalizedLockedPackage;
+        return normalizedLockedPackage.uuid;
     }
 
     function findInitiallySelectedPackage() {
         const diagramId = editorState.selectedDiagram.getProperty("id");
         const selectedPackageUUID = diagramId === "default" ? null : diagramId;
-        return packages.find(pkg => pkg.uuid === selectedPackageUUID) ?? null;
+        return packages.some(pkg => pkg.uuid === selectedPackageUUID)
+            ? selectedPackageUUID
+            : null;
     }
 
     function onClose() {
@@ -186,7 +194,7 @@
         classURINamespace = null;
         schemaName = null;
         packages = [];
-        classPackage = null;
+        packageValue = null;
     }
 
     async function getPackages(workspaceName, schemaName) {
@@ -289,15 +297,17 @@
         <label for={domIds.classPackage} class="mt-3 mb-1 block text-sm">
             Package
         </label>
-        <SelectEditControl
+        <PackageSelect
             id={domIds.classPackage}
-            bind:value={classPackage}
-            options={packages}
+            value={packageValue}
+            {packages}
+            {namespaces}
+            callOnChange={packageUuid => (packageValue = packageUuid)}
+            warn={!classPackage}
             disabled={packageSelectionLocked || !workspaceName || !schemaName}
             placeholder={workspaceName && schemaName
-                ? "Select package"
+                ? "default"
                 : "Select a schema first"}
-            getOptionLabel={pkg => getPackageDisplayLabel(pkg.label)}
         />
 
         <label for={domIds.classURINamespace} class="mt-3 mb-1 block text-sm">

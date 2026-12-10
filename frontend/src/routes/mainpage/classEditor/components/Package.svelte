@@ -18,11 +18,10 @@
     import { getContext, onMount } from "svelte";
     import { v4 as uuid } from "uuid";
 
-    import ResourceSelect from "$lib/components/ResourceSelect.svelte";
+    import PackageSelect from "$lib/components/PackageSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
-    import { getPackageDisplayLabel } from "$lib/utils/package-label.js";
 
     let { pack } = $props();
 
@@ -44,17 +43,13 @@
         <label for={id}>Package</label>
     </td>
     <td class="flex w-full flex-col space-x-1">
-        <ResourceSelect
+        <PackageSelect
             {id}
-            placeholder="default"
             value={pack.value}
             highlight={pack.isModified}
             warn={!pack.isValid}
-            resources={packages}
+            {packages}
             namespaces={classEditorContext.namespaces}
-            getValue={pkg => pkg.uuid}
-            getIri={pkg => (pkg.prefix ?? "") + pkg.label}
-            getLabel={pkg => getPackageDisplayLabel(pkg.label)}
             findByValue={classEditorContext.getPackageByUuid}
             callOnChange={newPack => (pack.value = newPack)}
             {readonly}
