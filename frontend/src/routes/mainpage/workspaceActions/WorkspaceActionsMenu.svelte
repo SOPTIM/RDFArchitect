@@ -31,6 +31,7 @@
         faShare,
         faTags,
         faTrash,
+        faPalette,
     } from "@fortawesome/free-solid-svg-icons";
 
     import { validateWorkspaceAndShowResult } from "$lib/actions/validationActions.js";
@@ -52,6 +53,7 @@
     import SnapshotDialog from "../../SnapshotDialog.svelte";
     import WorkspaceDeleteDialog from "../../WorkspaceDeleteDialog.svelte";
     import CustomWorkspaceDiagramDialog from "../packageNavigation/custom-diagram-dialogs/CustomWorkspaceDiagramDialog.svelte";
+    import SchemaColorsDialog from "./SchemaColorsDialog.svelte";
 
     import { goto } from "$app/navigation";
 
@@ -67,6 +69,7 @@
     let showNewDiagramDialog = $state(false);
     let showNamespacesDialog = $state(false);
     let showSnapshotDialog = $state(false);
+    let showColorDialog = $state(false);
     let canUndo = $state(false);
     let canRedo = $state(false);
 
@@ -178,6 +181,12 @@
             Edit Namespaces
         {/if}
     </ContextMenu.Item.Button>
+    <ContextMenu.Item.Button
+        onSelect={() => (showColorDialog = true)}
+        faIcon={faPalette}
+    >
+        Edit Schema Colors
+    </ContextMenu.Item.Button>
     {#if PUBLIC_SHARE_SNAPSHOT_ENABLED}
         <ContextMenu.Item.Button
             onSelect={() => (showSnapshotDialog = true)}
@@ -250,6 +259,7 @@
     bind:showDialog={showNamespacesDialog}
     lockedWorkspaceName={workspaceName}
 />
+<SchemaColorsDialog bind:showDialog={showColorDialog} {workspaceName} />
 {#if PUBLIC_SHARE_SNAPSHOT_ENABLED}
     <SnapshotDialog
         bind:showDialog={showSnapshotDialog}
