@@ -56,13 +56,13 @@
 
 ### @sveltejs/kit
 - **Package:** @sveltejs/kit
-- **Version:** 3.4.1
+- **Version:** 3.5.0
 - **License:** MIT
 - **URL:** [https://svelte.dev](https://svelte.dev)
 
 ### @sveltejs/vite-plugin-svelte
 - **Package:** @sveltejs/vite-plugin-svelte
-- **Version:** 7.3.2
+- **Version:** 7.3.3
 - **License:** MIT
 - **URL:** [https://github.com/sveltejs/vite-plugin-svelte#readme](https://github.com/sveltejs/vite-plugin-svelte#readme)
 
@@ -103,7 +103,7 @@
 
 ### bits-ui
 - **Package:** bits-ui
-- **Version:** 2.22.0
+- **Version:** 2.23.0
 - **License:** MIT
 
 ### elkjs
@@ -126,7 +126,7 @@
 
 ### eslint-plugin-import-x
 - **Package:** eslint-plugin-import-x
-- **Version:** 4.18.1
+- **Version:** 4.19.0
 - **License:** MIT
 - **URL:** [https://github.com/un-ts/eslint-plugin-import-x#readme](https://github.com/un-ts/eslint-plugin-import-x#readme)
 
@@ -144,7 +144,7 @@
 
 ### globals
 - **Package:** globals
-- **Version:** 17.14.0
+- **Version:** 17.15.0
 - **License:** MIT
 
 ### html-to-image
@@ -167,7 +167,7 @@
 
 ### mermaid
 - **Package:** mermaid
-- **Version:** 12.4.0
+- **Version:** 12.4.1
 - **License:** MIT
 - **URL:** [https://github.com/mermaid-js/mermaid](https://github.com/mermaid-js/mermaid)
 
@@ -185,7 +185,7 @@
 
 ### prettier
 - **Package:** prettier
-- **Version:** 3.10.1
+- **Version:** 3.10.2
 - **License:** MIT
 - **URL:** [https://prettier.io](https://prettier.io)
 
@@ -203,7 +203,7 @@
 
 ### svelte
 - **Package:** svelte
-- **Version:** 5.59.2
+- **Version:** 5.60.2
 - **License:** MIT
 - **URL:** [https://svelte.dev](https://svelte.dev)
 
@@ -215,7 +215,7 @@
 
 ### svelte-eslint-parser
 - **Package:** svelte-eslint-parser
-- **Version:** 1.12.0
+- **Version:** 1.13.0
 - **License:** MIT
 - **URL:** [https://github.com/sveltejs/svelte-eslint-parser#readme](https://github.com/sveltejs/svelte-eslint-parser#readme)
 
@@ -268,7 +268,7 @@
 
 ### vite
 - **Package:** vite
-- **Version:** 8.4.0
+- **Version:** 8.4.1
 - **License:** MIT
 - **URL:** [https://vite.dev](https://vite.dev)
 
@@ -286,7 +286,7 @@
 
 ### vscode-textmate
 - **Package:** vscode-textmate
-- **Version:** 9.3.2
+- **Version:** 9.4.0
 - **License:** MIT
 - **URL:** [https://github.com/microsoft/vscode-textmate](https://github.com/microsoft/vscode-textmate)
 
