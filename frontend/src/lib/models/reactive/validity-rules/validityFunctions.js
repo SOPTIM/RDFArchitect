@@ -549,7 +549,7 @@ export function isInvalidRangeValue(value, min, max) {
 
 /**
  * Checks the clone URL of a Git repository: an https or http URL with a host and without
- * credentials. The scheme has to be followed by "//", which the URL parser of the browser would
+ * credentials, which belong into the token field instead. The scheme has to be followed by "//", which the URL parser of the browser would
  * not insist on, but the backend does.
  *
  * @param {string} url the URL as entered
@@ -573,7 +573,9 @@ export function isInvalidGitRepositoryUrl(url) {
         return ["must be an https:// or http:// URL"];
     }
     if (parsed.username || parsed.password) {
-        return ["must not contain credentials"];
+        return [
+            "must not contain a user name or token, enter the token in the Token field",
+        ];
     }
     return [];
 }

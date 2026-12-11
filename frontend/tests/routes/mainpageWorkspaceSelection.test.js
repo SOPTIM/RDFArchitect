@@ -45,6 +45,7 @@ vi.mock("$lib/config/runtime", () => ({
     PUBLIC_BACKEND_URL: "",
     PUBLIC_DESKTOP: false,
     PUBLIC_SHARE_SNAPSHOT_ENABLED: false,
+    PUBLIC_GIT_IMPORT_ENABLED: false,
 }));
 
 vi.mock("$lib/stores/workspaceStore.ts", async () => {

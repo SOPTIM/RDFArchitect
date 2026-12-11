@@ -206,11 +206,12 @@ describe("isInvalidGitRepositoryUrl", () => {
         ]);
     });
 
-    it("isInvalidGitRepositoryUrl_credentialsInUrl_isRejected", () => {
-        expect(
-            isInvalidGitRepositoryUrl(
-                "https://user:token@github.com/entsoe/CGMES-AP.git",
-            ),
-        ).toEqual(["must not contain credentials"]);
+    it.each([
+        "https://oauth2:glpat-secret@gitlab.example.com/group/project.git",
+        "https://glpat-secret@gitlab.example.com/group/project.git",
+    ])("isInvalidGitRepositoryUrl_credentialsInUrl_pointsToTokenField", url => {
+        expect(isInvalidGitRepositoryUrl(url)).toEqual([
+            "must not contain a user name or token, enter the token in the Token field",
+        ]);
     });
 });

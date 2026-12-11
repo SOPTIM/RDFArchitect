@@ -54,7 +54,7 @@ class ImportWorkspaceFromGitServiceTest {
     private static final String WORKSPACE = "ws";
 
     private static final GitImportRequestDTO REQUEST =
-            new GitImportRequestDTO("https://example.com/profiles.git", "main", "RDFS");
+            new GitImportRequestDTO("https://example.com/profiles.git", "main", "RDFS", null);
 
     private static final String CIM16_SCHEMA =
             """
@@ -76,7 +76,7 @@ class ImportWorkspaceFromGitServiceTest {
         var schemaConfig = new SchemaConfig();
         schemaConfig.setNamespaces(Map.of("cim", "http://iec.ch/TC57/CIM100#"));
         database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(schemaConfig));
-        jobService = new ImportJobService(new ImportGraphsService(database), null, null);
+        jobService = new ImportJobService(new ImportGraphsService(database), null, null, database);
     }
 
     @AfterEach
@@ -108,7 +108,7 @@ class ImportWorkspaceFromGitServiceTest {
     void importWorkspaceFromGit_nameTaken_throwsConflictBeforeFetching() {
         database.createDataset(WORKSPACE);
         GitRepositoryPort unreachable =
-                (source, fileNameFilter) -> {
+                (source, credentials, fileNameFilter) -> {
                     throw new AssertionError("fetched although the name is taken");
                 };
 
@@ -126,7 +126,7 @@ class ImportWorkspaceFromGitServiceTest {
 
     private static GitRepositoryPort folderWith(String fileName, String content) {
         var file = new GitFile(fileName, content.getBytes(StandardCharsets.UTF_8));
-        return (source, fileNameFilter) ->
+        return (source, credentials, fileNameFilter) ->
                 new GitFolder(source.branch(), source.path(), "0".repeat(40), List.of(file));
     }
 

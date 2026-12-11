@@ -377,10 +377,10 @@ function createWorkspaceStore() {
 
     /**
      * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
-     * them. Errors are returned, not shown as a toast, so that the dialog can show them next to its
-     * fields.
+     * them. The token is sent with this request only. Errors are returned, not shown as a toast,
+     * so that the dialog can show them next to its fields.
      * @param {string} workspaceName - The name of the new workspace
-     * @param {GitImportRequestDto} request - Repository URL, branch and folder
+     * @param {GitImportRequestDto} request - Repository URL, branch, folder and token
      * @returns {Promise<Result<{jobId: string}>>} The id of the import job, or the error with a message for the user
      */
     async function startGitImport(
@@ -428,14 +428,20 @@ function createWorkspaceStore() {
     };
 }
 
-/** The message of a refused Git import, for answers that carry none of their own. */
+/**
+ * The message of a refused Git import. Problems of the Git import and conflicts carry a message for
+ * the user in `detail`; other answers, e.g. a 404 from a server without the Git import, do not.
+ */
 function gitImportErrorMessage(error: unknown, status?: number): string {
-    const message = (error as { detail?: string } | undefined)?.detail;
-    if (message) {
-        return message;
+    const body = error as { detail?: string; problem?: string } | undefined;
+    if (body?.detail && (body.problem || status === 409)) {
+        return body.detail;
     }
     if (status === 409) {
         return "A workspace with this name exists, or another import is still running.";
+    }
+    if (status === 404) {
+        return "The server does not offer the import from Git.";
     }
     return "The workspace could not be imported from Git.";
 }

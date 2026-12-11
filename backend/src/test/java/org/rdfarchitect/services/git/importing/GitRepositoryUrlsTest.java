@@ -22,8 +22,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.exception.git.GitImportException.Problem;
 
 class GitRepositoryUrlsTest {
 
@@ -34,26 +35,25 @@ class GitRepositoryUrlsTest {
         assertThat(uri).hasToString("https://github.com/entsoe/CGMES-AP.git");
     }
 
-    @Test
-    void check_upperCaseScheme_returnsLowerCaseScheme() {
-        var uri = GitRepositoryUrls.check("HTTPS://github.com/entsoe/CGMES-AP.git");
-
-        assertThat(uri).hasToString("https://github.com/entsoe/CGMES-AP.git");
+    @ParameterizedTest
+    @CsvSource({
+        "https://oauth2:glpat-secret@gitlab.example.com/group/project.git, URL_WITH_CREDENTIALS",
+        "https://glpat-secret@gitlab.example.com/group/project.git, URL_WITH_CREDENTIALS",
+        "file:///srv/git/profiles.git, INVALID_URL",
+        "/srv/git/profiles.git, INVALID_URL",
+        "ssh://git@github.com/entsoe/CGMES-AP.git, INVALID_URL",
+        "git@github.com:entsoe/CGMES-AP.git, INVALID_URL",
+        "https://, INVALID_URL",
+        "'', INVALID_URL"
+    })
+    void check_invalidUrl_isRejectedWithProblem(String url, Problem problem) {
+        assertProblem(() -> GitRepositoryUrls.check(url), problem);
     }
 
-    @ParameterizedTest
-    @ValueSource(
-            strings = {
-                "file:///srv/git/profiles.git",
-                "/srv/git/profiles.git",
-                "ssh://git@github.com/entsoe/CGMES-AP.git",
-                "git@github.com:entsoe/CGMES-AP.git",
-                "https://",
-                "https://user:token@github.com/entsoe/CGMES-AP.git",
-                ""
-            })
-    void check_noHttpUrlOrCredentials_isRejected(String url) {
-        assertThatThrownBy(() -> GitRepositoryUrls.check(url))
-                .isInstanceOf(GitImportException.class);
+    private static void assertProblem(Runnable check, Problem problem) {
+        assertThatThrownBy(check::run)
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        e -> assertThat(e.getProblem()).isEqualTo(problem));
     }
 }

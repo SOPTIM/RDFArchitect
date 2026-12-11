@@ -26,10 +26,11 @@ public interface ImportWorkspaceFromGitUseCase {
 
     /**
      * Reads the RDFS files of a folder of a Git repository and starts importing them into a new
-     * workspace. The import job creates the workspace when it stores the first schema.
+     * workspace. The import job creates the workspace when it stores the first schema. The token is
+     * used for this import only and is not stored.
      *
      * @param workspaceName the name of the new workspace
-     * @param request the repository, branch and folder to read the files from
+     * @param request the repository, branch, folder and token to read the files with
      * @return the id of the import job, to be followed like any other import
      * @throws GitImportException if the files cannot be read from Git
      * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace exists

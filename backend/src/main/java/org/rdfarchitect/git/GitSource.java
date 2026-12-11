@@ -20,10 +20,13 @@ package org.rdfarchitect.git;
 import java.net.URI;
 
 /**
- * A folder of a branch of a Git repository.
+ * A folder of a branch of a Git repository, as the user entered it. Surrounding white space is
+ * ignored.
  *
  * @param repositoryUrl the URL of the repository
- * @param branch the name of the branch
- * @param path the folder without leading and trailing slashes, empty for the repository root
+ * @param branch the name of the branch or its full ref, empty or {@code null} for the default
+ *     branch
+ * @param path the folder, with or without leading and trailing slashes, empty or {@code null} for
+ *     the repository root
  */
 public record GitSource(URI repositoryUrl, String branch, String path) {}

@@ -36,6 +36,9 @@ Override any key at runtime, without rebuilding:
 | `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
 | `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
+| `git.import.enabled` | `true` | Import of workspaces from Git and its endpoint ([Git import](#git-import)) |
+| `git.import.timeout` | `60s` | How long fetching a repository may take |
+| `git.import.max-size` | `500MB` | How much an import from Git may download |
 | `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
 | `frontend.accessRoute` | `/api` | Path prefix the CORS rule applies to |
 | `graph.maxVersions` | `256` | Changes kept in the history of a workspace ([History](/user-guide/history)) |
@@ -75,6 +78,7 @@ Set these variables on the frontend container. It writes them into `env.js` at s
 | --- | --- | --- |
 | `PUBLIC_BACKEND_URL` | empty | Origin of the backend. Empty: the same origin as the frontend, as behind the gateway. The frontend appends `/api/...` itself |
 | `PUBLIC_SHARE_SNAPSHOT_ENABLED` | `true` | Show **Share Snapshot** in the menus |
+| `PUBLIC_GIT_IMPORT_ENABLED` | `true` | Offer the import of workspaces from Git ([Git import](#git-import)) |
 | `PUBLIC_EMBED_SESSION_HANDSHAKE` | `false` | Hand the session id to an embedding page ([Embedding](#embedding)) |
 | `PUBLIC_APP_VERSION` | set by the release build | Version shown on the home page |
 | `PUBLIC_COMMIT_SHA` | set by the release build | Commit shown on the home page |
@@ -128,6 +132,18 @@ The session id is the value of the session cookie. Whoever has it can read and c
 
 `same-site: none` already lets such a page send authenticated requests; the handshake also lets it read the answers. Switch it on only where you trust everyone who embeds the instance, and leave it off on a public deployment.
 :::
+
+## Git import {#git-import}
+
+The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
+
+- **Limits:** an import fails when fetching takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
+- **Switching it off:** on both sides, like Share Snapshot:
+  - backend: `GIT_IMPORT_ENABLED=false` removes the endpoint;
+  - frontend: `PUBLIC_GIT_IMPORT_ENABLED=false` removes the **Workspace from Git** tab from the **New Workspace** dialog.
+
+In the desktop app, the import is on.
 
 ## Desktop app {#desktop-app}
 
