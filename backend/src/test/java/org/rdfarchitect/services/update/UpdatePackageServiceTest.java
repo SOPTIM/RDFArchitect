@@ -205,7 +205,7 @@ class UpdatePackageServiceTest {
     void addPackage_iriOfExternalSuperclass_getsNewUuid() {
         // given
         var externalUuid = UUID.randomUUID();
-        var graph = graphWithReferencedIri(externalUuid, RDFS.subClassOf);
+        graphWithReferencedIri(externalUuid, RDFS.subClassOf);
         var dto = PackageDTO.builder().prefix("http://example.com#").label("Package_Core").build();
 
         try (MockedStatic<CIMUpdates> mockedStatic = mockStatic(CIMUpdates.class)) {
