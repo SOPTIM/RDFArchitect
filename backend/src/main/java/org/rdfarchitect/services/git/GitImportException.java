@@ -17,19 +17,47 @@
 
 package org.rdfarchitect.services.git;
 
+import lombok.Getter;
+
 import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Thrown when the files of a workspace cannot be read from Git. The message is meant for the user.
+ * Thrown when the files of a workspace cannot be read from Git. The message is meant for the user
+ * and never contains the token.
  */
-public class GitImportException extends ResponseStatusException {
+@Getter
+public class GitImportException extends RuntimeException {
 
-    public GitImportException(String message) {
-        super(HttpStatus.UNPROCESSABLE_CONTENT, message);
+    /** The kinds of problems, each with the HTTP status it is answered with. */
+    @Getter
+    public enum Reason {
+        INVALID_URL(HttpStatus.BAD_REQUEST),
+        URL_WITH_CREDENTIALS(HttpStatus.BAD_REQUEST),
+        HOST_NOT_ALLOWED(HttpStatus.FORBIDDEN),
+        REPOSITORY_NOT_ACCESSIBLE(HttpStatus.NOT_FOUND),
+        BRANCH_NOT_FOUND(HttpStatus.NOT_FOUND),
+        PATH_NOT_FOUND(HttpStatus.NOT_FOUND),
+        NO_IMPORTABLE_FILES(HttpStatus.UNPROCESSABLE_CONTENT),
+        HOST_NOT_REACHABLE(HttpStatus.BAD_GATEWAY),
+        TIME_LIMIT_EXCEEDED(HttpStatus.GATEWAY_TIMEOUT),
+        SIZE_LIMIT_EXCEEDED(HttpStatus.CONTENT_TOO_LARGE);
+
+        private final HttpStatus status;
+
+        Reason(HttpStatus status) {
+            this.status = status;
+        }
     }
 
-    public GitImportException(String message, Throwable cause) {
-        super(HttpStatus.UNPROCESSABLE_CONTENT, message, cause);
+    private final Reason reason;
+
+    public GitImportException(Reason reason, String message) {
+        super(message);
+        this.reason = reason;
+    }
+
+    public GitImportException(Reason reason, String message, Throwable cause) {
+        super(message, cause);
+        this.reason = reason;
     }
 }

@@ -21,6 +21,7 @@
     import ImportProgressPanel from "$lib/components/ImportProgressPanel.svelte";
     import NamespacePrefixComparison from "$lib/components/NamespacePrefixComparison.svelte";
     import SkippedFilesNotice from "$lib/components/SkippedFilesNotice.svelte";
+    import { PUBLIC_GIT_IMPORT_ENABLED } from "$lib/config/runtime";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -61,7 +62,9 @@
     const gitResolvingPrefixes = $derived(
         gitProgress?.awaitingPrefixResolution ?? false,
     );
-    const showsGitTab = $derived(activeTab === Tab.GIT);
+    const showsGitTab = $derived(
+        PUBLIC_GIT_IMPORT_ENABLED && activeTab === Tab.GIT,
+    );
 
     const dialogProps = $derived(
         showsGitTab ? gitDialogProps() : emptyDialogProps(),
@@ -167,7 +170,7 @@
     {...dialogProps}
     title="New Workspace"
 >
-    {#if gitProgress === null}
+    {#if PUBLIC_GIT_IMPORT_ENABLED && gitProgress === null}
         <div
             class="border-border mx-2 mb-3 flex gap-1 border-b"
             role="tablist"

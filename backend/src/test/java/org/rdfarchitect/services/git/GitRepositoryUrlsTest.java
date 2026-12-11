@@ -23,16 +23,38 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.services.git.GitImportException.Reason;
+
+import java.util.List;
 
 class GitRepositoryUrlsTest {
 
-    private final GitRepositoryUrls urls = new GitRepositoryUrls();
-
     @Test
     void check_httpsUrl_returnsUrl() {
+        var urls = urlsAllowing(List.of());
+
         var uri = urls.check("  https://github.com/entsoe/CGMES-AP.git ");
 
         assertThat(uri).hasToString("https://github.com/entsoe/CGMES-AP.git");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://oauth2:glpat-secret@gitlab.example.com/group/project.git",
+                "https://glpat-secret@gitlab.example.com/group/project.git"
+            })
+    void check_urlWithCredentials_isRejected(String url) {
+        var urls = urlsAllowing(List.of());
+
+        assertThatThrownBy(() -> urls.check(url))
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        e -> {
+                            assertThat(e.getReason()).isEqualTo(Reason.URL_WITH_CREDENTIALS);
+                            assertThat(e.getMessage()).doesNotContain("glpat-secret");
+                        });
     }
 
     @ParameterizedTest
@@ -46,6 +68,36 @@ class GitRepositoryUrlsTest {
                 ""
             })
     void check_noHttpUrl_isRejected(String url) {
-        assertThatThrownBy(() -> urls.check(url)).isInstanceOf(GitImportException.class);
+        var urls = urlsAllowing(List.of());
+
+        assertThatThrownBy(() -> urls.check(url))
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        e -> assertThat(e.getReason()).isEqualTo(Reason.INVALID_URL));
+    }
+
+    @Test
+    void check_hostNotInAllowList_isRejected() {
+        var urls = urlsAllowing(List.of("gitlab.example.com"));
+
+        assertThatThrownBy(() -> urls.check("https://github.com/entsoe/CGMES-AP.git"))
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        e -> assertThat(e.getReason()).isEqualTo(Reason.HOST_NOT_ALLOWED));
+    }
+
+    @Test
+    void check_hostInAllowList_ignoresCase() {
+        var urls = urlsAllowing(List.of("GitLab.Example.com"));
+
+        var uri = urls.check("https://gitlab.example.com/group/project.git");
+
+        assertThat(uri.getHost()).isEqualTo("gitlab.example.com");
+    }
+
+    private static GitRepositoryUrls urlsAllowing(List<String> allowedHosts) {
+        var properties = new GitImportProperties();
+        properties.setAllowedHosts(allowedHosts);
+        return new GitRepositoryUrls(properties);
     }
 }

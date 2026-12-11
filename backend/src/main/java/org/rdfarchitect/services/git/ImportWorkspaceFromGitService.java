@@ -40,7 +40,8 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
     public UUID importWorkspaceFromGit(String workspaceName, GitImportRequestDTO request) {
         var repositoryUrl = repositoryUrls.check(request.repositoryUrl());
         assertWorkspaceIsNew(workspaceName);
-        var folder = folderReader.read(repositoryUrl, request.branch(), request.path());
+        var folder =
+                folderReader.read(repositoryUrl, request.branch(), request.path(), request.token());
 
         databasePort.createDataset(workspaceName);
         var started = false;

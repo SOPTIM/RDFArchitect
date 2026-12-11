@@ -1,0 +1,10 @@
+git:
+  import:
+    # false: the import of workspaces from Git is switched off and its endpoint is not registered
+    enabled: true
+    # Hosts the backend may fetch from, e.g. [github.com, gitlab.example.com]. Empty: every host
+    allowed-hosts: []
+    # How long fetching a repository may take
+    timeout: 60s
+    # How much a fetch may download
+    max-size: 100MB

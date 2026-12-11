@@ -24,16 +24,43 @@ import {
     newWorkspaceNameError,
     openImportedWorkspace,
 } from "./importJob.svelte.js";
+import { JobState } from "./importProgress.svelte.js";
+
+const RUNNING_STATES = [
+    JobState.RUNNING,
+    JobState.SCANNING_PREFIXES,
+    JobState.AWAITING_PREFIX_RESOLUTION,
+];
+const FINISH_POLL_INTERVAL_MS = 250;
+const FINISH_POLL_ATTEMPTS = 120;
+
+/** Polls a job until it no longer runs, or gives up after half a minute. */
+async function waitUntilFinished(workspaceName, jobId, state) {
+    let current = state;
+    for (
+        let attempt = 0;
+        attempt < FINISH_POLL_ATTEMPTS && RUNNING_STATES.includes(current);
+        attempt++
+    ) {
+        await new Promise(resolve =>
+            setTimeout(resolve, FINISH_POLL_INTERVAL_MS),
+        );
+        const { data } = await graphStore.getImportStatus(workspaceName, jobId);
+        current = data?.state;
+    }
+}
 
 /**
  * The "Workspace from Git" tab of the new workspace dialog: its fields, their checks, and the import
- * that runs once the backend has read the files.
+ * that runs once the backend has read the files. A workspace whose import is cancelled, fails or
+ * imports nothing is deleted again.
  */
 export class GitWorkspaceImport {
     name = $state("");
     repositoryUrl = $state("");
     branch = $state("");
     path = $state("");
+    token = $state("");
     /** Names of the existing workspaces, which the new one must not take. */
     existingNames = $state([]);
     /** Why the backend refused to start the import, empty while it did not. */
@@ -64,11 +91,18 @@ export class GitWorkspaceImport {
         return violations.length > 0 ? `URL ${violations[0]}` : "";
     }
 
+    /** Whether a token would be sent to the Git host without encryption. */
+    get sendsTokenUnencrypted() {
+        return (
+            this.token.trim() !== "" &&
+            this.repositoryUrl.trim().toLowerCase().startsWith("http://")
+        );
+    }
+
     get canStart() {
         return (
             !this.nameError &&
             isInvalidGitRepositoryUrl(this.repositoryUrl).length === 0 &&
-            this.branch.trim() !== "" &&
             !this.fetching &&
             this.job.progress === null
         );
@@ -83,6 +117,7 @@ export class GitWorkspaceImport {
         this.repositoryUrl = "";
         this.branch = "";
         this.path = "";
+        this.token = "";
         this.name = "";
         this.existingNames = existingNames;
         this.error = "";
@@ -104,6 +139,7 @@ export class GitWorkspaceImport {
             repositoryUrl: this.repositoryUrl.trim(),
             branch: this.branch.trim(),
             path: this.path.trim(),
+            token: this.token.trim(),
         });
         this.fetching = false;
         if (result.error || !result.data) {
@@ -141,17 +177,32 @@ export class GitWorkspaceImport {
     }
 
     /**
-     * Ends the dialog's part in the import and opens what it imported: a cancelled import keeps
-     * the graphs it already wrote, as the RDFS import does.
+     * Ends the dialog's part in the import: opens the workspace if the import completed with at
+     * least one schema, and deletes it otherwise. A cancelled job may still be writing, so it is
+     * waited for before its workspace is deleted.
      */
     async dismiss() {
+        const cancelled = this.job.progress?.cancelling ?? false;
+        const jobId = this.job.jobId;
         const result = await this.job.dismiss();
-        if (result && result.importedSchemaNames.length > 0) {
+        if (!result) {
+            return;
+        }
+        if (
+            !cancelled &&
+            result.state === JobState.COMPLETED &&
+            result.importedSchemaNames.length > 0
+        ) {
             await workspaceStore.getWorkspaces(true);
             openImportedWorkspace(
                 result.workspaceName,
                 result.importedSchemaNames,
             );
+            return;
         }
+        if (jobId) {
+            await waitUntilFinished(result.workspaceName, jobId, result.state);
+        }
+        await workspaceStore.discard(result.workspaceName);
     }
 }

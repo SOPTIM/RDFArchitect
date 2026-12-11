@@ -27,6 +27,16 @@ Anyone who has a snapshot link can open the snapshot, without any login.
 - To revoke a link, delete the snapshot dataset in Fuseki ([Fuseki](/admin-guide/fuseki#delete-a-snapshot)).
 - To allow no snapshots at all, switch them off ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
 
+## Git import {#git-import}
+
+The [import from Git](/user-guide/importing#git-import) makes the backend fetch from the Git host a user enters.
+
+- The backend can reach every host in its own network. To limit this, set `git.import.allowed-hosts`, or switch the import off with `git.import.enabled` ([Configuration](/admin-guide/configuration#git-import)).
+- Only `https://` and `http://` URLs are accepted. Local paths, `file://` and other schemes are refused, and so are URLs with credentials.
+- Time and download size of each import are limited.
+- The access token is sent from the browser to the backend with the import request and used for it only. It is not stored and not logged. The server operator could still read it, as they can read the schemas. Recommend tokens that can only read one repository.
+- Send the token only over HTTPS: put the gateway behind HTTPS and prefer `https://` repository URLs.
+
 ## Fuseki
 
 - Keep Fuseki on a private network that only the backend reaches. It is protected by network, not by login: the backend needs the admin endpoints and sends no credentials ([Fuseki](/admin-guide/fuseki#admin-endpoints)).

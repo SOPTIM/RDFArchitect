@@ -28,6 +28,7 @@
         repositoryUrl: `gitRepositoryUrl-${id}`,
         branch: `gitBranch-${id}`,
         path: `gitPath-${id}`,
+        token: `gitToken-${id}`,
     };
 </script>
 
@@ -40,7 +41,8 @@
         placeholder="Workspace name"
         autocomplete="off"
         disabled={gitImport.fetching}
-        bind:value={gitImport.name}
+        value={gitImport.name}
+        oninput={event => (gitImport.name = event.currentTarget.value)}
     />
     {#if gitImport.nameError && gitImport.name !== ""}
         <div class="text-red text-sm">{gitImport.nameError}</div>
@@ -66,7 +68,7 @@
         class={inputClasses}
         type="text"
         id={fieldIds.branch}
-        placeholder="e.g. main"
+        placeholder="Default branch of the repository"
         autocomplete="off"
         spellcheck="false"
         disabled={gitImport.fetching}
@@ -84,6 +86,26 @@
         disabled={gitImport.fetching}
         bind:value={gitImport.path}
     />
+
+    <label for={fieldIds.token} class="mt-2">Token</label>
+    <input
+        class={inputClasses}
+        type="password"
+        id={fieldIds.token}
+        placeholder="Access token, only for private repositories"
+        autocomplete="new-password"
+        disabled={gitImport.fetching}
+        bind:value={gitImport.token}
+    />
+    {#if gitImport.sendsTokenUnencrypted}
+        <div class="text-orange text-sm">
+            The URL starts with http://, so the token is sent unencrypted to the
+            Git host.
+        </div>
+    {/if}
+    <div class="text-nav-secondary-text text-sm">
+        The token is used for this import only and is not stored.
+    </div>
 
     {#if gitImport.fetching}
         <div class="mt-2 text-sm" role="status">Reading the repository...</div>

@@ -29,6 +29,7 @@ import {
     createDataset,
     renameDataset,
     importWorkspaceFromGit,
+    type GitImportErrorDto,
     type GitImportRequestDto,
 } from "../api/generated";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
@@ -377,10 +378,10 @@ function createWorkspaceStore() {
 
     /**
      * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
-     * them. Errors are returned, not shown as a toast, so that the dialog can show them next to its
-     * fields.
+     * them. The token is sent with this request only. Errors are returned, not shown as a toast,
+     * so that the dialog can show them next to its fields.
      * @param {string} workspaceName - The name of the new workspace
-     * @param {GitImportRequestDto} request - Repository URL, branch and folder
+     * @param {GitImportRequestDto} request - Repository URL, branch, folder and token
      * @returns {Promise<Result<{jobId: string}>>} The id of the import job, or the error with a message for the user
      */
     async function startGitImport(
@@ -411,6 +412,28 @@ function createWorkspaceStore() {
         }
     }
 
+    /**
+     * Deletes a workspace that an import created and then gave up on, without telling the user:
+     * to them, the workspace never existed.
+     * @param {string} workspaceName - The workspace to delete
+     * @returns {Promise<Result>} The error, if the workspace could not be deleted
+     */
+    async function discard(workspaceName: string): Promise<Result> {
+        const { error } = await deleteDataset({ path: { workspaceName } });
+        if (error) {
+            console.error(
+                `${LOG_PREFIX} Could not discard workspace "${workspaceName}":`,
+                await describeError(error),
+            );
+            return { error };
+        }
+        update(s => ({
+            ...s,
+            data: s.data?.filter(d => d.label !== workspaceName) ?? null,
+        }));
+        return { error: null };
+    }
+
     return {
         subscribe,
         getWorkspaces,
@@ -425,17 +448,23 @@ function createWorkspaceStore() {
         getSelectableNamespaces,
         saveNamespaces,
         startGitImport,
+        discard,
     };
 }
 
 /** The message of a refused Git import, for answers that carry none of their own. */
 function gitImportErrorMessage(error: unknown, status?: number): string {
-    const message = (error as { detail?: string } | undefined)?.detail;
+    const message =
+        (error as GitImportErrorDto | undefined)?.message ??
+        (error as { detail?: string } | undefined)?.detail;
     if (message) {
         return message;
     }
     if (status === 409) {
         return "A workspace with this name exists, or another import is still running.";
+    }
+    if (status === 404) {
+        return "The server does not offer the import from Git.";
     }
     return "The workspace could not be imported from Git.";
 }

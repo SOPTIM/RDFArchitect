@@ -26,6 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.services.git.GitImportException.Reason;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -43,11 +46,13 @@ class GitFolderReaderTest {
 
     @TempDir Path repositoryDirectory;
 
+    private GitImportProperties properties;
     private URI repositoryUrl;
     private String mainCommit;
 
     @BeforeEach
     void setUp() throws Exception {
+        properties = new GitImportProperties();
         repositoryUrl = repositoryDirectory.toUri();
         try (var git =
                 Git.init()
@@ -72,8 +77,8 @@ class GitFolderReaderTest {
     }
 
     @Test
-    void read_folderOfBranch_returnsImportableFilesDirectlyInIt() {
-        var folder = reader().read(repositoryUrl, "main", "/rdfs/");
+    void read_folderOfDefaultBranch_returnsImportableFilesDirectlyInIt() {
+        var folder = reader().read(repositoryUrl, "", "/rdfs/", null);
 
         assertThat(folder.branch()).isEqualTo("main");
         assertThat(folder.path()).isEqualTo("rdfs");
@@ -85,7 +90,7 @@ class GitFolderReaderTest {
 
     @Test
     void read_otherBranch_readsThatBranch() {
-        var folder = reader().read(repositoryUrl, "draft", "rdfs");
+        var folder = reader().read(repositoryUrl, "draft", "rdfs", null);
 
         assertThat(folder.branch()).isEqualTo("draft");
         assertThat(folder.files())
@@ -95,21 +100,31 @@ class GitFolderReaderTest {
 
     @ParameterizedTest
     @CsvSource({
-        "release, rdfs",
-        "main, shacl",
-        "main, README.md",
-        "main, rdfs/../..",
-        "main, docs"
+        "release, rdfs, BRANCH_NOT_FOUND",
+        "main, shacl, PATH_NOT_FOUND",
+        "main, README.md, PATH_NOT_FOUND",
+        "main, rdfs/../.., PATH_NOT_FOUND",
+        "main, docs, NO_IMPORTABLE_FILES"
     })
-    void read_missingBranchOrNoFolderWithSchemas_fails(String branch, String path) {
-        assertNotReadable(() -> reader().read(repositoryUrl, branch, path));
+    void read_missingBranchOrNoFolderWithSchemas_failsWithReason(
+            String branch, String path, Reason reason) {
+        assertReason(() -> reader().read(repositoryUrl, branch, path, null), reason);
     }
 
     @Test
-    void read_missingRepository_fails() {
+    void read_missingRepository_failsWithRepositoryNotAccessible() {
         var missing = repositoryDirectory.resolve("missing").toUri();
 
-        assertNotReadable(() -> reader().read(missing, "main", ""));
+        assertReason(() -> reader().read(missing, "", "", null), Reason.REPOSITORY_NOT_ACCESSIBLE);
+    }
+
+    @Test
+    void read_filesLargerThanTheLimit_failsWithSizeLimitExceeded() {
+        properties.setMaxSize(DataSize.ofBytes(16));
+
+        assertReason(
+                () -> reader().read(repositoryUrl, "main", "rdfs", null),
+                Reason.SIZE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -117,14 +132,16 @@ class GitFolderReaderTest {
         var temporaryDirectory = Path.of(System.getProperty("java.io.tmpdir"));
         var before = temporaryRepositories(temporaryDirectory);
 
-        reader().read(repositoryUrl, "main", "rdfs");
-        assertNotReadable(() -> reader().read(repositoryUrl, "main", "docs"));
+        reader().read(repositoryUrl, "", "rdfs", null);
+        assertReason(
+                () -> reader().read(repositoryUrl, "main", "docs", null),
+                Reason.NO_IMPORTABLE_FILES);
 
         assertThat(temporaryRepositories(temporaryDirectory)).isEqualTo(before);
     }
 
     private GitFolderReader reader() {
-        return new GitFolderReader();
+        return new GitFolderReader(properties);
     }
 
     private static long temporaryRepositories(Path temporaryDirectory) throws IOException {
@@ -135,8 +152,10 @@ class GitFolderReaderTest {
         }
     }
 
-    private static void assertNotReadable(Runnable read) {
-        assertThatThrownBy(read::run).isInstanceOf(GitImportException.class);
+    private static void assertReason(Runnable read, Reason reason) {
+        assertThatThrownBy(read::run)
+                .isInstanceOfSatisfying(
+                        GitImportException.class, e -> assertThat(e.getReason()).isEqualTo(reason));
     }
 
     private String commit(Git git, Map<String, String> files) throws Exception {

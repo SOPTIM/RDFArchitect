@@ -548,7 +548,8 @@ export function isInvalidRangeValue(value, min, max) {
 }
 
 /**
- * Checks the clone URL of a Git repository: an https or http URL with a host.
+ * Checks the clone URL of a Git repository: an https or http URL with a host and without
+ * credentials, which belong into the token field instead.
  *
  * @param {string} url the URL as entered
  * @returns {string[]} the violations, empty if the URL is valid
@@ -566,6 +567,11 @@ export function isInvalidGitRepositoryUrl(url) {
     }
     if (!["https:", "http:"].includes(parsed.protocol) || !parsed.hostname) {
         return ["must be an https:// or http:// URL"];
+    }
+    if (parsed.username || parsed.password) {
+        return [
+            "must not contain a user name or token, enter the token in the Token field",
+        ];
     }
     return [];
 }

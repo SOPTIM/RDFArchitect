@@ -1084,6 +1084,29 @@
         },
         "type" : "object"
       },
+      "GitImportErrorDTO" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "enum" : [
+              "INVALID_URL",
+              "URL_WITH_CREDENTIALS",
+              "HOST_NOT_ALLOWED",
+              "REPOSITORY_NOT_ACCESSIBLE",
+              "BRANCH_NOT_FOUND",
+              "PATH_NOT_FOUND",
+              "NO_IMPORTABLE_FILES",
+              "HOST_NOT_REACHABLE",
+              "TIME_LIMIT_EXCEEDED",
+              "SIZE_LIMIT_EXCEEDED"
+            ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "GitImportRequestDTO" : {
         "properties" : {
           "branch" : {
@@ -1094,10 +1117,13 @@
           },
           "repositoryUrl" : {
             "type" : "string"
+          },
+          "token" : {
+            "format" : "password",
+            "type" : "string"
           }
         },
         "required" : [
-          "branch",
           "repositoryUrl"
         ],
         "type" : "object"
@@ -5553,7 +5579,7 @@
     },
     "/api/workspaces/{workspaceName}/git-imports" : {
       "post" : {
-        "description" : "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, creates the workspace and starts importing the files. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
+        "description" : "Reads the RDFS files and zip archives directly in a folder of a Git repository, creates the workspace with a link to the repository and starts importing the files. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. The token is used for this request only and is not stored.",
         "operationId" : "importWorkspaceFromGit",
         "parameters" : [
           {
@@ -5597,6 +5623,36 @@
             },
             "description" : "Import started"
           },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
+                }
+              }
+            },
+            "description" : "Invalid repository URL"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
+                }
+              }
+            },
+            "description" : "Host not allowed by the server"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
+                }
+              }
+            },
+            "description" : "Repository, branch or folder not found"
+          },
           "409" : {
             "content" : {
               "*/*" : {
@@ -5607,15 +5663,45 @@
             },
             "description" : "The workspace exists or an import is already running for this session"
           },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
+                }
+              }
+            },
+            "description" : "Size limit exceeded"
+          },
           "422" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ImportJobCreatedResponse"
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
                 }
               }
             },
-            "description" : "The repository, branch or folder could not be read"
+            "description" : "No importable files in the folder"
+          },
+          "502" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
+                }
+              }
+            },
+            "description" : "Git host not reachable"
+          },
+          "504" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitImportErrorDTO"
+                }
+              }
+            },
+            "description" : "Time limit exceeded"
           }
         },
         "summary" : "Import a workspace from Git",
