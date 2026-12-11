@@ -24,8 +24,9 @@ import java.util.UUID;
 public interface ImportWorkspaceFromGitUseCase {
 
     /**
-     * Reads the RDFS files of a folder of a Git repository, creates a new workspace and starts
-     * importing them into it. The token is used for this import only and is not stored.
+     * Reads the RDFS files of a folder of a Git repository, creates a new workspace that remembers
+     * where they came from and starts importing them into it. The token is used for this import
+     * only and is not stored.
      *
      * @param workspaceName the name of the new workspace
      * @param request the repository, branch, folder and token to read the files with

@@ -47,6 +47,7 @@ public class ExportWorkspaceService implements ExportWorkspaceUseCase {
     @Override
     public byte[] exportWorkspace(String workspaceName) {
         var readOnly = databasePort.isReadOnly(workspaceName);
+        var gitLink = databasePort.getGitLink(workspaceName);
         var bytes = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(bytes);
                 var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
@@ -66,7 +67,8 @@ public class ExportWorkspaceService implements ExportWorkspaceUseCase {
                             Instant.now().toString(),
                             workspaceName,
                             readOnly,
-                            schemaNames);
+                            schemaNames,
+                            gitLink);
             out.writeJson(WorkspaceArchiveFormat.MANIFEST, manifest);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

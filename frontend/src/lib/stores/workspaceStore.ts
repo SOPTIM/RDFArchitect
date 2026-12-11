@@ -31,6 +31,7 @@ import {
     importWorkspaceFromGit,
     type GitImportErrorDto,
     type GitImportRequestDto,
+    type GitLinkDto,
 } from "../api/generated";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
 import { loadSlot } from "./storeHelpers";
@@ -41,6 +42,8 @@ export type WorkspaceInfo = {
     label: string;
     readOnly: boolean | null;
     namespaces: NamespaceDto[];
+    /** Where the workspace was imported from in Git, missing if it did not come from Git. */
+    git?: GitLinkDto;
 };
 
 type WorkspacesState = AsyncSlot<WorkspaceInfo[]>;
@@ -68,6 +71,7 @@ function createWorkspaceStore() {
                     label: workspace.name ?? "",
                     readOnly: workspace.readOnly ?? null,
                     namespaces: workspace.namespaces ?? [],
+                    git: workspace.git,
                 }));
                 return { data: mapped };
             },
@@ -86,6 +90,21 @@ function createWorkspaceStore() {
         );
         if (!workspace) return null;
         return workspace.readOnly;
+    }
+
+    /**
+     * Returns where a workspace was imported from in Git.
+     * @param {string} workspaceName - The workspace to look up
+     * @returns {Promise<GitLinkDto | null>} The Git link, or null if the workspace did not come from Git
+     */
+    async function getGitLink(
+        workspaceName: string,
+    ): Promise<GitLinkDto | null> {
+        const workspaces = await getWorkspaces();
+        const workspace = (workspaces ?? []).find(
+            d => d.label === workspaceName,
+        );
+        return workspace?.git ?? null;
     }
 
     async function getNamespaces(
@@ -441,6 +460,7 @@ function createWorkspaceStore() {
         rename,
         remove,
         isReadOnly,
+        getGitLink,
         updateReadonly,
         invalidate,
         getNamespaces,

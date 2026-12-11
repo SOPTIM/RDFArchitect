@@ -26,6 +26,8 @@ import {
 } from "./importJob.svelte.js";
 import { JobState } from "./importProgress.svelte.js";
 
+const INVALID_NAME_CHARACTERS = /[/\\?#]/g;
+
 const RUNNING_STATES = [
     JobState.RUNNING,
     JobState.SCANNING_PREFIXES,
@@ -33,6 +35,38 @@ const RUNNING_STATES = [
 ];
 const FINISH_POLL_INTERVAL_MS = 250;
 const FINISH_POLL_ATTEMPTS = 120;
+
+/**
+ * Suggests the name of a workspace imported from Git: the last folder of the path, or the name of
+ * the repository if the path is empty.
+ *
+ * @param {string} repositoryUrl the clone URL of the repository
+ * @param {string} path the folder in the repository
+ * @returns {string} the suggested name, empty if neither gives one
+ */
+export function suggestedWorkspaceName(repositoryUrl, path) {
+    const folder = lastSegment(path);
+    const name =
+        folder || lastSegment(urlPath(repositoryUrl)).replace(/\.git$/i, "");
+    return name.replace(INVALID_NAME_CHARACTERS, "_").trim();
+}
+
+function lastSegment(path) {
+    return (
+        (path ?? "")
+            .split(/[\\/]/)
+            .filter(segment => segment.trim() !== "")
+            .pop() ?? ""
+    );
+}
+
+function urlPath(url) {
+    try {
+        return new URL(url.trim()).pathname;
+    } catch {
+        return "";
+    }
+}
 
 /** Polls a job until it no longer runs, or gives up after half a minute. */
 async function waitUntilFinished(workspaceName, jobId, state) {
@@ -56,7 +90,6 @@ async function waitUntilFinished(workspaceName, jobId, state) {
  * imports nothing is deleted again.
  */
 export class GitWorkspaceImport {
-    name = $state("");
     repositoryUrl = $state("");
     branch = $state("");
     path = $state("");
@@ -77,6 +110,21 @@ export class GitWorkspaceImport {
             this.submittingResolutions = false;
         }
     });
+
+    #typedName = $state("");
+    #nameEdited = $state(false);
+
+    /** The name the user typed, or the suggested one until they type one. */
+    get name() {
+        return this.#nameEdited
+            ? this.#typedName
+            : suggestedWorkspaceName(this.repositoryUrl, this.path);
+    }
+
+    set name(value) {
+        this.#typedName = value;
+        this.#nameEdited = true;
+    }
 
     get nameError() {
         return newWorkspaceNameError(this.name, this.existingNames);
@@ -118,7 +166,8 @@ export class GitWorkspaceImport {
         this.branch = "";
         this.path = "";
         this.token = "";
-        this.name = "";
+        this.#typedName = "";
+        this.#nameEdited = false;
         this.existingNames = existingNames;
         this.error = "";
         this.fetching = false;

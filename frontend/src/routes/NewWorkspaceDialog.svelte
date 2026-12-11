@@ -15,6 +15,11 @@
   -
   -->
 
+<script module>
+    /** The tabs of the dialog, by the value `initialTab` takes. */
+    const Tab = { EMPTY: "empty", GIT: "git" };
+</script>
+
 <script>
     import { v4 as uuidv4 } from "uuid";
 
@@ -31,9 +36,11 @@
     import GitWorkspaceFields from "./GitWorkspaceFields.svelte";
     import XmiImportDialog from "./XmiImportDialog.svelte";
 
-    let { showDialog = $bindable(), existingNames = [] } = $props();
-
-    const Tab = { EMPTY: "empty", GIT: "git" };
+    let {
+        showDialog = $bindable(),
+        existingNames = [],
+        initialTab = Tab.EMPTY,
+    } = $props();
 
     const workspaceInputId = `workspaceName-${uuidv4()}`;
     const invalidCharacters = /[/\\?#]/;
@@ -127,7 +134,7 @@
 
     async function onOpen() {
         workspaceNameUserInput = "";
-        activeTab = Tab.EMPTY;
+        activeTab = initialTab;
         gitImport.reset();
         const workspaces = (await workspaceStore.getWorkspaces()) ?? [];
         gitImport.existingNames = workspaces.map(workspace => workspace.label);

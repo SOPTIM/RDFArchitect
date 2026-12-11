@@ -49,6 +49,7 @@ Contents:
   - `name`: the workspace name
   - `readOnly`: whether editing was disabled
   - `schemas`: the schema names, one folder each under `schemas/`
+  - `git` (optional): where a workspace imported from Git came from, with `repositoryUrl`, `branch`, `path` (empty for the repository root) and `commitId`. Never holds a token. Missing for other workspaces
 - `namespaces.json`: the workspace's prefixes as a JSON object `prefix -> namespace`, sorted by prefix.
 - `colors.json`: the schema colors as a JSON object `schema name -> color`.
 - `diagrams.json` (workspace):
@@ -76,7 +77,7 @@ Rules:
 2. Read `manifest.json` and check `formatVersion` ([Compatibility](#compatibility)).
 3. Read and check all parts without storing anything. All problems are reported together; any problem rejects the whole file.
 4. Create the workspace and apply all parts in one transaction, in the order of `WorkspaceFileParts`. `SchemaPart` comes first (it creates the schema), `NamespacesPart` last (creating a schema adds the prefixes of its file).
-5. Commit without a history entry ([Change History](/developer-guide/internals/change-history)). With `readOnly` set, the workspace opens read-only.
+5. Commit without a history entry ([Change History](/developer-guide/internals/change-history)). With `readOnly` set, the workspace opens read-only. With `git` set, the workspace gets its Git link.
 
 ```mermaid
 flowchart TD
@@ -99,7 +100,7 @@ flowchart TD
 
 ## Compatibility {#compatibility}
 
-`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.0`, written to every manifest.
+`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.1`, written to every manifest.
 
 | File written in | Import |
 | --- | --- |

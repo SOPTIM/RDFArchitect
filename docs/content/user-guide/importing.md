@@ -6,7 +6,7 @@ title: Importing
 
 Bring schemas into a workspace: from RDFS files, from a Git repository, or from an Enterprise Architect model.
 
-Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). Both imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). All imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
 
@@ -32,11 +32,15 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 ## Import a workspace from Git {#git-import}
 
-Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs).
+Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with:
+
+- **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs)
+- **Create Workspace from Git** when there is no workspace yet
+- **File > Import > Workspace from Git...**
 
 **Fields:**
 
-- **Name:** the name of the new workspace.
+- **Name:** the name of the new workspace. Filled in with the last folder of **Path**, or the repository name, until you change it.
 - **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S). A URL with a user name or token in it is refused; enter the token in **Token**.
 - **Branch:** empty for the default branch of the repository.
 - **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
@@ -49,6 +53,7 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - The token is sent to the RDFArchitect server with this import only. It is not stored: not in the browser, not in the workspace, not in workspace files. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
+- The workspace remembers repository, branch, path and commit ([Workspaces as tabs](/user-guide/editor#workspace-tabs)).
 
 **Errors** are shown in the dialog, and no workspace is created:
 

@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase;
 import org.springframework.stereotype.Service;
 
@@ -46,6 +47,13 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
         databasePort.createDataset(workspaceName);
         var started = false;
         try {
+            databasePort.setGitLink(
+                    workspaceName,
+                    new GitLink(
+                            repositoryUrl.toString(),
+                            folder.branch(),
+                            folder.path(),
+                            folder.commitId()));
             var jobId = importJobUseCase.startImport(workspaceName, folder.files(), null);
             started = true;
             return jobId;

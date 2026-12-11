@@ -19,7 +19,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
-import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
+import {
+    GitWorkspaceImport,
+    suggestedWorkspaceName,
+} from "$lib/utils/gitWorkspaceImport.svelte.js";
 import { JobState } from "$lib/utils/importProgress.svelte.js";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
@@ -42,6 +45,24 @@ vi.mock("$lib/stores/versionControlStore.ts", () => ({
     versionControlStore: { invalidateWorkspace: vi.fn() },
 }));
 
+describe("suggestedWorkspaceName", () => {
+    test("suggestedWorkspaceName_pathGiven_returnsLastFolder", () => {
+        expect(suggestedWorkspaceName(URL, "CGMES/RDFS/")).toBe("RDFS");
+    });
+
+    test("suggestedWorkspaceName_folderWithDot_keepsTheDot", () => {
+        expect(suggestedWorkspaceName(URL, "releases/v3.0")).toBe("v3.0");
+    });
+
+    test("suggestedWorkspaceName_emptyPath_returnsRepositoryName", () => {
+        expect(suggestedWorkspaceName(URL, "")).toBe("CGMES-AP");
+    });
+
+    test("suggestedWorkspaceName_invalidUrl_returnsEmptyName", () => {
+        expect(suggestedWorkspaceName("not a url", "")).toBe("");
+    });
+});
+
 describe("GitWorkspaceImport", () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -53,6 +74,23 @@ describe("GitWorkspaceImport", () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    test("name_notEdited_followsPath", () => {
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.path = "CGMES/RDFS";
+
+        expect(gitImport.name).toBe("RDFS");
+    });
+
+    test("name_edited_staysAsTyped", () => {
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "Profiles";
+        gitImport.path = "CGMES/RDFS";
+
+        expect(gitImport.name).toBe("Profiles");
     });
 
     test("sendsTokenUnencrypted_tokenWithHttpUrl_returnsTrue", () => {
@@ -69,7 +107,6 @@ describe("GitWorkspaceImport", () => {
         });
         const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
-        gitImport.name = "Profiles";
         gitImport.branch = "release";
 
         await gitImport.start();
@@ -95,7 +132,6 @@ describe("GitWorkspaceImport", () => {
             });
         const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
-        gitImport.name = "CGMES-AP";
         await gitImport.start();
 
         gitImport.cancel();

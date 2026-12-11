@@ -122,7 +122,8 @@ public final class WorkspaceArchiveReader {
         if (!problems.isEmpty()) {
             throw new InvalidWorkspaceArchiveException(problems);
         }
-        return new WorkspaceArchive(manifest.readOnly(), graphs, workspaceParts, notices);
+        return new WorkspaceArchive(
+                manifest.readOnly(), manifest.git(), graphs, workspaceParts, notices);
     }
 
     private WorkspaceArchiveManifest readManifest() {

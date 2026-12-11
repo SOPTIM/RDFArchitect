@@ -23,6 +23,7 @@ import org.rdfarchitect.models.changelog.HistoryPosition;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.git.GitLink;
 
 import java.util.List;
 import java.util.UUID;
@@ -238,4 +239,20 @@ public interface DatabasePort {
      * @param workspaceName literal dataset name
      */
     void disableEditing(String workspaceName);
+
+    /**
+     * Returns where the workspace was imported from in Git.
+     *
+     * @param workspaceName literal workspace name
+     * @return the Git link, or {@code null} if the workspace did not come from Git
+     */
+    GitLink getGitLink(String workspaceName);
+
+    /**
+     * Sets where the workspace was imported from in Git. The link survives a rename.
+     *
+     * @param workspaceName literal workspace name
+     * @param gitLink the Git link, or {@code null} to remove it
+     */
+    void setGitLink(String workspaceName, GitLink gitLink);
 }

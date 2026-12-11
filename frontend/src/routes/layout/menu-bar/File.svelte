@@ -16,6 +16,7 @@
   -->
 
 <script>
+    import { faGitAlt } from "@fortawesome/free-brands-svg-icons";
     import {
         faBoxArchive,
         faDownload,
@@ -34,6 +35,7 @@
     import { Menubar } from "$lib/components/bitsui/menubar";
     import {
         PUBLIC_DESKTOP,
+        PUBLIC_GIT_IMPORT_ENABLED,
         PUBLIC_SHARE_SNAPSHOT_ENABLED,
     } from "$lib/config/runtime";
     import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
@@ -49,6 +51,7 @@
     import ExportDialog from "../../ExportDialog.svelte";
     import GraphDeleteDialog from "../../GraphDeleteDialog.svelte";
     import ImportDialog from "../../ImportDialog.svelte";
+    import NewWorkspaceDialog from "../../NewWorkspaceDialog.svelte";
     import SHACLExportDialog from "../../shacl/SHACLExportDialog.svelte";
     import SHACLUploadDialog from "../../shacl/SHACLUploadDialog.svelte";
     import SnapshotDialog from "../../SnapshotDialog.svelte";
@@ -66,6 +69,7 @@
     let showImportDialog = $state(false);
     let showWorkspaceImportDialog = $state(false);
     let showXmiImportDialog = $state(false);
+    let showGitImportDialog = $state(false);
     let showSHACLExportDialog = $state(false);
     let showSHACLUploadDialog = $state(false);
     let showDeleteDialog = $state(false);
@@ -268,6 +272,14 @@
                         Workspace ({workspaceArchiveMediaType.fileExtension})
                     </Menubar.Item.Button>
                 {/if}
+                {#if PUBLIC_GIT_IMPORT_ENABLED}
+                    <Menubar.Item.Button
+                        onSelect={() => (showGitImportDialog = true)}
+                        faIcon={faGitAlt}
+                    >
+                        Workspace from Git...
+                    </Menubar.Item.Button>
+                {/if}
             </Menubar.SubMenu.Content>
         </Menubar.SubMenu.Root>
         <Menubar.SubMenu.Root>
@@ -355,6 +367,12 @@
 <ImportDialog bind:showDialog={showImportDialog} />
 <WorkspaceImportDialog bind:showDialog={showWorkspaceImportDialog} />
 <XmiImportDialog bind:showDialog={showXmiImportDialog} />
+{#if PUBLIC_GIT_IMPORT_ENABLED}
+    <NewWorkspaceDialog
+        bind:showDialog={showGitImportDialog}
+        initialTab="git"
+    />
+{/if}
 <ExportDialog bind:showDialog={showExportDialog} />
 {#if PUBLIC_SHARE_SNAPSHOT_ENABLED}
     <SnapshotDialog bind:showDialog={showSnapshotDialog} />

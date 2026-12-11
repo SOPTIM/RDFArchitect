@@ -34,6 +34,7 @@ import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.TestRDFUtils;
 
 import utils.TestWorkspaces;
@@ -160,6 +161,28 @@ class SessionDataStoreImplTest {
         assertThat(inMemoryDatabase.listDatasets()).containsExactly("b");
         assertThat(inMemoryDatabase.listSchemaNames("b")).containsExactly(schemaName);
         assertThat(inMemoryDatabase.isReadOnly("b")).isTrue();
+    }
+
+    @Test
+    void renameDataset_workspaceFromGit_keepsGitLink() {
+        // Arrange
+        TestWorkspaces.createGraph(
+                inMemoryDatabase,
+                new GraphIdentifier(NAME, "http://example.org/graph1"),
+                createExampleGraph());
+        var gitLink =
+                new GitLink(
+                        "https://git.example.com/profiles.git",
+                        "main",
+                        "",
+                        "0123456789abcdef0123456789abcdef01234567");
+        inMemoryDatabase.setGitLink(NAME, gitLink);
+
+        // Act
+        inMemoryDatabase.renameDataset(NAME, "b");
+
+        // Assert
+        assertThat(inMemoryDatabase.getGitLink("b")).isEqualTo(gitLink);
     }
 
     @Test

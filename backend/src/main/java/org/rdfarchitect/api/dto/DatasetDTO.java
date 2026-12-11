@@ -43,4 +43,9 @@ public class DatasetDTO {
     private List<CIMPrefixPair> prefixes;
 
     private List<NamespaceDTO> namespaces;
+
+    @Schema(
+            description =
+                    "Where the workspace was imported from in Git, null if it did not come from Git.")
+    private GitLinkDTO git;
 }
