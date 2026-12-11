@@ -26,6 +26,7 @@ import org.apache.jena.irix.IRIx;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.context.UserSettings;
 import org.rdfarchitect.context.UserSettingsContext;
+import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.exception.database.DataAccessException;
 import org.rdfarchitect.exception.database.ResourceConflictException;
@@ -59,7 +60,7 @@ import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
-public class ImportJobService implements ImportJobUseCase {
+public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspaceUseCase {
 
     private static final Logger logger = LoggerFactory.getLogger(ImportJobService.class);
 
@@ -75,6 +76,7 @@ public class ImportJobService implements ImportJobUseCase {
     private final ImportGraphsUseCase importGraphsUseCase;
     private final ImportXmiUseCase importXmiUseCase;
     private final ImportWorkspaceUseCase importWorkspaceUseCase;
+    private final DatabasePort databasePort;
     private final Map<UUID, ImportJob> jobs = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
@@ -87,6 +89,16 @@ public class ImportJobService implements ImportJobUseCase {
                 true,
                 ImportKind.GRAPH_IMPORT,
                 (job, owned) -> importGraphs(job, owned, schemaNames));
+    }
+
+    @Override
+    public UUID startImportIntoNewWorkspace(String workspaceName, List<MultipartFile> files) {
+        return start(
+                workspaceName,
+                files,
+                true,
+                ImportKind.GRAPH_IMPORT,
+                this::importGraphsIntoNewWorkspace);
     }
 
     @Override
@@ -318,6 +330,41 @@ public class ImportJobService implements ImportJobUseCase {
                 importGraphsUseCase.importGraphs(job.getWorkspaceName(), files, schemaNames, job);
         return new GraphsImported(
                 result.importedSchemaNames(), result.failedFileNames(), result.warnings());
+    }
+
+    /**
+     * Deletes the workspace again unless the import stored a schema and was not cancelled. Runs on
+     * the job's thread, so nothing writes to the workspace after it is deleted.
+     */
+    private GraphsImported importGraphsIntoNewWorkspace(ImportJob job, List<MultipartFile> files) {
+        var kept = false;
+        try {
+            var outcome = importGraphs(job, files, null);
+            kept = !job.isCancelled() && !outcome.schemaNames().isEmpty();
+            return kept
+                    ? outcome
+                    : new GraphsImported(List.of(), outcome.failedFileNames(), outcome.warnings());
+        } finally {
+            if (!kept) {
+                deleteWorkspace(job.getWorkspaceName());
+            }
+        }
+    }
+
+    private void deleteWorkspace(String workspaceName) {
+        try {
+            if (!databasePort.listDatasets().contains(workspaceName)) {
+                return;
+            }
+            databasePort.deleteDataset(workspaceName);
+            logger.info(
+                    "Deleted the workspace \"{}\" of an import that kept nothing.", workspaceName);
+        } catch (RuntimeException exception) {
+            logger.warn(
+                    "Unable to delete the workspace \"{}\": {}",
+                    workspaceName,
+                    exception.getMessage());
+        }
     }
 
     /** Builds the chosen packages out of the exports the read that found them kept. */

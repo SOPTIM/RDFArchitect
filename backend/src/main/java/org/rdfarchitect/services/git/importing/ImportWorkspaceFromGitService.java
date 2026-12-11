@@ -24,11 +24,12 @@ import org.rdfarchitect.api.dto.git.GitImportRequestMapper;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitRepositoryPort;
 import org.rdfarchitect.git.GitSource;
 import org.rdfarchitect.rdf.RDFFileLanguages;
-import org.rdfarchitect.services.update.graph.ImportJobUseCase;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase;
 import org.rdfarchitect.services.update.graph.InMemoryMultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -44,7 +45,7 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
 
     private final GitRepositoryPort gitRepositoryPort;
     private final DatabasePort databasePort;
-    private final ImportJobUseCase importJobUseCase;
+    private final ImportIntoNewWorkspaceUseCase importIntoNewWorkspaceUseCase;
     private final GitImportRequestMapper gitImportRequestMapper;
 
     @Override
@@ -54,22 +55,23 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                 new GitSource(
                         GitRepositoryUrls.check(request.repositoryUrl()),
                         request.branch(),
-                        withoutOuterSlashes(request.path()));
+                        request.path());
         assertWorkspaceIsNew(workspaceName);
         var folder =
-                gitRepositoryPort.readFolder(source, ImportWorkspaceFromGitService::isImportable);
+                gitRepositoryPort.readFolder(
+                        source, request.credentials(), ImportWorkspaceFromGitService::isImportable);
         if (folder.files().isEmpty()) {
             throw new GitImportException(
-                    "The repository could not be read. Check URL, branch and path.");
+                    Problem.NO_IMPORTABLE_FILES,
+                    "The folder \"%s\" holds no RDFS files or zip archives. Subfolders are not searched."
+                            .formatted(folder.path().isEmpty() ? "/" : folder.path()));
         }
         var files =
                 folder.files().stream()
                         .map(ImportWorkspaceFromGitService::toMultipartFile)
                         .toList();
 
-        // The job creates the workspace at its first write, so an import that stores nothing
-        // leaves none behind.
-        return importJobUseCase.startImport(workspaceName, files, null);
+        return importIntoNewWorkspaceUseCase.startImportIntoNewWorkspace(workspaceName, files);
     }
 
     /** Checked before fetching, so that a taken name does not cost a download. */
@@ -78,11 +80,6 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
             throw new ResourceConflictException(
                     "A workspace named \"" + workspaceName + "\" already exists.");
         }
-    }
-
-    /** The folder as JGit expects it: without surrounding white space and slashes. */
-    private static String withoutOuterSlashes(String path) {
-        return path == null ? "" : path.strip().replaceAll("^/+|/+$", "");
     }
 
     /** Whether the schema import accepts the file: an RDFS file or a zip archive. */

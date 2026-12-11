@@ -32,22 +32,25 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 ## Import a workspace from Git {#git-import}
 
-Creates a new workspace from the RDFS files in a folder of a public Git repository. Open it with **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs).
+Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs).
 
 **Fields:**
 
 - **Name:** the name of the new workspace.
-- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S). A URL with a user name or password before the `@` is rejected.
-- **Branch:** the branch to import, for example `main`.
+- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S). A URL with a user name or token in it is refused; enter the token in **Token**.
+- **Branch:** empty for the default branch of the repository.
 - **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
+- **Token:** a personal or project access token, only for private repositories. Use a token that can only read this one repository.
 
 **Behavior:**
 
 - Only the newest commit of the branch is fetched, without history.
 - Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
+- The token is sent to the RDFArchitect server with this import only. It is not stored: not in the browser, not in the workspace, not in workspace files. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
-- If the repository, the branch or the folder cannot be read, or the folder holds no schema files, the dialog shows an error and no workspace is created.
-- The workspace is created when the first schema is stored. An import that stores no schema creates no workspace.
+- A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
+
+**Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog, and no workspace is created.
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
 

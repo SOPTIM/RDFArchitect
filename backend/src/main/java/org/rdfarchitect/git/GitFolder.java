@@ -22,7 +22,8 @@ import java.util.List;
 /**
  * The files of a folder of a Git repository, as read from one commit.
  *
- * @param branch the name of the branch the commit was read from
+ * @param branch the name of the branch the commit was read from, also when the default branch was
+ *     asked for
  * @param path the folder, empty for the repository root
  * @param commitId the full id of the commit
  * @param files the files directly in the folder that were asked for

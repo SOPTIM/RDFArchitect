@@ -19,6 +19,8 @@ package org.rdfarchitect.api.controller.datasets;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -27,7 +29,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.rdfarchitect.api.controller.datasets.ImportJobRESTController.ImportJobCreatedResponse;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.services.git.importing.ImportWorkspaceFromGitUseCase;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("api/workspaces/{workspaceName}/git-imports")
 @RequiredArgsConstructor
+@ConditionalOnBooleanProperty("git.import.enabled")
 @Slf4j
 public class GitImportRESTController {
 
@@ -47,17 +53,33 @@ public class GitImportRESTController {
     @Operation(
             summary = "Import a workspace from Git",
             description =
-                    "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, and starts importing the files into a new workspace. The workspace is created when the first schema is stored. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
+                    "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, and starts importing the files into a new workspace. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. The token is used for this request only and is not stored. Errors are problem details with the message in detail and the kind of problem in problem.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(responseCode = "202", description = "Import started"),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "Invalid repository URL, or credentials in the URL",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class))),
+                @ApiResponse(
                         responseCode = "409",
                         description =
-                                "The workspace exists or an import is already running for this session"),
+                                "The workspace exists or an import is already running for this session",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class))),
                 @ApiResponse(
                         responseCode = "422",
-                        description = "The repository, branch or folder could not be read")
+                        description =
+                                "The repository, branch or folder cannot be read, holds no importable files, or a limit is exceeded",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class)))
             })
     @PostMapping
     public ResponseEntity<ImportJobCreatedResponse> importWorkspaceFromGit(

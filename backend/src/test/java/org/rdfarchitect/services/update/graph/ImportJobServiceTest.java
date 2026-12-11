@@ -189,12 +189,17 @@ class ImportJobServiceTest {
                 xmiImportService(),
                 (workspaceName, archive, listener) -> {
                     throw new UnsupportedOperationException();
-                });
+                },
+                new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig())));
     }
 
     /** The service under test, wired with a stubbed workspace import. */
     private ImportJobService workspaceJobService(ImportWorkspaceUseCase importWorkspace) {
-        return new ImportJobService(realImportService(), xmiImportService(), importWorkspace);
+        return new ImportJobService(
+                realImportService(),
+                xmiImportService(),
+                importWorkspace,
+                new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig())));
     }
 
     private static ImportXmiService xmiImportService() {
@@ -470,6 +475,27 @@ class ImportJobServiceTest {
         var status = awaitFinished(jobId);
         assertThat(status.state()).isEqualTo(JobState.FAILED);
         assertThat(status.errorMessage()).isEqualTo("import blew up");
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_importThrowing_deletesTheWorkspaceBeforeTheJobEnds() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        database.createDataset(DATASET);
+        service =
+                new ImportJobService(
+                        (workspaceName, files, schemaNames, listener) -> {
+                            throw new IllegalStateException("import blew up");
+                        },
+                        xmiImportService(),
+                        (workspaceName, archive, listener) -> {
+                            throw new UnsupportedOperationException();
+                        },
+                        database);
+
+        var jobId = service.startImportIntoNewWorkspace(DATASET, List.of(graphFile("first.ttl")));
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
+        assertThat(database.listDatasets()).doesNotContain(DATASET);
     }
 
     @Test

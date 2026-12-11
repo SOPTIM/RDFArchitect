@@ -27,6 +27,15 @@ Anyone who has a snapshot link can open the snapshot, without any login.
 - To revoke a link, delete the snapshot dataset in Fuseki ([Fuseki](/admin-guide/fuseki#delete-a-snapshot)).
 - To allow no snapshots at all, switch them off ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
 
+## Git import {#git-import}
+
+The [import from Git](/user-guide/importing#git-import) makes the backend fetch from the Git host a user enters.
+
+- The backend fetches from every host it can reach, also in its own network, and follows redirects. To prevent this, limit its outgoing connections in the network or switch the import off ([Configuration](/admin-guide/configuration#git-import)).
+- Only `https://` and `http://` URLs without credentials are accepted. Time and download size of each import are limited.
+- The Git configuration of the user the backend runs as (`~/.gitconfig`) applies. Keep settings such as `url.*.insteadOf` or `http.sslVerify = false` out of it.
+- The access token is used for one request and sent only to the host the user entered. It is not stored and not logged, but the server operator could read it. Recommend read-only tokens for one repository, and serve RDFArchitect over HTTPS.
+
 ## Fuseki
 
 - Keep Fuseki on a private network that only the backend reaches. It is protected by network, not by login: the backend needs the admin endpoints and sends no credentials ([Fuseki](/admin-guide/fuseki#admin-endpoints)).

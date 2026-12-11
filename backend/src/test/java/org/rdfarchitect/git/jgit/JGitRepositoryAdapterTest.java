@@ -26,10 +26,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitSource;
+import org.springframework.util.unit.DataSize;
 
 import java.io.IOException;
 import java.net.URI;
@@ -74,9 +79,10 @@ class JGitRepositoryAdapterTest {
         }
     }
 
-    @Test
-    void read_folderOfBranch_returnsImportableFilesDirectlyInIt() {
-        var folder = read(repositoryUrl, "main", "rdfs");
+    @ParameterizedTest
+    @ValueSource(strings = {"rdfs", " /rdfs/ "})
+    void read_folderOfDefaultBranch_returnsImportableFilesDirectlyInIt(String path) {
+        var folder = read(repositoryUrl, "", path);
 
         assertThat(folder.branch()).isEqualTo("main");
         assertThat(folder.path()).isEqualTo("rdfs");
@@ -86,9 +92,10 @@ class JGitRepositoryAdapterTest {
                 .containsExactly("Equipment.rdf", "Topology.ttl");
     }
 
-    @Test
-    void read_otherBranch_readsThatBranch() {
-        var folder = read(repositoryUrl, "draft", "rdfs");
+    @ParameterizedTest
+    @ValueSource(strings = {"draft", " refs/heads/draft "})
+    void read_otherBranch_readsThatBranch(String branch) {
+        var folder = read(repositoryUrl, branch, "rdfs");
 
         assertThat(folder.branch()).isEqualTo("draft");
         assertThat(folder.files()).extracting(GitFile::name).contains("Draft.rdf");
@@ -96,15 +103,23 @@ class JGitRepositoryAdapterTest {
 
     @ParameterizedTest
     @CsvSource({
-        "release, rdfs",
-        "main, shacl",
-        "main, README.md",
-        "main, rdfs/../..",
-        "'main:x', rdfs",
-        "'*', rdfs"
+        "release, rdfs, BRANCH_NOT_FOUND",
+        "'main:x', rdfs, BRANCH_NOT_FOUND",
+        "'*', rdfs, BRANCH_NOT_FOUND",
+        "main, shacl, PATH_NOT_FOUND",
+        "main, README.md, PATH_NOT_FOUND",
+        "main, rdfs/../.., PATH_NOT_FOUND"
     })
-    void read_missingOrInvalidBranchOrMissingFolder_fails(String branch, String path) {
-        assertNotReadable(() -> read(repositoryUrl, branch, path));
+    void read_missingOrInvalidBranchOrMissingFolder_failsWithProblem(
+            String branch, String path, Problem problem) {
+        assertProblem(() -> read(repositoryUrl, branch, path), problem);
+    }
+
+    @Test
+    void read_upperCaseScheme_readsTheRepository() {
+        var upperCaseUrl = URI.create("FILE" + repositoryUrl.toString().substring("file".length()));
+
+        assertThat(read(upperCaseUrl, "main", "rdfs").commitId()).isEqualTo(mainCommit);
     }
 
     @Test
@@ -113,10 +128,17 @@ class JGitRepositoryAdapterTest {
     }
 
     @Test
-    void read_missingRepository_fails() {
+    void read_missingRepository_failsWithRepositoryNotAccessible() {
         var missing = repositoryDirectory.resolve("missing").toUri();
 
-        assertNotReadable(() -> read(missing, "main", ""));
+        assertProblem(() -> read(missing, "", ""), Problem.REPOSITORY_NOT_ACCESSIBLE);
+    }
+
+    @Test
+    void read_filesLargerThanTheLimit_failsWithSizeLimitExceeded() {
+        assertProblem(
+                () -> read(repositoryUrl, "main", "rdfs", DataSize.ofBytes(16)),
+                Problem.SIZE_LIMIT_EXCEEDED);
     }
 
     @Test
@@ -125,16 +147,23 @@ class JGitRepositoryAdapterTest {
         var before = temporaryRepositories(temporaryDirectory);
 
         read(repositoryUrl, "main", "rdfs");
-        assertNotReadable(() -> read(repositoryUrl, "main", "shacl"));
+        assertProblem(() -> read(repositoryUrl, "main", "shacl"), Problem.PATH_NOT_FOUND);
 
         assertThat(temporaryRepositories(temporaryDirectory)).isEqualTo(before);
     }
 
-    /** Reads the files the schema import would take: those with a known RDF extension. */
     private static GitFolder read(URI repositoryUrl, String branch, String path) {
-        return new JGitRepositoryAdapter()
+        return read(repositoryUrl, branch, path, DataSize.ofMegabytes(1));
+    }
+
+    /** Reads the files the schema import would take: those with a known RDF extension. */
+    private static GitFolder read(URI repositoryUrl, String branch, String path, DataSize maxSize) {
+        var properties = new GitImportProperties();
+        properties.setMaxSize(maxSize);
+        return new JGitRepositoryAdapter(properties)
                 .readFolder(
                         new GitSource(repositoryUrl, branch, path),
+                        new GitCredentials(null),
                         name -> name.endsWith(".rdf") || name.endsWith(".ttl"));
     }
 
@@ -146,8 +175,11 @@ class JGitRepositoryAdapterTest {
         }
     }
 
-    private static void assertNotReadable(Runnable read) {
-        assertThatThrownBy(read::run).isInstanceOf(GitImportException.class);
+    private static void assertProblem(Runnable read, Problem problem) {
+        assertThatThrownBy(read::run)
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        e -> assertThat(e.getProblem()).isEqualTo(problem));
     }
 
     private String commit(Git git, Map<String, String> files) throws Exception {
