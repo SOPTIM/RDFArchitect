@@ -104,13 +104,11 @@
     let packageHighlightLabel = $derived(
         shortenIri(namespaces, packageNavEntry.tooltip),
     );
+    const viewOnly = $derived(readonly || packageNavEntry?.data.uuid == null);
     const packageActionLabel = $derived(
-        readonly ? "View Package" : "Edit Package",
+        viewOnly ? "View Package" : "Edit Package",
     );
-    const packageActionIcon = $derived(readonly ? faEye : faPencil);
-    const disablePackageAction = $derived(
-        readonly ? false : isProtectedPackage,
-    );
+    const packageActionIcon = $derived(viewOnly ? faEye : faPencil);
     const hasClasses = $derived(packageNavEntry?.children?.length > 0);
     $effect(() => {
         if (selectionTrigger && isPackageSelected && !wasPackageSelected) {
@@ -217,7 +215,6 @@
                 onSelect={() => {
                     showPackageEditorDialog = true;
                 }}
-                disabled={disablePackageAction}
                 faIcon={packageActionIcon}
                 altText="Ctrl+Shift+K"
             >

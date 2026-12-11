@@ -6,6 +6,7 @@ PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
 ex:SourcePackage
     rdf:type cims:ClassCategory ;
     rdfs:label "SourcePackage"@en ;
+    rdfs:comment "Classes of the source profile." ;
     ex:uuid "11111111-1111-1111-1111-111111111111" .
 
 ex:Base

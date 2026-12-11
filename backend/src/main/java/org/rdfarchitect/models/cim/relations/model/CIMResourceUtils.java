@@ -20,6 +20,7 @@ package org.rdfarchitect.models.cim.relations.model;
 import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
@@ -28,6 +29,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @UtilityClass
@@ -39,6 +41,27 @@ public class CIMResourceUtils {
 
     public boolean containsPackage(Graph graph, URI uri) {
         return graph.contains(uri.toNode(), RDF.type.asNode(), CIMS.classCategory.asNode());
+    }
+
+    /**
+     * Finds the uuid of an external package: an IRI that classes reference with {@code
+     * cims:belongsToCategory} and that has no other properties than its uuid.
+     *
+     * @param graph The graph to search in.
+     * @param uri The IRI of the package.
+     * @return The uuid of the external package, or empty if the IRI is no external package.
+     */
+    public Optional<UUID> findExternalPackageUuid(Graph graph, URI uri) {
+        var node = uri.toNode();
+        if (!graph.contains(node, RDFA.uuid.asNode(), Node.ANY)
+                || !graph.contains(Node.ANY, CIMS.belongsToCategory.asNode(), node)) {
+            return Optional.empty();
+        }
+        var resource = ModelFactory.createModelForGraph(graph).wrapAsResource(node);
+        if (!isExternalResource(resource)) {
+            return Optional.empty();
+        }
+        return Optional.of(findUuidForResource(resource));
     }
 
     /**

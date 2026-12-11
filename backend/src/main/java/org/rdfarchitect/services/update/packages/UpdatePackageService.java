@@ -63,20 +63,30 @@ public class UpdatePackageService
 
     @Override
     public UUID addPackage(GraphIdentifier graphIdentifier, PackageDTO packageDTO) {
-        UUID newPackageUUID = UUID.randomUUID();
-        packageDTO.setUuid(newPackageUUID);
+        UUID newPackageUUID;
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
             var newPackage = packageMapper.toCIMObject(packageDTO);
             assertNoClassWithSameIri(graph, newPackage);
+            // Keeps the uuid of an external package, so links to it and its diagram stay valid.
+            var externalPackageUUID =
+                    CIMResourceUtils.findExternalPackageUuid(graph, newPackage.getUri());
+            newPackageUUID = externalPackageUUID.orElseGet(UUID::randomUUID);
+            packageDTO.setUuid(newPackageUUID);
+            newPackage.setUuid(newPackageUUID);
             CIMUpdates.insertPackage(
                     graph,
                     databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
                     newPackage);
-            createPackageLayoutData.createPackageLayoutData(
-                    graphIdentifier, packageDTO, newPackageUUID);
+            if (externalPackageUUID.isPresent()) {
+                replaceDiagramUseCase.replaceDiagram(
+                        graphIdentifier, newPackageUUID, packageDTO.getLabel());
+            } else {
+                createPackageLayoutData.createPackageLayoutData(
+                        graphIdentifier, packageDTO, newPackageUUID);
+            }
             transaction.commit(
                     ChangeDescriptions.actionOn(
                             "Added", "package", ChangeDescriptions.name(packageDTO.getLabel())));

@@ -30,6 +30,8 @@ import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
@@ -38,8 +40,10 @@ import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.ClassExtensionService;
+import org.rdfarchitect.services.dl.update.packagelayout.UpdatePackageLayoutService;
 import org.rdfarchitect.services.select.ClassLocatorService;
 import org.rdfarchitect.services.select.QueryDatasetService;
+import org.rdfarchitect.services.update.packages.UpdatePackageService;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import utils.TestWorkspaces;
@@ -53,16 +57,29 @@ class ClassExtensionServiceTest {
     private ClassExtensionService classExtensionService;
     private DatabasePort databasePort;
     private static final String PATH = "src/test/java/org/rdfarchitect/services/extension/";
+    private static final String EX = "http://example.org#";
+    private static final String CIMS_NS = "http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#";
+    private static final String CORE_PACKAGE = EX + "Package_Core";
+    private static final String CHILD_UUID = "2c9916ee-a33e-4a2a-a0b8-ad1ba1322ffd";
+    private static final String BASE_UUID = "22222222-2222-2222-2222-222222222222";
 
     @BeforeEach
     void setUp() {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        var packageMapper = Mappers.getMapper(PackageMapper.class);
+        var packageLayoutService = new UpdatePackageLayoutService(databasePort, packageMapper);
         classExtensionService =
                 new ClassExtensionService(
                         databasePort,
                         new ClassLocatorService(
-                                databasePort, new QueryDatasetService(databasePort)));
+                                databasePort, new QueryDatasetService(databasePort)),
+                        new UpdatePackageService(
+                                databasePort,
+                                packageMapper,
+                                packageLayoutService,
+                                packageLayoutService,
+                                packageLayoutService));
     }
 
     @Test
@@ -91,7 +108,11 @@ class ClassExtensionServiceTest {
         // act
         var results =
                 classExtensionService.extendClasses(
-                        sourceGraphId.workspaceName(), List.of(classUuid), targetGraphId, true);
+                        sourceGraphId.workspaceName(),
+                        List.of(classUuid),
+                        targetGraphId,
+                        true,
+                        CORE_PACKAGE);
 
         // assert
         assertThat(results).hasSize(1);
@@ -182,12 +203,32 @@ class ClassExtensionServiceTest {
                                 NodeFactory.createURI(ex + "SourcePackage")))
                 .isTrue();
 
-        // copied superclass keeps its package as well
+        // the source package is created as a real package in the target graph, with its comment
+        assertThat(
+                        targetGraph.contains(
+                                NodeFactory.createURI(ex + "SourcePackage"),
+                                RDF.type.asNode(),
+                                NodeFactory.createURI(cims + "ClassCategory")))
+                .isTrue();
+        assertThat(
+                        targetModel
+                                .getResource(ex + "SourcePackage")
+                                .getProperty(RDFS.comment)
+                                .getString())
+                .isEqualTo("Classes of the source profile.");
+
+        // the new superclass goes into the requested package
         assertThat(
                         targetGraph.contains(
                                 NodeFactory.createURI(ex + "Base"),
                                 NodeFactory.createURI(cims + "belongsToCategory"),
-                                NodeFactory.createURI(ex + "SourcePackage")))
+                                NodeFactory.createURI(ex + "Package_Core")))
+                .isTrue();
+        assertThat(
+                        targetGraph.contains(
+                                NodeFactory.createURI(ex + "Package_Core"),
+                                RDF.type.asNode(),
+                                NodeFactory.createURI(cims + "ClassCategory")))
                 .isTrue();
 
         // the package of the target graph is left alone
@@ -243,7 +284,11 @@ class ClassExtensionServiceTest {
         // act
         var results =
                 classExtensionService.extendClasses(
-                        sourceGraphId.workspaceName(), List.of(classUuid), targetGraphId, true);
+                        sourceGraphId.workspaceName(),
+                        List.of(classUuid),
+                        targetGraphId,
+                        true,
+                        CORE_PACKAGE);
 
         // assert
         assertThat(results).hasSize(1);
@@ -318,7 +363,11 @@ class ClassExtensionServiceTest {
         // act
         var results =
                 classExtensionService.extendClasses(
-                        sourceGraphId.workspaceName(), List.of(classUuid), targetGraphId, true);
+                        sourceGraphId.workspaceName(),
+                        List.of(classUuid),
+                        targetGraphId,
+                        true,
+                        CORE_PACKAGE);
 
         // assert
         assertThat(results).hasSize(1);
@@ -366,7 +415,11 @@ class ClassExtensionServiceTest {
         // act
         var results =
                 classExtensionService.extendClasses(
-                        sourceGraphId.workspaceName(), List.of(classUuid), targetGraphId, false);
+                        sourceGraphId.workspaceName(),
+                        List.of(classUuid),
+                        targetGraphId,
+                        false,
+                        null);
 
         // assert
         var ex = "http://example.org#";
@@ -444,7 +497,11 @@ class ClassExtensionServiceTest {
         // act
         var results =
                 classExtensionService.extendClasses(
-                        sourceGraphId.workspaceName(), List.of(baseUuid), targetGraphId, false);
+                        sourceGraphId.workspaceName(),
+                        List.of(baseUuid),
+                        targetGraphId,
+                        false,
+                        null);
 
         // assert
         assertThat(results).hasSize(1);
@@ -456,6 +513,115 @@ class ClassExtensionServiceTest {
                 .isEqualTo(UUID.fromString("33333333-3333-3333-3333-333333333333"));
         assertThat(result.packageUUID())
                 .isEqualTo(UUID.fromString("99999999-9999-9999-9999-999999999999"));
+    }
+
+    @Test
+    void extendClasses_superClassIsRequestedToo_putsItIntoItsSourcePackage() {
+        // given
+        var sourceGraphId = new GraphIdentifier("ext-ds-8", "http://example.org/source8");
+        var targetGraphId = new GraphIdentifier("ext-ds-8", "http://example.org/target8");
+        createGraph(sourceGraphId, "class-extension-source.ttl");
+        createGraph(targetGraphId, "class-extension-target-with-core.ttl");
+
+        // when
+        classExtensionService.extendClasses(
+                sourceGraphId.workspaceName(),
+                List.of(CHILD_UUID, BASE_UUID),
+                targetGraphId,
+                true,
+                null);
+
+        // then
+        var target = copyOf(targetGraphId);
+        assertThat(belongsTo(target, "Base", "SourcePackage")).isTrue();
+        assertThat(belongsTo(target, "Base", "Package_Core")).isFalse();
+        // Both classes share the package, which is created only once.
+        assertThat(
+                        target.listObjectsOfProperty(
+                                        target.getResource(EX + "SourcePackage"),
+                                        target.createProperty(EX + "uuid"))
+                                .toList())
+                .hasSize(1);
+    }
+
+    @Test
+    void extendClasses_sourcePackageIsExternalInTarget_turnsItIntoRealPackageKeepingUuid() {
+        // given
+        var sourceGraphId = new GraphIdentifier("ext-ds-9", "http://example.org/source9");
+        var targetGraphId = new GraphIdentifier("ext-ds-9", "http://example.org/target9");
+        createGraph(sourceGraphId, "class-extension-source.ttl");
+        createGraph(targetGraphId, "class-extension-target-with-external-package.ttl");
+
+        // when
+        var results =
+                classExtensionService.extendClasses(
+                        sourceGraphId.workspaceName(),
+                        List.of(CHILD_UUID),
+                        targetGraphId,
+                        false,
+                        null);
+
+        // then
+        var target = copyOf(targetGraphId);
+        var sourcePackage = target.getResource(EX + "SourcePackage");
+        assertThat(
+                        target.contains(
+                                sourcePackage,
+                                RDF.type,
+                                target.createResource(CIMS_NS + "ClassCategory")))
+                .isTrue();
+        assertThat(
+                        target.listObjectsOfProperty(
+                                        sourcePackage, target.createProperty(EX + "uuid"))
+                                .toList())
+                .extracting(RDFNode::toString)
+                .containsExactly("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        assertThat(results.getFirst().packageUUID())
+                .isEqualTo(UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"));
+    }
+
+    @Test
+    void extendClasses_superClassesInDefaultPackage_insertsThemWithoutPackage() {
+        // given
+        var sourceGraphId = new GraphIdentifier("ext-ds-11", "http://example.org/source11");
+        var targetGraphId = new GraphIdentifier("ext-ds-11", "http://example.org/target11");
+        createGraph(sourceGraphId, "class-extension-source.ttl");
+        createGraph(targetGraphId, "class-extension-target-with-core.ttl");
+
+        // when
+        classExtensionService.extendClasses(
+                sourceGraphId.workspaceName(), List.of(CHILD_UUID), targetGraphId, true, null);
+
+        // then
+        var target = copyOf(targetGraphId);
+        var base = target.getResource(EX + "Base");
+        assertThat(target.contains(base, RDF.type, RDFS.Class)).isTrue();
+        assertThat(target.contains(base, target.createProperty(CIMS_NS + "belongsToCategory")))
+                .isFalse();
+    }
+
+    @Test
+    void previewExtension_newSuperClass_listsIt() {
+        // given
+        var sourceGraphId = new GraphIdentifier("ext-ds-10", "http://example.org/source10");
+        var targetGraphId = new GraphIdentifier("ext-ds-10", "http://example.org/target10");
+        createGraph(sourceGraphId, "class-extension-source.ttl");
+        createGraph(targetGraphId, "class-extension-target-with-core.ttl");
+
+        // when
+        var preview =
+                classExtensionService.previewExtension(
+                        sourceGraphId.workspaceName(), List.of(CHILD_UUID), targetGraphId);
+
+        // then
+        assertThat(preview).containsExactly(EX + "Base");
+    }
+
+    private static boolean belongsTo(Model model, String classLabel, String packageName) {
+        return model.contains(
+                model.getResource(EX + classLabel),
+                model.createProperty(CIMS_NS + "belongsToCategory"),
+                model.getResource(EX + packageName));
     }
 
     private void createGraph(GraphIdentifier graphIdentifier, String fileName) {
