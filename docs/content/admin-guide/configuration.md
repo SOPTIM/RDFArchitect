@@ -143,7 +143,7 @@ The [import from Git](/user-guide/importing#git-import) lets the backend fetch f
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:
   - backend: `GIT_IMPORT_ENABLED=false` removes the endpoint;
-  - frontend: `PUBLIC_GIT_IMPORT_ENABLED=false` removes the **Workspace from Git** tab from the **New Workspace** dialog.
+  - frontend: `PUBLIC_GIT_IMPORT_ENABLED=false` removes the entries from the dialogs and menus.
 
 In the desktop app, the import is on.
 

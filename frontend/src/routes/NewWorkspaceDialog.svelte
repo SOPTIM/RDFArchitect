@@ -15,6 +15,11 @@
   -
   -->
 
+<script module>
+    /** The tabs of the dialog, by the value `initialTab` takes. */
+    export const Tab = { EMPTY: "empty", GIT: "git" };
+</script>
+
 <script>
     import { v4 as uuidv4 } from "uuid";
 
@@ -24,18 +29,19 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
-    import { importJobButtons } from "$lib/utils/importJob.svelte.js";
+    import {
+        importJobButtons,
+        newWorkspaceNameError,
+    } from "$lib/utils/importJob.svelte.js";
+    import { hasInvalidCharacters } from "$lib/utils/workspaceName.js";
     import { workspaceState } from "$lib/workspaceState.svelte.js";
 
     import GitWorkspaceFields from "./GitWorkspaceFields.svelte";
     import XmiImportDialog from "./XmiImportDialog.svelte";
 
-    let { showDialog = $bindable(), existingNames = [] } = $props();
-
-    const Tab = { EMPTY: "empty", GIT: "git" };
+    let { showDialog = $bindable(), initialTab = Tab.EMPTY } = $props();
 
     const workspaceInputId = `workspaceName-${uuidv4()}`;
-    const invalidCharacters = /[/\\?#]/;
     const gitImport = new GitWorkspaceImport();
 
     let activeTab = $state(Tab.EMPTY);
@@ -44,14 +50,8 @@
     let handedOverName = $state("");
 
     const trimmedName = $derived(workspaceNameUserInput.trim());
-    const nameExists = $derived(
-        existingNames.some(workspace => workspace.label === trimmedName),
-    );
-    const nameHasInvalidCharacters = $derived(
-        invalidCharacters.test(trimmedName),
-    );
-    const disableSubmit = $derived(
-        !trimmedName || nameExists || nameHasInvalidCharacters,
+    const nameError = $derived(
+        newWorkspaceNameError(workspaceNameUserInput, gitImport.existingNames),
     );
 
     const gitProgress = $derived(gitImport.job.progress);
@@ -70,11 +70,11 @@
         return {
             primaryLabel: "Create Workspace",
             onPrimary: createWorkspace,
-            disablePrimary: disableSubmit,
+            disablePrimary: nameError !== "",
             closeOnPrimary: true,
             secondaryLabel: "From XMI…",
             onSecondary: importFromXmi,
-            disableSecondary: nameHasInvalidCharacters,
+            disableSecondary: hasInvalidCharacters(trimmedName),
             size: undefined,
         };
     }
@@ -104,7 +104,7 @@
 
     async function onOpen() {
         workspaceNameUserInput = "";
-        activeTab = Tab.EMPTY;
+        activeTab = initialTab;
         gitImport.reset();
         const workspaces = (await workspaceStore.getWorkspaces()) ?? [];
         gitImport.existingNames = workspaces.map(workspace => workspace.label);
@@ -184,14 +184,8 @@
                 autocomplete="off"
                 bind:value={workspaceNameUserInput}
             />
-            {#if nameExists}
-                <div class="mt-1 mb-1 h-6 text-sm">
-                    Workspace already exists
-                </div>
-            {:else if nameHasInvalidCharacters}
-                <div class="mt-1 mb-1 h-6 text-sm">
-                    Name must not contain / \ ? or #
-                </div>
+            {#if trimmedName && nameError}
+                <div class="mt-1 mb-1 h-6 text-sm">{nameError}</div>
             {/if}
         </div>
     {/if}

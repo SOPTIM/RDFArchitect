@@ -65,6 +65,7 @@ public class ImportWorkspaceService implements ImportWorkspaceUseCase {
         if (contents.readOnly()) {
             databasePort.disableEditing(workspaceName);
         }
+        databasePort.setGitLink(workspaceName, contents.gitLink());
         return new WorkspaceImportResult(
                 graphs.stream().map(WorkspaceArchive.ArchivedGraph::schemaName).toList(),
                 contents.notices(),

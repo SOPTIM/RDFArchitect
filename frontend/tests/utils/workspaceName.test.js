@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import {
     hasInvalidCharacters,
     workspaceNameFrom,
+    workspaceNameFromGit,
 } from "../../src/lib/utils/workspaceName.js";
 
 describe("hasInvalidCharacters", () => {
@@ -60,5 +61,38 @@ describe("workspaceNameFrom", () => {
 
     it("is empty for nothing at all", () => {
         expect(workspaceNameFrom(undefined)).toBe("");
+    });
+});
+
+describe("workspaceNameFromGit", () => {
+    const URL = "https://github.com/entsoe/CGMES-AP.git";
+
+    it("workspaceNameFromGit_pathGiven_returnsLastFolder", () => {
+        expect(workspaceNameFromGit(URL, "CGMES/RDFS/")).toBe("RDFS");
+    });
+
+    it("workspaceNameFromGit_folderWithDot_keepsTheDot", () => {
+        expect(workspaceNameFromGit(URL, "releases/v3.0")).toBe("v3.0");
+    });
+
+    it("workspaceNameFromGit_emptyPath_returnsRepositoryName", () => {
+        expect(workspaceNameFromGit(URL, "")).toBe("CGMES-AP");
+    });
+
+    it("workspaceNameFromGit_encodedRepositoryName_returnsItDecoded", () => {
+        expect(
+            workspaceNameFromGit(
+                "https://git.example.com/Mein%20Profil.git",
+                "",
+            ),
+        ).toBe("Mein Profil");
+    });
+
+    it("workspaceNameFromGit_pathEndsWithDots_skipsThem", () => {
+        expect(workspaceNameFromGit(URL, "CGMES/RDFS/..")).toBe("RDFS");
+    });
+
+    it("workspaceNameFromGit_invalidUrl_returnsEmptyName", () => {
+        expect(workspaceNameFromGit("not a url", "")).toBe("");
     });
 });

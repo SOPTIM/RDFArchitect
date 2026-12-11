@@ -28,8 +28,8 @@ public interface ImportWorkspaceFromGitUseCase {
      * Starts an import job that reads the RDFS files of a folder of a Git repository and imports
      * them into a new workspace, and returns at once. Problems with the repository, the branch, the
      * folder or the limits end the job as failed, with a message for the user. The job creates the
-     * workspace when it stores the first schema. The token is used for this import only and is not
-     * stored.
+     * workspace when it stores the first schema, and links it to the repository, branch, folder and
+     * commit it was read from. The token is used for this import only and is not stored.
      *
      * @param workspaceName the name of the new workspace
      * @param request the repository, branch, folder and token to read the files with
