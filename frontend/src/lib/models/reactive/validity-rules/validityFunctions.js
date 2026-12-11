@@ -546,3 +546,34 @@ export function isInvalidRangeValue(value, min, max) {
     }
     return [];
 }
+
+/**
+ * Checks the clone URL of a Git repository: an https or http URL with a host and without
+ * credentials. The scheme has to be followed by "//", which the URL parser of the browser would
+ * not insist on, but the backend does.
+ *
+ * @param {string} url the URL as entered
+ * @returns {string[]} the violations, empty if the URL is valid
+ */
+export function isInvalidGitRepositoryUrl(url) {
+    const trimmed = url?.trim() ?? "";
+    if (trimmed === "") {
+        return ["must not be empty"];
+    }
+    if (!/^https?:\/\//i.test(trimmed)) {
+        return ["must be an https:// or http:// URL"];
+    }
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return ["must be an https:// or http:// URL"];
+    }
+    if (!["https:", "http:"].includes(parsed.protocol) || !parsed.hostname) {
+        return ["must be an https:// or http:// URL"];
+    }
+    if (parsed.username || parsed.password) {
+        return ["must not contain credentials"];
+    }
+    return [];
+}
