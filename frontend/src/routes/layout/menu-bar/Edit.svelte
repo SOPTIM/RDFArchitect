@@ -101,7 +101,6 @@
     let canAccessNamespaces = $derived(hasWorkspaceSelected);
     let canEditCurrentPackage = $derived(
         selectedPackageDetails &&
-            !selectedPackageDetails.external &&
             selectedPackageDetails.label !== "default" &&
             !isWorkspaceReadOnly,
     );
@@ -381,7 +380,7 @@
         }
 
         if (packageId === "default") {
-            selectedPackageDetails = null;
+            selectedPackageDetails = { uuid: null, label: "default" };
             return;
         }
 

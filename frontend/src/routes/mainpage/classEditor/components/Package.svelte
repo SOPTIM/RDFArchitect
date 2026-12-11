@@ -26,8 +26,8 @@
     let { pack } = $props();
 
     const classEditorContext = getContext("classEditor");
-    const packages = classEditorContext.packages;
     const id = uuid();
+    let packages = $derived(classEditorContext.packages);
     let readonly = $derived(classEditorContext.readOnly);
 
     $effect(() => {
@@ -35,7 +35,15 @@
         readonly = classEditorContext.readOnly;
     });
 
-    onMount(() => (readonly = classEditorContext.readOnly));
+    $effect(() => {
+        editorState.selectedContext.subscribe();
+        packages = classEditorContext.packages;
+    });
+
+    onMount(() => {
+        readonly = classEditorContext.readOnly;
+        packages = classEditorContext.packages;
+    });
 </script>
 
 <tr>
