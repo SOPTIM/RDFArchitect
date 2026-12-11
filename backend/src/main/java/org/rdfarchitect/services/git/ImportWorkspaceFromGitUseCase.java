@@ -1,0 +1,38 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.services.git;
+
+import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
+
+import java.util.UUID;
+
+public interface ImportWorkspaceFromGitUseCase {
+
+    /**
+     * Reads the RDFS files of a folder of a Git repository, creates a new workspace and starts
+     * importing them into it.
+     *
+     * @param workspaceName the name of the new workspace
+     * @param request the repository, branch and folder to read the files from
+     * @return the id of the import job, to be followed like any other import
+     * @throws GitImportException if the files cannot be read from Git
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace exists
+     *     or the session already runs an import
+     */
+    UUID importWorkspaceFromGit(String workspaceName, GitImportRequestDTO request);
+}
