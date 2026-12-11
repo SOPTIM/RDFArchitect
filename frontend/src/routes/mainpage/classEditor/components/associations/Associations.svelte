@@ -87,6 +87,8 @@
         bind:isExpanded={expandStereotypes}
         highlight={associations.isModified}
         warn={!associations.isValid}
+        isEmpty={associations.entries.length === 0 &&
+            inheritedAssociations.length === 0}
     >
         {#snippet actions()}
             {#if !readonly}
@@ -150,7 +152,7 @@
                         {/each}
                     {/snippet}
                 </InheritedSection>
-                {#each associations.values as association}
+                {#each associations.entries as association}
                     <Association
                         {associations}
                         {association}

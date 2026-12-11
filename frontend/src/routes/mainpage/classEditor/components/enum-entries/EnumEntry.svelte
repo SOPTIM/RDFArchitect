@@ -16,7 +16,7 @@
   -->
 
 <script>
-    import { faEye, faGear, faMinus } from "@fortawesome/free-solid-svg-icons";
+    import { faEye, faGear } from "@fortawesome/free-solid-svg-icons";
     import { getContext, onMount } from "svelte";
 
     import FaIconButton from "$lib/components/FaIconButton.svelte";
@@ -25,6 +25,10 @@
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
     import { createPropertyReveal } from "$lib/utils/property-focus.svelte.js";
+
+    import RemoveEntryButton, {
+        REMOVED_ROW_CLASS,
+    } from "../RemoveEntryButton.svelte";
 
     const {
         enumEntries,
@@ -43,6 +47,8 @@
 
     let row = $state(null);
     let readonly = $derived(classEditorContext.readOnly);
+    let markedForRemoval = $derived(enumEntries.isMarkedForRemoval(enumEntry));
+    let locked = $derived(readonly || inherited || markedForRemoval);
 
     $effect(() => {
         editorState.selectedDiagram.subscribe();
@@ -58,9 +64,10 @@
 
 <tr
     bind:this={row}
-    class={reveal.revealed
-        ? "bg-background-select ring-border-select ring-2"
-        : ""}
+    class={[
+        reveal.revealed && "bg-background-select ring-border-select ring-2",
+        markedForRemoval && REMOVED_ROW_CLASS,
+    ]}
 >
     <td>
         <TextEditControl
@@ -69,13 +76,14 @@
             warn={!enumEntry.label.isValid}
             buttons={getControlButtonsForReactiveObject(
                 enumEntry.label,
-                readonly || inherited,
+                locked,
             )}
-            readonly={readonly || inherited}
+            readonly={locked}
         />
     </td>
     <td class="size-8">
         <FaIconButton
+            disabled={markedForRemoval}
             callOnClick={() =>
                 openEnumEntryEditor(enumEntry, inherited ? targetClass : null)}
             icon={readonly ? faEye : faGear}
@@ -85,17 +93,17 @@
     {#if !readonly}
         <td class="size-8">
             {#if !inherited}
-                <FaIconButton
-                    icon={faMinus}
-                    callOnClick={() => enumEntries.remove(enumEntry, true)}
-                    title="Remove enum entry"
+                <RemoveEntryButton
+                    entries={enumEntries}
+                    entry={enumEntry}
+                    kind="enum entry"
                 />
             {/if}
         </td>
     {/if}
 </tr>
 
-{#if !enumEntry.label.isValid}
+{#if !markedForRemoval && !enumEntry.label.isValid}
     <tr>
         <td class="align-top">
             <ViolationMessages violations={enumEntry.label.violations} />

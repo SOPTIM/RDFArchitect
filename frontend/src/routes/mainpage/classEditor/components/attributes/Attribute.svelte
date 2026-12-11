@@ -19,7 +19,6 @@
         faDiagramProject,
         faEye,
         faGear,
-        faMinus,
     } from "@fortawesome/free-solid-svg-icons";
     import { getContext, onMount } from "svelte";
 
@@ -30,6 +29,10 @@
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
     import { createPropertyReveal } from "$lib/utils/property-focus.svelte.js";
+
+    import RemoveEntryButton, {
+        REMOVED_ROW_CLASS,
+    } from "../RemoveEntryButton.svelte";
 
     let {
         attributes,
@@ -49,6 +52,8 @@
 
     let row = $state(null);
     let readonly = $derived(classEditorContext.readOnly);
+    let markedForRemoval = $derived(attributes.isMarkedForRemoval(attribute));
+    let locked = $derived(readonly || inherited || markedForRemoval);
 
     $effect(() => {
         editorState.selectedDiagram.subscribe();
@@ -64,9 +69,10 @@
 
 <tr
     bind:this={row}
-    class={reveal.revealed
-        ? "bg-background-select ring-border-select ring-2"
-        : ""}
+    class={[
+        reveal.revealed && "bg-background-select ring-border-select ring-2",
+        markedForRemoval && REMOVED_ROW_CLASS,
+    ]}
 >
     <td class="w-1/3">
         <TextEditControl
@@ -74,10 +80,10 @@
             bind:value={attribute.label.value}
             highlight={attribute.label.isModified}
             warn={!attribute.label.isValid}
-            readonly={readonly || inherited}
+            readonly={locked}
             buttons={getControlButtonsForReactiveObject(
                 attribute.label,
-                readonly || inherited,
+                locked,
             )}
         />
     </td>
@@ -94,15 +100,16 @@
                 (attribute.datatype.value = newDatatype)}
             highlight={attribute.datatype.isModified}
             warn={!attribute.datatype.isValid}
-            readonly={readonly || inherited}
+            readonly={locked}
             buttons={getControlButtonsForReactiveObject(
                 attribute.datatype,
-                readonly || inherited,
+                locked,
             )}
         />
     </td>
     <td>
         <FaIconButton
+            disabled={markedForRemoval}
             callOnClick={() =>
                 openPropertySHACLRulesDialog(
                     attribute,
@@ -114,6 +121,7 @@
     </td>
     <td>
         <FaIconButton
+            disabled={markedForRemoval}
             callOnClick={() =>
                 openAttributeEditor(attribute, inherited ? targetClass : null)}
             icon={readonly ? faEye : faGear}
@@ -123,16 +131,16 @@
     {#if !classEditorContext.readOnly}
         <td>
             {#if !inherited}
-                <FaIconButton
-                    callOnClick={() => attributes.remove(attribute, true)}
-                    icon={faMinus}
-                    title="Remove attribute"
+                <RemoveEntryButton
+                    entries={attributes}
+                    entry={attribute}
+                    kind="attribute"
                 />
             {/if}
         </td>
     {/if}
 </tr>
-{#if !attribute.label.isValid || !attribute.datatype.isValid}
+{#if !markedForRemoval && (!attribute.label.isValid || !attribute.datatype.isValid)}
     <tr>
         <td class="align-top">
             <ViolationMessages violations={attribute.label.violations} />

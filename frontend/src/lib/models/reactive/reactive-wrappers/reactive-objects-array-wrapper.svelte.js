@@ -77,6 +77,67 @@ export class ReactiveObjectsArrayWrapper {
     isValid = $derived.by(() => !this.values.some(entry => !entry.isValid));
 
     /**
+     * The saved entries marked for removal. They are not part of {@link values}, so validation and
+     * saving leave them out.
+     * @type {Array<*>}
+     */
+    #removed = $state([]);
+
+    /**
+     * All entries in display order. An entry marked for removal is shown before the saved entry
+     * that followed it.
+     * @type {Array<*>}
+     */
+    entries = $derived.by(() => {
+        const all = [...this.values];
+        let next = all.findLastIndex(entry => this.backup.includes(entry)) + 1;
+        for (const entry of this.backup.toReversed()) {
+            const index = all.indexOf(entry);
+            if (index >= 0) {
+                next = index;
+            } else if (this.#removed.includes(entry)) {
+                all.splice(next, 0, entry);
+            }
+        }
+        return all;
+    });
+
+    /**
+     * Marks a saved entry for removal, so it stays visible until the next save and can be
+     * restored. Removes an entry that was added since the last save right away.
+     * @param entry - The entry to remove
+     */
+    markForRemoval(entry) {
+        this.remove(entry, true);
+        if (this.backup.includes(entry)) {
+            this.#removed.push(entry);
+        }
+    }
+
+    /**
+     * Indicates whether an entry is marked for removal
+     * @param entry - The entry to check
+     * @returns {boolean} True if the entry is marked for removal
+     */
+    isMarkedForRemoval(entry) {
+        return this.#removed.includes(entry);
+    }
+
+    /**
+     * Restores an entry marked for removal at its former position
+     * @param entry - The entry to restore
+     */
+    restore(entry) {
+        const order = this.entries;
+        this.#removed = this.#removed.filter(removed => removed !== entry);
+        const restored = order.filter(
+            candidate => candidate === entry || this.values.includes(candidate),
+        );
+        this.values.length = 0;
+        this.values.push(...restored);
+    }
+
+    /**
      * Checks whether the array contains a specific value
      * @param value
      * @returns {boolean}
@@ -136,6 +197,7 @@ export class ReactiveObjectsArrayWrapper {
         }
         this.values.length = 0;
         this.values.push(...this.backup);
+        this.#removed = [];
     }
 
     /**
@@ -147,6 +209,7 @@ export class ReactiveObjectsArrayWrapper {
         }
         this.backup.length = 0;
         this.backup.push(...this.values);
+        this.#removed = [];
     }
 
     getPlainObject() {

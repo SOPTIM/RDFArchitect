@@ -20,7 +20,6 @@
         faDiagramProject,
         faEye,
         faGear,
-        faMinus,
     } from "@fortawesome/free-solid-svg-icons";
     import { getContext, onMount } from "svelte";
 
@@ -31,6 +30,10 @@
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
     import { createPropertyReveal } from "$lib/utils/property-focus.svelte.js";
+
+    import RemoveEntryButton, {
+        REMOVED_ROW_CLASS,
+    } from "../RemoveEntryButton.svelte";
 
     const {
         associations,
@@ -51,6 +54,10 @@
 
     let row = $state(null);
     let readonly = $derived(classEditorContext.readOnly);
+    let markedForRemoval = $derived(
+        associations.isMarkedForRemoval(association),
+    );
+    let locked = $derived(readonly || inherited || markedForRemoval);
 
     let lowerButtons = $derived(getButtons(association.multiplicityLowerBound));
     let upperButtons = $derived(getButtons(association.multiplicityUpperBound));
@@ -71,7 +78,7 @@
     function getButtons(multiplicityObject) {
         const buttons = getControlButtonsForReactiveObject(
             multiplicityObject,
-            readonly || inherited,
+            locked,
         );
         if (!buttons?.length) return [];
         if (w < 13) return [];
@@ -82,16 +89,17 @@
 
 <tr
     bind:this={row}
-    class={reveal.revealed
-        ? "bg-background-select ring-border-select ring-2"
-        : ""}
+    class={[
+        reveal.revealed && "bg-background-select ring-border-select ring-2",
+        markedForRemoval && REMOVED_ROW_CLASS,
+    ]}
 >
     <td>
         <NumberInputControl
             bind:value={association.multiplicityLowerBound.value}
             highlight={association.multiplicityLowerBound.isModified}
             warn={!association.multiplicityLowerBound.isValid}
-            readonly={readonly || inherited}
+            readonly={locked}
             buttons={lowerButtons}
         />
     </td>
@@ -102,7 +110,7 @@
             bind:value={association.multiplicityUpperBound.value}
             highlight={association.multiplicityUpperBound.isModified}
             warn={!association.multiplicityUpperBound.isValid}
-            readonly={readonly || inherited}
+            readonly={locked}
             buttons={upperButtons}
         />
     </td>
@@ -113,16 +121,17 @@
             bind:value={association.label.value}
             highlight={association.label.isModified}
             warn={!association.label.isValid}
-            readonly={readonly || inherited}
+            readonly={locked}
             buttons={getControlButtonsForReactiveObject(
                 association.label,
-                readonly || inherited,
+                locked,
             )}
         />
     </td>
 
     <td>
         <FaIconButton
+            disabled={markedForRemoval}
             callOnClick={() =>
                 openPropertySHACLRulesDialog(
                     association,
@@ -135,6 +144,7 @@
 
     <td>
         <FaIconButton
+            disabled={markedForRemoval}
             icon={readonly ? faEye : faGear}
             callOnClick={() =>
                 openAssociationEditor(
@@ -148,17 +158,17 @@
     {#if !readonly}
         <td>
             {#if !inherited}
-                <FaIconButton
-                    icon={faMinus}
-                    callOnClick={() => associations.remove(association, true)}
-                    title="Remove association"
+                <RemoveEntryButton
+                    entries={associations}
+                    entry={association}
+                    kind="association"
                 />
             {/if}
         </td>
     {/if}
 </tr>
 
-{#if !association.multiplicityUpperBound.isValid || !association.multiplicityLowerBound.isValid || !association.label.isValid || !association.target.isValid}
+{#if !markedForRemoval && (!association.multiplicityUpperBound.isValid || !association.multiplicityLowerBound.isValid || !association.label.isValid || !association.target.isValid)}
     <tr>
         <td class="align-top">
             <ViolationMessages
