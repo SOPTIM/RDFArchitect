@@ -121,7 +121,7 @@
                             callOnClick={() => (showGeneratedShacl = false)}
                             variant={showGeneratedShacl ? "inline" : ""}
                         >
-                            Files
+                            Constraints Files
                         </ButtonControl>
                     </div>
                 </div>
