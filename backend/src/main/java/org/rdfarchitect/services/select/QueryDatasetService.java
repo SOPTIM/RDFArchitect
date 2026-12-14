@@ -35,6 +35,7 @@ import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.api.dto.DatasetDTO;
 import org.rdfarchitect.api.dto.GraphDTO;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.WorkspaceTransaction;
@@ -207,14 +208,8 @@ public class QueryDatasetService
     }
 
     @Override
-    public List<CIMPrefixPair> listPrefixes(String workspaceName) {
-        var prefixMapping = databasePort.getPrefixMapping(workspaceName);
-
-        var result = new ArrayList<CIMPrefixPair>();
-        for (var prefix : prefixMapping.getNsPrefixMap().entrySet()) {
-            result.add(new CIMPrefixPair(prefix.getKey() + ":", prefix.getValue()));
-        }
-        return result;
+    public List<NamespaceDTO> listPrefixes(String workspaceName) {
+        return toNamespaces(databasePort.getPrefixMapping(workspaceName));
     }
 
     @Override
@@ -241,14 +236,23 @@ public class QueryDatasetService
         var result = new ArrayList<DatasetDTO>();
         for (var workspaceName : databasePort.listDatasets()) {
             var readonly = databasePort.isReadOnly(workspaceName);
-            var prefixMapping = databasePort.getPrefixMapping(workspaceName);
-
-            var prefixPairs = new ArrayList<CIMPrefixPair>();
-            for (var prefix : prefixMapping.getNsPrefixMap().entrySet()) {
-                prefixPairs.add(new CIMPrefixPair(prefix.getKey() + ":", prefix.getValue()));
-            }
-            result.add(new DatasetDTO(workspaceName, readonly, prefixPairs));
+            var namespaces = toNamespaces(databasePort.getPrefixMapping(workspaceName));
+            result.add(
+                    new DatasetDTO(workspaceName, readonly, toPrefixPairs(namespaces), namespaces));
         }
         return result;
+    }
+
+    private static List<NamespaceDTO> toNamespaces(PrefixMapping prefixMapping) {
+        return prefixMapping.getNsPrefixMap().entrySet().stream()
+                .map(prefix -> new NamespaceDTO(prefix.getKey(), prefix.getValue()))
+                .toList();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static List<CIMPrefixPair> toPrefixPairs(List<NamespaceDTO> namespaces) {
+        return namespaces.stream()
+                .map(namespace -> new CIMPrefixPair(namespace.prefix() + ":", namespace.uri()))
+                .toList();
     }
 }

@@ -51,7 +51,10 @@ export function navigateToClass({
         id: classUUID,
     });
     editorState.focusedClassUUID.updateValue(classUUID);
-    editorState.focusedPropertyUUID.updateValue(propertyUUID);
+    editorState.focusedProperty.updateValue({
+        classUuid: classUUID,
+        propertyUuid: propertyUUID,
+    });
     triggerNavigationReload();
 }
 
@@ -65,7 +68,7 @@ export function navigateToPackage({ workspaceName, schemaName, packageUUID }) {
     editorState.selectedGraph.updateValue(schemaName);
     editorState.selectedClass.updateValue({ type: null, id: null });
     editorState.focusedClassUUID.updateValue(null);
-    editorState.focusedPropertyUUID.updateValue(null);
+    editorState.clearFocusedProperty();
     editorState.selectedDiagram.updateValue({
         type: DiagramType.PACKAGE,
         id: packageUUID ?? "default",

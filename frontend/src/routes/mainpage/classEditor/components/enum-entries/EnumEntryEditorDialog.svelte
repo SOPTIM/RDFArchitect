@@ -18,7 +18,7 @@
     import { getContext } from "svelte";
 
     import { claimFocus } from "$lib/actions/claimFocus.js";
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
@@ -30,7 +30,6 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { editorState } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
-    import { getNsPrefixNsUriString } from "$lib/utils/namespace.js";
 
     import { resolveSaveTarget } from "../resolve-save-target.js";
 
@@ -128,24 +127,12 @@
             <!-- NAMESPACE -->
             <div>
                 <span class="mb-1">Namespace:</span>
-                <SearchableSelect
+                <NamespaceSelect
                     placeholder="namespace..."
-                    value={classEditorContext.getSubstitutedNamespace(
-                        enumEntry.namespace.value,
-                    )}
-                    optionObjectList={classEditorContext.namespaces}
-                    accessDisplayData={namespace => {
-                        let prefix = namespace.substitutedPrefix;
-                        return prefix?.endsWith(":")
-                            ? prefix.slice(0, -1)
-                            : prefix;
-                    }}
-                    accessIdentifier={getNsPrefixNsUriString}
+                    value={enumEntry.namespace.value}
+                    namespaces={classEditorContext.namespaces}
                     callOnChange={newNamespace =>
-                        (enumEntry.namespace.value =
-                            newNamespace?.prefix !== undefined
-                                ? newNamespace.prefix
-                                : newNamespace)}
+                        (enumEntry.namespace.value = newNamespace)}
                     highlight={enumEntry.namespace.isModified}
                     warn={!enumEntry.namespace.isValid}
                     {readonly}
@@ -153,7 +140,6 @@
                         enumEntry.namespace,
                         readonly,
                     )}
-                    tooltip={enumEntry.namespace.value}
                 />
                 <ViolationMessages
                     violations={enumEntry.namespace.violations}

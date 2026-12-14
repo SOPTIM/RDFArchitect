@@ -61,16 +61,6 @@
     const enumerationStereotype =
         "http://iec.ch/TC57/NonStandard/UML#enumeration";
 
-    const context = {
-        namespaces: [],
-        stereotypes: [],
-        datatypes: [],
-        packages: [],
-        classes: [],
-        superClass: null,
-        targetClassInfos: [],
-    };
-
     const editorSource = {
         get workspaceName() {
             return workspaceName;
@@ -85,12 +75,22 @@
             return isWorkspaceReadOnly;
         },
         get data() {
-            return context;
+            return contextData;
         },
         get reactiveClass() {
             return reactiveClass;
         },
     };
+
+    let contextData = $state.raw({
+        namespaces: [],
+        stereotypes: [],
+        datatypes: [],
+        packages: [],
+        classes: [],
+        superClass: null,
+        targetClassInfos: [],
+    });
 
     let isWorkspaceReadOnly = $state(false);
 
@@ -274,20 +274,19 @@
             schemaName,
         );
         if (cancellation.cancelled) return;
-        Object.assign(context, data);
+        contextData = { ...contextData, ...data };
         loadingContext = false;
-        editorState.selectedContext.trigger();
     }
 
     async function loadReactiveClass(cancelled, classDTO) {
         if (cancelled.cancelled) return;
         reactiveClass = adoptUnsavedClassChanges(
-            createReactiveClass(classDTO, context),
+            createReactiveClass(classDTO, contextData),
             reactiveClass,
         );
         const inherited = mapSuperClassesToInherited(
             classDTO.superClass,
-            context.classes,
+            contextData.classes,
         );
         inheritedAttributes = inherited.attributeGroups;
         inheritedAssociations = inherited.associationGroups;
@@ -314,7 +313,10 @@
             }),
         );
         if (cancelled.cancelled) return;
-        context.targetClassInfos = targetClassInfos.filter(Boolean);
+        contextData = {
+            ...contextData,
+            targetClassInfos: targetClassInfos.filter(Boolean),
+        };
     }
 
     function openPropertySHACLRulesDialog(property, classUuidOverride = null) {

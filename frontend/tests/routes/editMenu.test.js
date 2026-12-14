@@ -63,6 +63,7 @@ vi.mock("$lib/stores/versionControlStore.ts", () => ({
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
     workspaceStore: {
         getNamespaces: vi.fn(async () => []),
+        getSelectableNamespaces: vi.fn(async () => []),
         updateReadonly: vi.fn(),
     },
 }));

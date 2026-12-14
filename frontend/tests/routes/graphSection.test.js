@@ -37,9 +37,7 @@ const GRAPH_NAV_ENTRY = {
  * A prefix that covers the graph's own namespace, so that a schema entry which
  * went back to labelling itself by the shortened IRI would be caught below.
  */
-const NAMESPACES = [
-    { prefix: "http://example.org/schemas/", substitutedPrefix: "graphs:" },
-];
+const NAMESPACES = [{ prefix: "graphs", uri: "http://example.org/schemas/" }];
 
 let mounted = null;
 let target = null;

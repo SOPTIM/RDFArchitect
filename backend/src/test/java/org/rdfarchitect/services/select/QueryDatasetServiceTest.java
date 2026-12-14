@@ -18,14 +18,18 @@
 package org.rdfarchitect.services.select;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.GraphDTO;
+import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
@@ -168,6 +172,28 @@ class QueryDatasetServiceTest {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
         service = new QueryDatasetService(databasePort);
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void listDatasets_workspaceWithPrefix_returnsNamespacesAndDeprecatedPrefixes() {
+        var port = mock(DatabasePort.class);
+        when(port.listDatasets()).thenReturn(List.of("ws"));
+        when(port.getPrefixMapping("ws"))
+                .thenReturn(
+                        new PrefixMappingImpl().setNsPrefix("cim", "http://iec.ch/TC57/CIM100#"));
+
+        var dataset = new QueryDatasetService(port).listDatasets().getFirst();
+
+        assertThat(dataset.getNamespaces())
+                .containsExactly(new NamespaceDTO("cim", "http://iec.ch/TC57/CIM100#"));
+        assertThat(dataset.getPrefixes())
+                .singleElement()
+                .satisfies(
+                        pair -> {
+                            assertThat(pair.getSubstitutedPrefix()).isEqualTo("cim:");
+                            assertThat(pair.getPrefix()).isEqualTo("http://iec.ch/TC57/CIM100#");
+                        });
     }
 
     @Test

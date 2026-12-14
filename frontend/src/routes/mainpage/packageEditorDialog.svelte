@@ -15,7 +15,7 @@
   -
   -->
 <script>
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
@@ -44,13 +44,9 @@
     let namespaces = $state([]);
     let packages = $state([]);
 
-    function getSubstitutedNamespace(namespace) {
-        const namespaceObj = namespaces.find(n => n.prefix === namespace);
-        return namespaceObj ? namespaceObj.substitutedPrefix : namespace;
-    }
-
     async function onOpen() {
-        namespaces = await workspaceStore.getNamespaces(workspaceName);
+        namespaces =
+            await workspaceStore.getSelectableNamespaces(workspaceName);
 
         if (!workspaceName || !schemaName) {
             packages = [];
@@ -147,22 +143,12 @@
             <ViolationMessages violations={pkg.label.violations} />
 
             <!-- NAMESPACE -->
-            <SearchableSelect
+            <NamespaceSelect
                 label="Namespace:"
-                value={getSubstitutedNamespace(pkg.namespace.value)}
-                optionObjectList={namespaces}
-                accessDisplayData={namespace =>
-                    getSubstitutedNamespace(namespace.prefix)}
-                accessIdentifier={namespace =>
-                    namespace.substitutedPrefix +
-                    " (" +
-                    namespace.prefix +
-                    ") "}
+                value={pkg.namespace.value}
+                {namespaces}
                 callOnChange={newNamespace =>
-                    (pkg.namespace.value =
-                        newNamespace?.prefix !== undefined
-                            ? newNamespace.prefix
-                            : newNamespace)}
+                    (pkg.namespace.value = newNamespace)}
                 highlight={pkg.namespace.isModified}
                 warn={!pkg.namespace.isValid}
                 {readonly}
@@ -170,7 +156,6 @@
                     pkg.namespace,
                     readonly,
                 )}
-                tooltip={pkg.namespace.value}
             />
             <ViolationMessages violations={pkg.namespace.violations} />
 

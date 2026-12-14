@@ -30,11 +30,7 @@
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
-    import {
-        claimPropertyFocus,
-        PROPERTY_HIGHLIGHT_MS,
-        scrollRowIntoView,
-    } from "$lib/utils/property-focus.js";
+    import { createPropertyReveal } from "$lib/utils/property-focus.svelte.js";
 
     const {
         associations,
@@ -48,8 +44,12 @@
 
     const classEditorContext = getContext("classEditor");
 
+    const reveal = createPropertyReveal(
+        () => row,
+        () => classEditorContext.openClassUuid,
+    );
+
     let row = $state(null);
-    let revealed = $state(false);
     let readonly = $derived(classEditorContext.readOnly);
 
     let lowerButtons = $derived(getButtons(association.multiplicityLowerBound));
@@ -60,19 +60,8 @@
         readonly = classEditorContext.readOnly;
     });
 
-    // See Attribute.svelte: only the declaring class's own row answers a reveal request.
     $effect(() => {
-        editorState.focusedPropertyUUID.subscribe();
-        if (inherited || !claimPropertyFocus(association?.uuid?.value)) {
-            return;
-        }
-        revealed = true;
-        scrollRowIntoView(row);
-        const timeout = setTimeout(
-            () => (revealed = false),
-            PROPERTY_HIGHLIGHT_MS,
-        );
-        return () => clearTimeout(timeout);
+        reveal.sync(association?.uuid?.value);
     });
 
     onMount(() => {
@@ -93,7 +82,9 @@
 
 <tr
     bind:this={row}
-    class={revealed ? "bg-background-select ring-border-select ring-2" : ""}
+    class={reveal.revealed
+        ? "bg-background-select ring-border-select ring-2"
+        : ""}
 >
     <td>
         <NumberInputControl

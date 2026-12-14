@@ -17,13 +17,26 @@
 
 package org.rdfarchitect.models.cim.data.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
+/**
+ * A namespace of a workspace in the format of the deprecated field {@code prefixes} of the
+ * workspace list.
+ *
+ * @deprecated Use {@link org.rdfarchitect.api.dto.NamespaceDTO}. Removed in the next major release.
+ */
+@Deprecated
+@Schema(deprecated = true)
 @Data
 @AllArgsConstructor
 public class CIMPrefixPair {
 
+    /** The prefix with a trailing colon, e.g. {@code cim:}. */
     private String substitutedPrefix;
+
+    /** The namespace URI the prefix stands for, e.g. {@code http://iec.ch/TC57/CIM100#}. */
     private String prefix;
 }

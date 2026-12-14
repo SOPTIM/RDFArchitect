@@ -99,6 +99,21 @@
     );
 
     /**
+     * The uuid a merged diagram shows the open class under. The merged class
+     * and the occurrences are looked up separately, so it only counts while it
+     * stands for one of them.
+     */
+    let mergedUuidOfOpenClass = $derived(
+        (mergedClass?.sources ?? []).some(source =>
+            definedOccurrences.some(
+                occurrence => occurrence.classUUID === source.classUUID,
+            ),
+        )
+            ? mergedClass.uuid
+            : null,
+    );
+
+    /**
      * The schema a stub is copied from. The class does not have to be defined in
      * the schema it is opened from: it can be referenced there only.
      */
@@ -222,11 +237,13 @@
         };
     });
 
-    // Lets the navigation highlight the open class in every schema that has it.
+    // Lets the navigation highlight the open class in every schema that has it, and the class
+    // editor recognize the uuid a diagram asks it to reveal a property under.
     $effect(() => {
         editorState.openClassOccurrences.updateValue({
             workspaceName,
             activeSchemaName,
+            mergedUuid: mergedUuidOfOpenClass,
             occurrences: definedOccurrences.map(occurrence => ({
                 schemaName: occurrence.schemaName,
                 classUUID: occurrence.classUUID,

@@ -130,6 +130,7 @@
                     groups={inheritedAssociations}
                     label="Inherited associations"
                     colspan={readonly ? 5 : 6}
+                    propertiesOf={group => group.associations}
                 >
                     {#snippet rows(group)}
                         {#each group.associations as association}

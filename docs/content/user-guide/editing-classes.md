@@ -12,13 +12,15 @@ The class editor is the panel on the right of the diagram. It opens when you cli
 
 ## Open editors from the diagram {#opening-editors-from-the-diagram}
 
-A single property can be edited directly from the diagram, without the class editor:
+Clicking an attribute, association or enum entry in a class of the diagram opens that class in the class editor and highlights the row of the property there. An inherited property (**Inherited Properties** filter) is highlighted on the class it was clicked on, in its list of inherited properties, which opens for it. The highlight fades after a moment.
 
-- Double-click an attribute, association or enum entry in a class to open its editor. A single click only marks it.
+A single property can also be edited directly from the diagram, without the class editor:
+
+- Double-click an attribute, association or enum entry in a class to open its editor.
 - Double-click a multiplicity or role name on an edge to open that association with the cursor in the clicked field.
 - Double-click an association edge to open the association, or an inheritance edge to open the subclass with **Derived from** focused.
 - An inherited property (**Inherited Properties** filter) opens on the superclass that defines it, and edits are saved there.
-- **Alt+Click** on a property opens its class instead. While **Ctrl**, **Shift** or **Alt** is held, clicks always go to the class.
+- **Alt+Click** on a property opens its class without highlighting the row. While **Ctrl**, **Shift** or **Alt** is held, clicks always go to the class.
 
 If the class editor shows the same class, both editors work on the same unsaved state.
 

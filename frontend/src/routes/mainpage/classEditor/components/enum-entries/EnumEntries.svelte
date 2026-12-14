@@ -86,6 +86,7 @@
                 groups={inheritedEnumEntries}
                 label="Inherited enum entries"
                 colspan={readonly ? 2 : 3}
+                propertiesOf={group => group.enumEntries}
             >
                 {#snippet rows(group)}
                     {#each group.enumEntries as enumEntry}

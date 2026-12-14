@@ -25,6 +25,7 @@
     import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import { getXsdPrimitives } from "$lib/stores/xsdDatatypesStore.ts";
+    import { shortenIri } from "$lib/utils/iri.js";
 
     let { entries, entry, readonly, namespaces } = $props();
 
@@ -39,14 +40,6 @@
         });
         datatypes = xsdDatatypes;
     });
-
-    function getSubstitutedNamespace(iri) {
-        const namespaceObj = namespaces.find(p => iri?.startsWith(p.prefix));
-        return namespaceObj
-            ? namespaceObj.substitutedPrefix +
-                  iri.slice(namespaceObj.prefix.length)
-            : iri;
-    }
 </script>
 
 <tr
@@ -57,9 +50,9 @@
         <TextEditControl
             {readonly}
             placeholder="*iri"
-            value={getSubstitutedNamespace(entry.iri.value)}
+            value={shortenIri(namespaces, entry.iri.value)}
             callOnInput={newIri => {
-                entry.iri.value = getSubstitutedNamespace(newIri);
+                entry.iri.value = shortenIri(namespaces, newIri);
             }}
             warn={!entry.iri.isValid}
         />
@@ -71,9 +64,9 @@
             <TextEditControl
                 {readonly}
                 placeholder="*iri value"
-                value={getSubstitutedNamespace(entry.value.value)}
+                value={shortenIri(namespaces, entry.value.value)}
                 callOnInput={newLabel => {
-                    entry.value.value = getSubstitutedNamespace(newLabel);
+                    entry.value.value = shortenIri(namespaces, newLabel);
                 }}
                 warn={!entry.value.isValid}
             />
@@ -94,10 +87,12 @@
             <ComboBoxEditControl
                 {readonly}
                 placeholder="type"
-                value={getSubstitutedNamespace(entry.datatypeIri.value)}
+                value={shortenIri(namespaces, entry.datatypeIri.value)}
                 callOnInput={newDatatype => {
-                    entry.datatypeIri.value =
-                        getSubstitutedNamespace(newDatatype);
+                    entry.datatypeIri.value = shortenIri(
+                        namespaces,
+                        newDatatype,
+                    );
                 }}
                 optionValues={datatypes}
             />

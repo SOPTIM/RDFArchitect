@@ -18,11 +18,10 @@
     import { getContext, onMount } from "svelte";
     import { v4 as uuid } from "uuid";
 
-    import SearchableSelect from "$lib/components/SearchableSelect.svelte";
+    import PackageSelect from "$lib/components/PackageSelect.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { editorState } from "$lib/sharedState.svelte.js";
-    import { getPackageDisplayLabel } from "$lib/utils/package-label.js";
 
     let { pack } = $props();
 
@@ -37,11 +36,6 @@
     });
 
     onMount(() => (readonly = classEditorContext.readOnly));
-
-    function getPackageLabel(packageUUID) {
-        const pkg = classEditorContext.getPackageByUuid(packageUUID);
-        return getPackageDisplayLabel(pkg ? pkg.label : packageUUID);
-    }
 </script>
 
 <tr>
@@ -49,21 +43,15 @@
         <label for={id}>Package</label>
     </td>
     <td class="flex w-full flex-col space-x-1">
-        <SearchableSelect
+        <PackageSelect
             {id}
-            placeholder="default"
-            value={getPackageLabel(pack.value)}
+            value={pack.value}
             highlight={pack.isModified}
             warn={!pack.isValid}
-            optionObjectList={packages}
-            accessDisplayData={pack => getPackageDisplayLabel(pack.label)}
-            accessIdentifier={pack =>
-                (pack.prefix
-                    ? classEditorContext.getSubstitutedNamespace(pack.prefix)
-                    : "") + pack.label}
-            callOnChange={newPack =>
-                (pack.value =
-                    newPack?.uuid !== undefined ? newPack.uuid : newPack)}
+            {packages}
+            namespaces={classEditorContext.namespaces}
+            findByValue={classEditorContext.getPackageByUuid}
+            callOnChange={newPack => (pack.value = newPack)}
             {readonly}
             buttons={getControlButtonsForReactiveObject(pack, readonly)}
         />

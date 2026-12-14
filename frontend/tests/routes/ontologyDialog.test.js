@@ -27,8 +27,8 @@ import OntologyDialog from "../../src/routes/mainpage/packageNavigation/ontology
 /** The namespace the header is written in, as the workspace knows it. */
 const NAMESPACES = [
     {
-        prefix: "http://example.org/schemas/Equipment#",
-        substitutedPrefix: "eq:",
+        prefix: "eq",
+        uri: "http://example.org/schemas/Equipment#",
     },
 ];
 
