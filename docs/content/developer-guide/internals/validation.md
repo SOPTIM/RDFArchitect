@@ -32,6 +32,8 @@ Endpoints:
 
 The migration wizard runs the schema rules on both schemas for the [migration report](/developer-guide/internals/migration#migration-report).
 
+The schema export dialog runs the schema rules on the schema it is about to export and shows the findings inline. It picks the CGMES version from the profile header the dialog already loads: an `owl:Ontology` means 3.0, its absence 2.4.15. The namespaces an RDF/XML export writes with a generated prefix are turned into findings in the frontend (`frontend/src/routes/SchemaValidationHint.svelte`) and shown in the same list, under the id `namespace-without-prefix` of the workspace rule that reports the same thing.
+
 ## Schema rules
 
 | Rule | Checks |
