@@ -19,8 +19,11 @@ package org.rdfarchitect.services.dl.update.edgelayout;
 
 import lombok.experimental.UtilityClass;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.rdf.model.Model;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.dl.data.dto.DiagramObject;
+import org.rdfarchitect.dl.data.dto.DiagramObjectPoint;
 import org.rdfarchitect.dl.data.dto.relations.DiagramObjectStyle;
 import org.rdfarchitect.dl.data.dto.relations.EdgeKey;
 import org.rdfarchitect.dl.data.dto.relations.MRID;
@@ -28,12 +31,16 @@ import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
 import org.rdfarchitect.dl.queries.update.DLUpdates;
 import org.rdfarchitect.services.dl.update.DiagramLayoutServiceUtils;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -41,9 +48,19 @@ import java.util.stream.Collectors;
  * lazily, like the layout data of classes: an edge gets its diagram object as soon as both classes
  * it connects have one in the diagram. Syncing the edges of a diagram is idempotent, so it is
  * simply run wherever class layout data or the edges between classes may have changed.
+ *
+ * <p>The sync also remembers which edge diagram objects it created and that have no points yet, so
+ * the editor can route them when it opens the diagram. This is kept in memory only: it is not part
+ * of the diagram layout, the history or any export. It is kept per session, like the workspaces
+ * themselves, so a session that imports the same workspace does not touch the edges of another.
+ * Once lost, for example after a restart, such an edge stays straight until it is edited or laid
+ * out.
  */
 @UtilityClass
 public class EdgeLayoutSync {
+
+    private final Map<Graph, Set<MRID>> edgesNeedingLayoutPerLayout =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
      * Brings the edge diagram objects of a diagram in line with the edges between its classes:
@@ -59,6 +76,8 @@ public class EdgeLayoutSync {
      *   <li>edge diagram objects whose class labels changed are renamed
      *   <li>a second diagram object of the same edge is deleted with its points, so every edge
      *       keeps one together with its labels
+     *   <li>created edge diagram objects need a layout until they have points, see {@link
+     *       #needsLayout}
      * </ul>
      *
      * @param diagramLayoutModel the diagram layout holding the diagram
@@ -82,14 +101,17 @@ public class EdgeLayoutSync {
             if (keptEdges.contains(edge)) {
                 DiagramLayoutServiceUtils.deleteEdgeLayoutData(
                         diagramLayoutModel, edgeDO.getMRID());
+                markLaidOut(diagramLayoutModel, edgeDO.getMRID());
                 continue;
             }
             var resolved = edge != null ? missingEdges.get(edge) : null;
-            if (resolved == null
-                    || isDockedAtAnotherClass(
-                            diagramLayoutModel, edgeDO, resolved, classesByGluePoint)) {
+            var points = DLObjectFetcher.fetchDOPsForDO(diagramLayoutModel, edgeDO.getMRID());
+            if (resolved == null || isDockedAtAnotherClass(points, resolved, classesByGluePoint)) {
                 deleteEdge(diagramLayoutModel, diagramUUID, edgeDO);
                 continue;
+            }
+            if (!points.isEmpty()) {
+                markLaidOut(diagramLayoutModel, edgeDO.getMRID());
             }
             missingEdges.remove(edge);
             keptEdges.add(edge);
@@ -99,9 +121,107 @@ public class EdgeLayoutSync {
         }
 
         missingEdges.forEach(
+                (edge, resolved) -> {
+                    var edgeDO =
+                            DiagramLayoutServiceUtils.insertEdgeDiagramObject(
+                                    diagramLayoutModel, diagramUUID, edge, resolved.name());
+                    edgesNeedingLayout(diagramLayoutModel).add(edgeDO);
+                });
+    }
+
+    /**
+     * Gives the edges between the classes of a diagram whose layout came in from outside together
+     * with the schema, e.g. by an import, the diagram objects they miss. Unlike {@link #syncEdges},
+     * nothing else is changed, and no edge diagram object of the diagram needs a layout, neither a
+     * created nor a kept one: such a layout keeps its edges as they are, also edges that were
+     * exported straight or before edges had diagram objects. A kept edge diagram object may share
+     * its mRID with the one of the workspace it was exported from, which then no longer needs a
+     * layout either.
+     *
+     * @param diagramLayoutModel the diagram layout holding the diagram
+     * @param diagramUUID the UUID of the diagram
+     * @param edgeResolver resolves the edges between the classes of the diagram from the schema
+     */
+    public void addEdgesOfImportedLayout(
+            Model diagramLayoutModel, UUID diagramUUID, EdgeResolver edgeResolver) {
+        var classUUIDs =
+                DLObjectFetcher.fetchDiagramClassDOs(diagramLayoutModel, new MRID(diagramUUID))
+                        .stream()
+                        .map(classDO -> classDO.getBelongsToIdentifiedObject().getUuid())
+                        .collect(Collectors.toSet());
+        var missingEdges = new LinkedHashMap<>(edgeResolver.edgesBetween(classUUIDs));
+        for (var edgeDO :
+                DLObjectFetcher.fetchDiagramEdgeDOs(diagramLayoutModel, new MRID(diagramUUID))) {
+            missingEdges.remove(EdgeKey.of(edgeDO));
+            markLaidOut(diagramLayoutModel, edgeDO.getMRID());
+        }
+        missingEdges.forEach(
                 (edge, resolved) ->
                         DiagramLayoutServiceUtils.insertEdgeDiagramObject(
                                 diagramLayoutModel, diagramUUID, edge, resolved.name()));
+    }
+
+    /**
+     * Adds the missing edge diagram objects to every diagram of a workspace whose layout came in
+     * from outside, see {@link #addEdgesOfImportedLayout(Model, UUID, EdgeResolver)}. Works inside
+     * the transaction of the import.
+     *
+     * @param transaction the transaction of the import
+     */
+    public void addEdgesOfImportedLayout(WorkspaceTransaction transaction) {
+        for (var schemaName : transaction.schemaNames()) {
+            var graph = transaction.graph(schemaName);
+            var model = graph.getDiagramLayout().getDiagramLayoutModel();
+            var edgeResolver = EdgeResolver.forGraph(schemaName, graph.getRdfGraph());
+            for (var diagramMRID : DLObjectFetcher.fetchDiagramMRIDs(model)) {
+                addEdgesOfImportedLayout(model, diagramMRID.getUuid(), edgeResolver);
+            }
+        }
+        var model = transaction.layout().getDiagramLayoutModel();
+        var edgeResolver = EdgeResolver.lazily(() -> EdgeResolver.forTransaction(transaction));
+        for (var diagramMRID : DLObjectFetcher.fetchDiagramMRIDs(model)) {
+            addEdgesOfImportedLayout(model, diagramMRID.getUuid(), edgeResolver.get());
+        }
+    }
+
+    /**
+     * Whether an edge diagram object was created by a sync and has not been laid out since. An edge
+     * whose points were removed on purpose, or that existed before, does not need a layout.
+     *
+     * @param diagramLayoutModel the diagram layout holding the edge
+     * @param edgeDiagramObject the mRID of the edge diagram object
+     * @return true if the edge still needs a layout
+     */
+    public boolean needsLayout(Model diagramLayoutModel, MRID edgeDiagramObject) {
+        return edgesNeedingLayout(diagramLayoutModel).contains(edgeDiagramObject);
+    }
+
+    /**
+     * Whether any edge diagram object of a diagram layout needs a layout, so callers can skip
+     * looking for them.
+     *
+     * @param diagramLayoutModel the diagram layout
+     * @return true if at least one edge needs a layout
+     */
+    public boolean anyNeedsLayout(Model diagramLayoutModel) {
+        return !edgesNeedingLayout(diagramLayoutModel).isEmpty();
+    }
+
+    /**
+     * Records that an edge diagram object was laid out, by the editor or by the user, so it no
+     * longer needs a layout, even if it has no points.
+     *
+     * @param diagramLayoutModel the diagram layout holding the edge
+     * @param edgeDiagramObject the mRID of the edge diagram object
+     */
+    public void markLaidOut(Model diagramLayoutModel, MRID edgeDiagramObject) {
+        edgesNeedingLayout(diagramLayoutModel).remove(edgeDiagramObject);
+    }
+
+    /** The edges needing a layout of a diagram layout, keyed by the graph the layout is held in. */
+    private Set<MRID> edgesNeedingLayout(Model diagramLayoutModel) {
+        return edgesNeedingLayoutPerLayout.computeIfAbsent(
+                diagramLayoutModel.getGraph(), graph -> ConcurrentHashMap.newKeySet());
     }
 
     /** The classes of a diagram by the glue point their diagram object point references. */
@@ -127,11 +247,10 @@ public class EdgeLayoutSync {
      * identified by its two ends, which keep their UUIDs when the range changes.
      */
     private boolean isDockedAtAnotherClass(
-            Model diagramLayoutModel,
-            DiagramObject edgeDO,
+            List<DiagramObjectPoint> points,
             EdgeResolver.ResolvedEdge resolved,
             Map<MRID, UUID> classesByGluePoint) {
-        for (var point : DLObjectFetcher.fetchDOPsForDO(diagramLayoutModel, edgeDO.getMRID())) {
+        for (var point : points) {
             var gluePoint = point.getBelongsToGluePoint();
             if (gluePoint == null) {
                 continue;
@@ -146,6 +265,7 @@ public class EdgeLayoutSync {
 
     private void deleteEdge(Model diagramLayoutModel, UUID diagramUUID, DiagramObject edgeDO) {
         DiagramLayoutServiceUtils.deleteEdgeLayoutData(diagramLayoutModel, edgeDO.getMRID());
+        markLaidOut(diagramLayoutModel, edgeDO.getMRID());
         if (edgeDO.getBelongsToDiagramObjectStyle() != DiagramObjectStyle.ASSOCIATION) {
             return;
         }

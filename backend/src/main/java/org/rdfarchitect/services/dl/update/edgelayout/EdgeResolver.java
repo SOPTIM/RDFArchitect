@@ -20,6 +20,7 @@ package org.rdfarchitect.services.dl.update.edgelayout;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.dl.data.dto.relations.EdgeKey;
 import org.rdfarchitect.models.cim.data.dto.facade.CIMModelFacade;
 import org.rdfarchitect.models.cim.data.dto.facade.ICIMClass;
@@ -29,6 +30,7 @@ import org.rdfarchitect.services.diagrams.CrossProfileUtils;
 import org.rdfarchitect.services.rendering.CIMProfileModel;
 import org.rdfarchitect.services.rendering.CIMProfileModels;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,6 +119,27 @@ public interface EdgeResolver {
     static EdgeResolver forDataset(DatabasePort databasePort, String workspaceName) {
         return forMergedProfiles(
                 CIMProfileModels.loadAll(databasePort, Map.of(), workspaceName, null));
+    }
+
+    /**
+     * Resolves edges of the merged diagrams of a dataset from the graphs of a transaction on it,
+     * see {@link #forMergedProfiles(List)}. Unlike {@link #forDataset}, it sees what the
+     * transaction has written so far, e.g. during an import.
+     *
+     * @param transaction the transaction on the dataset
+     * @return the resolver
+     */
+    static EdgeResolver forTransaction(WorkspaceTransaction transaction) {
+        var profiles = new ArrayList<CIMProfileModel>();
+        for (var schemaName : transaction.schemaNames()) {
+            var model =
+                    new CIMModelFacade(
+                            schemaName,
+                            ModelFactory.createModelForGraph(
+                                    transaction.graph(schemaName).getRdfGraph()));
+            profiles.add(new CIMProfileModel(schemaName, null, null, model));
+        }
+        return forMergedProfiles(profiles);
     }
 
     /**

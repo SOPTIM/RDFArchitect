@@ -37,12 +37,22 @@ const flow = vi.hoisted(() => ({
     nodesInitialized: null,
 }));
 
-function classNode(id, x, y, hasLayout = true) {
+function classNode(id, x, y, needsLayout = false) {
     return {
         id,
         type: "class",
         position: { x, y },
-        data: { label: id, attributes: [], enumEntries: [], hasLayout },
+        data: { label: id, attributes: [], enumEntries: [], needsLayout },
+    };
+}
+
+function associationEdge(id, source, target, needsLayout = false) {
+    return {
+        id,
+        type: "association",
+        source,
+        target,
+        data: { edgePoints: [], needsLayout },
     };
 }
 
@@ -95,7 +105,7 @@ describe("svelteFlowWrapper", () => {
         document.body.innerHTML = "";
     });
 
-    async function mountDiagram(nodes, { measure = true } = {}) {
+    async function mountDiagram(nodes, { measure = true, edges = [] } = {}) {
         diagramNodes = writable(nodes);
         const currentNodes = fromStore(diagramNodes);
         component = mount(SvelteFlowWrapper, {
@@ -104,7 +114,7 @@ describe("svelteFlowWrapper", () => {
                 get nodes() {
                     return currentNodes.current;
                 },
-                edges: [],
+                edges,
                 get isLoading() {
                     return loading.isLoading;
                 },
@@ -172,8 +182,8 @@ describe("svelteFlowWrapper", () => {
             layoutedEdges: [],
         }));
         await mountDiagram([
-            classNode("a", 0, 0, false),
-            classNode("b", 0, 0, false),
+            classNode("a", 0, 0, true),
+            classNode("b", 0, 0, true),
         ]);
         await vi.waitFor(() => expect(layoutDiagram).toHaveBeenCalled());
         await new Promise(resolve => setTimeout(resolve));
@@ -185,15 +195,15 @@ describe("svelteFlowWrapper", () => {
         expect(fitCount()).toBe(fitsAfterLayout);
     });
 
-    test("mount_classesWithoutLayoutAwayFromTheOrigin_laysOutTheDiagram", async () => {
+    test("mount_classesNeedingLayoutAwayFromTheOrigin_laysOutTheDiagram", async () => {
         layoutDiagram.mockImplementation(async classNodes => ({
             nodes: classNodes,
             layoutedEdges: [],
         }));
 
         await mountDiagram([
-            classNode("a", 10, 20, false),
-            classNode("b", 300, 40, false),
+            classNode("a", 10, 20, true),
+            classNode("b", 300, 40, true),
         ]);
 
         await vi.waitFor(() => expect(layoutDiagram).toHaveBeenCalled());
@@ -208,8 +218,8 @@ describe("svelteFlowWrapper", () => {
             layoutedEdges: [],
         }));
         await mountDiagram([
-            classNode("a", 0, 0, false),
-            classNode("b", 0, 0, false),
+            classNode("a", 0, 0, true),
+            classNode("b", 0, 0, true),
         ]);
         await vi.waitFor(() => expect(layoutDiagram).toHaveBeenCalled());
         await new Promise(resolve => setTimeout(resolve));
@@ -228,7 +238,7 @@ describe("svelteFlowWrapper", () => {
         expect(computePartialLayout).not.toHaveBeenCalled();
     });
 
-    test("mount_someClassesWithoutLayout_placesOnlyThemAsAnAutomaticLayout", async () => {
+    test("mount_someClassesNeedingLayout_placesOnlyThemAsAnAutomaticLayout", async () => {
         const save = vi.spyOn(
             EdgeLayoutPersistence.prototype,
             "saveDiagramLayout",
@@ -240,7 +250,7 @@ describe("svelteFlowWrapper", () => {
 
         await mountDiagram([
             classNode("a", 10, 20),
-            classNode("new", 0, 0, false),
+            classNode("new", 0, 0, true),
         ]);
         await vi.waitFor(() => expect(save).toHaveBeenCalled());
 
@@ -255,6 +265,55 @@ describe("svelteFlowWrapper", () => {
         });
     });
 
+    test("mount_edgeNeedingLayoutBetweenLaidOutClasses_routesOnlyItAsAnAutomaticLayout", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        computePartialLayout.mockResolvedValue({
+            positions: new Map(),
+            routes: new Map([
+                [
+                    "new",
+                    [
+                        { x: 110, y: 40 },
+                        { x: 200, y: 120 },
+                        { x: 300, y: 60 },
+                    ],
+                ],
+            ]),
+        });
+
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)], {
+            edges: [
+                associationEdge("old", "a", "b"),
+                associationEdge("new", "b", "a", true),
+            ],
+        });
+        await vi.waitFor(() => expect(save).toHaveBeenCalled());
+
+        expect(layoutDiagram).not.toHaveBeenCalled();
+        expect(computePartialLayout).toHaveBeenCalledTimes(1);
+        const [input] = computePartialLayout.mock.calls[0];
+        expect([...input.classIds]).toEqual([]);
+        expect([...input.edgeIds]).toEqual(["new"]);
+        expect(save.mock.calls[0][0]).toMatchObject({
+            automatic: true,
+            classes: [],
+        });
+        expect([...save.mock.calls[0][0].edgeIds]).toEqual(["new"]);
+    });
+
+    test("mount_noClassOrEdgeNeedingLayout_runsNoLayout", async () => {
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)], {
+            edges: [associationEdge("old", "a", "b")],
+        });
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(layoutDiagram).not.toHaveBeenCalled();
+        expect(computePartialLayout).not.toHaveBeenCalled();
+    });
+
     test("reload_whileClassesArePlaced_fitsOnlyTheNewDiagramAfterItsOwnPlacement", async () => {
         const finishes = [];
         computePartialLayout.mockImplementation(
@@ -266,13 +325,13 @@ describe("svelteFlowWrapper", () => {
         });
         await mountDiagram([
             classNode("a", 10, 20),
-            classNode("newA", 0, 0, false),
+            classNode("newA", 0, 0, true),
         ]);
         await vi.waitFor(() => expect(finishes).toHaveLength(1));
 
         await reloadDiagram([
             classNode("b", 10, 20),
-            classNode("newB", 0, 0, false),
+            classNode("newB", 0, 0, true),
         ]);
         await vi.waitFor(() => expect(finishes).toHaveLength(2));
         finishes[0](placed("newA"));
@@ -284,9 +343,9 @@ describe("svelteFlowWrapper", () => {
         expect(fitsAfterDroppedPlacement).toBe(0);
     });
 
-    test("mount_someClassesWithoutLayout_showsTheLoadingStateBeforeTheyAreMeasured", async () => {
+    test("mount_someClassesNeedingLayout_showsTheLoadingStateBeforeTheyAreMeasured", async () => {
         await mountDiagram(
-            [classNode("a", 10, 20), classNode("new", 0, 0, false)],
+            [classNode("a", 10, 20), classNode("new", 0, 0, true)],
             { measure: false },
         );
 
@@ -334,7 +393,7 @@ describe("svelteFlowWrapper", () => {
 
         expect(showError).toHaveBeenCalledWith(
             "Layout failed",
-            "The classes could not be placed automatically.",
+            "The classes or edges could not be laid out automatically.",
         );
         expect(computePartialLayout).toHaveBeenCalledTimes(2);
     });

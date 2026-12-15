@@ -66,6 +66,7 @@ import org.rdfarchitect.services.dl.update.DiagramLayoutServiceUtils;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutService;
 import org.rdfarchitect.services.dl.update.UpdateDiagramLayoutService;
 import org.rdfarchitect.services.dl.update.classlayout.UpdateClassLayoutService;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
 import org.rdfarchitect.services.dl.update.edgelayout.UpdateEdgeLayoutDataService;
 import org.rdfarchitect.services.dl.update.labellayout.UpdateLabelLayoutService;
 import org.rdfarchitect.services.rendering.CIMProfileModels;
@@ -278,6 +279,96 @@ class EdgeLayoutTest {
         syncDiagramLayoutService.syncDiagramLayout(graphOne);
 
         assertThat(pointsOf(edge)).hasSize(3);
+    }
+
+    @Test
+    void getRenderingData_edgeCreatedBySync_needsLayout() {
+        layoutClasses(SUB, SUPER);
+
+        var edge = EdgeKey.inheritance(SUB, SUPER);
+        assertThat(needsLayout(edgeDO(PACKAGE, edge).getMRID())).isTrue();
+        assertThat(renderedEdge(edge).getData().isNeedsLayout()).isTrue();
+    }
+
+    @Test
+    void markLaidOut_inAnotherDiagramLayout_keepsTheEdgeNeedingLayout() {
+        layoutClasses(SUB, SUPER);
+        var edgeMRID = edgeDO(PACKAGE, EdgeKey.inheritance(SUB, SUPER)).getMRID();
+        var otherLayout = ModelFactory.createDefaultModel();
+
+        // when
+        var neededInOtherLayout = EdgeLayoutSync.needsLayout(otherLayout, edgeMRID);
+        EdgeLayoutSync.markLaidOut(otherLayout, edgeMRID);
+
+        // then
+        assertThat(neededInOtherLayout).isFalse();
+        assertThat(needsLayout(edgeMRID)).isTrue();
+    }
+
+    @Test
+    void getRenderingData_edgeSavedWithPoints_needsNoLayout() {
+        layoutClasses(SUB, SUPER);
+
+        edgeLayoutService.updateEdgeLayouts(
+                graphOne, PACKAGE, List.of(inheritanceLayout(point("a", 10, 20))));
+
+        var edge = EdgeKey.inheritance(SUB, SUPER);
+        assertThat(needsLayout(edgeDO(PACKAGE, edge).getMRID())).isFalse();
+        assertThat(renderedEdge(edge).getData().isNeedsLayout()).isFalse();
+    }
+
+    @Test
+    void getRenderingData_edgeSavedWithoutPoints_needsNoLayout() {
+        layoutClasses(SUB, SUPER);
+
+        edgeLayoutService.updateEdgeLayouts(graphOne, PACKAGE, List.of(inheritanceLayout()));
+
+        var edge = EdgeKey.inheritance(SUB, SUPER);
+        assertThat(pointsOf(edge)).isEmpty();
+        assertThat(renderedEdge(edge).getData().isNeedsLayout()).isFalse();
+    }
+
+    @Test
+    void syncDiagramLayout_associationRangeChanged_newEdgeNeedsLayout() {
+        layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
+        var edge = EdgeKey.association(SUB_TO_TARGET, TARGET_TO_SUB);
+        saveAssociationPoints();
+        var oldEdgeMRID = edgeDO(PACKAGE, edge).getMRID();
+
+        editSchema(
+                model -> {
+                    var otherSuper = model.getResource("http://example.com#OtherSuper");
+                    var subToTarget = model.getResource("http://example.com#Sub.target");
+                    model.removeAll(subToTarget, RDFS.range, null);
+                    subToTarget.addProperty(RDFS.range, otherSuper);
+                    var targetToSub = model.getResource("http://example.com#Target.sub");
+                    model.removeAll(targetToSub, RDFS.domain, null);
+                    targetToSub.addProperty(RDFS.domain, otherSuper);
+                });
+        syncDiagramLayoutService.syncDiagramLayout(graphOne);
+
+        assertThat(edgeDO(PACKAGE, edge).getMRID()).isNotEqualTo(oldEdgeMRID);
+        assertThat(renderedEdge(edge).getData().isNeedsLayout()).isTrue();
+    }
+
+    @Test
+    void syncDiagramLayout_edgeDeleted_forgetsThatItNeedsLayout() {
+        layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
+        var oldEdgeMRID = edgeDO(PACKAGE, EdgeKey.inheritance(SUB, SUPER)).getMRID();
+        assertThat(needsLayout(oldEdgeMRID)).isTrue();
+
+        editSchema(
+                model -> {
+                    var sub = model.getResource("http://example.com#Sub");
+                    model.removeAll(sub, RDFS.subClassOf, null);
+                    sub.addProperty(
+                            RDFS.subClassOf, model.getResource("http://example.com#OtherSuper"));
+                });
+        syncDiagramLayoutService.syncDiagramLayout(graphOne);
+
+        assertThat(needsLayout(oldEdgeMRID)).isFalse();
+        assertThat(needsLayout(edgeDO(PACKAGE, EdgeKey.inheritance(SUB, OTHER_SUPER)).getMRID()))
+                .isTrue();
     }
 
     @Test
@@ -1045,6 +1136,7 @@ class EdgeLayoutTest {
                 .extracting(point -> point.getMRID().getUuid().toString())
                 .containsExactlyElementsOf(ids);
         assertThat(points.getFirst().getBelongsToGluePoint()).isNotNull();
+        assertThat(needsLayoutInWorkspace(edge.getMRID())).isFalse();
         var association =
                 DLObjectFetcher.fetchDiagramEdgeDOs(layout, new MRID(diagramUUID)).stream()
                         .filter(
@@ -1091,7 +1183,7 @@ class EdgeLayoutTest {
         var nodes = ((SvelteFlowDTO) renderer.renderCrossProfileDiagram(DATASET)).getNodes();
 
         assertThat(nodes)
-                .filteredOn(node -> node.getData().isHasLayout())
+                .filteredOn(node -> !node.getData().isNeedsLayout())
                 .extracting(node -> node.getId())
                 .containsExactly(merged("Sub"));
         assertThat(nodes).hasSizeGreaterThan(1);
@@ -1427,6 +1519,25 @@ class EdgeLayoutTest {
                 .map(EdgeKey::of)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
+    }
+
+    /** Whether an edge of the first graph needs a layout, asked on the layout the graph holds. */
+    private boolean needsLayout(MRID edge) {
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            return EdgeLayoutSync.needsLayout(
+                    transaction
+                            .graph(graphOne.schemaName())
+                            .getDiagramLayout()
+                            .getDiagramLayoutModel(),
+                    edge);
+        }
+    }
+
+    /** Whether an edge of a diagram of the workspace needs a layout. */
+    private boolean needsLayoutInWorkspace(MRID edge) {
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            return EdgeLayoutSync.needsLayout(transaction.layout().getDiagramLayoutModel(), edge);
+        }
     }
 
     private DiagramObject edgeDO(UUID diagramUUID, EdgeKey edge) {
