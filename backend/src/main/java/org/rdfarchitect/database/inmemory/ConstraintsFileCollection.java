@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -61,7 +62,10 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
      * collection no longer holds, so the cache stays as large as the current files.
      */
     Graph graph(ConstraintsFile file) {
-        var held = files.values().stream().map(ConstraintsFile::getRevision).toList();
+        var held =
+                files.values().stream()
+                        .map(ConstraintsFile::getRevision)
+                        .collect(Collectors.toSet());
         graphsByRevision.keySet().retainAll(held);
         return file.getParseError() != null
                 ? null
