@@ -17,18 +17,26 @@
 
 package org.rdfarchitect.services.dl.update.classlayout;
 
+import java.util.Map;
 import java.util.UUID;
 
 public interface CrossProfileDiagramLayoutUseCase {
 
     /**
-     * Migrates the CrossProfileDiagram layout entry for a class whose IRI has changed.
+     * Moves the layout of a class whose IRI has changed to its new identity in the diagrams of the
+     * workspace, together with the edges and labels of the class, so they keep their course.
      *
      * @param workspaceName the literal name of the dataset
      * @param oldMergedUuid the UUID derived from the old class IRI
      * @param newMergedUuid the UUID derived from the new class IRI
      * @param newClassUri the full IRI of the renamed class
+     * @param renamedProperties the UUIDs derived from the old IRIs of the properties of the class
+     *     that changed with it, mapped to the UUIDs derived from their new IRIs
      */
     void migrateLayoutToNewClassUri(
-            String workspaceName, UUID oldMergedUuid, UUID newMergedUuid, String newClassUri);
+            String workspaceName,
+            UUID oldMergedUuid,
+            UUID newMergedUuid,
+            String newClassUri,
+            Map<UUID, UUID> renamedProperties);
 }

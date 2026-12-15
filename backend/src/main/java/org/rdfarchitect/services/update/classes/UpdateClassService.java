@@ -19,7 +19,9 @@ package org.rdfarchitect.services.update.classes;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.vocabulary.RDF;
+import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedDTO;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
 import org.rdfarchitect.api.dto.dl.ClassLayoutPositionDTO;
@@ -35,6 +37,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.services.ChangeDescriptions;
 import org.rdfarchitect.services.diagrams.CrossProfileUtils;
@@ -47,7 +50,9 @@ import org.rdfarchitect.services.dl.update.classlayout.UpdateDiagramObjectNameUs
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -102,6 +107,7 @@ public class UpdateClassService
             var graph = ctx.getRdfGraph();
             var oldClassUri =
                     CIMResourceUtils.findResourceForUuid(graph, newClass.getUuid()).getURI();
+            var oldPropertyUris = propertyUrisByUuid(graph, oldClassUri);
 
             var cimClass = classMapper.toCIMObject(newClass);
             assertNoPackageWithSameIri(graph, cimClass);
@@ -126,12 +132,47 @@ public class UpdateClassService
                         graphIdentifier.workspaceName(),
                         CrossProfileUtils.mergedUuid(oldClassUri),
                         CrossProfileUtils.mergedUuid(newClassUri),
-                        newClassUri);
+                        newClassUri,
+                        renamedProperties(oldPropertyUris, propertyUrisByUuid(graph, newClassUri)));
             }
 
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(describeClassUpdate(oldClassUri, newClass.getLabel()));
         }
+    }
+
+    /** The IRIs of the properties of a class, such as its association ends, by their UUID. */
+    private static Map<String, String> propertyUrisByUuid(Graph graph, String classUri) {
+        var model = ModelFactory.createModelForGraph(graph);
+        var uris = new HashMap<String, String>();
+        model.listSubjectsWithProperty(RDFS.domain, model.getResource(classUri))
+                .forEachRemaining(
+                        property -> {
+                            var uuid = property.getProperty(RDFA.uuid);
+                            if (uuid != null && property.isURIResource()) {
+                                uris.put(uuid.getString(), property.getURI());
+                            }
+                        });
+        return uris;
+    }
+
+    /**
+     * The merged UUIDs of the properties whose IRI changed with their class, e.g. association ends
+     * named after it, mapped to the merged UUIDs of their new IRIs.
+     */
+    private static Map<UUID, UUID> renamedProperties(
+            Map<String, String> oldUris, Map<String, String> newUris) {
+        var renamed = new HashMap<UUID, UUID>();
+        oldUris.forEach(
+                (uuid, oldUri) -> {
+                    var newUri = newUris.get(uuid);
+                    if (newUri != null && !newUri.equals(oldUri)) {
+                        renamed.put(
+                                CrossProfileUtils.mergedUuid(oldUri),
+                                CrossProfileUtils.mergedUuid(newUri));
+                    }
+                });
+        return renamed;
     }
 
     /** Names a rename by both names, since that is the change the reader will be looking for. */
