@@ -87,7 +87,7 @@
      */
     const PAGE_TITLES = {
         "/changelog": "Changelog",
-        "/shacl": "Constraints (SHACL)",
+        "/shacl": "Constraints Files",
     };
 
     let canUndo = $state(false);

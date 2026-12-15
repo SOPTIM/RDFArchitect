@@ -78,7 +78,7 @@
     primaryLabel="Import"
     disablePrimary={!file || !workspaceName}
     onPrimary={importSelected}
-    title="Import Constraints (SHACL)"
+    title="Import Constraints File"
 >
     <div class="mx-2 flex h-full flex-col space-y-4">
         <p>

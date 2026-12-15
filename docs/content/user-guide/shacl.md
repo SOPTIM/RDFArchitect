@@ -20,7 +20,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ## Constraints page {#page}
 
-**View > View Constraints (SHACL)** (Ctrl+Shift+L) opens the constraints files of the workspace selected in the editor.
+**View > Constraints Files** (Ctrl+Shift+L) opens the constraints files of the workspace selected in the editor.
 
 - The list on the left shows the files by name, with a filter. A file whose text does not parse is shown in red.
 - Selecting a file opens it in the [Turtle editor](#turtle-editor).
@@ -48,7 +48,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ## Import {#import}
 
-**File > Import > Constraints (SHACL)** (Ctrl+Shift+I), **Import** on the constraints page, or **Constraints (SHACL) > Import** in the context menu of a schema adds a file to the workspace.
+**File > Import > Constraints File (SHACL)** (Ctrl+Shift+I), **Import** on the constraints page, or **Constraints (SHACL) > Import File into Workspace** in the context menu of a schema adds a file to the workspace.
 
 - Accepted formats: Turtle (`.ttl`), RDF/XML (`.rdf`, `.xml`, `.owl`) and N-Triples (`.nt`). The file extension decides the format.
 - Turtle is kept as written. It must be UTF-8.
@@ -68,7 +68,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 - The class view also lists the classes that refer to this class.
 
-**Constraints (SHACL) > View** in the context menu of a schema shows the generated shapes of the whole schema.
+**Constraints (SHACL) > View Generated** in the context menu of a schema shows the generated shapes of the whole schema.
 
 ![The generated SHACL of the class ACLineSegment, with its node shape, the property shapes of bch and the classes referring to it](/img/screenshots/shacl.png)
 

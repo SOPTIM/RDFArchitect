@@ -141,7 +141,7 @@
             faIcon={faEye}
             altText="Ctrl+Shift+L"
         >
-            View Constraints (SHACL)
+            Constraints Files
         </Menubar.Item.Button>
     </Menubar.Content>
 </Menubar.Menu>
