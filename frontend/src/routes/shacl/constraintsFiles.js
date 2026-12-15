@@ -55,6 +55,13 @@ function outcomeOf({ data, error, response }) {
     };
 }
 
+/** As `outcomeOf`, for a request to one file: the backend names a missing file by its id only. */
+function fileOutcomeOf(result) {
+    return result.response?.status === 404
+        ? { error: "The file was deleted elsewhere." }
+        : outcomeOf(result);
+}
+
 /**
  * Returns the link to a constraints file on the constraints page.
  *
@@ -135,7 +142,7 @@ export async function readFile(workspaceName, fileId) {
  * @returns {Promise<WriteOutcome>} the outcome
  */
 export async function saveText(workspaceName, fileId, text, revision) {
-    return outcomeOf(
+    return fileOutcomeOf(
         await replaceConstraintsFileText({
             path: { workspaceName, fileId },
             headers: { "If-Match": revision === "*" ? "*" : `"${revision}"` },
@@ -169,7 +176,7 @@ export async function createFile(workspaceName, name) {
  * @returns {Promise<WriteOutcome>} the outcome
  */
 export async function renameFile(workspaceName, fileId, name) {
-    return outcomeOf(
+    return fileOutcomeOf(
         await renameConstraintsFile({
             path: { workspaceName, fileId },
             body: { name },

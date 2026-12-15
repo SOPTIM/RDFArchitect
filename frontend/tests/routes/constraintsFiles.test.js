@@ -74,6 +74,26 @@ describe("constraintsFiles", () => {
             outcome: { stale: true },
         },
         {
+            name: "saveText_fileDeleted_saysSoWithoutId",
+            call: () => saveText("ws", "f1", "text", "abc"),
+            sdk: "replaceConstraintsFileText",
+            reply: answer(404, {
+                detail: "The constraints file f1 does not exist.",
+            }),
+            request: { headers: { "If-Match": '"abc"' } },
+            outcome: { error: "The file was deleted elsewhere." },
+        },
+        {
+            name: "renameFile_fileDeleted_saysSoWithoutId",
+            call: () => renameFile("ws", "f1", "EQ.ttl"),
+            sdk: "renameConstraintsFile",
+            reply: answer(404, {
+                detail: "The constraints file f1 does not exist.",
+            }),
+            request: { body: { name: "EQ.ttl" } },
+            outcome: { error: "The file was deleted elsewhere." },
+        },
+        {
             name: "createFile_nameTaken_returnsHolder",
             call: () => createFile("ws", "EQ.ttl"),
             sdk: "createConstraintsFile",
