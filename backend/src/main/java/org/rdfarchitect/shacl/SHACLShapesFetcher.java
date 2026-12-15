@@ -55,6 +55,7 @@ public class SHACLShapesFetcher {
         if (ontology == null) {
             return Collections.emptyList();
         }
+        // Every subject of sh:path is a property shape, also without rdf:type sh:PropertyShape.
         var query =
                 """
                 PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
@@ -76,7 +77,6 @@ public class SHACLShapesFetcher {
                         ?propertyShape  sh:path [ sh:inversePath ?inverseRoleName  ].
                         ?inverseRoleName cims:inverseRoleName <PROPERTY_URI> .
                     }
-                    ?propertyShape  rdf:type  sh:PropertyShape.
                 }
                 """
                         .replace("PROPERTY_URI", propertyUri);

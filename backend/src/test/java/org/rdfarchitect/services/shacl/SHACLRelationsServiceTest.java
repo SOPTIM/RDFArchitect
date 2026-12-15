@@ -172,6 +172,37 @@ class SHACLRelationsServiceTest {
                         });
     }
 
+    @Test
+    void getPropertySHACL_untypedInlinePropertyShape_listsItWithoutLine() {
+        addFile(
+                "inline.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:inline> a sh:NodeShape ;
+                    sh:targetClass cim:TopologicalNode ;
+                    sh:property [ sh:path cim:TopologicalNode.ConnectivityNodeContainer ] .
+                """);
+
+        var result =
+                service.getPropertySHACL(
+                        schema, uuidOf("TopologicalNode.ConnectivityNodeContainer"));
+
+        assertThat(result.custom())
+                .filteredOn(file -> file.fileName().equals("inline.ttl"))
+                .singleElement()
+                .satisfies(
+                        file ->
+                                assertThat(file.propertyShapes())
+                                        .singleElement()
+                                        .satisfies(
+                                                shape -> {
+                                                    assertThat(shape.getLine()).isNull();
+                                                    assertThat(shape.getTriples())
+                                                            .contains("sh:path");
+                                                }));
+    }
+
     private void addFile(String name, String text) {
         try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
             var file = new ConstraintsFile(UUID.randomUUID(), name, text);
