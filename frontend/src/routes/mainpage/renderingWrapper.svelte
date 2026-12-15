@@ -26,7 +26,7 @@
         getRenderingDataParameterized,
     } from "$lib/api/generated/index.ts";
     import EmptyStateCard from "$lib/components/EmptyStateCard.svelte";
-    import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
+    import LoadingOverlay from "$lib/components/LoadingOverlay.svelte";
     import MermaidWrapper from "$lib/rendering/mermaid/mermaidWrapper.svelte";
     import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
     import { renderOptions } from "$lib/renderOptions.svelte.js";
@@ -44,6 +44,11 @@
     const SVELTEFLOW_FORMAT = "SVELTEFLOW";
 
     let isLoading = $state(false);
+    /**
+     * Whether the loading overlay hides the diagram, when it is opened or laid out anew. Otherwise,
+     * e.g. while new classes of the open diagram are placed, it only blocks input.
+     */
+    let coverWhileLoading = $state(false);
 
     let svelteFlowAPI = $state({});
 
@@ -59,6 +64,16 @@
         renderingFormat === SVELTEFLOW_FORMAT &&
             (response?.nodes?.length ?? 0) === 0,
     );
+
+    $effect(() => {
+        if (isLoading) {
+            return;
+        }
+        // Loading the rendering data ends before the diagram starts its own layout; waiting a task
+        // keeps the cover over that handover.
+        const timer = setTimeout(() => (coverWhileLoading = false));
+        return () => clearTimeout(timer);
+    });
 
     $effect(async () => {
         forceReloadTrigger.subscribe();
@@ -94,6 +109,7 @@
 
         if (showBlockingLoading) {
             isLoading = true;
+            coverWhileLoading = true;
         }
 
         if (diagramId) {
@@ -269,21 +285,21 @@
             <RenderFilterBar
                 diagramType={editorState.selectedDiagram.getProperty("type")}
                 onResetView={() => handleResetView()}
-                onResetLayout={async () =>
-                    await svelteFlowWrapper.applyELKLayout()}
+                onResetLayout={async () => {
+                    coverWhileLoading = true;
+                    await svelteFlowWrapper.applyELKLayout();
+                }}
                 showResetLayout={!isWorkspaceReadOnly &&
                     renderingFormat === SVELTEFLOW_FORMAT}
             />
         {/if}
         <div class="relative min-h-0 flex-1 overflow-hidden">
             {#if displayDiagram}
-                {#if isLoading}
-                    <div
-                        class="bg-window-background absolute inset-0 z-10 flex w-full items-center justify-center"
-                    >
-                        <LoadingSpinner ariaLabel="Loading diagram" />
-                    </div>
-                {/if}
+                <LoadingOverlay
+                    active={isLoading}
+                    mode={coverWhileLoading ? "cover" : "light"}
+                    ariaLabel="Loading diagram"
+                />
                 {#if renderingFormat === MERMAID_FORMAT}
                     <MermaidWrapper
                         bind:isLoading

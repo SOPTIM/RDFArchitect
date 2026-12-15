@@ -24,9 +24,13 @@ import {
     classesNeedingLayout,
     edgesNeedingLayout,
     elevateEdges,
+    hiddenUntilLaidOut,
     isRaisedBySelection,
+    laidOut,
     needsFullLayout,
     onlySelectedEdgeId,
+    PENDING_LAYOUT_CLASS,
+    shown,
 } from "$lib/rendering/svelteflow/diagram/diagramElements.js";
 import { toEdgeLayoutDTO } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
 import {
@@ -209,6 +213,36 @@ describe("classesNeedingLayout", () => {
                 { id: "noFlag", type: "class", data: {} },
             ]),
         ).toEqual(["new"]);
+    });
+});
+
+describe("hiddenUntilLaidOut", () => {
+    test("hiddenUntilLaidOut_elementNeedingLayout_isHiddenUntilLaidOut", () => {
+        const hidden = hiddenUntilLaidOut({
+            id: "a",
+            data: { needsLayout: true },
+        });
+
+        expect(hidden.class).toBe(PENDING_LAYOUT_CLASS);
+        expect(laidOut(hidden)).toEqual({
+            id: "a",
+            data: { needsLayout: false },
+        });
+    });
+
+    test("shown_elementThatCouldNotBeLaidOut_isShownAgain", () => {
+        const hidden = hiddenUntilLaidOut({
+            id: "a",
+            data: { needsLayout: true },
+        });
+
+        expect(shown(hidden)).toEqual({ id: "a", data: { needsLayout: true } });
+    });
+
+    test("hiddenUntilLaidOut_laidOutElement_staysVisible", () => {
+        const element = { id: "a", data: { needsLayout: false } };
+
+        expect(hiddenUntilLaidOut(element)).toBe(element);
     });
 });
 
