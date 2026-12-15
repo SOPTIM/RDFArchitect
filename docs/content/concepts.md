@@ -68,7 +68,7 @@ The navigation tree shows a schema under the title from its profile header, or i
 Groups the classes of a schema, like a UML package (for example `Core` or `Wires`). Each package has its own diagram.
 
 - **Internal packages** are defined in the schema and can be edited.
-- **External packages** are referenced by the schema but defined elsewhere. The navigation tree marks them **External**; they cannot be edited in this schema.
+- **External packages** are referenced by the schema but defined elsewhere. The navigation tree marks them **External**; they can be created in this schema from the package editor ([Packages](/user-guide/structuring-schemas#packages)).
 - The **default** package holds the classes without a package. It cannot be renamed or deleted.
 
 ### Class, attribute, association, enum entry

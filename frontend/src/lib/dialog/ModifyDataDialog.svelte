@@ -30,6 +30,7 @@
         isValid = true,
         readonly,
         title,
+        titleBadge,
         children,
     } = $props();
 
@@ -81,6 +82,7 @@
     {readonly}
     {children}
     {title}
+    {titleBadge}
 />
 <DiscardCancelConfirmDialog
     bind:showDialog={showDiscardSaveConfirmDialog}
