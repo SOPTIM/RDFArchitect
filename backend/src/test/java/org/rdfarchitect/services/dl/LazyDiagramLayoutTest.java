@@ -122,7 +122,7 @@ class LazyDiagramLayoutTest {
                         node -> {
                             assertThat(node.getPosition().getX()).isZero();
                             assertThat(node.getPosition().getY()).isZero();
-                            assertThat(node.getData().isHasLayout()).isFalse();
+                            assertThat(node.getData().isNeedsLayout()).isTrue();
                         });
     }
 
@@ -147,10 +147,10 @@ class LazyDiagramLayoutTest {
                         .orElseThrow();
         assertThat(gadget.getPosition().getX()).isEqualTo(120.0F);
         assertThat(gadget.getPosition().getY()).isEqualTo(340.0F);
-        assertThat(gadget.getData().isHasLayout()).isTrue();
+        assertThat(gadget.getData().isNeedsLayout()).isFalse();
         assertThat(nodes)
                 .filteredOn(node -> !node.getId().equals(gadgetUUID))
-                .allSatisfy(node -> assertThat(node.getData().isHasLayout()).isFalse());
+                .allSatisfy(node -> assertThat(node.getData().isNeedsLayout()).isTrue());
     }
 
     @Test
@@ -166,7 +166,7 @@ class LazyDiagramLayoutTest {
                         .orElseThrow();
 
         assertThat(diagramExists(packageUUID)).isTrue();
-        assertThat(gadget.getData().isHasLayout()).isFalse();
+        assertThat(gadget.getData().isNeedsLayout()).isTrue();
     }
 
     private UUID onlyPackageUUID() {

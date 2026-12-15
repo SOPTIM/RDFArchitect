@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.jena.query.ReadWrite;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.services.archive.parts.GraphScope;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
 import org.rdfarchitect.services.update.graph.ImportProgressListener;
 import org.rdfarchitect.services.update.graph.ImportProgressListener.Outcome;
 import org.rdfarchitect.services.update.graph.ImportProgressListener.PlannedImport;
@@ -89,6 +90,7 @@ public class ImportWorkspaceService implements ImportWorkspaceUseCase {
                 listener.finished(index, Outcome.IMPORTED, graph.schemaName());
             }
             contents.workspaceParts().forEach(part -> part.apply(transaction));
+            EdgeLayoutSync.addEdgesOfImportedLayout(transaction);
             if (listener.isCancelled()) {
                 transaction.abort();
                 return false;

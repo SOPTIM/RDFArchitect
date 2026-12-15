@@ -21,9 +21,11 @@ import {
     decorateEdges,
     EDGE_Z_INDEX,
     ELEVATED_EDGE_Z_INDEX,
+    classesNeedingLayout,
+    edgesNeedingLayout,
     elevateEdges,
-    hasNoLayout,
     isRaisedBySelection,
+    needsFullLayout,
     onlySelectedEdgeId,
 } from "$lib/rendering/svelteflow/diagram/diagramElements.js";
 import { toEdgeLayoutDTO } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
@@ -168,29 +170,56 @@ describe("onlySelectedEdgeId", () => {
     });
 });
 
-describe("hasNoLayout", () => {
-    const classAt = (id, x, hasLayout) => ({
+describe("needsFullLayout", () => {
+    const classAt = (id, x, needsLayout) => ({
         id,
         type: "class",
         position: { x, y: 0 },
-        data: { hasLayout },
+        data: { needsLayout },
     });
 
-    test("hasNoLayout_noClassLaidOut_returnsTrue", () => {
+    test("needsFullLayout_noClassLaidOut_returnsTrue", () => {
         expect(
-            hasNoLayout([classAt("a", 100, false), classAt("b", 0, false)]),
+            needsFullLayout([classAt("a", 100, true), classAt("b", 0, true)]),
         ).toBe(true);
     });
 
-    test("hasNoLayout_oneClassLaidOutAtTheOrigin_returnsFalse", () => {
+    test("needsFullLayout_oneClassLaidOutAtTheOrigin_returnsFalse", () => {
         expect(
-            hasNoLayout([classAt("a", 0, true), classAt("b", 0, false)]),
+            needsFullLayout([classAt("a", 0, false), classAt("b", 0, true)]),
         ).toBe(false);
     });
 
-    test("hasNoLayout_onlyLabels_returnsFalse", () => {
+    test("needsFullLayout_onlyLabels_returnsFalse", () => {
         expect(
-            hasNoLayout([{ id: "l", type: "label", position: { x: 0, y: 0 } }]),
+            needsFullLayout([
+                { id: "l", type: "label", position: { x: 0, y: 0 } },
+            ]),
         ).toBe(false);
+    });
+});
+
+describe("classesNeedingLayout", () => {
+    test("classesNeedingLayout_mixedNodes_returnsOnlyTheClassesThatNeedOne", () => {
+        expect(
+            classesNeedingLayout([
+                { id: "placed", type: "class", data: { needsLayout: false } },
+                { id: "new", type: "class", data: { needsLayout: true } },
+                { id: "l", type: "label", data: { needsLayout: true } },
+                { id: "noFlag", type: "class", data: {} },
+            ]),
+        ).toEqual(["new"]);
+    });
+});
+
+describe("edgesNeedingLayout", () => {
+    test("edgesNeedingLayout_mixedEdges_returnsOnlyTheEdgesThatNeedOne", () => {
+        expect(
+            edgesNeedingLayout([
+                { id: "routed", data: { needsLayout: false } },
+                { id: "new", data: { needsLayout: true } },
+                { id: "noData" },
+            ]),
+        ).toEqual(["new"]);
     });
 });
