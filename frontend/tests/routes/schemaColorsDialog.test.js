@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { schemaColors } from "$lib/graphColors.svelte.js";
 import { graphStore } from "$lib/stores/graphStore.ts";
+import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
 import SchemaColorsDialog from "../../src/routes/mainpage/workspaceActions/SchemaColorsDialog.svelte";
 
@@ -71,7 +72,12 @@ vi.mock("$lib/stores/graphStore.ts", () => ({
     graphStore: { getGraphs: vi.fn() },
 }));
 
+vi.mock("$lib/stores/workspaceStore.ts", () => ({
+    workspaceStore: { isReadOnly: vi.fn() },
+}));
+
 beforeEach(() => {
+    workspaceStore.isReadOnly.mockResolvedValue(false);
     schemaColors.reload.mockResolvedValue({
         EquipmentOperation: "#112233",
         Equipment: "#445566",
@@ -105,6 +111,20 @@ describe("SchemaColorsDialog", () => {
             "EquipmentProfile (EquipmentCore)",
             "EquipmentProfile (EquipmentOperation)",
         ]);
+    });
+
+    test("onOpen_readOnlyWorkspace_locksTheColorInputs", async () => {
+        workspaceStore.isReadOnly.mockResolvedValue(true);
+
+        await open();
+
+        const colorInputs = [
+            ...document.querySelectorAll('input[type="color"]'),
+        ];
+        expect(colorInputs).toHaveLength(3);
+        expect(colorInputs.every(input => input.disabled)).toBe(true);
+        const hexInputs = [...document.querySelectorAll('input[type="text"]')];
+        expect(hexInputs.every(input => input.readOnly)).toBe(true);
     });
 
     test("falls back to the graph for a schema the list does not know", async () => {

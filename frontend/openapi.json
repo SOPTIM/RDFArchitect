@@ -3020,7 +3020,14 @@
           "name" : {
             "type" : "string"
           },
+          "namespaces" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NamespaceDTO"
+            },
+            "type" : "array"
+          },
           "prefixes" : {
+            "deprecated" : true,
             "items" : {
               "$ref" : "#/components/schemas/CIMPrefixPair"
             },
@@ -4914,6 +4921,7 @@
     },
     "/api/workspaces/{workspaceName}/colors" : {
       "get" : {
+        "description" : "Get the colors that the schemas of a specified workspace are displayed as.",
         "operationId" : "getWorkspaceColors",
         "parameters" : [
           {
@@ -4927,7 +4935,7 @@
             }
           },
           {
-            "description" : "The literal name of the workspace.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4939,7 +4947,7 @@
         "responses" : {
           "200" : {
             "content" : {
-              "*/*" : {
+              "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/WorkspaceColorDataDTO"
                 }
@@ -4948,11 +4956,13 @@
             "description" : "OK"
           }
         },
+        "summary" : "List schema colors",
         "tags" : [
-          "workspace-color-rest-controller"
+          "workspace"
         ]
       },
       "put" : {
+        "description" : "Replace all schema colors of a specified workspace.",
         "operationId" : "updateWorkspaceColors",
         "parameters" : [
           {
@@ -4966,7 +4976,7 @@
             }
           },
           {
-            "description" : "The literal name of the workspace.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4990,8 +5000,9 @@
             "description" : "OK"
           }
         },
+        "summary" : "Replace schema colors",
         "tags" : [
-          "workspace-color-rest-controller"
+          "workspace"
         ]
       }
     },

@@ -32,6 +32,7 @@
         faTags,
         faTrash,
         faPalette,
+        faEye,
     } from "@fortawesome/free-solid-svg-icons";
 
     import { validateWorkspaceAndShowResult } from "$lib/actions/validationActions.js";
@@ -183,9 +184,13 @@
     </ContextMenu.Item.Button>
     <ContextMenu.Item.Button
         onSelect={() => (showColorDialog = true)}
-        faIcon={faPalette}
+        faIcon={readonly ? faEye : faPalette}
     >
-        Edit Schema Colors
+        {#if readonly}
+            View Schema Colors
+        {:else}
+            Edit Schema Colors
+        {/if}
     </ContextMenu.Item.Button>
     {#if PUBLIC_SHARE_SNAPSHOT_ENABLED}
         <ContextMenu.Item.Button

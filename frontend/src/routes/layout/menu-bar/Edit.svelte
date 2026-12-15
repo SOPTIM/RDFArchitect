@@ -628,9 +628,13 @@
         <Menubar.Item.Button
             onSelect={() => (showSchemaColorsDialog = true)}
             disabled={!hasWorkspaceSelected}
-            faIcon={faPalette}
+            faIcon={isWorkspaceReadOnly ? faEye : faPalette}
         >
-            Edit Schema Colors
+            {#if isWorkspaceReadOnly}
+                View Schema Colors
+            {:else}
+                Edit Schema Colors
+            {/if}
         </Menubar.Item.Button>
         <Menubar.Separator />
         <Menubar.SubMenu.Root>

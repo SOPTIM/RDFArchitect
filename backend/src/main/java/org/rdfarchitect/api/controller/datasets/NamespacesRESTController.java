@@ -27,8 +27,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.controller.Response;
-import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 import org.rdfarchitect.api.dto.NamespaceDTO;
+import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.select.ListPrefixesUseCase;
 import org.rdfarchitect.services.update.dataset.ReplaceNamespacesUseCase;

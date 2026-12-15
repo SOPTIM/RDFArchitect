@@ -15,7 +15,7 @@
  *
  */
 
-package org.rdfarchitect.services;
+package org.rdfarchitect.services.workspace;
 
 import lombok.RequiredArgsConstructor;
 

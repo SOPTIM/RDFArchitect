@@ -17,12 +17,16 @@
 
 package org.rdfarchitect.api.controller.datasets;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.dto.workspace.WorkspaceColorDataDTO;
-import org.rdfarchitect.services.WorkspaceColorUseCase;
+import org.rdfarchitect.services.workspace.WorkspaceColorUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -44,6 +48,22 @@ public class WorkspaceColorRESTController {
 
     private final WorkspaceColorUseCase colorUseCase;
 
+    @Operation(
+            summary = "List schema colors",
+            description =
+                    "Get the colors that the schemas of a specified workspace are displayed as.",
+            tags = {"workspace"},
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                WorkspaceColorDataDTO.class)))
+            })
     @GetMapping
     public WorkspaceColorDataDTO getWorkspaceColors(
             @Parameter(description = "The name/url of the inquirer.")
@@ -52,7 +72,7 @@ public class WorkspaceColorRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the workspace.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received GET request: \"/api/workspaces/{{}}/colors\" from \"{}\"",
@@ -68,6 +88,11 @@ public class WorkspaceColorRESTController {
         return result;
     }
 
+    @Operation(
+            summary = "Replace schema colors",
+            description = "Replace all schema colors of a specified workspace.",
+            tags = {"workspace"},
+            responses = {@ApiResponse(responseCode = "200")})
     @PutMapping
     public void updateWorkspaceColors(
             @Parameter(description = "The name/url of the inquirer.")
@@ -76,7 +101,7 @@ public class WorkspaceColorRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the workspace.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @RequestBody WorkspaceColorDataDTO colorData) {
 

@@ -25,6 +25,7 @@
         workspaceName,
         schemaName,
         graphLabel,
+        readonly = false,
     } = $props();
 
     let color = $state("#000000");
@@ -67,6 +68,7 @@
     discardChanges={discardColor}
     {hasChanges}
     isValid={true}
+    {readonly}
 >
     <div class="mx-2 flex flex-col gap-3 py-2">
         <p class="text-muted-foreground truncate text-xs" title={schemaName}>
@@ -77,14 +79,20 @@
             <input
                 type="color"
                 bind:value={color}
-                class="h-12 w-16 cursor-pointer rounded border-0 bg-transparent p-0"
-                title="Pick a color for this schema"
+                disabled={readonly}
+                class="h-12 w-16 rounded border-0 bg-transparent p-0 {readonly
+                    ? ''
+                    : 'cursor-pointer'}"
+                title={readonly
+                    ? "The color of this schema"
+                    : "Pick a color for this schema"}
             />
             <input
                 type="text"
                 value={color}
                 maxlength="7"
                 placeholder="#000000"
+                {readonly}
                 class="w-28 rounded border px-2 py-1 font-mono text-sm"
                 title="Hex color code"
                 onchange={event => applyHexInput(event.currentTarget)}

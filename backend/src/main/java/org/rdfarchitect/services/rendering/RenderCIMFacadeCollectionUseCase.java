@@ -39,7 +39,7 @@ public interface RenderCIMFacadeCollectionUseCase {
      * @param layoutData pre-fetched diagram layout data (may be null)
      * @param otherProfiles the other profiles whose matching classes contribute properties when
      *     {@link GraphFilter#isIncludePropertiesFromOtherProfiles()} is set
-     * @param primaryColor the cross-profile color of the rendered graph, used to colorize its own
+     * @param primaryColor the schema color of the rendered graph, used to colorize its own
      *     properties when other-profile properties are merged in (may be null)
      * @param primaryKeyword the short name of the rendered graph, used to label its own profile
      *     section when other-profile properties are merged in (may be null)

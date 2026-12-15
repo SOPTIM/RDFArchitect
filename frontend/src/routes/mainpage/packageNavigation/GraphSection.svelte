@@ -209,9 +209,13 @@
                 onSelect={() => {
                     showPickColorDialog = true;
                 }}
-                faIcon={faEyeDropper}
+                faIcon={readonly ? faEye : faEyeDropper}
             >
-                Pick Schema Color
+                {#if readonly}
+                    View Schema Color
+                {:else}
+                    Pick Schema Color
+                {/if}
             </ContextMenu.Item.Button>
             {#if !readonly}
                 <ContextMenu.Separator />
@@ -456,6 +460,7 @@
     workspaceName={workspaceNavEntry.id}
     schemaName={graphNavEntry.id}
     graphLabel={graphNavEntry.label}
+    {readonly}
 />
 <OntologyDialog
     bind:showDialog={showEditOntologyDialog}

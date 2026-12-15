@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
+import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 
 import java.util.List;

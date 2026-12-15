@@ -50,6 +50,8 @@ Every action is in the context menu of the workspace, schema or class. Shortcuts
 Every schema gets a color automatically. Colors belong to the workspace and are saved with it.
 
 - **Edit Schema Colors** changes the colors of all schemas of the workspace in one dialog. It is in the **Edit** menu and in the context menu of the workspace.
+- **Pick Schema Color** changes the color of a single schema. It is in the context menu of the schema.
+- In a [read-only workspace](/user-guide/structuring-schemas#read-only) the entries read **View Schema Colors** and **View Schema Color**, and their dialogs only show the colors.
 
 The color is used for:
 

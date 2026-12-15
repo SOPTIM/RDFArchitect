@@ -34,8 +34,8 @@ import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.api.dto.GraphDTO;
-import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.api.dto.NamespaceDTO;
+import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.WorkspaceTransaction;
@@ -238,7 +238,8 @@ public class QueryDatasetService
             var readonly = databasePort.isReadOnly(workspaceName);
             var namespaces = toNamespaces(databasePort.getPrefixMapping(workspaceName));
             result.add(
-                    new WorkspaceDTO(workspaceName, readonly, toPrefixPairs(namespaces), namespaces));
+                    new WorkspaceDTO(
+                            workspaceName, readonly, toPrefixPairs(namespaces), namespaces));
         }
         return result;
     }

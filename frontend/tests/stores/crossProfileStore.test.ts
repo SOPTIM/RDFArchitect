@@ -41,8 +41,6 @@ const MOCK_RENDERING_DATA = { format: "SVELTEFLOW" as const };
 vi.mock("$lib/api/generated", () => ({
     getCrossProfileDiagramId: vi.fn(),
     getCrossProfileDiagram: vi.fn(),
-    getCrossProfileColors: vi.fn(),
-    updateCrossProfileColors: vi.fn(),
     getCrossProfileRenderingData: vi.fn(),
 }));
 
