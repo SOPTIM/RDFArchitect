@@ -28,40 +28,51 @@ export const EDGE_Z_INDEX = -1;
 export const ELEVATED_EDGE_Z_INDEX = 1_500_000;
 
 /**
- * Returns whether a class has a position of its own, as the backend reports with `hasLayout`. A
- * class without one is shown at (0, 0) until it is placed.
+ * Returns whether the editor still has to lay out a class or an edge, as the backend reports with
+ * `needsLayout`: a class without a position of its own, which is shown at (0, 0), or a new edge
+ * that was never routed.
  *
- * @param {object} node a class node
- * @returns {boolean} whether the class is laid out
+ * @param {object} element a class node or an edge
+ * @returns {boolean} whether the element needs a layout
  */
-export function hasLayout(node) {
-    return node?.data?.hasLayout === true;
+export function needsLayout(element) {
+    return element?.data?.needsLayout === true;
 }
 
 /**
- * Returns the ids of the classes of the diagram that are not laid out yet.
+ * Returns the ids of the classes of the diagram that need a layout.
  *
  * @param {Array} diagramNodes the diagram nodes
- * @returns {Array<string>} the ids of the classes without layout
+ * @returns {Array<string>} the ids of the classes that need a layout
  */
-export function classesWithoutLayout(diagramNodes) {
+export function classesNeedingLayout(diagramNodes) {
     return diagramNodes
-        .filter(node => node.type !== LABEL_NODE_TYPE && !hasLayout(node))
+        .filter(node => node.type !== LABEL_NODE_TYPE && needsLayout(node))
         .map(node => node.id);
 }
 
 /**
- * Returns whether no class of the diagram is laid out yet, so that the whole diagram has to be
+ * Returns the ids of the edges of the diagram that need a layout.
+ *
+ * @param {Array} diagramEdges the diagram edges
+ * @returns {Array<string>} the ids of the edges that need a layout
+ */
+export function edgesNeedingLayout(diagramEdges) {
+    return diagramEdges.filter(needsLayout).map(edge => edge.id);
+}
+
+/**
+ * Returns whether every class of the diagram needs a layout, so that the whole diagram has to be
  * laid out.
  *
  * @param {Array} diagramNodes the diagram nodes
  * @returns {boolean} whether the diagram has classes and none of them is laid out
  */
-export function hasNoLayout(diagramNodes) {
+export function needsFullLayout(diagramNodes) {
     const classNodes = diagramNodes.filter(
         node => node.type !== LABEL_NODE_TYPE,
     );
-    return classNodes.length > 0 && !classNodes.some(hasLayout);
+    return classNodes.length > 0 && classNodes.every(needsLayout);
 }
 
 /**

@@ -61,8 +61,9 @@
         elevateEdges,
         isRaisedBySelection,
         getDiagramBounds,
-        classesWithoutLayout,
-        hasNoLayout,
+        classesNeedingLayout,
+        edgesNeedingLayout,
+        needsFullLayout,
         onlySelectedEdgeId,
     } from "./diagram/diagramElements.js";
     import { LABEL_NODE_TYPE, labelsOf } from "./diagram/labelNodes.js";
@@ -201,15 +202,17 @@
     let classNodes = $derived(
         nodes.filter(node => node.type !== LABEL_NODE_TYPE),
     );
-    let diagramWithoutLayout = $derived(hasNoLayout(nodes));
+    let diagramNeedsFullLayout = $derived(needsFullLayout(nodes));
     let applyLayout = $derived(
-        nodesInitialized.current && !layouted && diagramWithoutLayout,
+        nodesInitialized.current && !layouted && diagramNeedsFullLayout,
     );
-    let hasClassesToPlace = $derived(
-        !diagramWithoutLayout && classesWithoutLayout(nodes).length > 0,
+    let hasPendingLayout = $derived(
+        !diagramNeedsFullLayout &&
+            (classesNeedingLayout(nodes).length > 0 ||
+                edgesNeedingLayout(edges).length > 0),
     );
-    let applyPlacement = $derived(
-        nodesInitialized.current && !layouted && hasClassesToPlace,
+    let applyPendingLayout = $derived(
+        nodesInitialized.current && !layouted && hasPendingLayout,
     );
 
     $effect(() => {
@@ -403,9 +406,9 @@
     function applyAutoLayoutIfNeeded() {
         if (applyLayout) {
             applyELKLayout();
-        } else if (applyPlacement) {
-            placeClassesWithoutLayout();
-        } else if (!diagramWithoutLayout && !hasClassesToPlace) {
+        } else if (applyPendingLayout) {
+            layoutNewElements();
+        } else if (!diagramNeedsFullLayout && !hasPendingLayout) {
             isLoading = false;
             fitInitiallyIfNeeded();
         }
@@ -501,7 +504,9 @@
         }
         labelLayout.reset();
         const nextNodes = [...inputNodes];
-        const nextNeedsLayout = classesWithoutLayout(nextNodes).length > 0;
+        const nextNeedsLayout =
+            classesNeedingLayout(nextNodes).length > 0 ||
+            edgesNeedingLayout(nextEdges).length > 0;
 
         nodeOrderCtrl.sync(nextNodes);
         nodes = nodeOrderCtrl.applyZIndices(nextNodes);
@@ -757,13 +762,16 @@
             }
             nodes = layoutedNodes.map(node => ({
                 ...node,
-                data: { ...node.data, hasLayout: true },
+                data: { ...node.data, needsLayout: false },
             }));
             edges = applyLayoutedEdges(
                 edges,
                 layoutedEdges,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
-            );
+            ).map(edge => ({
+                ...edge,
+                data: { ...edge.data, needsLayout: false },
+            }));
             edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
@@ -807,14 +815,16 @@
     }
 
     /**
-     * Places the classes without layout, e.g. classes just added to the diagram, when the diagram is
-     * loaded. The placement is saved as automatic, so it becomes part of the latest step in the
-     * history, usually the one that brought the classes into the diagram.
+     * Places the classes and routes the edges that need a layout, e.g. classes just added to the
+     * diagram or a new association, when the diagram is loaded. The result is saved as automatic, so
+     * it becomes part of the latest step in the history, usually the one that brought the classes or
+     * edges into the diagram.
      */
-    async function placeClassesWithoutLayout() {
+    async function layoutNewElements() {
         layouted = true;
         const applied = await runPartialLayout({
-            classIds: untrack(() => classesWithoutLayout(nodes)),
+            classIds: untrack(() => classesNeedingLayout(nodes)),
+            edgeIds: untrack(() => edgesNeedingLayout(edges)),
             automatic: true,
         });
         if (applied) {
@@ -849,7 +859,7 @@
                     ? {
                           ...node,
                           position: positions.get(node.id),
-                          data: { ...node.data, hasLayout: true },
+                          data: { ...node.data, needsLayout: false },
                       }
                     : node,
             );
@@ -857,6 +867,10 @@
                 edges,
                 routes,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
+            ).map(edge =>
+                routes.has(edge.id)
+                    ? { ...edge, data: { ...edge.data, needsLayout: false } }
+                    : edge,
             );
             const placedClasses = classNodes.filter(node =>
                 positions.has(node.id),
@@ -870,10 +884,10 @@
             labelLayout.sync(nodes, edges);
             return true;
         } catch (error) {
-            console.error("Placing classes failed:", error);
+            console.error("Placing classes or routing edges failed:", error);
             toastStore.error(
                 "Layout failed",
-                "The classes could not be placed automatically.",
+                "The classes or edges could not be laid out automatically.",
             );
             return false;
         } finally {
