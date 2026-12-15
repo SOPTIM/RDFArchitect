@@ -63,7 +63,10 @@
         getDiagramBounds,
         classesNeedingLayout,
         edgesNeedingLayout,
+        hiddenUntilLaidOut,
+        laidOut,
         needsFullLayout,
+        shown,
         onlySelectedEdgeId,
     } from "./diagram/diagramElements.js";
     import { LABEL_NODE_TYPE, labelsOf } from "./diagram/labelNodes.js";
@@ -169,9 +172,9 @@
     });
 
     // svelte-ignore state_referenced_locally
-    let nodes = $state.raw([...inputNodes]);
+    let nodes = $state.raw(inputNodes.map(hiddenUntilLaidOut));
     // svelte-ignore state_referenced_locally
-    let edges = $state.raw([...inputEdges]);
+    let edges = $state.raw(inputEdges.map(hiddenUntilLaidOut));
     let isWorkspaceReadOnly = $state();
     let containerEl;
 
@@ -495,7 +498,7 @@
      * along with them are saved at the right place.
      */
     function syncDiagramElements() {
-        const nextEdges = decorateEdges(inputEdges);
+        const nextEdges = decorateEdges(inputEdges).map(hiddenUntilLaidOut);
         edgeLayouts.load(nextEdges);
         const diagramId = editorState.selectedDiagram.getProperty("id");
         if (diagramId !== classBoundsDiagramId) {
@@ -503,7 +506,7 @@
             classBounds = new Map();
         }
         labelLayout.reset();
-        const nextNodes = [...inputNodes];
+        const nextNodes = inputNodes.map(hiddenUntilLaidOut);
         const nextNeedsLayout =
             classesNeedingLayout(nextNodes).length > 0 ||
             edgesNeedingLayout(nextEdges).length > 0;
@@ -760,18 +763,12 @@
             if (inputNodes !== laidOutInput) {
                 return;
             }
-            nodes = layoutedNodes.map(node => ({
-                ...node,
-                data: { ...node.data, needsLayout: false },
-            }));
+            nodes = layoutedNodes.map(laidOut);
             edges = applyLayoutedEdges(
                 edges,
                 layoutedEdges,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
-            ).map(edge => ({
-                ...edge,
-                data: { ...edge.data, needsLayout: false },
-            }));
+            ).map(laidOut);
             edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
@@ -790,6 +787,8 @@
             );
         } finally {
             if (inputNodes === laidOutInput) {
+                nodes = nodes.map(shown);
+                edges = edges.map(shown);
                 isLoading = false;
             }
         }
@@ -856,22 +855,14 @@
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
                 positions.has(node.id)
-                    ? {
-                          ...node,
-                          position: positions.get(node.id),
-                          data: { ...node.data, needsLayout: false },
-                      }
+                    ? { ...laidOut(node), position: positions.get(node.id) }
                     : node,
             );
             edges = applyLayoutedEdges(
                 edges,
                 routes,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
-            ).map(edge =>
-                routes.has(edge.id)
-                    ? { ...edge, data: { ...edge.data, needsLayout: false } }
-                    : edge,
-            );
+            ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
             const placedClasses = classNodes.filter(node =>
                 positions.has(node.id),
             );
@@ -892,6 +883,8 @@
             return false;
         } finally {
             if (inputNodes === laidOutInput) {
+                nodes = nodes.map(shown);
+                edges = edges.map(shown);
                 isLoading = false;
             }
         }
@@ -1065,6 +1058,11 @@
 </div>
 
 <style>
+    :global(.svelte-flow__node.pending-layout),
+    :global(.svelte-flow__edge.pending-layout) {
+        visibility: hidden;
+    }
+
     /* Hide SvelteFlow's persistent multi-selection bounding box*/
     :global(.svelte-flow__selection-wrapper) {
         display: none;

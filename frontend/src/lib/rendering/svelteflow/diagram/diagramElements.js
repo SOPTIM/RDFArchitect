@@ -27,6 +27,9 @@ export const EDGE_Z_INDEX = -1;
  */
 export const ELEVATED_EDGE_Z_INDEX = 1_500_000;
 
+/** CSS class that hides a class or an edge until it is laid out, so it never shows at (0, 0). */
+export const PENDING_LAYOUT_CLASS = "pending-layout";
+
 /**
  * Returns whether the editor still has to lay out a class or an edge, as the backend reports with
  * `needsLayout`: a class without a position of its own, which is shown at (0, 0), or a new edge
@@ -37,6 +40,44 @@ export const ELEVATED_EDGE_Z_INDEX = 1_500_000;
  */
 export function needsLayout(element) {
     return element?.data?.needsLayout === true;
+}
+
+/**
+ * Hides a class or an edge that needs a layout until it is laid out, see {@link laidOut}.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {object} the element, hidden if it needs a layout
+ */
+export function hiddenUntilLaidOut(element) {
+    return needsLayout(element)
+        ? { ...element, class: PENDING_LAYOUT_CLASS }
+        : element;
+}
+
+/**
+ * Returns a class or an edge as laid out: it no longer needs a layout and is shown.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {object} the laid out element
+ */
+export function laidOut(element) {
+    return shown({ ...element, data: { ...element.data, needsLayout: false } });
+}
+
+/**
+ * Shows a class or an edge that was hidden until it is laid out, also when it could not be laid
+ * out, so it is never lost.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {object} the element without the hiding class
+ */
+export function shown(element) {
+    if (element.class !== PENDING_LAYOUT_CLASS) {
+        return element;
+    }
+    const visible = { ...element };
+    delete visible.class;
+    return visible;
 }
 
 /**
