@@ -17,11 +17,16 @@
 <script>
     import { Tooltip } from "bits-ui";
 
-    import NamespacesWithoutPrefixHint from "../../src/routes/NamespacesWithoutPrefixHint.svelte";
+    import SchemaValidationHint from "../../src/routes/SchemaValidationHint.svelte";
 
-    let { workspaceName, schemaName } = $props();
+    let { workspaceName, schemaName, cgmesVersion, isRdfXml } = $props();
 </script>
 
 <Tooltip.Provider>
-    <NamespacesWithoutPrefixHint {workspaceName} {schemaName} />
+    <SchemaValidationHint
+        {workspaceName}
+        {schemaName}
+        {cgmesVersion}
+        {isRdfXml}
+    />
 </Tooltip.Provider>

@@ -171,6 +171,25 @@ describe("GraphExport", () => {
     });
 
     /**
+     * A schema without a header answers with an empty body, which the generated client hands on
+     * as an empty object. Taken for a header, every schema counts as a CGMES 3.0 one.
+     */
+    test("render_ontologyResponseIsEmpty_reportsNoProfileHeader", async () => {
+        vi.mocked(api.getOntology).mockResolvedValue({
+            data: {},
+            error: undefined,
+        });
+
+        await open(graphOf("Headerless"));
+
+        await vi.waitFor(() =>
+            expect(document.body.textContent).toContain(
+                "This schema has no profile header",
+            ),
+        );
+    });
+
+    /**
      * A schema with no profile header has no namespace to compose an ontology IRI from, so the
      * export must not try to save one: it reached the backend as a null and came back as a 500.
      * Generating entries elsewhere - "Add known fields" does it whether or not there is a header
