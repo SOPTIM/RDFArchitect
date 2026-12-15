@@ -16,23 +16,20 @@
   -->
 
 <script>
+    import { createPackageAndSelect } from "$lib/actions/packageActions.js";
     import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
-    import { Package } from "$lib/models/dto";
     import { isInvalidNamespace } from "$lib/models/reactive/validity-rules/validityFunctions.js";
-    import { DiagramType } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { packageStore } from "$lib/stores/packageStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { withPackageLabelPrefix } from "$lib/utils/package-label.js";
 
-    import {
-        editorState,
-        forceReloadTrigger,
-    } from "../lib/sharedState.svelte.js";
+    import { editorState } from "../lib/sharedState.svelte.js";
 
     let {
         showDialog = $bindable(),
@@ -54,7 +51,8 @@
     let packageURINamespace = $state(null);
 
     let namespaces = $state([]);
-    let packages = $state([]);
+    let internalPackages = $state([]);
+    let externalPackages = $state([]);
     let classes = $state([]);
 
     let namespaceViolations = $derived(
@@ -62,10 +60,19 @@
             ? isInvalidNamespace(packageURINamespace, namespaces)
             : [],
     );
-    let packageIri = $derived(packageURINamespace + packageLabel);
+    let packageIri = $derived(
+        packageURINamespace + withPackageLabelPrefix(packageLabel),
+    );
+    // An external package on this IRI is turned into a real package, so it does not count.
     let resourceIriAlreadyExists = $derived(
-        !!packageIri &&
-            [...packages, ...classes].some(
+        !!packageLabel &&
+            [...internalPackages, ...classes].some(
+                resource => getResourceIri(resource) === packageIri,
+            ),
+    );
+    let convertsExternalPackage = $derived(
+        !!packageLabel &&
+            externalPackages.some(
                 resource => getResourceIri(resource) === packageIri,
             ),
     );
@@ -110,7 +117,8 @@
         if (selectedSchemaName) {
             await getResources(selectedWorkspaceName, selectedSchemaName);
         } else {
-            packages = [];
+            internalPackages = [];
+            externalPackages = [];
             classes = [];
         }
     }
@@ -120,7 +128,8 @@
         selectedSchemaName = null;
         namespaces = [];
         packageURINamespace = null;
-        packages = [];
+        internalPackages = [];
+        externalPackages = [];
         classes = [];
         packageLabel = null;
         packageComment = null;
@@ -135,7 +144,8 @@
 
     async function getPackages(workspaceName, schemaName) {
         if (!workspaceName || !schemaName) {
-            packages = [];
+            internalPackages = [];
+            externalPackages = [];
             return;
         }
 
@@ -143,7 +153,8 @@
             workspaceName,
             schemaName,
         );
-        packages = result ? [...result.internal, ...result.external] : [];
+        internalPackages = result?.internal ?? [];
+        externalPackages = result?.external ?? [];
     }
 
     async function getClasses(workspaceName, schemaName) {
@@ -159,32 +170,16 @@
         return (resource.prefix ?? "") + (resource.label ?? "");
     }
 
-    async function newPackage(
-        ds,
-        graph,
-        packageLabel,
-        packageComment,
-        packageURINamespace,
-    ) {
-        if (!packageLabel.startsWith("Package_")) {
-            packageLabel = "Package_" + packageLabel;
-        }
-        const body = new Package({
-            prefix: packageURINamespace,
-            label: packageLabel,
-            comment: packageComment,
-        });
-        const { data, error } = await packageStore.addPackage(ds, graph, body);
-
-        if (error) return;
-
-        editorState.selectedWorkspace.updateValue(ds);
-        editorState.selectedGraph.updateValue(graph);
-        editorState.selectedDiagram.updateValue({
-            type: DiagramType.PACKAGE,
-            id: data,
-        });
-        forceReloadTrigger.trigger();
+    async function newPackage() {
+        await createPackageAndSelect(
+            selectedWorkspaceName,
+            selectedSchemaName,
+            {
+                prefix: packageURINamespace,
+                label: withPackageLabelPrefix(packageLabel),
+                comment: packageComment,
+            },
+        );
     }
 </script>
 
@@ -193,14 +188,7 @@
     {onOpen}
     {onClose}
     primaryLabel="Create Package"
-    onPrimary={() =>
-        newPackage(
-            selectedWorkspaceName,
-            selectedSchemaName,
-            packageLabel,
-            packageComment,
-            packageURINamespace,
-        )}
+    onPrimary={newPackage}
     disablePrimary={disableSubmit}
     title="New Package"
 >
@@ -244,6 +232,12 @@
                 ? ["IRI already exists as a class or package"]
                 : []}
         />
+        {#if convertsExternalPackage}
+            <p class="text-default-text mt-1 text-sm">
+                An external package has this IRI. It becomes a package of this
+                schema.
+            </p>
+        {/if}
 
         <label for={domIds.packageComment} class="mt-3 mb-1 block text-sm">
             Package Comment

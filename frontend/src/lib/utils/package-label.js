@@ -34,6 +34,19 @@ export function getPackageDisplayLabel(label) {
     return label;
 }
 
+/**
+ * Returns the label with the package prefix in front, unless it already starts with it.
+ *
+ * @param {string} label the label as entered
+ * @returns {string} the label as stored
+ */
+export function withPackageLabelPrefix(label) {
+    if (typeof label !== "string" || label.startsWith(PACKAGE_LABEL_PREFIX)) {
+        return label;
+    }
+    return PACKAGE_LABEL_PREFIX + label;
+}
+
 export function restorePackageLabelPrefix(label, originalLabel) {
     if (typeof label !== "string") {
         return label;

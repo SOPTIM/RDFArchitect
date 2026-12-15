@@ -15,6 +15,12 @@
   -
   -->
 <script>
+    import { faFolder } from "@fortawesome/free-regular-svg-icons";
+    import { faPlus } from "@fortawesome/free-solid-svg-icons";
+
+    import { createPackageAndSelect } from "$lib/actions/packageActions.js";
+    import EmptyStateCard from "$lib/components/EmptyStateCard.svelte";
+    import FaIconButton from "$lib/components/FaIconButton.svelte";
     import NamespaceSelect from "$lib/components/NamespaceSelect.svelte";
     import TextAreaControl from "$lib/components/TextAreaControl.svelte";
     import TextEditControl from "$lib/components/TextEditControl.svelte";
@@ -44,7 +50,13 @@
     let namespaces = $state([]);
     let packages = $state([]);
 
+    let isExternal = $derived(!!pack?.external);
+    let isDefault = $derived(!!pack && pack.uuid == null);
+
     async function onOpen() {
+        if (isDefault) {
+            return;
+        }
         namespaces =
             await workspaceStore.getSelectableNamespaces(workspaceName);
 
@@ -91,15 +103,10 @@
             return;
         }
 
-        const apiPackage = mapReactivePackageToPackageDto(pkg);
-        apiPackage.label = restorePackageLabelPrefix(
-            apiPackage.label,
-            pack?.label,
-        );
         const res = await packageStore.savePackage(
             workspaceName,
             schemaName,
-            apiPackage,
+            toPackageDto(),
         );
 
         if (!res.error) {
@@ -109,23 +116,56 @@
 
         return res;
     }
+
+    function toPackageDto() {
+        const apiPackage = mapReactivePackageToPackageDto(pkg);
+        apiPackage.label = restorePackageLabelPrefix(
+            apiPackage.label,
+            pack?.label,
+        );
+        return apiPackage;
+    }
+
+    async function createExternalPackage() {
+        const { error } = await createPackageAndSelect(
+            workspaceName,
+            schemaName,
+            toPackageDto(),
+        );
+        if (!error) {
+            showDialog = false;
+        }
+    }
 </script>
 
 <ModifyDataDialog
     bind:showDialog
     {onOpen}
     saveChanges={savePackage}
-    discardChanges={() => pkg.reset()}
-    hasChanges={isNewPackage || pkg?.isModified}
+    discardChanges={() => pkg?.reset()}
+    hasChanges={!isExternal && !isDefault && (isNewPackage || pkg?.isModified)}
     isValid={pkg?.isValid}
-    {readonly}
-    title={isNewPackage
-        ? "New Package"
-        : readonly
-          ? `View Package "${pkg.label.value}"`
-          : `Edit Package "${pkg.label.backup}"`}
+    readonly={readonly || isExternal || isDefault}
+    size={isDefault ? "w-full max-w-md" : undefined}
+    title={isDefault
+        ? null
+        : isNewPackage
+          ? "New Package"
+          : readonly
+            ? `View Package "${pkg.label.value}"`
+            : `Edit Package "${pkg.label.backup}"`}
+    titleBadge={isExternal ? { text: "External", variant: "external" } : null}
 >
-    {#if pkg}
+    {#if isDefault}
+        <div class="mx-2">
+            <EmptyStateCard
+                plain
+                icon={faFolder}
+                title="Default package"
+                description="Holds the classes of this schema that belong to no package. It has no label, namespace or comment, so there is nothing to edit."
+            />
+        </div>
+    {:else if pkg}
         <div class="mx-2 flex h-full flex-col">
             <!-- LABEL -->
             <TextEditControl
@@ -174,6 +214,18 @@
                 )}
             />
             <ViolationMessages violations={pkg.comment.violations} />
+            {#if isExternal && !readonly}
+                <div class="mt-4 flex justify-end">
+                    <FaIconButton
+                        containerClass=""
+                        callOnClick={createExternalPackage}
+                        disabled={!pkg.isValid}
+                        icon={faPlus}
+                        text="Create Package"
+                        title="Add this package to the schema"
+                    />
+                </div>
+            {/if}
         </div>
     {/if}
 </ModifyDataDialog>

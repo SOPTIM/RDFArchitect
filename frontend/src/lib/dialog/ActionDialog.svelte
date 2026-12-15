@@ -19,6 +19,7 @@
     import { faXmark } from "@fortawesome/free-solid-svg-icons";
     import { Fa } from "svelte-fa";
 
+    import Badge from "$lib/components/Badge.svelte";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import DialogBase from "$lib/dialog/DialogBase.svelte";
 
@@ -28,6 +29,7 @@
         title,
         titleIcon,
         titleIconStyle,
+        titleBadge,
         secondaryLabel,
         secondaryVariant = "contrast",
         disableSecondary,
@@ -126,6 +128,12 @@
                         {/if}
                         {#if title}
                             {title}
+                        {/if}
+                        {#if titleBadge}
+                            <Badge
+                                text={titleBadge.text}
+                                variant={titleBadge.variant}
+                            />
                         {/if}
                     </p>
                 </div>
