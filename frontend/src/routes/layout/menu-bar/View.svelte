@@ -38,6 +38,7 @@
     import ValidationDialog from "../../validate/ValidationDialog.svelte";
 
     import { goto } from "$app/navigation";
+    import { page } from "$app/state";
 
     const shortcutsUnregister = [];
 
@@ -56,8 +57,10 @@
 
     onMount(() => {
         shortcutsUnregister.push(
-            shortcutStore.register("changelog", ["ctrl", "shift", "h"], () =>
-                goto("/changelog"),
+            shortcutStore.register(
+                "changelog",
+                ["ctrl", "shift", "h"],
+                openChangelog,
             ),
             shortcutStore.register(
                 "compare",
@@ -83,13 +86,22 @@
     onDestroy(() => {
         shortcutsUnregister.forEach(unregister => unregister());
     });
+
+    // Constraints files belong to the workspace, so a schema's log never lists their changes.
+    function openChangelog() {
+        goto(
+            page.url.pathname === "/shacl"
+                ? "/changelog?scope=workspace"
+                : "/changelog",
+        );
+    }
 </script>
 
 <Menubar.Menu value="view">
     <Menubar.Trigger>View</Menubar.Trigger>
     <Menubar.Content side="bottom" sideOffset={8}>
         <Menubar.Item.Button
-            onSelect={() => goto("/changelog")}
+            onSelect={openChangelog}
             faIcon={faClockRotateLeft}
             altText="Ctrl+Shift+H"
         >

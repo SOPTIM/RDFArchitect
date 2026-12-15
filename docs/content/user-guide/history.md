@@ -26,7 +26,7 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 
 ## Review changes in the changelog {#changelog}
 
-- **View > Changelog** opens it for the current schema, **Workspace Changelog** in the context menu of a workspace for the whole workspace. The tree on the left switches between the workspace and its schemas.
+- **View > Changelog** opens it for the current schema, and on the [constraints page](/user-guide/shacl#page) for the whole workspace. **Workspace Changelog** in the context menu of a workspace opens it for the whole workspace. The tree on the left switches between the workspace and its schemas.
 - Each change expands to its added and deleted triples, labelled with their schema.
 - A change to a [constraints file](/user-guide/shacl) is listed under the workspace, for example "Changed EQ.ttl" or "Renamed a.ttl to b.ttl". It shows the file name and the start of its revision, not the text.
 - **Show** filters by kind of change, e.g. schema content, SHACL, layout or namespaces.
