@@ -24,6 +24,7 @@ import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.ResourceFactory;
+import org.apache.jena.util.ResourceUtils;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -972,6 +973,95 @@ class EdgeLayoutTest {
         assertThat(edgePoints)
                 .extracting(EdgePointDTO::getSide)
                 .containsExactly(Side.SOURCE, null, Side.TARGET);
+    }
+
+    @Test
+    void migrateLayoutToNewClassUri_renamedClass_keepsTheGluedPointsOfItsEdges() {
+        var customDiagramService =
+                new CustomDiagramService(
+                        databasePort, workspaceName -> List.of(), syncDiagramLayoutService);
+        var diagramUUID =
+                customDiagramService
+                        .getCrossProfileDiagram(
+                                DATASET,
+                                true,
+                                CIMProfileModels.loadAll(databasePort, Map.of(), DATASET, null))
+                        .getDiagramId();
+        var ids = newIds(3);
+        var associationIds = newIds(3);
+        edgeLayoutService.updateEdgeLayouts(
+                DATASET,
+                diagramUUID,
+                List.of(
+                        edgeLayout(
+                                Kind.INHERITANCE,
+                                merged("Sub"),
+                                merged("Super"),
+                                merged("Sub"),
+                                merged("Super"),
+                                point(ids.get(0), 0, 0, Side.SOURCE),
+                                point(ids.get(1), 50, 50),
+                                point(ids.get(2), 100, 100, Side.TARGET)),
+                        edgeLayout(
+                                Kind.ASSOCIATION,
+                                merged("Sub.target"),
+                                merged("Target.sub"),
+                                merged("Sub"),
+                                merged("Target"),
+                                point(associationIds.get(0), 0, 0, Side.SOURCE),
+                                point(associationIds.get(1), 60, 60),
+                                point(associationIds.get(2), 200, 200, Side.TARGET))));
+
+        // when
+        editSchema(
+                model -> {
+                    ResourceUtils.renameResource(
+                            model.getResource("http://example.com#Sub"),
+                            "http://example.com#Renamed");
+                    ResourceUtils.renameResource(
+                            model.getResource("http://example.com#Sub.target"),
+                            "http://example.com#Renamed.target");
+                });
+        classLayoutService.migrateLayoutToNewClassUri(
+                DATASET,
+                merged("Sub"),
+                merged("Renamed"),
+                "http://example.com#Renamed",
+                Map.of(merged("Sub.target"), merged("Renamed.target")));
+        syncDiagramLayoutService.syncDiagramLayout(graphOne);
+
+        // then
+        var layout = datasetLayout();
+        var edge =
+                DLObjectFetcher.fetchDiagramEdgeDOs(layout, new MRID(diagramUUID)).stream()
+                        .filter(
+                                diagramObject ->
+                                        EdgeKey.inheritance(merged("Renamed"), merged("Super"))
+                                                .equals(EdgeKey.of(diagramObject)))
+                        .findFirst()
+                        .orElseThrow();
+        var points = DLObjectFetcher.fetchDOPsForDO(layout, edge.getMRID());
+        assertThat(points)
+                .extracting(point -> point.getMRID().getUuid().toString())
+                .containsExactlyElementsOf(ids);
+        assertThat(points.getFirst().getBelongsToGluePoint()).isNotNull();
+        var association =
+                DLObjectFetcher.fetchDiagramEdgeDOs(layout, new MRID(diagramUUID)).stream()
+                        .filter(
+                                diagramObject ->
+                                        EdgeKey.association(
+                                                        merged("Renamed.target"),
+                                                        merged("Target.sub"))
+                                                .equals(EdgeKey.of(diagramObject)))
+                        .findFirst()
+                        .orElseThrow();
+        var associationPoints = DLObjectFetcher.fetchDOPsForDO(layout, association.getMRID());
+        assertThat(associationPoints)
+                .extracting(point -> point.getMRID().getUuid().toString())
+                .containsExactlyInAnyOrderElementsOf(associationIds);
+        assertThat(associationPoints)
+                .filteredOn(point -> point.getBelongsToGluePoint() != null)
+                .hasSize(2);
     }
 
     @Test
