@@ -221,3 +221,55 @@ test("delete_withUnsavedEdits_asksToSaveFirst", async () => {
     await click("Discard");
     expect(dialogTitles()).toContain('Delete "A.ttl"?');
 });
+
+test("save_replyAfterAnotherFileOpened_keepsThatFilesSavedState", async () => {
+    let finishSave;
+    files.saveText.mockImplementationOnce(
+        () => new Promise(resolve => (finishSave = resolve)),
+    );
+    await click("A.ttl");
+    await type("edited\n");
+    await click("Save");
+    await click("Discard");
+    await click("B.ttl");
+
+    finishSave({ file: { ...A, revision: "ra2" } });
+    await settle();
+    await type("b edited\n");
+    await click("Discard");
+
+    expect(editor().value).toBe("b\n");
+});
+
+test("new_typedWhileCreating_asksBeforeOpeningTheNewFile", async () => {
+    let finishCreate;
+    files.createFile.mockImplementationOnce(
+        () => new Promise(resolve => (finishCreate = resolve)),
+    );
+    await click("A.ttl");
+    await submitName("New", "C.ttl", "New File");
+    await type("typed\n");
+
+    finishCreate({ file: { ...B, id: "c", name: "C.ttl" } });
+    await settle();
+
+    expect(dialogTitles()).toContain("Unsaved changes");
+    expect(editor().value).toBe("typed\n");
+});
+
+test("delete_otherFileEditedWhileDeleting_keepsThatFile", async () => {
+    let finishDelete;
+    files.deleteFile.mockImplementationOnce(
+        () => new Promise(resolve => (finishDelete = resolve)),
+    );
+    await click("A.ttl");
+    await click("Delete");
+    await click("Delete");
+    await click("B.ttl");
+    await type("b edited\n");
+
+    finishDelete(true);
+    await settle();
+
+    expect(editor().value).toBe("b edited\n");
+});

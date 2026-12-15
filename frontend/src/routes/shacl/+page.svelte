@@ -253,17 +253,30 @@
      */
     async function save(revision = loaded.revision, refresh = true) {
         const sent = text;
-        const outcome = await saveText(workspace, openFile.id, sent, revision);
+        const from = { workspace, fileId: openFile.id };
+        const outcome = await saveText(
+            from.workspace,
+            from.fileId,
+            sent,
+            revision,
+        );
+        // The editor may show another file by now; the reply must not become its saved state.
+        const stillOpen =
+            workspace === from.workspace && openFile?.id === from.fileId;
         if (outcome.stale) {
-            showStaleDialog = true;
+            showStaleDialog = stillOpen;
             return false;
         }
         if (!outcome.file) {
             toastStore.error("Save failed", outcome.error);
             return false;
         }
-        loaded = { text: sent, revision: outcome.file.revision };
-        replaceInList(outcome.file);
+        if (stillOpen) {
+            loaded = { text: sent, revision: outcome.file.revision };
+        }
+        if (workspace === from.workspace) {
+            replaceInList(outcome.file);
+        }
         if (refresh) {
             forceReloadTrigger.trigger();
         }
@@ -293,20 +306,26 @@
         } else {
             await load(workspace);
             if (!renamed) {
-                await open(outcome.file.id);
+                whenSaved(() => open(outcome.file.id));
             }
             forceReloadTrigger.trigger();
         }
     }
 
     async function deleteOpenFile() {
-        if (await deleteFile(workspace, openFile.id)) {
-            files = files.filter(file => file.id !== openFile.id);
-            close();
-            forceReloadTrigger.trigger();
-        } else {
+        const deleted = { workspace, fileId: openFile.id };
+        if (!(await deleteFile(deleted.workspace, deleted.fileId))) {
             toastStore.error("Could not delete the file");
+            return;
         }
+        // Another file opened meanwhile stays, and so does this one if it was edited meanwhile.
+        if (workspace === deleted.workspace) {
+            files = files.filter(file => file.id !== deleted.fileId);
+            if (openFile?.id === deleted.fileId && !dirty) {
+                close();
+            }
+        }
+        forceReloadTrigger.trigger();
     }
 
     async function download(file) {
