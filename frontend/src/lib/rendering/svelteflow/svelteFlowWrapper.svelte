@@ -337,16 +337,19 @@
         const unregisterAddBendPoint = shortcutStore.register(
             "diagram-add-bend-point-at-cursor",
             ["ctrl", "q"],
-            edgePoints.addBendPointAtCursor,
+            event => !isLoading && edgePoints.addBendPointAtCursor(event),
         );
         const unregisterDeleteEdgePoint = shortcutStore.register(
             "diagram-delete-edge-point-at-cursor",
             ["ctrl", "shift", "q"],
-            edgePoints.deleteEdgePointAtCursor,
+            () => !isLoading && edgePoints.deleteEdgePointAtCursor(),
         );
         const unregisterUnsavedChanges =
             versionControlStore.registerUnsavedChanges({
-                isBusy: () => edgeLayouts.isDragging || labelLayout.dragActive,
+                isBusy: () =>
+                    isLoading ||
+                    edgeLayouts.isDragging ||
+                    labelLayout.dragActive,
                 save: () =>
                     Promise.all([edgeLayouts.saveNow(), labelLayout.settled()]),
             });
