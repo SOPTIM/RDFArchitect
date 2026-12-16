@@ -287,7 +287,7 @@
                 onResetView={() => handleResetView()}
                 onResetLayout={async () => {
                     coverWhileLoading = true;
-                    await svelteFlowWrapper.applyELKLayout();
+                    await svelteFlowWrapper.applyELKLayout({ reset: true });
                 }}
                 showResetLayout={!isWorkspaceReadOnly &&
                     renderingFormat === SVELTEFLOW_FORMAT}
