@@ -54,6 +54,7 @@ Shaping an edge:
 - **Ctrl+Shift+Q** deletes the edge point under the cursor. Held down, it deletes every point the cursor passes over.
 - **Reroute edge** in the context menu of an edge, or **Alt+Q** over the edge, routes it anew around the classes. Its labels go back to their default places. For a loop of a class to itself, the entry is **Reset to default shape** and gives the loop its default shape again.
 - **Reroute All Edges** in the context menu of a class routes all edges of the class, or of all selected classes, anew.
+- With **Reroute edges of moved classes** in [**File > Settings**](/user-guide/editor#settings), the edges of the classes you move are routed anew when you drop them, together with the move in one step of the history. Edges between classes moved together and loops keep their course. If routing takes longer than 1.5 seconds, e.g. in very large diagrams, the edges keep their course and a message says so.
 - A bend point on a straight line between its neighbours is removed when the edge is saved.
 
 Other edge details:

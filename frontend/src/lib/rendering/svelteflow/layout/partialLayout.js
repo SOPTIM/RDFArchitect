@@ -53,15 +53,19 @@ const { neighborhoodHops, maxNeighborhoodSize } =
  * @param {Array} input.edges the edges of the diagram
  * @param {Set<string>} [input.classIds] the ids of the classes to place; they have to be measured
  * @param {Set<string>} [input.edgeIds] the ids of further edges to route
+ * @param {number} [input.routingTimeoutMs] how long routing the edges may take before it is given
+ *     up with a {@link RoutingTimeoutError}
  * @returns {Promise<{positions: Map<string, {x: number, y: number}>, routes: Map<string, Array<{x: number, y: number, role: string}>>}>}
  *     the new positions of the placed classes and the points of the routed edges
  * @throws {Error} if a class to place is not measured yet
+ * @throws {RoutingTimeoutError} if routing the edges takes longer than `routingTimeoutMs`
  */
 export async function computePartialLayout({
     classNodes,
     edges,
     classIds = new Set(),
     edgeIds = new Set(),
+    routingTimeoutMs = PARTIAL_LAYOUT_CONFIG.routing.workerTimeoutMs,
 }) {
     const diagram = prepareDiagram(classNodes, edges, classIds);
     if (diagram.targets.some(({ id }) => !diagram.rects.get(id).width)) {
@@ -81,6 +85,7 @@ export async function computePartialLayout({
         placedNodes,
         edges,
         edgesToRoute,
+        routingTimeoutMs,
     );
     const nodesById = new Map(placedNodes.map(node => [node.id, node]));
     for (const edge of edges) {
@@ -106,9 +111,9 @@ function defaultSelfLoop(rect) {
 /**
  * Runs the edge router in a web worker of its own, see edgeRouter.worker.js, so that routing many
  * long edges in a large diagram does not freeze the page. Routes on the main thread where there are
- * no web workers, e.g. in tests. Fails if the worker fails or takes longer than `workerTimeoutMs`.
+ * no web workers, e.g. in tests. Fails if the worker fails or takes longer than `timeoutMs`.
  */
-async function routeEdgesInBackground(classNodes, edges, edgeIds) {
+async function routeEdgesInBackground(classNodes, edges, edgeIds, timeoutMs) {
     const prepared = prepareRouting(classNodes, edges, edgeIds);
     if (prepared.edgesToRoute.length === 0) {
         return new Map();
@@ -125,8 +130,8 @@ async function routeEdgesInBackground(classNodes, edges, edgeIds) {
     try {
         return await new Promise((resolve, reject) => {
             const timeout = setTimeout(
-                () => reject(new Error("Routing the edges took too long.")),
-                PARTIAL_LAYOUT_CONFIG.routing.workerTimeoutMs,
+                () => reject(new RoutingTimeoutError()),
+                timeoutMs,
             );
             worker.onmessage = ({ data }) => {
                 clearTimeout(timeout);
@@ -358,4 +363,12 @@ function median(values) {
     return sorted.length % 2
         ? sorted[middle]
         : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/** Thrown when routing the edges takes longer than it may, see {@link computePartialLayout}. */
+export class RoutingTimeoutError extends Error {
+    constructor() {
+        super("Routing the edges took too long.");
+        this.name = "RoutingTimeoutError";
+    }
 }

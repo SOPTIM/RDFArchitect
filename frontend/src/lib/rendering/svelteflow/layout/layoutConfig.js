@@ -90,5 +90,11 @@ export const PARTIAL_LAYOUT_CONFIG = {
         corridorMargins: [200, 600, 1800, Infinity],
         /** How long the routing in the background may take before it is given up. */
         workerTimeoutMs: 60_000,
+        /**
+         * How long rerouting the edges of moved classes may take before it is given up, see the
+         * setting "Reroute edges of moved classes". It is mostly done in a few milliseconds, but in
+         * very large diagrams it can take seconds, depending on where the classes lie.
+         */
+        moveTimeoutMs: 1_500,
     },
 };
