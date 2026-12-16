@@ -18,6 +18,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+    edgesNotReroutedToast,
     layoutClassesToast,
     rerouteAllEdgesToast,
     rerouteEdgeToast,
@@ -62,5 +63,11 @@ describe("layoutToasts", () => {
             title: "Laid out class",
             description: '"Terminal" and its 5 edges were laid out anew.',
         });
+    });
+
+    test("edgesNotReroutedToast_oneClass_namesItAndPointsToTheMenuEntry", () => {
+        expect(edgesNotReroutedToast(["Terminal"]).description).toBe(
+            'Routing the edges of "Terminal" took too long. Use Reroute All Edges to reroute them.',
+        );
     });
 });

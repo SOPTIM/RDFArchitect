@@ -42,6 +42,7 @@
         includeRelationsToExternalPackages: true,
         includePropertiesFromOtherProfiles: false,
         useRoundedEdges: false,
+        rerouteEdgesOfMovedClasses: false,
         cornerRoundingFactor: 50,
         showAssociationLabels: true,
         showAssociationsInClass: false,
@@ -163,6 +164,14 @@
                 label="Show associations in class"
                 bind:value={localSettings["showAssociationsInClass"]}
                 labelFirst={false}
+            />
+            <CheckBoxEditControl
+                label="Reroute edges of moved classes"
+                bind:value={localSettings["rerouteEdgesOfMovedClasses"]}
+                labelFirst={false}
+                title={"When enabled, the edges of classes you move are routed \n" +
+                    "anew around the other classes. Edges between classes \n" +
+                    "moved together and loops keep their course."}
             />
             <CheckBoxEditControl
                 label="Smoothed edges"

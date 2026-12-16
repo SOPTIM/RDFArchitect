@@ -23,6 +23,8 @@ import {
     ELEVATED_EDGE_Z_INDEX,
     classesNeedingLayout,
     edgesNeedingLayout,
+    edgesOfClasses,
+    edgesToRerouteAfterMove,
     elevateEdges,
     hiddenUntilLaidOut,
     isRaisedBySelection,
@@ -251,5 +253,31 @@ describe("edgesNeedingLayout", () => {
                 { id: "noData" },
             ]),
         ).toEqual(["new"]);
+    });
+});
+
+describe("edgesOfClasses", () => {
+    test("edgesOfClasses_edgesAndLoops_returnsThoseTouchingTheClasses", () => {
+        const edges = [
+            { id: "ab", source: "a", target: "b" },
+            { id: "bc", source: "b", target: "c" },
+            { id: "aa", source: "a", target: "a" },
+            { id: "cd", source: "c", target: "d" },
+        ];
+
+        expect(edgesOfClasses(edges, ["a"])).toEqual(["ab", "aa"]);
+    });
+});
+
+describe("edgesToRerouteAfterMove", () => {
+    test("edgesToRerouteAfterMove_twoClassesMovedTogether_skipsTheEdgeBetweenThemAndLoops", () => {
+        const edges = [
+            { id: "ab", source: "a", target: "b" },
+            { id: "bc", source: "b", target: "c" },
+            { id: "aa", source: "a", target: "a" },
+            { id: "cd", source: "c", target: "d" },
+        ];
+
+        expect([...edgesToRerouteAfterMove(edges, ["a", "b"])]).toEqual(["bc"]);
     });
 });

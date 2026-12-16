@@ -87,6 +87,19 @@ export function layoutClassesToast(classLabels, edgeCount) {
     };
 }
 
+/**
+ * The toast after rerouting the edges of moved classes was given up, because it took too long.
+ *
+ * @param {Array<string>} classLabels the labels of the moved classes
+ * @returns {{title: string, description: string}} the toast
+ */
+export function edgesNotReroutedToast(classLabels) {
+    return {
+        title: "Edges not rerouted",
+        description: `Routing the edges of ${classesName(classLabels)} took too long. Use Reroute All Edges to reroute them.`,
+    };
+}
+
 function classesName(classLabels) {
     return classLabels.length === 1
         ? `"${classLabels[0]}"`
