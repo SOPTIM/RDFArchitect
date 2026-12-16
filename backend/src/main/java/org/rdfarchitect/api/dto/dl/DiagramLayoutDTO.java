@@ -21,6 +21,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Layout data of several kinds of elements of a diagram that a single user action changed together,
@@ -50,4 +51,16 @@ public class DiagramLayoutDTO {
      * neither be undone nor take the redo step of an undo away.
      */
     private boolean automatic;
+
+    /**
+     * The layout action the user started, which names the step in the history: {@code
+     * REROUTE_EDGE}, {@code REROUTE_ALL_EDGES}, {@code LAYOUT_CLASSES} or {@code RESET_LAYOUT}.
+     * Without it, or with any other value, the step is named after what was moved.
+     */
+    private String action;
+
+    /**
+     * The classes the {@link #action} was started on, e.g. the classes whose edges are rerouted.
+     */
+    private List<UUID> actionClasses;
 }
