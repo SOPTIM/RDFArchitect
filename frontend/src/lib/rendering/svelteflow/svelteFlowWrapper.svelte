@@ -328,6 +328,7 @@
         const el = containerEl;
         el.addEventListener("pointerdown", onContainerPointerDown, true);
         el.addEventListener("pointermove", onContainerPointerMove, true);
+        el.addEventListener("pointerleave", edgePoints.handlePointerLeave);
         el.addEventListener("click", onContainerClick, true);
         el.addEventListener("contextmenu", onContainerContextMenu, true);
         window.addEventListener("pagehide", saveEdgeLayoutsOnPageHide);
@@ -354,6 +355,10 @@
         return () => {
             el.removeEventListener("pointerdown", onContainerPointerDown, true);
             el.removeEventListener("pointermove", onContainerPointerMove, true);
+            el.removeEventListener(
+                "pointerleave",
+                edgePoints.handlePointerLeave,
+            );
             el.removeEventListener("click", onContainerClick, true);
             el.removeEventListener("contextmenu", onContainerContextMenu, true);
             window.removeEventListener("pagehide", saveEdgeLayoutsOnPageHide);
