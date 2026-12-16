@@ -103,6 +103,37 @@ export function edgesNeedingLayout(diagramEdges) {
 }
 
 /**
+ * Returns the edges of the given classes, loops included.
+ *
+ * @param {Array} diagramEdges the diagram edges
+ * @param {Array<string>} classIds the ids of the classes
+ * @returns {Array<string>} the ids of the edges that start or end at one of the classes
+ */
+export function edgesOfClasses(diagramEdges, classIds) {
+    const ids = new Set(classIds);
+    return diagramEdges
+        .filter(edge => ids.has(edge.source) || ids.has(edge.target))
+        .map(edge => edge.id);
+}
+
+/**
+ * Returns the edges to route anew after classes were moved: those between a moved class and one
+ * that stayed. Edges between moved classes and loops moved along with them and keep their course.
+ *
+ * @param {Array} diagramEdges the diagram edges
+ * @param {Array<string>} movedClassIds the ids of the moved classes
+ * @returns {Set<string>} the ids of the edges to route anew
+ */
+export function edgesToRerouteAfterMove(diagramEdges, movedClassIds) {
+    const moved = new Set(movedClassIds);
+    return new Set(
+        diagramEdges
+            .filter(edge => moved.has(edge.source) !== moved.has(edge.target))
+            .map(edge => edge.id),
+    );
+}
+
+/**
  * Returns whether every class of the diagram needs a layout, so that the whole diagram has to be
  * laid out.
  *

@@ -44,6 +44,7 @@
     } from "$lib/sharedState.svelte.js";
     import { versionControlStore } from "$lib/stores/versionControlStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { userSettings } from "$lib/userSettings.svelte.js";
 
     import ClassNode from "./components/ClassNode.svelte";
     import SvelteFlowClassContextMenu from "./components/contextmenu/SvelteFlowClassContextMenu.svelte";
@@ -63,6 +64,8 @@
         getDiagramBounds,
         classesNeedingLayout,
         edgesNeedingLayout,
+        edgesOfClasses,
+        edgesToRerouteAfterMove,
         hiddenUntilLaidOut,
         laidOut,
         needsFullLayout,
@@ -100,7 +103,9 @@
         propertySelection,
     } from "./interaction/propertyInteraction.svelte.js";
     import { layoutDiagram, prewarmLayout } from "./layout/elkLayout.js";
+    import { PARTIAL_LAYOUT_CONFIG } from "./layout/layoutConfig.js";
     import {
+        edgesNotReroutedToast,
         FULL_LAYOUT_FAILED_TOAST,
         layoutClassesToast,
         PARTIAL_LAYOUT_FAILED_TOAST,
@@ -108,7 +113,10 @@
         rerouteAllEdgesToast,
         rerouteEdgeToast,
     } from "./layout/layoutToasts.js";
-    import { computePartialLayout } from "./layout/partialLayout.js";
+    import {
+        computePartialLayout,
+        RoutingTimeoutError,
+    } from "./layout/partialLayout.js";
 
     let {
         nodes: inputNodes,
@@ -200,6 +208,8 @@
      * points live during a class drag.
      */
     let lastDragPositions = new Map();
+    /** The moved classes whose edges are being rerouted, saved once the routes are there. */
+    let movedClassesBeingRerouted = null;
     let classBounds = new Map();
     let classBoundsDiagramId = null;
     let dockingPointsCheckPending = false;
@@ -388,6 +398,7 @@
     });
 
     onDestroy(() => {
+        saveMoveBeingRerouted();
         edgeLayouts.dispose();
         eventStack.removeEvent(selection.escapeClearSelection);
         if (selectionZFrame !== null) {
@@ -520,6 +531,7 @@
      * along with them are saved at the right place.
      */
     function syncDiagramElements() {
+        saveMoveBeingRerouted();
         const nextEdges = decorateEdges(inputEdges).map(hiddenUntilLaidOut);
         edgeLayouts.load(nextEdges);
         const diagramId = editorState.selectedDiagram.getProperty("id");
@@ -718,10 +730,55 @@
         const movedClasses = movedNodes.filter(
             node => node.type !== LABEL_NODE_TYPE,
         );
+        if (
+            movedClasses.length > 0 &&
+            !isWorkspaceReadOnly &&
+            userSettings.get("rerouteEdgesOfMovedClasses", false)
+        ) {
+            rerouteEdgesOfMovedClasses(movedClasses);
+            return;
+        }
+        saveMovedClasses(movedClasses);
+    }
+
+    function saveMovedClasses(movedClasses) {
         edgeLayouts.saveDiagramLayout({
             classes: toClassPositionDTOs(movedClasses),
             labels: labelLayout.manuallyPlacedLabelsOf(movedClasses),
         });
+    }
+
+    /**
+     * Routes the edges of moved classes anew and saves them together with the move, as one step in
+     * the history. Edges between moved classes and loops moved along with their classes and keep
+     * their course. Routing that takes longer than `moveTimeoutMs` is given up: the move is saved
+     * on its own and a toast tells the edges were not rerouted.
+     */
+    function rerouteEdgesOfMovedClasses(movedClasses) {
+        const edgeIds = edgesToRerouteAfterMove(
+            edges,
+            movedClasses.map(node => node.id),
+        );
+        if (edgeIds.size === 0) {
+            saveMovedClasses(movedClasses);
+            return;
+        }
+        runPartialLayout({
+            edgeIds,
+            movedClasses,
+            routingTimeoutMs: PARTIAL_LAYOUT_CONFIG.routing.moveTimeoutMs,
+        });
+    }
+
+    /**
+     * Saves a move whose edges are still being rerouted without the routes, e.g. before another
+     * diagram is shown, so the move is not lost.
+     */
+    function saveMoveBeingRerouted() {
+        if (movedClassesBeingRerouted) {
+            saveMovedClasses(movedClassesBeingRerouted);
+            movedClassesBeingRerouted = null;
+        }
     }
 
     function toClassPositionDTOs(classNodesToSave) {
@@ -902,10 +959,7 @@
      * @param {Array<string>} classIds the ids of the classes
      */
     async function rerouteAllEdgesOf(classIds) {
-        const ids = new Set(classIds);
-        const edgeIds = edges
-            .filter(edge => ids.has(edge.source) || ids.has(edge.target))
-            .map(edge => edge.id);
+        const edgeIds = edgesOfClasses(edges, classIds);
         if (edgeIds.length === 0) {
             return;
         }
@@ -995,14 +1049,23 @@
             : null;
     }
 
+    /**
+     * Runs a partial layout, see {@link applyPartialLayout}. Given `movedClasses`, the classes the
+     * user just moved, they are saved together with the result, and also when the layout fails or
+     * takes longer than `routingTimeoutMs`.
+     */
     async function runPartialLayout({
         classIds = [],
         edgeIds = [],
         automatic = false,
         action = null,
         actionClasses = null,
+        movedClasses = [],
+        routingTimeoutMs = undefined,
     }) {
         isLoading = true;
+        movedClassesBeingRerouted =
+            movedClasses.length > 0 ? movedClasses : null;
         const laidOutInput = inputNodes;
         try {
             const [{ positions, routes }] = await Promise.all([
@@ -1011,12 +1074,14 @@
                     edges,
                     classIds: new Set(classIds),
                     edgeIds: new Set(edgeIds),
+                    routingTimeoutMs,
                 }),
                 refreshReadOnlyState(),
             ]);
             if (inputNodes !== laidOutInput) {
                 return null;
             }
+            movedClassesBeingRerouted = null;
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
                 positions.has(node.id)
@@ -1028,26 +1093,46 @@
                 routes,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
             ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
-            const placedClasses = classNodes.filter(node =>
-                positions.has(node.id),
-            );
+            const classesToSave = [
+                ...movedClasses,
+                ...classNodes.filter(node => positions.has(node.id)),
+            ];
             const resetLabels = labelLayout.resetPositionsOfEdges(
                 new Set(routes.keys()),
             );
             edgeLayouts.saveDiagramLayout({
-                classes: toClassPositionDTOs(placedClasses),
+                classes: toClassPositionDTOs(classesToSave),
                 labels: [
                     ...resetLabels,
-                    ...labelLayout.manuallyPlacedLabelsOf(placedClasses),
+                    ...labelLayout.manuallyPlacedLabelsOf(classesToSave),
                 ],
                 automatic,
-                edgeIds: new Set(routes.keys()),
+                edgeIds:
+                    movedClasses.length > 0 ? null : new Set(routes.keys()),
                 action,
                 actionClasses,
             });
             labelLayout.sync(nodes, edges);
             return { positions, routes };
         } catch (error) {
+            if (inputNodes !== laidOutInput) {
+                console.error(
+                    "Placing classes or routing edges failed:",
+                    error,
+                );
+                return null;
+            }
+            saveMoveBeingRerouted();
+            if (
+                movedClasses.length > 0 &&
+                error instanceof RoutingTimeoutError
+            ) {
+                const toast = edgesNotReroutedToast(
+                    movedClasses.map(node => classLabel(node.id)),
+                );
+                toastStore.warning(toast.title, toast.description);
+                return null;
+            }
             console.error("Placing classes or routing edges failed:", error);
             toastStore.error(
                 PARTIAL_LAYOUT_FAILED_TOAST.title,
@@ -1208,12 +1293,7 @@
         onSetLayer={e => nodeOrderCtrl.setLayer(e)}
         onPersistLayer={e => nodeOrderCtrl.persistLayer(e)}
         onRerouteEdges={rerouteAllEdgesOf}
-        hasEdges={classIds =>
-            edges.some(
-                edge =>
-                    classIds.includes(edge.source) ||
-                    classIds.includes(edge.target),
-            )}
+        hasEdges={classIds => edgesOfClasses(edges, classIds).length > 0}
         onLayoutClasses={layoutClasses}
     />
     <SvelteFlowPropertyContextMenu
