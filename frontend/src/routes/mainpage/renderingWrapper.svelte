@@ -46,7 +46,8 @@
     let isLoading = $state(false);
     /**
      * Whether the loading overlay hides the diagram, when it is opened or laid out anew. Otherwise,
-     * e.g. while new classes of the open diagram are placed, it only blocks input.
+     * e.g. while new classes of the open diagram are placed, it only blocks input, also of the
+     * filter bar.
      */
     let coverWhileLoading = $state(false);
 
@@ -280,7 +281,14 @@
 </script>
 
 {#if editorState.selectedDiagram.getProperty("id")}
-    <div class="bg-window-background flex h-full flex-col">
+    <div class="bg-window-background relative flex h-full flex-col">
+        {#if displayDiagram && !coverWhileLoading}
+            <LoadingOverlay
+                active={isLoading}
+                mode="light"
+                ariaLabel="Loading diagram"
+            />
+        {/if}
         {#if displayDiagram}
             <RenderFilterBar
                 diagramType={editorState.selectedDiagram.getProperty("type")}
@@ -295,11 +303,13 @@
         {/if}
         <div class="relative min-h-0 flex-1 overflow-hidden">
             {#if displayDiagram}
-                <LoadingOverlay
-                    active={isLoading}
-                    mode={coverWhileLoading ? "cover" : "light"}
-                    ariaLabel="Loading diagram"
-                />
+                {#if coverWhileLoading}
+                    <LoadingOverlay
+                        active={isLoading}
+                        mode="cover"
+                        ariaLabel="Loading diagram"
+                    />
+                {/if}
                 {#if renderingFormat === MERMAID_FORMAT}
                     <MermaidWrapper
                         bind:isLoading

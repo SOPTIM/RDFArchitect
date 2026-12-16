@@ -21,6 +21,7 @@ import {
     updateDatasetLabelPositions,
     updateLabelPositions,
 } from "$lib/api/generated/index.ts";
+import { hiddenUntilLaidOut } from "$lib/rendering/svelteflow/diagram/diagramElements.js";
 import { LABEL_NODE_TYPE } from "$lib/rendering/svelteflow/diagram/labelNodes.js";
 import { LabelLayoutController } from "$lib/rendering/svelteflow/interaction/labelLayout.js";
 
@@ -96,6 +97,32 @@ describe("LabelLayoutController", () => {
 
         expect(labelNodesOf(state.nodes).map(node => node.id)).toEqual([
             "e-end:multiplicity",
+        ]);
+    });
+
+    test("sync_edgeOrClassHiddenUntilLaidOut_buildsNoLabelsForIt", () => {
+        const pending = edge => ({
+            ...edge,
+            data: { ...edge.data, needsLayout: true },
+        });
+        const { state } = controllerFor(
+            [
+                classNode("a", 0, 0),
+                classNode("b", 300, 0),
+                hiddenUntilLaidOut({
+                    ...classNode("c", 0, 300),
+                    data: { needsLayout: true },
+                }),
+            ],
+            [
+                associationEdge("shown", "a", "b"),
+                hiddenUntilLaidOut(pending(associationEdge("new", "a", "b"))),
+                associationEdge("toNewClass", "a", "c"),
+            ],
+        );
+
+        expect(labelNodesOf(state.nodes).map(node => node.id)).toEqual([
+            "shown-end:multiplicity",
         ]);
     });
 
