@@ -1426,13 +1426,13 @@ class EdgeLayoutTest {
         layoutClasses(SUB, SUPER);
         var diagramLayout = new DiagramLayoutDTO();
         diagramLayout.setEdges(List.of(inheritanceLayout(point(newIds(1).getFirst(), 50, 50))));
-        diagramLayout.setAction("REROUTE_EDGE");
+        diagramLayout.setAction(DiagramLayoutDTO.Action.REROUTE_EDGE);
 
         new UpdateDiagramLayoutService(databasePort)
                 .updateDiagramLayout(graphOne, PACKAGE, diagramLayout);
 
         assertThat(history().getFirst().message())
-                .startsWith("Rerouted the inheritance from \"Sub\" to \"Super\"");
+                .startsWith("Rerouted the inheritance from class \"Sub\" to class \"Super\"");
     }
 
     @Test
@@ -1440,7 +1440,7 @@ class EdgeLayoutTest {
         layoutClasses(SUB, SUPER);
         var diagramLayout = new DiagramLayoutDTO();
         diagramLayout.setClasses(positions(SUB, SUPER));
-        diagramLayout.setAction("LAYOUT_CLASSES");
+        diagramLayout.setAction(DiagramLayoutDTO.Action.LAYOUT_CLASSES);
         diagramLayout.setActionClasses(List.of(SUB, SUPER));
 
         new UpdateDiagramLayoutService(databasePort)
@@ -1450,11 +1450,10 @@ class EdgeLayoutTest {
     }
 
     @Test
-    void updateDiagramLayout_unknownAction_namesWhatWasMoved() {
+    void updateDiagramLayout_noAction_namesWhatWasMoved() {
         layoutClasses(SUB, SUPER);
         var diagramLayout = new DiagramLayoutDTO();
         diagramLayout.setEdges(List.of(inheritanceLayout(point(newIds(1).getFirst(), 50, 50))));
-        diagramLayout.setAction("SOMETHING_ELSE");
 
         new UpdateDiagramLayoutService(databasePort)
                 .updateDiagramLayout(graphOne, PACKAGE, diagramLayout);
