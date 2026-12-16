@@ -260,12 +260,6 @@ class WorkspaceArchiveRoundTripTest {
                                 .toList());
     }
 
-    /**
-     * Deletes the diagram objects of all edges of a diagram but one, like in a layout from before
-     * edges had diagram objects.
-     *
-     * @return the mRID of the kept edge diagram object
-     */
     private boolean needsLayout(GraphIdentifier graph, MRID edge) {
         try (var transaction =
                 databasePort.beginTransaction(graph.workspaceName(), ReadWrite.READ)) {
@@ -278,6 +272,12 @@ class WorkspaceArchiveRoundTripTest {
         }
     }
 
+    /**
+     * Deletes the diagram objects of all edges of a diagram but one, like in a layout from before
+     * edges had diagram objects.
+     *
+     * @return the mRID of the kept edge diagram object
+     */
     private MRID deleteAllButOneEdgeDiagramObject(GraphIdentifier graph, UUID diagramUUID) {
         try (var transaction =
                 databasePort.beginTransaction(graph.workspaceName(), ReadWrite.WRITE)) {

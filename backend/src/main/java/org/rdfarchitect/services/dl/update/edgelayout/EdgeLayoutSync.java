@@ -134,9 +134,8 @@ public class EdgeLayoutSync {
      * with the schema, e.g. by an import, the diagram objects they miss. Unlike {@link #syncEdges},
      * nothing else is changed, and no edge diagram object of the diagram needs a layout, neither a
      * created nor a kept one: such a layout keeps its edges as they are, also edges that were
-     * exported straight or before edges had diagram objects. A kept edge diagram object may share
-     * its mRID with the one of the workspace it was exported from, which then no longer needs a
-     * layout either.
+     * exported straight or before edges had diagram objects. Edge diagram objects of the diagram
+     * that were marked before no longer need a layout either.
      *
      * @param diagramLayoutModel the diagram layout holding the diagram
      * @param diagramUUID the UUID of the diagram
