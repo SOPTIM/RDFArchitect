@@ -21,7 +21,7 @@
         faEye,
         faGear,
         faPlus,
-        faRotateLeft,
+        faRoute,
         faTrash,
     } from "@fortawesome/free-solid-svg-icons";
 
@@ -46,7 +46,7 @@
         onRemoveBendPoints = () => {},
         onRemoveDockingPoints = () => {},
         onRemoveAllEdgePoints = () => {},
-        onResetSelfLoop = () => {},
+        onRerouteEdge = () => {},
     } = $props();
 
     let triggerRef = $state(null);
@@ -118,9 +118,9 @@
         onClose();
     }
 
-    function resetSelfLoop() {
+    function rerouteEdge() {
         if (!request) return;
-        onResetSelfLoop({ edgeId: request.edgeId });
+        onRerouteEdge({ edgeId: request.edgeId });
         onClose();
     }
 </script>
@@ -154,15 +154,16 @@
             </ContextMenu.Item.Button>
         {/if}
         <ContextMenu.Separator />
-        {#if selfLoop}
-            <ContextMenu.Item.Button
-                onSelect={resetSelfLoop}
-                faIcon={faRotateLeft}
-                disabled={readOnly}
-            >
-                Reset to default shape
-            </ContextMenu.Item.Button>
-        {:else}
+        <ContextMenu.Item.Button
+            onSelect={rerouteEdge}
+            faIcon={faRoute}
+            altText={"Alt+Q"}
+            disabled={readOnly}
+        >
+            {selfLoop ? "Reset to default shape" : "Reroute edge"}
+        </ContextMenu.Item.Button>
+        {#if !selfLoop}
+            <ContextMenu.Separator />
             <ContextMenu.Item.Button
                 onSelect={removeAllEdgePoints}
                 faIcon={faEraser}

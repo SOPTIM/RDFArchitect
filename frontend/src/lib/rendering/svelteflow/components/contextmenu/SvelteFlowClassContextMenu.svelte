@@ -22,6 +22,8 @@
         faAnglesUp,
         faAngleUp,
         faLayerGroup,
+        faRoute,
+        faUpDownLeftRight,
         faCopy,
         faMinus,
         faObjectGroup,
@@ -67,6 +69,9 @@
         onOpenClass = () => {},
         onSetLayer = () => {},
         onPersistLayer = () => {},
+        onRerouteEdges = () => {},
+        hasEdges = () => true,
+        onLayoutClasses = () => {},
     } = $props();
 
     let triggerRef = $state(null);
@@ -422,6 +427,32 @@
                 </ContextMenu.Item.Button>
             </ContextMenu.SubMenu.Content>
         </ContextMenu.SubMenu.Root>
+        <ContextMenu.Separator />
+        <ContextMenu.Item.Button
+            onSelect={() => {
+                onRerouteEdges(selectionUuids);
+                onClose();
+            }}
+            faIcon={faRoute}
+            disabled={classActionsDisabled || !hasEdges(selectionUuids)}
+        >
+            {multiActive
+                ? `Reroute All Edges of ${selectionUuids.length} Classes`
+                : "Reroute All Edges"}
+        </ContextMenu.Item.Button>
+        <ContextMenu.Item.Button
+            onSelect={() => {
+                onLayoutClasses(selectionUuids);
+                onClose();
+            }}
+            faIcon={faUpDownLeftRight}
+            altText="Alt+Q"
+            disabled={classActionsDisabled}
+        >
+            {multiActive
+                ? `Layout ${selectionUuids.length} Classes`
+                : "Layout Class"}
+        </ContextMenu.Item.Button>
         {#if isCustomDiagram || !isMergedDiagram}
             <ContextMenuSeparator />
             {#if isCustomDiagram}
