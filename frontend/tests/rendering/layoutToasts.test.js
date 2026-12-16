@@ -37,7 +37,7 @@ describe("layoutToasts", () => {
         ).toEqual({
             title: "Edge rerouted",
             description:
-                'The association between "Terminal" and "ConductingEquipment" was rerouted.',
+                'The association between class "Terminal" and class "ConductingEquipment" was rerouted.',
         });
     });
 
@@ -48,7 +48,7 @@ describe("layoutToasts", () => {
                 classLabel,
             ).description,
         ).toBe(
-            'The association of "Terminal" with itself was reset to its default shape.',
+            'The association of class "Terminal" with itself was reset to its default shape.',
         );
     });
 
@@ -58,16 +58,22 @@ describe("layoutToasts", () => {
         );
     });
 
+    test("rerouteAllEdgesToast_oneEdge_namesItWithoutCount", () => {
+        expect(rerouteAllEdgesToast(["Terminal"], 1).description).toBe(
+            'The edge of class "Terminal" was rerouted.',
+        );
+    });
+
     test("layoutClassesToast_oneClass_namesItAndCountsItsEdges", () => {
         expect(layoutClassesToast(["Terminal"], 5)).toEqual({
             title: "Laid out class",
-            description: '"Terminal" and its 5 edges were laid out anew.',
+            description: 'Class "Terminal" and its 5 edges were laid out anew.',
         });
     });
 
     test("edgesNotReroutedToast_oneClass_namesItAndPointsToTheMenuEntry", () => {
         expect(edgesNotReroutedToast(["Terminal"]).description).toBe(
-            'Routing the edges of "Terminal" took too long. Use Reroute All Edges to reroute them.',
+            'Routing the edges of class "Terminal" took too long. Use Reroute All Edges to reroute them.',
         );
     });
 });

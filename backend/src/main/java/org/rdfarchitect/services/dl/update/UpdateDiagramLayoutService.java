@@ -120,7 +120,7 @@ public class UpdateDiagramLayoutService implements UpdateDiagramLayoutUseCase {
             String kind,
             String name,
             Function<UUID, String> classNames) {
-        if ("RESET_LAYOUT".equals(diagramLayout.getAction())) {
+        if (diagramLayout.getAction() == DiagramLayoutDTO.Action.RESET_LAYOUT) {
             return ChangeDescriptions.actionOn("Reset the layout of", kind, name);
         }
         var action = describeAction(diagramLayout, classNames);
@@ -141,23 +141,28 @@ public class UpdateDiagramLayoutService implements UpdateDiagramLayoutUseCase {
         return ChangeDescriptions.actionIn(moved, kind, name);
     }
 
-    /** Names a layout action with the classes it was started on, or null for an unknown one. */
+    /**
+     * Names a layout action with the classes it was started on, or null if there is none to name.
+     */
     private static String describeAction(
             DiagramLayoutDTO diagramLayout, Function<UUID, String> classNames) {
         var classes = Objects.requireNonNullElse(diagramLayout.getActionClasses(), List.<UUID>of());
         var edges = Objects.requireNonNullElse(diagramLayout.getEdges(), List.<EdgeLayoutDTO>of());
-        return switch (Objects.requireNonNullElse(diagramLayout.getAction(), "")) {
-            case "REROUTE_EDGE" ->
+        if (diagramLayout.getAction() == null) {
+            return null;
+        }
+        return switch (diagramLayout.getAction()) {
+            case REROUTE_EDGE ->
                     edges.size() == 1 ? "Rerouted " + edgeName(edges.getFirst(), classNames) : null;
-            case "REROUTE_ALL_EDGES" -> "Rerouted all edges of " + classesName(classes, classNames);
-            case "LAYOUT_CLASSES" -> "Laid out " + classesName(classes, classNames);
-            default -> null;
+            case REROUTE_ALL_EDGES -> "Rerouted all edges of " + classesName(classes, classNames);
+            case LAYOUT_CLASSES -> "Laid out " + classesName(classes, classNames);
+            case RESET_LAYOUT -> null;
         };
     }
 
     /**
-     * E.g. {@code the association between "Terminal" and "ConductingEquipment"}, or only the kind
-     * of the edge if a class has no name to show.
+     * E.g. {@code the association between class "Terminal" and class "ConductingEquipment"}, or
+     * only the kind of the edge if a class has no name to show.
      */
     private static String edgeName(EdgeLayoutDTO edge, Function<UUID, String> classNames) {
         var inheritance = edge.getKind() == EdgeLayoutDTO.Kind.INHERITANCE;
@@ -167,16 +172,16 @@ public class UpdateDiagramLayoutService implements UpdateDiagramLayoutUseCase {
             return inheritance ? "an inheritance" : "an association";
         }
         if (inheritance) {
-            return "the inheritance from \"%s\" to \"%s\"".formatted(source, target);
+            return "the inheritance from class \"%s\" to class \"%s\"".formatted(source, target);
         }
         if (Objects.equals(edge.getSourceClass(), edge.getTargetClass())) {
-            return "the association of \"%s\" with itself".formatted(source);
+            return "the association of class \"%s\" with itself".formatted(source);
         }
-        return "the association between \"%s\" and \"%s\"".formatted(source, target);
+        return "the association between class \"%s\" and class \"%s\"".formatted(source, target);
     }
 
     /**
-     * E.g. {@code "Terminal"} for one class, {@code a class} if it has no name, or {@code 3
+     * E.g. {@code class "Terminal"} for one class, {@code a class} if it has no name, or {@code 3
      * classes}.
      */
     private static String classesName(List<UUID> classes, Function<UUID, String> classNames) {
@@ -184,7 +189,7 @@ public class UpdateDiagramLayoutService implements UpdateDiagramLayoutUseCase {
             return classes.size() + " classes";
         }
         var name = classNames.apply(classes.getFirst());
-        return name.isEmpty() ? "a class" : "\"%s\"".formatted(name);
+        return name.isEmpty() ? "a class" : "class \"%s\"".formatted(name);
     }
 
     /** The name of a class as its layout in the diagram carries it, or {@code ""}. */

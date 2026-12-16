@@ -45,11 +45,11 @@ export function rerouteEdgeToast(edge, classLabel) {
     const target = classLabel(edge.target);
     let description;
     if (edge.type === "inheritance") {
-        description = `The inheritance from "${source}" to "${target}" was rerouted.`;
+        description = `The inheritance from class "${source}" to class "${target}" was rerouted.`;
     } else if (edge.source === edge.target) {
-        description = `The association of "${source}" with itself was reset to its default shape.`;
+        description = `The association of class "${source}" with itself was reset to its default shape.`;
     } else {
-        description = `The association between "${source}" and "${target}" was rerouted.`;
+        description = `The association between class "${source}" and class "${target}" was rerouted.`;
     }
     return { title: "Edge rerouted", description };
 }
@@ -64,7 +64,10 @@ export function rerouteEdgeToast(edge, classLabel) {
 export function rerouteAllEdgesToast(classLabels, edgeCount) {
     return {
         title: "Edges rerouted",
-        description: `All ${edgeCount} ${edgeCount === 1 ? "edge" : "edges"} of ${classesName(classLabels)} ${edgeCount === 1 ? "was" : "were"} rerouted.`,
+        description:
+            edgeCount === 1
+                ? `The edge of ${classesName(classLabels)} was rerouted.`
+                : `All ${edgeCount} edges of ${classesName(classLabels)} were rerouted.`,
     };
 }
 
@@ -83,7 +86,7 @@ export function layoutClassesToast(classLabels, edgeCount) {
             : ` and ${single ? "its" : "their"} ${edgeCount} ${edgeCount === 1 ? "edge" : "edges"}`;
     return {
         title: single ? "Laid out class" : "Laid out classes",
-        description: `${single ? `"${classLabels[0]}"` : `${classLabels.length} classes`}${edgesPart} ${single && edgeCount === 0 ? "was" : "were"} laid out anew.`,
+        description: `${single ? `Class "${classLabels[0]}"` : `${classLabels.length} classes`}${edgesPart} ${single && edgeCount === 0 ? "was" : "were"} laid out anew.`,
     };
 }
 
@@ -102,6 +105,6 @@ export function edgesNotReroutedToast(classLabels) {
 
 function classesName(classLabels) {
     return classLabels.length === 1
-        ? `"${classLabels[0]}"`
+        ? `class "${classLabels[0]}"`
         : `${classLabels.length} classes`;
 }

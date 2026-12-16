@@ -53,14 +53,21 @@ public class DiagramLayoutDTO {
     private boolean automatic;
 
     /**
-     * The layout action the user started, which names the step in the history: {@code
-     * REROUTE_EDGE}, {@code REROUTE_ALL_EDGES}, {@code LAYOUT_CLASSES} or {@code RESET_LAYOUT}.
-     * Without it, or with any other value, the step is named after what was moved.
+     * The layout action the user started, which names the step in the history. Without it, the step
+     * is named after what was moved.
      */
-    private String action;
+    private Action action;
 
     /**
      * The classes the {@link #action} was started on, e.g. the classes whose edges are rerouted.
      */
     private List<UUID> actionClasses;
+
+    /** A layout action the user can start, see {@link #action}. */
+    public enum Action {
+        REROUTE_EDGE,
+        REROUTE_ALL_EDGES,
+        LAYOUT_CLASSES,
+        RESET_LAYOUT
+    }
 }
