@@ -164,6 +164,29 @@ describe("LabelLayoutController", () => {
         expect(labelLayout.resetPositions()).toEqual([]);
     });
 
+    test("clampDragged_positionAppliedAfterTheDragEvent_endsWithinTheLimit", async () => {
+        const { state, labelLayout } = controllerFor(
+            [classNode("a", 0, 0), classNode("b", 300, 0)],
+            [associationEdge("ab", "a", "b")],
+        );
+        const label = labelNodesOf(state.nodes)[0];
+        const farAway = dropped(label, 5000, 0);
+        // SvelteFlow applies the dragged position in a microtask after the drag event.
+        queueMicrotask(() => {
+            state.nodes = state.nodes.map(node =>
+                node.id === label.id ? farAway : node,
+            );
+        });
+
+        labelLayout.clampDragged([farAway]);
+        await Promise.resolve();
+
+        const position = state.nodes.find(
+            node => node.id === label.id,
+        ).position;
+        expect(position.x).toBeLessThan(farAway.position.x);
+    });
+
     test("collects the manually placed labels of the given edges only", () => {
         const placedEdge = associationEdge("placed", "a", "b", {
             x: 50,

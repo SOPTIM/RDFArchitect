@@ -111,9 +111,10 @@ export class LabelLayoutController {
      * Holds a dragged label within its maximum distance from the anchor point. SvelteFlow can only
      * constrain a node to a rectangle, so the radial limit is applied per drag event instead.
      *
-     * This relies on the drag event firing after SvelteFlow has written its own position, so that
-     * the clamped one is what the frame ends on. The drag itself keeps following the pointer
-     * unclamped, which is what lets the label pick it up again on the way back in.
+     * SvelteFlow applies the dragged position in a microtask after the drag event, so the clamped
+     * position is applied in a microtask as well, after it, and is what the frame ends on. The drag
+     * itself keeps following the pointer unclamped, which is what lets the label pick it up again
+     * on the way back in.
      */
     clampDragged(draggedNodes) {
         const clampedById = new Map();
@@ -132,11 +133,13 @@ export class LabelLayoutController {
         if (clampedById.size === 0) {
             return;
         }
-        this.#setNodes(
-            this.#getNodes().map(node =>
-                clampedById.has(node.id)
-                    ? { ...node, position: clampedById.get(node.id) }
-                    : node,
+        queueMicrotask(() =>
+            this.#setNodes(
+                this.#getNodes().map(node =>
+                    clampedById.has(node.id)
+                        ? { ...node, position: clampedById.get(node.id) }
+                        : node,
+                ),
             ),
         );
     }
