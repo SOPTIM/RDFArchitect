@@ -23,8 +23,10 @@ import {
     routeEdges,
 } from "$lib/rendering/svelteflow/layout/edgeRouter.js";
 import {
+    createSegmentIndex,
     rectOf,
     segmentHitsRect,
+    segmentsCross,
 } from "$lib/rendering/svelteflow/layout/layoutGeometry.js";
 
 function classNode(id, x, y, width = 100, height = 50) {
@@ -251,5 +253,49 @@ describe("compareEdges", () => {
         const second = association("a", "x", "y", { sourceObject: "b" });
 
         expect([second, first].sort(compareEdges)).toEqual([first, second]);
+    });
+});
+
+describe("createSegmentIndex", () => {
+    test("crossings_longDiagonalsAndCellBorders_countsLikeCheckingEverySegment", () => {
+        let seed = 7;
+        const random = () => {
+            seed = (seed * 16807) % 2147483647;
+            return (seed / 2147483647) * 4000;
+        };
+        const randomSegment = () => [
+            { x: random(), y: random() },
+            { x: random(), y: random() },
+        ];
+        const paths = [
+            ...Array.from({ length: 200 }, randomSegment),
+            [
+                { x: 0, y: 0 },
+                { x: 800, y: 800 },
+            ],
+            [
+                { x: 400, y: 0 },
+                { x: 400, y: 800 },
+            ],
+        ];
+        const queries = [
+            ...Array.from({ length: 200 }, randomSegment),
+            [
+                { x: 0, y: 800 },
+                { x: 800, y: 0 },
+            ],
+            [
+                { x: 0, y: 400 },
+                { x: 800, y: 400 },
+            ],
+        ];
+        const index = createSegmentIndex(paths);
+
+        for (const [from, to] of queries) {
+            const expected = paths.filter(([a, b]) =>
+                segmentsCross(from, to, a, b),
+            ).length;
+            expect(index.crossings(from, to)).toBe(expected);
+        }
     });
 });

@@ -30,6 +30,7 @@ import {
 
 /** Cell size of the grid index, about the size of a class. */
 const INDEX_CELL_SIZE = 400;
+const CELL_SLACK = 1;
 
 /**
  * Returns the rectangle a class node takes up. A node that is not measured yet has no size.
@@ -253,43 +254,87 @@ export function edgePathOf(edge, rects) {
  *     returns the items whose box comes within the margin of the given box
  */
 export function createGridIndex(rects = []) {
-    const cells = new Map();
-    const keysOf = (box, margin) => {
-        const keys = [];
-        const firstColumn = Math.floor((box.x - margin) / INDEX_CELL_SIZE);
-        const lastColumn = Math.floor(
-            (box.x + box.width + margin) / INDEX_CELL_SIZE,
-        );
-        const firstRow = Math.floor((box.y - margin) / INDEX_CELL_SIZE);
-        const lastRow = Math.floor(
-            (box.y + box.height + margin) / INDEX_CELL_SIZE,
-        );
-        for (let column = firstColumn; column <= lastColumn; column++) {
-            for (let row = firstRow; row <= lastRow; row++) {
-                keys.push(`${column},${row}`);
-            }
-        }
-        return keys;
-    };
+    const cells = createCells();
     const index = {
         add(box, item) {
-            for (const key of keysOf(box, 0)) {
+            cells.add(cellKeysOf(box, 0), item);
+        },
+        near(box, margin) {
+            return cells.itemsIn(cellKeysOf(box, margin));
+        },
+    };
+    rects.forEach(rect => index.add(rect, rect));
+    return index;
+}
+
+function createCells() {
+    const cells = new Map();
+    return {
+        add(keys, item) {
+            for (const key of keys) {
                 if (!cells.has(key)) {
                     cells.set(key, []);
                 }
                 cells.get(key).push(item);
             }
         },
-        near(box, margin) {
+        itemsIn(keys) {
             const found = new Set();
-            for (const key of keysOf(box, margin)) {
+            for (const key of keys) {
                 cells.get(key)?.forEach(item => found.add(item));
             }
             return [...found];
         },
     };
-    rects.forEach(rect => index.add(rect, rect));
-    return index;
+}
+
+/** The keys of the grid cells that a box, grown by the margin, overlaps. */
+function cellKeysOf(box, margin) {
+    const keys = [];
+    const firstColumn = Math.floor((box.x - margin) / INDEX_CELL_SIZE);
+    const lastColumn = Math.floor(
+        (box.x + box.width + margin) / INDEX_CELL_SIZE,
+    );
+    const firstRow = Math.floor((box.y - margin) / INDEX_CELL_SIZE);
+    const lastRow = Math.floor((box.y + box.height + margin) / INDEX_CELL_SIZE);
+    for (let column = firstColumn; column <= lastColumn; column++) {
+        for (let row = firstRow; row <= lastRow; row++) {
+            keys.push(`${column},${row}`);
+        }
+    }
+    return keys;
+}
+
+/**
+ * The keys of the grid cells a segment runs through. Unlike the cells of its box, these are only
+ * the cells along the line, which matters for long diagonal segments. A pixel of slack keeps cells
+ * the segment only touches, so two segments that cross always share a cell.
+ */
+function cellKeysAlong(from, to) {
+    if (from.x === to.x) {
+        return cellKeysOf(segmentBox(from, to), CELL_SLACK);
+    }
+    const [left, right] = from.x < to.x ? [from, to] : [to, from];
+    const slope = (right.y - left.y) / (right.x - left.x);
+    const keys = [];
+    const firstColumn = Math.floor((left.x - CELL_SLACK) / INDEX_CELL_SIZE);
+    const lastColumn = Math.floor((right.x + CELL_SLACK) / INDEX_CELL_SIZE);
+    for (let column = firstColumn; column <= lastColumn; column++) {
+        const startX = Math.max(left.x, column * INDEX_CELL_SIZE);
+        const endX = Math.min(right.x, (column + 1) * INDEX_CELL_SIZE);
+        const startY = left.y + slope * (startX - left.x);
+        const endY = left.y + slope * (endX - left.x);
+        const firstRow = Math.floor(
+            (Math.min(startY, endY) - CELL_SLACK) / INDEX_CELL_SIZE,
+        );
+        const lastRow = Math.floor(
+            (Math.max(startY, endY) + CELL_SLACK) / INDEX_CELL_SIZE,
+        );
+        for (let row = firstRow; row <= lastRow; row++) {
+            keys.push(`${column},${row}`);
+        }
+    }
+    return keys;
 }
 
 /**
@@ -302,24 +347,24 @@ export function createGridIndex(rects = []) {
  *     number of segments that run through the rectangle
  */
 export function createSegmentIndex(paths = []) {
-    const index = createGridIndex();
+    const cells = createCells();
     const segmentIndex = {
         addPath(path) {
             for (let i = 0; i + 1 < path.length; i++) {
-                index.add(segmentBox(path[i], path[i + 1]), [
+                cells.add(cellKeysAlong(path[i], path[i + 1]), [
                     path[i],
                     path[i + 1],
                 ]);
             }
         },
         crossings(from, to) {
-            return index
-                .near(segmentBox(from, to), 0)
+            return cells
+                .itemsIn(cellKeysAlong(from, to))
                 .filter(([a, b]) => segmentsCross(from, to, a, b)).length;
         },
         under(rect) {
-            return index
-                .near(rect, 0)
+            return cells
+                .itemsIn(cellKeysOf(rect, 0))
                 .filter(([a, b]) => segmentHitsRect(a, b, rect)).length;
         },
     };
