@@ -20,6 +20,8 @@ package org.rdfarchitect.services.update;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,6 +52,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
+import org.rdfarchitect.services.diagrams.CrossProfileUtils;
 import org.rdfarchitect.services.diagrams.CustomDiagramService;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.rdfarchitect.services.dl.update.classlayout.UpdateClassLayoutService;
@@ -298,6 +301,51 @@ class UpdateClassServiceTest {
                 .deleteClassLayoutData(any(GraphIdentifier.class), any(UUID.class));
         verify(mockCustomDiagramService, never())
                 .removeFromAllDiagrams(any(GraphIdentifier.class), any(UUID.class));
+    }
+
+    @Test
+    void replaceClass_renamed_movesTheLayoutInTheWorkspaceDiagrams() {
+        var newClass =
+                ClassUMLAdaptedDTO.builder()
+                        .uuid(UUID.fromString(CLASS_UUID))
+                        .prefix(PREFIX)
+                        .label("newClass")
+                        .build();
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        verify(mockUpdateClassLayoutService)
+                .migrateLayoutToNewClassUri(
+                        eq(graphIdentifier.workspaceName()),
+                        eq(CrossProfileUtils.mergedUuid(PREFIX + "class")),
+                        eq(CrossProfileUtils.mergedUuid(PREFIX + "newClass")),
+                        eq(PREFIX + "newClass"),
+                        anyMap());
+    }
+
+    @Test
+    void replaceClass_renamedButStillDefinedInAnotherSchema_keepsTheLayoutWithTheOldClass() {
+        var otherSchema =
+                new GraphIdentifier(graphIdentifier.workspaceName(), "http://example.org/other");
+        TestWorkspaces.createGraph(
+                databasePort,
+                otherSchema,
+                new GraphFileSourceBuilderImpl()
+                        .setFile(readMultipartFileFromFile(PATH, "class.ttl"))
+                        .setGraphName(otherSchema.schemaName())
+                        .build()
+                        .graph());
+        var newClass =
+                ClassUMLAdaptedDTO.builder()
+                        .uuid(UUID.fromString(CLASS_UUID))
+                        .prefix(PREFIX)
+                        .label("newClass")
+                        .build();
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        verify(mockUpdateClassLayoutService, never())
+                .migrateLayoutToNewClassUri(any(), any(), any(), any(), anyMap());
     }
 
     /** Referencing a uri that nothing defines makes it a referenced only resource with a uuid. */

@@ -29,6 +29,7 @@ import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
@@ -127,7 +128,7 @@ public class UpdateClassService
                     graphIdentifier, newClass.getUuid(), newClass.getLabel());
 
             String newClassUri = newClass.getPrefix() + newClass.getLabel();
-            if (!oldClassUri.equals(newClassUri)) {
+            if (!oldClassUri.equals(newClassUri) && !definedInAnySchema(transaction, oldClassUri)) {
                 crossProfileDiagramLayoutUseCase.migrateLayoutToNewClassUri(
                         graphIdentifier.workspaceName(),
                         CrossProfileUtils.mergedUuid(oldClassUri),
@@ -139,6 +140,20 @@ public class UpdateClassService
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(describeClassUpdate(oldClassUri, newClass.getLabel()));
         }
+    }
+
+    /**
+     * Whether a schema of the workspace still defines the class, e.g. a profile it was not renamed
+     * in. Its layout in the workspace diagrams then stays with it, and the renamed class is placed
+     * as a new one.
+     */
+    private static boolean definedInAnySchema(WorkspaceTransaction transaction, String classUri) {
+        var uri = new URI(classUri);
+        return transaction.schemaNames().stream()
+                .anyMatch(
+                        schemaName ->
+                                CIMResourceUtils.containsClass(
+                                        transaction.graph(schemaName).getRdfGraph(), uri));
     }
 
     /** The IRIs of the properties of a class, such as its association ends, by their UUID. */
