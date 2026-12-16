@@ -100,6 +100,14 @@
         propertySelection,
     } from "./interaction/propertyInteraction.svelte.js";
     import { layoutDiagram, prewarmLayout } from "./layout/elkLayout.js";
+    import {
+        FULL_LAYOUT_FAILED_TOAST,
+        layoutClassesToast,
+        PARTIAL_LAYOUT_FAILED_TOAST,
+        RESET_LAYOUT_TOAST,
+        rerouteAllEdgesToast,
+        rerouteEdgeToast,
+    } from "./layout/layoutToasts.js";
     import { computePartialLayout } from "./layout/partialLayout.js";
 
     let {
@@ -765,8 +773,12 @@
     /**
      * Lays out the classes and saves the result. A layout that finishes after another diagram was
      * loaded is dropped, otherwise it would be saved into that diagram.
+     *
+     * @param {object} [options]
+     * @param {boolean} [options.reset] whether the user asked for it with **Reset Layout**, which
+     *     names the step in the history and shows a toast
      */
-    export async function applyELKLayout() {
+    export async function applyELKLayout({ reset = false } = {}) {
         if (!isLoading) isLoading = true;
         layouted = true;
         const laidOutInput = inputNodes;
@@ -791,6 +803,12 @@
             labelLayout.sync(nodes, edges);
             await tick();
             await fitViewIncludingEdgePoints();
+            if (reset) {
+                toastStore.success(
+                    RESET_LAYOUT_TOAST.title,
+                    RESET_LAYOUT_TOAST.description,
+                );
+            }
         } catch (error) {
             // The diagram keeps the positions it has; leaving the spinner up would only look
             // like a layout that never finishes.
@@ -799,8 +817,8 @@
                 return;
             }
             toastStore.error(
-                "Layout failed",
-                "The diagram could not be laid out automatically.",
+                FULL_LAYOUT_FAILED_TOAST.title,
+                FULL_LAYOUT_FAILED_TOAST.description,
             );
         } finally {
             if (inputNodes === laidOutInput) {
@@ -832,9 +850,23 @@
         return runPartialLayout({ classIds, edgeIds });
     }
 
+    function classLabel(classId) {
+        return classNodes.find(node => node.id === classId)?.data?.label ?? "";
+    }
+
     /** Routes an edge anew, or gives a self-association its default shape again. */
-    function rerouteEdge(edgeId) {
-        applyPartialLayout({ edgeIds: [edgeId] });
+    async function rerouteEdge(edgeId) {
+        const edge = edges.find(candidate => candidate.id === edgeId);
+        if (!edge) {
+            return;
+        }
+        const result = await applyPartialLayout({
+            edgeIds: [edgeId],
+        });
+        if (result) {
+            const toast = rerouteEdgeToast(edge, classLabel);
+            toastStore.success(toast.title, toast.description);
+        }
     }
 
     /**
@@ -861,7 +893,7 @@
      *
      * @param {Array<string>} classIds the ids of the classes
      */
-    function rerouteAllEdgesOf(classIds) {
+    async function rerouteAllEdgesOf(classIds) {
         const ids = new Set(classIds);
         const edgeIds = edges
             .filter(edge => ids.has(edge.source) || ids.has(edge.target))
@@ -869,7 +901,16 @@
         if (edgeIds.length === 0) {
             return;
         }
-        applyPartialLayout({ edgeIds });
+        const result = await applyPartialLayout({
+            edgeIds,
+        });
+        if (result) {
+            const toast = rerouteAllEdgesToast(
+                classIds.map(classLabel),
+                edgeIds.length,
+            );
+            toastStore.success(toast.title, toast.description);
+        }
     }
 
     /**
@@ -878,8 +919,17 @@
      *
      * @param {Array<string>} classIds the ids of the classes
      */
-    function layoutClasses(classIds) {
-        applyPartialLayout({ classIds });
+    async function layoutClasses(classIds) {
+        const result = await applyPartialLayout({
+            classIds,
+        });
+        if (result) {
+            const toast = layoutClassesToast(
+                classIds.map(classLabel),
+                result.routes.size,
+            );
+            toastStore.success(toast.title, toast.description);
+        }
     }
 
     /**
@@ -984,8 +1034,8 @@
         } catch (error) {
             console.error("Placing classes or routing edges failed:", error);
             toastStore.error(
-                "Layout failed",
-                "The classes or edges could not be laid out automatically.",
+                PARTIAL_LAYOUT_FAILED_TOAST.title,
+                PARTIAL_LAYOUT_FAILED_TOAST.description,
             );
             return null;
         } finally {

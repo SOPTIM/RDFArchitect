@@ -393,7 +393,7 @@ describe("svelteFlowWrapper", () => {
 
         expect(showError).toHaveBeenCalledWith(
             "Layout failed",
-            "The classes or edges could not be laid out automatically.",
+            "The diagram elements could not be laid out.",
         );
         expect(computePartialLayout).toHaveBeenCalledTimes(2);
     });
