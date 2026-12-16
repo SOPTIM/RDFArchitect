@@ -321,7 +321,8 @@ export class EdgeLayoutPersistence {
      * edges are saved, e.g. the edges a partial layout routed, and the others wait for their own
      * save. An automatic layout, which the editor made without the user, e.g. placing classes just
      * added to the diagram, becomes part of the latest step in the history instead of a step of its
-     * own.
+     * own. Given an `action`, e.g. `REROUTE_EDGE`, the step is named after it and the classes it was
+     * started on, see `DiagramLayoutDTO.action` in the backend.
      */
     saveDiagramLayout({
         classes = [],
@@ -329,6 +330,8 @@ export class EdgeLayoutPersistence {
         allEdges = false,
         automatic = false,
         edgeIds = null,
+        action = null,
+        actionClasses = null,
     }) {
         this.#nodeDragActive = false;
         const edges = this.#getEdges();
@@ -372,6 +375,7 @@ export class EdgeLayoutPersistence {
         if (
             !allEdges &&
             !automatic &&
+            !action &&
             labels.length + changedEdges.length === 0
         ) {
             this.#enqueue([], () => requestClassPositions(target, classes));
@@ -386,6 +390,7 @@ export class EdgeLayoutPersistence {
                     edges: changedEdges.map(toEdgeLayoutDTO),
                     allEdges,
                     automatic,
+                    ...(action && { action, actionClasses }),
                 }),
         );
     }
