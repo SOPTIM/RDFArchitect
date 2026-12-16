@@ -345,6 +345,11 @@
             ["ctrl", "shift", "q"],
             () => !isLoading && edgePoints.deleteEdgePointAtCursor(),
         );
+        const unregisterLayoutAtCursor = shortcutStore.register(
+            "diagram-layout-at-cursor",
+            ["alt", "q"],
+            layoutAtCursor,
+        );
         const unregisterUnsavedChanges =
             versionControlStore.registerUnsavedChanges({
                 isBusy: () =>
@@ -369,6 +374,7 @@
             window.removeEventListener("blur", edgePoints.stopDeleteBrush);
             unregisterAddBendPoint();
             unregisterDeleteEdgePoint();
+            unregisterLayoutAtCursor();
             unregisterUnsavedChanges();
         };
     });
@@ -813,12 +819,19 @@
      * @param {Iterable<string>} [options.classIds] the ids of the classes to place; they have to be
      *     measured
      * @param {Iterable<string>} [options.edgeIds] the ids of further edges to route
+     * @returns {Promise<{positions: Map, routes: Map} | null>} the result, or null if nothing was
+     *     laid out
      */
     export async function applyPartialLayout({ classIds = [], edgeIds = [] }) {
         if (isLoading) {
-            return;
+            return null;
         }
-        await runPartialLayout({ classIds, edgeIds });
+        return runPartialLayout({ classIds, edgeIds });
+    }
+
+    /** Routes an edge anew, or gives a self-association its default shape again. */
+    function rerouteEdge(edgeId) {
+        applyPartialLayout({ edgeIds: [edgeId] });
     }
 
     /**
@@ -840,6 +853,83 @@
         }
     }
 
+    /**
+     * Routes all edges of the given classes anew, as a step of its own in the history.
+     *
+     * @param {Array<string>} classIds the ids of the classes
+     */
+    function rerouteAllEdgesOf(classIds) {
+        const ids = new Set(classIds);
+        const edgeIds = edges
+            .filter(edge => ids.has(edge.source) || ids.has(edge.target))
+            .map(edge => edge.id);
+        if (edgeIds.length === 0) {
+            return;
+        }
+        applyPartialLayout({ edgeIds });
+    }
+
+    /**
+     * Places the given classes anew next to the classes they are connected with and routes their
+     * edges, as a step of its own in the history.
+     *
+     * @param {Array<string>} classIds the ids of the classes
+     */
+    function layoutClasses(classIds) {
+        applyPartialLayout({ classIds });
+    }
+
+    /**
+     * Alt+Q: lays out what is under the cursor. A class is placed anew together with the other
+     * selected classes, if it is one of them; an edge is routed anew. Holding the keys does
+     * nothing more.
+     */
+    function layoutAtCursor(event) {
+        if (event?.repeat || isWorkspaceReadOnly) {
+            return;
+        }
+        const classId = classIdAtCursor();
+        if (classId) {
+            const selected = multiSelectState
+                .getSelected()
+                .map(entry => entry.classUuid);
+            layoutClasses(selected.includes(classId) ? selected : [classId]);
+            return;
+        }
+        const edgeId = edgePoints.edgeIdAtCursor();
+        if (edgeId) {
+            rerouteEdge(edgeId);
+        }
+    }
+
+    /** The id of the topmost class under the cursor, or null. */
+    function classIdAtCursor() {
+        const position = edgePoints.cursorFlowPosition();
+        if (!position) {
+            return null;
+        }
+        const hits = classNodes.filter(node => {
+            const internal = svelteFlowAPI.svelteFlow?.getInternalNode(node.id);
+            const origin = internal?.internals.positionAbsolute;
+            const width = internal?.measured?.width;
+            const height = internal?.measured?.height;
+            return (
+                origin &&
+                width &&
+                height &&
+                position.x >= origin.x &&
+                position.x <= origin.x + width &&
+                position.y >= origin.y &&
+                position.y <= origin.y + height
+            );
+        });
+        return hits.length > 0
+            ? hits.reduce((top, node) =>
+                  (node.zIndex ?? 0) > (top.zIndex ?? 0) ? node : top,
+              ).id
+            : null;
+    }
+
     async function runPartialLayout({
         classIds = [],
         edgeIds = [],
@@ -858,7 +948,7 @@
                 refreshReadOnlyState(),
             ]);
             if (inputNodes !== laidOutInput) {
-                return false;
+                return null;
             }
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
@@ -887,14 +977,14 @@
                 edgeIds: new Set(routes.keys()),
             });
             labelLayout.sync(nodes, edges);
-            return true;
+            return { positions, routes };
         } catch (error) {
             console.error("Placing classes or routing edges failed:", error);
             toastStore.error(
                 "Layout failed",
                 "The classes or edges could not be laid out automatically.",
             );
-            return false;
+            return null;
         } finally {
             if (inputNodes === laidOutInput) {
                 nodes = nodes.map(shown);
@@ -1048,6 +1138,14 @@
         onOpenClass={openClassFromMenu}
         onSetLayer={e => nodeOrderCtrl.setLayer(e)}
         onPersistLayer={e => nodeOrderCtrl.persistLayer(e)}
+        onRerouteEdges={rerouteAllEdgesOf}
+        hasEdges={classIds =>
+            edges.some(
+                edge =>
+                    classIds.includes(edge.source) ||
+                    classIds.includes(edge.target),
+            )}
+        onLayoutClasses={layoutClasses}
     />
     <SvelteFlowPropertyContextMenu
         request={propertyContextMenu.request}
@@ -1067,7 +1165,7 @@
         onRemoveBendPoints={edgePoints.handleEdgeRemoveBendPoints}
         onRemoveDockingPoints={edgePoints.handleEdgeRemoveDockingPoints}
         onRemoveAllEdgePoints={edgePoints.handleEdgeRemoveAllEdgePoints}
-        onResetSelfLoop={edgePoints.handleEdgeResetSelfLoop}
+        onRerouteEdge={({ edgeId }) => rerouteEdge(edgeId)}
     />
 </div>
 
