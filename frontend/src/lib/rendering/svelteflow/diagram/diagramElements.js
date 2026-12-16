@@ -55,6 +55,28 @@ export function hiddenUntilLaidOut(element) {
 }
 
 /**
+ * Returns the edges that are shown: neither the edge nor one of its classes is hidden until it is
+ * laid out.
+ *
+ * @param {Array<object>} nodes the nodes of the diagram
+ * @param {Array<object>} edges the edges of the diagram
+ * @returns {Array<object>} the shown edges
+ */
+export function shownEdges(nodes, edges) {
+    const hiddenClassIds = new Set(
+        nodes
+            .filter(node => node.class === PENDING_LAYOUT_CLASS)
+            .map(node => node.id),
+    );
+    return edges.filter(
+        edge =>
+            edge.class !== PENDING_LAYOUT_CLASS &&
+            !hiddenClassIds.has(edge.source) &&
+            !hiddenClassIds.has(edge.target),
+    );
+}
+
+/**
  * Returns a class or an edge as laid out: it no longer needs a layout and is shown.
  *
  * @param {object} element a class node or an edge
