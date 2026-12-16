@@ -869,9 +869,15 @@
             const placedClasses = classNodes.filter(node =>
                 positions.has(node.id),
             );
+            const resetLabels = labelLayout.resetPositionsOfEdges(
+                new Set(routes.keys()),
+            );
             edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(placedClasses),
-                labels: labelLayout.manuallyPlacedLabelsOf(placedClasses),
+                labels: [
+                    ...resetLabels,
+                    ...labelLayout.manuallyPlacedLabelsOf(placedClasses),
+                ],
                 automatic,
                 edgeIds: new Set(routes.keys()),
             });

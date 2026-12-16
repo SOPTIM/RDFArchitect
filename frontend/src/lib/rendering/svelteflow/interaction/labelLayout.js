@@ -178,9 +178,28 @@ export class LabelLayoutController {
      * @returns the label positions to save for the labels that were placed manually
      */
     resetPositions() {
+        return this.#resetPositionsWhere(() => true);
+    }
+
+    /**
+     * Drops the manual placement of the labels of the given edges, e.g. edges that were routed
+     * anew, so they return to their default placement along the new course.
+     *
+     * @param {Set<string>} edgeIds the ids of the edges
+     * @returns the label positions to save for the labels that were placed manually
+     */
+    resetPositionsOfEdges(edgeIds) {
+        return this.#resetPositionsWhere(({ edgeId }) => edgeIds.has(edgeId));
+    }
+
+    #resetPositionsWhere(isAffectedEdge) {
         const resetLabels = [];
-        for (const { label } of collectLabels(this.#getEdges())) {
-            if (!hasManualPlacement(label, this.#positions)) {
+        for (const entry of collectLabels(this.#getEdges())) {
+            const { label } = entry;
+            if (
+                !isAffectedEdge(entry) ||
+                !hasManualPlacement(label, this.#positions)
+            ) {
                 continue;
             }
             this.#positions.set(labelNodeId(label), null);
