@@ -26,6 +26,9 @@ A custom diagram shows classes you choose. It holds references, not copies: a ch
 ## Arrange a diagram
 
 - A diagram that has never been arranged is laid out automatically when it is first opened.
+- Classes without a position in an arranged diagram, e.g. added to a custom diagram or pasted into a package, are placed next to the classes they are connected with when the diagram is loaded. Their edges are routed around the other classes. Everything else keeps its position.
+- New edges between arranged classes, e.g. a new association or an association whose target changed, are routed the same way. An edge you made straight stays straight, and the edges of an imported layout stay as they were imported.
+- The placement is saved with the latest change in the history, usually the one that brought the classes or edges into the diagram, so undoing that change also undoes the placement.
 - **Reset Layout** replaces all class positions, edge courses and label positions with a new automatic layout.
 - Dragging a class moves it. Selected classes move together.
 - The **Move** submenu of a class decides which of overlapping classes lies on top.
