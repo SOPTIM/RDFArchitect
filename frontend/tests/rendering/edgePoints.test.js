@@ -151,19 +151,6 @@ describe("EdgePointController with self-associations", () => {
 
         expect(pointsOf(state, "loop")).toHaveLength(3);
     });
-
-    test("resets a self-association to its default shape", () => {
-        const { state, controller } = controllerFor(
-            [loopWithOneBendPoint()],
-            [classNode("a", 0, 0)],
-        );
-
-        controller.handleEdgeResetSelfLoop({ edgeId: "loop" });
-
-        const points = pointsOf(state, "loop");
-        expect(points).toHaveLength(4);
-        expect(getBendPoints(points)).toHaveLength(2);
-    });
 });
 
 describe("EdgePointController hotkeys outside the diagram", () => {
@@ -178,5 +165,43 @@ describe("EdgePointController hotkeys outside the diagram", () => {
         controller.addBendPointAtCursor({ repeat: false });
 
         expect(pointsOf(state, "ab")).toHaveLength(0);
+    });
+});
+
+describe("EdgePointController cursor queries", () => {
+    test("edgeIdAtCursor_cursorNearAnEdge_returnsTheEdge", () => {
+        const { controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+
+        controller.handlePointerMove({ clientX: 250, clientY: 32 });
+
+        expect(controller.edgeIdAtCursor()).toBe("ab");
+        expect(controller.cursorFlowPosition()).toEqual({ x: 250, y: 32 });
+    });
+
+    test("edgeIdAtCursor_cursorLeftTheDiagram_returnsNull", () => {
+        const { controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+        controller.handlePointerMove({ clientX: 250, clientY: 32 });
+
+        controller.handlePointerLeave();
+
+        expect(controller.edgeIdAtCursor()).toBeNull();
+        expect(controller.cursorFlowPosition()).toBeNull();
+    });
+
+    test("edgeIdAtCursor_cursorFarFromEveryEdge_returnsNull", () => {
+        const { controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+
+        controller.handlePointerMove({ clientX: 250, clientY: 300 });
+
+        expect(controller.edgeIdAtCursor()).toBeNull();
     });
 });

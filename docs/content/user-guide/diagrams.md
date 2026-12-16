@@ -32,6 +32,9 @@ A custom diagram shows classes you choose. It holds references, not copies: a ch
 - **Reset Layout** replaces all class positions, edge courses and label positions with a new automatic layout.
 - Dragging a class moves it. Selected classes move together.
 - The **Move** submenu of a class decides which of overlapping classes lies on top.
+- **Layout Class** in the context menu of a class places it anew next to the classes it is connected with and routes its edges. With several classes selected, it lays out all of them.
+- **Alt+Q** does the same for the class under the cursor, or routes the edge under the cursor anew.
+- Every such layout is one step in the history.
 
 ## Shape edges
 
@@ -49,6 +52,8 @@ Shaping an edge:
 - Drag an edge point to move it. A docking point keeps its place on the class when the class moves or changes size.
 - **Ctrl+Q** adds a bend point to the edge closest to the cursor.
 - **Ctrl+Shift+Q** deletes the edge point under the cursor. Held down, it deletes every point the cursor passes over.
+- **Reroute edge** in the context menu of an edge, or **Alt+Q** over the edge, routes it anew around the classes. Its labels go back to their default places. For a loop of a class to itself, the entry is **Reset to default shape** and gives the loop its default shape again.
+- **Reroute All Edges** in the context menu of a class routes all edges of the class, or of all selected classes, anew.
 - A bend point on a straight line between its neighbours is removed when the edge is saved.
 
 Other edge details:
