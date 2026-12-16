@@ -85,7 +85,7 @@ A hidden edge keeps its course. After **Reset Layout**, hidden edges are drawn s
 ## When the layout is saved
 
 - Every layout change is saved right away and is one step in the [history](/user-guide/history). The automatic layout on first open is not a step.
-- **Reroute edge**, **Reroute All Edges**, **Layout Class** and **Reset Layout** show a short message when they are done and appear in the history under their name, e.g. "Rerouted all edges of "Terminal" in package "Core"". Moving classes, edge points and labels shows no message.
+- **Reroute edge**, **Reroute All Edges**, **Layout Class** and **Reset Layout** show a short message when they are done and appear in the history under their name, e.g. "Rerouted all edges of class "Terminal" in package "Core"". Moving classes, edge points and labels shows no message.
 - The layout is part of the workspace file. Format: [Diagram Layout](/developer-guide/mappings/diagram-layout).
 - In a [read-only workspace](/user-guide/structuring-schemas#read-only) diagrams cannot be rearranged.
 
