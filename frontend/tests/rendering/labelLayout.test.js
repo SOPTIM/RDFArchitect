@@ -160,6 +160,29 @@ describe("LabelLayoutController", () => {
         expect(labelLayout.resetPositions()).toEqual([]);
     });
 
+    test("resetPositionsOfEdges_twoEdgesWithPlacedLabels_resetsOnlyTheLabelsOfTheGivenEdge", () => {
+        const placedEdge = associationEdge("placed", "a", "b", {
+            x: 50,
+            y: 50,
+        });
+        const otherEdge = associationEdge("other", "b", "a", { x: 60, y: 60 });
+        const { labelLayout } = controllerFor(
+            [classNode("a", 0, 0), classNode("b", 300, 0)],
+            [placedEdge, otherEdge],
+        );
+
+        const reset = labelLayout.resetPositionsOfEdges(new Set(["placed"]));
+
+        expect(reset.map(label => label.identifiedObjectUUID)).toEqual([
+            "placed-end",
+        ]);
+        expect(
+            labelLayout
+                .manuallyPlacedLabelsOfEdges([otherEdge])
+                .map(label => label.identifiedObjectUUID),
+        ).toEqual(["other-end"]);
+    });
+
     test("clampDragged_positionAppliedAfterTheDragEvent_endsWithinTheLimit", async () => {
         const { state, labelLayout } = controllerFor(
             [classNode("a", 0, 0), classNode("b", 300, 0)],
