@@ -59,7 +59,7 @@ public class AllSnapshotsRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @RequestBody
+            @Parameter(description = "The name of the workspace.") @RequestBody
                     String workspaceName) {
         logger.info("Received POST request: \"/api/snapshots\" from \"{}\".", originURL);
 

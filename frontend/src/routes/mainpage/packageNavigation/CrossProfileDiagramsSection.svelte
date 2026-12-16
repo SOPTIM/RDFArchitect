@@ -16,12 +16,8 @@
   -->
 
 <script>
-    import {
-        faObjectGroup,
-        faPalette,
-    } from "@fortawesome/free-solid-svg-icons";
+    import { faObjectGroup } from "@fortawesome/free-solid-svg-icons";
 
-    import { ContextMenu } from "$lib/components/bitsui/contextmenu";
     import NavigationEntry from "$lib/components/navigation/NavigationEntry.svelte";
     import {
         ClassType,
@@ -32,11 +28,9 @@
     import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
 
     import ClassEntry from "./ClassEntry.svelte";
-    import SchemaColorsDialog from "./SchemaColorsDialog.svelte";
 
     let { workspaceNavEntry, crossProfileID, readonly = false } = $props();
 
-    let showColorDialog = $state(false);
     let isOpen = $state(false);
     let classes = $state([]);
 
@@ -77,32 +71,20 @@
     oncontextmenu={e => e.stopPropagation()}
 ></div>
 
-<ContextMenu.Root>
-    <ContextMenu.TriggerArea class="flex w-full flex-col items-stretch">
-        <NavigationEntry
-            level={1}
-            label="Merged View"
-            icon={faObjectGroup}
-            hasChildren={classes.length > 0}
-            expanded={isOpen}
-            isSelected={isMergedViewSelected}
-            onclick={() => {
-                selectMergedView();
-            }}
-            onToggle={() => (isOpen = !isOpen)}
-        />
-    </ContextMenu.TriggerArea>
-    <ContextMenu.Content>
-        <ContextMenu.Item.Button
-            onSelect={() => {
-                showColorDialog = true;
-            }}
-            faIcon={faPalette}
-        >
-            Manage Schema Colors
-        </ContextMenu.Item.Button>
-    </ContextMenu.Content>
-</ContextMenu.Root>
+<div class="flex w-full flex-col items-stretch">
+    <NavigationEntry
+        level={1}
+        label="Merged View"
+        icon={faObjectGroup}
+        hasChildren={classes.length > 0}
+        expanded={isOpen}
+        isSelected={isMergedViewSelected}
+        onclick={() => {
+            selectMergedView();
+        }}
+        onToggle={() => (isOpen = !isOpen)}
+    />
+</div>
 
 {#if isOpen && classes.length > 0}
     <div class="flex w-full flex-col items-stretch gap-[0.1rem]">
@@ -128,8 +110,3 @@
         {/each}
     </div>
 {/if}
-
-<SchemaColorsDialog
-    bind:showDialog={showColorDialog}
-    workspaceName={workspaceNavEntry.id}
-/>

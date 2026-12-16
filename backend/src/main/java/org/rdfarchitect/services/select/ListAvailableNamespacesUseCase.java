@@ -17,7 +17,7 @@
 
 package org.rdfarchitect.services.select;
 
-import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
+import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 
 import java.util.List;
 

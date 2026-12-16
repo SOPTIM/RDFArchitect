@@ -779,17 +779,6 @@
         },
         "type" : "object"
       },
-      "CrossProfileDiagramColorDataDTO" : {
-        "properties" : {
-          "schemaColors" : {
-            "additionalProperties" : {
-              "type" : "string"
-            },
-            "type" : "object"
-          }
-        },
-        "type" : "object"
-      },
       "CrossProfileDiagramDTO" : {
         "properties" : {
           "classes" : {
@@ -866,30 +855,6 @@
               "UNKNOWN"
             ],
             "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
-      "DatasetDTO" : {
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "namespaces" : {
-            "items" : {
-              "$ref" : "#/components/schemas/NamespaceDTO"
-            },
-            "type" : "array"
-          },
-          "prefixes" : {
-            "deprecated" : true,
-            "items" : {
-              "$ref" : "#/components/schemas/CIMPrefixPair"
-            },
-            "type" : "array"
-          },
-          "readOnly" : {
-            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -3039,6 +3004,41 @@
         },
         "type" : "object"
       },
+      "WorkspaceColorDataDTO" : {
+        "properties" : {
+          "schemaColors" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          }
+        },
+        "type" : "object"
+      },
+      "WorkspaceDTO" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "namespaces" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NamespaceDTO"
+            },
+            "type" : "array"
+          },
+          "prefixes" : {
+            "deprecated" : true,
+            "items" : {
+              "$ref" : "#/components/schemas/CIMPrefixPair"
+            },
+            "type" : "array"
+          },
+          "readOnly" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "WorkspaceImported" : {
         "allOf" : [
           {
@@ -4277,7 +4277,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "description" : "The literal name of the dataset.",
+                "description" : "The name of the workspace.",
                 "type" : "string"
               }
             }
@@ -4320,7 +4320,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "base64Token",
             "required" : true,
@@ -4436,7 +4436,7 @@
               "*/*" : {
                 "schema" : {
                   "items" : {
-                    "$ref" : "#/components/schemas/DatasetDTO"
+                    "$ref" : "#/components/schemas/WorkspaceDTO"
                   },
                   "type" : "array"
                 }
@@ -4597,7 +4597,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4638,7 +4638,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4691,7 +4691,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4734,7 +4734,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4777,7 +4777,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4824,7 +4824,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4880,7 +4880,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4919,6 +4919,93 @@
         ]
       }
     },
+    "/api/workspaces/{workspaceName}/colors" : {
+      "get" : {
+        "description" : "Get the colors that the schemas of a specified workspace are displayed as.",
+        "operationId" : "getWorkspaceColors",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkspaceColorDataDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List schema colors",
+        "tags" : [
+          "workspace"
+        ]
+      },
+      "put" : {
+        "description" : "Replace all schema colors of a specified workspace.",
+        "operationId" : "updateWorkspaceColors",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WorkspaceColorDataDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replace schema colors",
+        "tags" : [
+          "workspace"
+        ]
+      }
+    },
     "/api/workspaces/{workspaceName}/content" : {
       "get" : {
         "description" : "Export a file storing all RDFSchema graphs from a dataset",
@@ -4935,7 +5022,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -4974,7 +5061,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5000,89 +5087,6 @@
         ]
       }
     },
-    "/api/workspaces/{workspaceName}/crossprofilediagramColors" : {
-      "get" : {
-        "operationId" : "getCrossProfileColors",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CrossProfileDiagramColorDataDTO"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "cross-profile-diagram-color-rest-controller"
-        ]
-      },
-      "put" : {
-        "operationId" : "updateCrossProfileColors",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The literal name of the dataset.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CrossProfileDiagramColorDataDTO"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK"
-          }
-        },
-        "tags" : [
-          "cross-profile-diagram-color-rest-controller"
-        ]
-      }
-    },
     "/api/workspaces/{workspaceName}/crossprofilediagramID" : {
       "get" : {
         "operationId" : "getCrossProfileDiagramId",
@@ -5098,7 +5102,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5139,7 +5143,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5181,7 +5185,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5226,7 +5230,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5274,7 +5278,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5322,7 +5326,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5382,7 +5386,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5445,7 +5449,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5496,7 +5500,7 @@
     },
     "/api/workspaces/{workspaceName}/export" : {
       "get" : {
-        "description" : "Exports the whole workspace as a workspace file: every graph with its custom SHACL, layout and custom diagrams, and the workspace's prefixes, diagrams, layout and cross-profile colours.",
+        "description" : "Exports the whole workspace as a workspace file: every graph with its custom SHACL, layout and custom diagrams, and the workspace's prefixes, diagrams, layout and schema colours.",
         "operationId" : "exportWorkspace",
         "parameters" : [
           {
@@ -5510,7 +5514,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5696,7 +5700,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5734,7 +5738,7 @@
         "operationId" : "getImportStatus",
         "parameters" : [
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5881,7 +5885,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -5951,7 +5955,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6015,7 +6019,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6083,7 +6087,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6151,7 +6155,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6219,7 +6223,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6263,7 +6267,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6320,7 +6324,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6375,7 +6379,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6427,7 +6431,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6470,7 +6474,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6512,7 +6516,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6556,7 +6560,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6599,7 +6603,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6651,7 +6655,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6711,7 +6715,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6769,7 +6773,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6845,7 +6849,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6912,7 +6916,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -6975,7 +6979,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7038,7 +7042,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7097,7 +7101,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7166,7 +7170,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7238,7 +7242,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7308,7 +7312,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7383,7 +7387,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7464,7 +7468,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7532,7 +7536,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7613,7 +7617,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7684,7 +7688,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7759,7 +7763,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7841,7 +7845,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7909,7 +7913,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -7990,7 +7994,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8063,7 +8067,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8145,7 +8149,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8206,7 +8210,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8267,7 +8271,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8339,7 +8343,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8403,7 +8407,7 @@
             }
           },
           {
-            "description" : "The literal name of the base dataset.",
+            "description" : "The literal name of the base workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8421,7 +8425,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset to compare against.",
+            "description" : "The literal name of the workspace to compare against.",
             "in" : "query",
             "name" : "otherWorkspace",
             "required" : true,
@@ -8460,7 +8464,7 @@
         ]
       },
       "post" : {
-        "description" : "Compare a given graph with the specified graph from the dataset",
+        "description" : "Compare a given graph with the specified graph from the workspace",
         "operationId" : "compareSchemas",
         "parameters" : [
           {
@@ -8474,7 +8478,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8548,7 +8552,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8598,7 +8602,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8648,7 +8652,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8716,7 +8720,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8771,7 +8775,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8837,7 +8841,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8907,7 +8911,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -8961,7 +8965,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9018,7 +9022,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9085,7 +9089,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9154,7 +9158,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9226,7 +9230,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9300,7 +9304,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9367,7 +9371,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9440,7 +9444,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9517,7 +9521,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9594,7 +9598,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9671,7 +9675,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9721,7 +9725,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9771,7 +9775,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9832,7 +9836,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9895,7 +9899,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -9950,7 +9954,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10000,7 +10004,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10064,7 +10068,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10125,7 +10129,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10186,7 +10190,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10259,7 +10263,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10314,7 +10318,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10385,7 +10389,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10448,7 +10452,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10509,7 +10513,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10560,7 +10564,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10609,7 +10613,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10680,7 +10684,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10728,7 +10732,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10774,7 +10778,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10837,7 +10841,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10896,7 +10900,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -10968,7 +10972,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11019,7 +11023,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11071,7 +11075,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11119,7 +11123,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11174,7 +11178,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11226,7 +11230,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11290,7 +11294,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11342,7 +11346,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11398,7 +11402,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,
@@ -11441,7 +11445,7 @@
             }
           },
           {
-            "description" : "The literal name of the dataset.",
+            "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
             "required" : true,

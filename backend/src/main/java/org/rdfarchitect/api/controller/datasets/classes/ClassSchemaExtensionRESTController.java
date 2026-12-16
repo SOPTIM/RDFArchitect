@@ -63,7 +63,7 @@ public class ClassSchemaExtensionRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @RequestBody ExtendToSchemaRequest request) {
         logger.info(

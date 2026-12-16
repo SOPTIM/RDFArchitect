@@ -19,8 +19,8 @@ package org.rdfarchitect.services.validation.workspace.rule;
 
 import lombok.RequiredArgsConstructor;
 
-import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
 import org.rdfarchitect.api.dto.validation.ValidationSeverity;
+import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 import org.rdfarchitect.services.rendering.CIMProfileModel;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.validation.workspace.IssueCollector;

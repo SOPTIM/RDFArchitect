@@ -295,7 +295,7 @@ class ChangeLogAttributionTest {
             var generated = colorOf(GRAPH_A);
 
             try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-                transaction.crossProfileColors().setColor(GRAPH_A, "#123456");
+                transaction.workspaceColors().setColor(GRAPH_A, "#123456");
                 transaction.commit("recoloured graph a");
             }
 
@@ -309,7 +309,7 @@ class ChangeLogAttributionTest {
             createGraph(GRAPH_B);
 
             try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-                transaction.crossProfileColors().setColor(GRAPH_A, "#123456");
+                transaction.workspaceColors().setColor(GRAPH_A, "#123456");
                 transaction.commit("recoloured graph a");
             }
 
@@ -344,7 +344,7 @@ class ChangeLogAttributionTest {
 
     private String colorOf(String schemaName) {
         try (var transaction = workspace.begin(ReadWrite.READ)) {
-            return transaction.crossProfileColors().getColor(schemaName);
+            return transaction.workspaceColors().getColor(schemaName);
         }
     }
 

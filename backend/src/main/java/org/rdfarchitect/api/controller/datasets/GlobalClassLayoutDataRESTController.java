@@ -59,7 +59,7 @@ public class GlobalClassLayoutDataRESTController {
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(value = "origin", required = false, defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The UUID of the package or custom diagram being updated.")
                     @PathVariable
