@@ -924,6 +924,16 @@
       },
       "DiagramLayoutDTO" : {
         "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "actionClasses" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "allEdges" : {
             "type" : "boolean"
           },

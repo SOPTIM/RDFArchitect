@@ -799,6 +799,7 @@
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
                 allEdges: true,
+                action: reset ? "RESET_LAYOUT" : null,
             });
             labelLayout.sync(nodes, edges);
             await tick();
@@ -840,14 +841,22 @@
      * @param {Iterable<string>} [options.classIds] the ids of the classes to place; they have to be
      *     measured
      * @param {Iterable<string>} [options.edgeIds] the ids of further edges to route
+     * @param {string} [options.action] the layout action the user started, which names the step
+     *     in the history
+     * @param {Array<string>} [options.actionClasses] the classes the action was started on
      * @returns {Promise<{positions: Map, routes: Map} | null>} the result, or null if nothing was
      *     laid out
      */
-    export async function applyPartialLayout({ classIds = [], edgeIds = [] }) {
+    export async function applyPartialLayout({
+        classIds = [],
+        edgeIds = [],
+        action = null,
+        actionClasses = null,
+    }) {
         if (isLoading) {
             return null;
         }
-        return runPartialLayout({ classIds, edgeIds });
+        return runPartialLayout({ classIds, edgeIds, action, actionClasses });
     }
 
     function classLabel(classId) {
@@ -862,6 +871,8 @@
         }
         const result = await applyPartialLayout({
             edgeIds: [edgeId],
+            action: "REROUTE_EDGE",
+            actionClasses: [edge.source, edge.target],
         });
         if (result) {
             const toast = rerouteEdgeToast(edge, classLabel);
@@ -903,6 +914,8 @@
         }
         const result = await applyPartialLayout({
             edgeIds,
+            action: "REROUTE_ALL_EDGES",
+            actionClasses: classIds,
         });
         if (result) {
             const toast = rerouteAllEdgesToast(
@@ -922,6 +935,8 @@
     async function layoutClasses(classIds) {
         const result = await applyPartialLayout({
             classIds,
+            action: "LAYOUT_CLASSES",
+            actionClasses: classIds,
         });
         if (result) {
             const toast = layoutClassesToast(
@@ -987,6 +1002,8 @@
         classIds = [],
         edgeIds = [],
         automatic = false,
+        action = null,
+        actionClasses = null,
     }) {
         isLoading = true;
         const laidOutInput = inputNodes;
@@ -1028,6 +1045,8 @@
                 ],
                 automatic,
                 edgeIds: new Set(routes.keys()),
+                action,
+                actionClasses,
             });
             labelLayout.sync(nodes, edges);
             return { positions, routes };
