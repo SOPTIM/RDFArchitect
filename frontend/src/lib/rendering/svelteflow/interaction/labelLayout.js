@@ -24,6 +24,7 @@ import {
 import { renderOptions } from "$lib/renderOptions.svelte.js";
 import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
+import { shownEdges } from "../diagram/diagramElements.js";
 import {
     buildLabelNodes,
     clampToAnchor,
@@ -93,7 +94,7 @@ export class LabelLayoutController {
         }
         const nextLabelNodes = buildLabelNodes(
             currentNodes,
-            currentEdges,
+            shownEdges(currentNodes, currentEdges),
             this.#positions,
             this.#placementCache,
             renderOptions.get("showAssociationLabels"),

@@ -871,6 +871,9 @@
             // The diagram keeps the positions it has; leaving the spinner up would only look
             // like a layout that never finishes.
             console.error("Laying out the diagram failed:", error);
+            if (inputNodes !== laidOutInput) {
+                return;
+            }
             toastStore.error(
                 FULL_LAYOUT_FAILED_TOAST.title,
                 FULL_LAYOUT_FAILED_TOAST.description,
@@ -1321,7 +1324,8 @@
 <style>
     :global(.svelte-flow__node.pending-layout),
     :global(.svelte-flow__edge.pending-layout) {
-        visibility: hidden;
+        /* SvelteFlow sets visibility inline once a node is measured. */
+        visibility: hidden !important;
     }
 
     /* Hide SvelteFlow's persistent multi-selection bounding box*/
