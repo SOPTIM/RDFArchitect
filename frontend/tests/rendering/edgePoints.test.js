@@ -52,6 +52,8 @@ function controllerFor(edges, nodes = []) {
         getEdges: () => state.edges,
         setEdges: value => (state.edges = value),
         getSvelteFlow: () => ({
+            screenToFlowPosition: position => position,
+            getViewport: () => ({ zoom: 1 }),
             getInternalNode: id => {
                 const node = nodesById.get(id);
                 return (
@@ -161,5 +163,20 @@ describe("EdgePointController with self-associations", () => {
         const points = pointsOf(state, "loop");
         expect(points).toHaveLength(4);
         expect(getBendPoints(points)).toHaveLength(2);
+    });
+});
+
+describe("EdgePointController hotkeys outside the diagram", () => {
+    test("addBendPointAtCursor_cursorLeftTheDiagram_addsNoPoint", () => {
+        const { state, controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+        controller.handlePointerMove({ clientX: 250, clientY: 32 });
+
+        controller.handlePointerLeave();
+        controller.addBendPointAtCursor({ repeat: false });
+
+        expect(pointsOf(state, "ab")).toHaveLength(0);
     });
 });

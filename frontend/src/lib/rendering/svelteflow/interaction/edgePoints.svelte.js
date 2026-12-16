@@ -70,6 +70,11 @@ export class EdgePointController {
         this.#contextMenus = contextMenus;
     }
 
+    /** Forgets the cursor once it leaves the diagram, so the hotkeys do nothing outside of it. */
+    handlePointerLeave = () => {
+        this.#lastCursorPosition = null;
+    };
+
     /**
      * Remembers the cursor for the hotkeys and, while the delete brush is active, deletes the edge
      * point under the cursor.
