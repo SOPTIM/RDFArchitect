@@ -28,7 +28,7 @@ Saving and opening are in the **File** menu. The context menu of the workspace t
 
 - **Unsaved** in the toolbar marks the active workspace; click it to save. A dot marks every workspace tab with unsaved changes.
 - Undoing back to the saved state makes the workspace saved again.
-- Renaming a workspace marks it unsaved. A workspace without any schema is never marked unsaved.
+- Renaming a workspace marks it unsaved. A workspace with neither a schema nor a [constraints file](/user-guide/shacl) is never marked unsaved.
 
 </TabItem>
 <TabItem value="server" label="Server">
