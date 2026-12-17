@@ -27,7 +27,7 @@ public interface ImportConstraintsFileUseCase {
      * Imports an uploaded file as a constraints file. The extension tells the format: Turtle is
      * stored as written without a byte order mark; RDF/XML and N-Triples are stored as Turtle under
      * the upload's base name with {@code .ttl}. With {@code replaceFileId}, the upload replaces the
-     * text of that file instead.
+     * text of that file instead. Turtle that does not parse is stored with its parse error.
      *
      * @param workspaceName the workspace
      * @param fileName the upload's file name; a path in it is dropped
@@ -38,8 +38,8 @@ public interface ImportConstraintsFileUseCase {
      * @return the created or replaced file
      * @throws org.springframework.web.server.ResponseStatusException with 415 for an extension
      *     other than {@code .ttl}, {@code .rdf}, {@code .xml}, {@code .owl} and {@code .nt}, or
-     *     with 400 for an upload that does not parse or is not UTF-8 Turtle, or for only one of
-     *     {@code replaceFileId} and {@code replaceRevision}
+     *     with 400 for RDF/XML or N-Triples that does not parse, for Turtle that is not UTF-8, or
+     *     for only one of {@code replaceFileId} and {@code replaceRevision}
      * @throws org.rdfarchitect.exception.database.ConstraintsFileNameTakenException if another file
      *     holds the name, or the file to replace has another name
      * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if the file to replace

@@ -92,6 +92,10 @@
           }
         : null;
 
+    // A new address while the page is shown, such as after an import, opens its file once the
+    // edits of the open file are saved or discarded.
+    let handledAddress = page.url.search;
+
     const dirty = $derived(openFile !== null && text !== loaded.text);
     const shownFiles = $derived(
         files.filter(file =>
@@ -119,6 +123,27 @@
         if (!dirty && selected !== workspace) {
             untrack(() => load(selected));
         }
+    });
+    $effect(() => {
+        const address = page.url.search;
+        untrack(async () => {
+            if (address === handledAddress) {
+                return;
+            }
+            handledAddress = address;
+            const fileId = page.url.searchParams.get("file");
+            if (!fileId) {
+                return;
+            }
+            const line = Number(page.url.searchParams.get("line")) || null;
+            if (editorState.selectedWorkspace.getValue() !== workspace) {
+                // The workspace switch loads the list and opens the file.
+                requested = { fileId, line };
+                return;
+            }
+            await load(workspace);
+            whenSaved(() => open(fileId, line));
+        });
     });
 
     onMount(() => {

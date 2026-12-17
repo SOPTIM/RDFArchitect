@@ -110,17 +110,6 @@ public class ConstraintsFileService
                                 UUID.randomUUID(),
                                 FilenameUtils.removeExtension(baseName) + ".ttl",
                                 asTurtle(content, lang));
-        var parseError = imported.getParseError();
-        if (parseError != null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "'%s' does not parse: line %d, column %d: %s"
-                            .formatted(
-                                    baseName,
-                                    parseError.line(),
-                                    parseError.column(),
-                                    parseError.message()));
-        }
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             if (replaceFileId == null) {
                 requireFreeName(transaction, imported);

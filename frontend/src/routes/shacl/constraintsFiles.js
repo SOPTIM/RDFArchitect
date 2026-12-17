@@ -94,8 +94,22 @@ export async function followFileLink(event, workspaceName, closeDialog) {
     event.preventDefault();
     closeDialog();
     await tick();
+    await goToConstraintsPage(workspaceName, link.getAttribute("href"));
+}
+
+/**
+ * Opens a constraints file on the constraints page, in the given workspace.
+ *
+ * @param {string} workspaceName the workspace the file belongs to
+ * @param {string} fileId the file's id
+ */
+export async function showFileOnPage(workspaceName, fileId) {
+    await goToConstraintsPage(workspaceName, constraintsFileHref(fileId));
+}
+
+async function goToConstraintsPage(workspaceName, href) {
     workspaceState.activate(workspaceName);
-    await goto(link.getAttribute("href"));
+    await goto(href);
 }
 
 /**

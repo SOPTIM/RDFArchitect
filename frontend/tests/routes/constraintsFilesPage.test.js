@@ -18,6 +18,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
 import {
     editorState,
     forceReloadTrigger,
@@ -33,6 +34,7 @@ const files = vi.hoisted(() => ({
     renameFile: vi.fn(),
     deleteFile: vi.fn(),
     importFile: vi.fn(),
+    showFileOnPage: vi.fn(),
 }));
 
 const A = { id: "a", name: "A.ttl", revision: "ra", parseError: null };
@@ -255,6 +257,32 @@ test("new_typedWhileCreating_asksBeforeOpeningTheNewFile", async () => {
 
     expect(dialogTitles()).toContain("Unsaved changes");
     expect(editor().value).toBe("typed\n");
+});
+
+test("import_turtleThatDoesNotParse_opensTheFileWithoutReportingAFailure", async () => {
+    const error = vi.spyOn(toastStore, "error");
+    const success = vi.spyOn(toastStore, "success");
+    files.importFile.mockResolvedValue({
+        file: {
+            ...B,
+            id: "c",
+            name: "C.ttl",
+            parseError: { line: 3, column: 5, message: "Undefined prefix" },
+        },
+    });
+    await click("Import");
+    const input = document.querySelector("[role=dialog] input[type=file]");
+    Object.defineProperty(input, "files", {
+        value: [new File(["dct:x"], "C.ttl")],
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+
+    await click("Import");
+
+    expect(files.showFileOnPage).toHaveBeenCalledWith("ws1", "c");
+    expect(error).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
 });
 
 test("delete_otherFileEditedWhileDeleting_keepsThatFile", async () => {

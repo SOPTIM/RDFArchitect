@@ -37,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.ConstraintsFile;
@@ -193,7 +194,7 @@ class ConstraintsFilesRESTControllerTest {
                 "EQ.trig       | turtle   | 415 | none",
                 "EQ.xyz        | turtle   | 415 | none",
                 "EQ            | turtle   | 415 | none",
-                "EQ.ttl        | broken   | 400 | none",
+                "EQ.nt         | broken   | 400 | none",
             })
     void importFile_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
@@ -214,6 +215,31 @@ class ConstraintsFilesRESTControllerTest {
             assertThat(file.getParseError()).isNull();
             assertThat(file.text()).doesNotStartWith("\uFEFF").contains("urn:s");
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void importFile_turtleThatDoesNotParse_storesItWithItsParseError(boolean replacing)
+            throws Exception {
+        var undeclaredPrefix =
+                "@prefix sh: <http://www.w3.org/ns/shacl#> .\n"
+                        + "<urn:shape> a sh:NodeShape ;\n"
+                        + "    dct:title \"Shape\" .\n";
+        var request = multipart(FILES + "/import").file(upload("EQ.ttl", undeclaredPrefix));
+        if (replacing) {
+            var existing = body(create("EQ.ttl", TEXT));
+            part(request, "replaceFileId", existing.get("id").asText());
+            part(request, "replaceRevision", existing.get("revision").asText());
+        }
+
+        var result =
+                mockMvc.perform(request)
+                        .andExpect(status().is(replacing ? 200 : 201))
+                        .andExpect(jsonPath("$.parseError.line").value(3));
+
+        var file = file(UUID.fromString(body(result).get("id").asText()));
+        assertThat(file.text()).isEqualTo(undeclaredPrefix);
+        assertThat(file.getParseError()).isNotNull();
     }
 
     @ParameterizedTest
