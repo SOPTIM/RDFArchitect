@@ -4,7 +4,7 @@ title: Validation
 
 # Validation
 
-How schema and workspace validation run, how a finding is reported, and how to add a check. User view: [Validation](/user-guide/validation).
+How schema and workspace validation run, how a finding is reported, and how to add a check. Constraints files are checked separately: [Constraints files](#constraints-files). User view: [Validation](/user-guide/validation).
 
 ## Two kinds of rules
 
@@ -90,6 +90,30 @@ A run limited to one schema keeps only findings with an occurrence in that schem
 - Otherwise: schema rule. Implement `ValidationRule` as a `@Component` in `services/validation/rule/`, or extend the rule for that resource type.
 - Add a test next to the existing ones.
 
+## Constraints files {#constraints-files}
+
+Constraints files are checked apart from schema and workspace rules, with their own endpoints and findings. The findings are shown on the constraints page only ([Problems](/user-guide/shacl#problems)).
+
+- `GET api/workspaces/{workspaceName}/shacl/files/{fileId}/findings`: one file
+- `GET api/workspaces/{workspaceName}/shacl/findings`: every file, ordered by name
+- Service: `services/shacl/files/ConstraintsFileFindingsService`. Findings are computed on each request and not cached, because a file's findings depend on the other files.
+- A file that does not parse gets no findings; its parse error is part of `ConstraintsFileDTO`.
+
+A file that parses is read with its cached graph, in one read transaction with the other files and the schemas. The cached graph is shared, so the checks read it as a union with a new graph of borrowed declarations.
+
+| Kind | Code | From |
+| --- | --- | --- |
+| `SHACL` | `SHACL_PARSE` | Jena `Shapes.parse`. Jena stops at the first problem, so at most one per file. The line is that of the first shape the message names. |
+| `SHACL` | `PREFIX_CONFLICT` | Two files declare the same prefix on the same node with different namespaces (`PrefixDeclarations`). |
+| `SCHEMA` | the `SparqlValidationCode` | `cimvocabcheck-core` `validateShacl` with all profiles of the workspace, at the library's severity (`WARN` becomes `WARNING`). |
+| `SHACL`, `SCHEMA` | `CHECK_FAILED` | A step that threw. A warning; the other step still runs. |
+
+- **Borrowed declarations:** the `sh:declare` triples of the other files that parse, on a named node, with their `sh:prefix` and `sh:namespace`. A contested prefix is borrowed from neither file.
+- **Not shown:** `CARDINALITY_INCOMPATIBLE_WITH_MULTIPLICITY`, `PROPERTY_MAY_BE_ABSENT` and `GRAPH_NOT_CONFIGURED`, because they depend on the profile a file applies to.
+- **Positions:** embedded SPARQL positions are mapped by the library's `EmbeddedSourceMapper`. Otherwise the line of the shape (`TurtleSubjectLines`), otherwise none.
+- **Schema index:** `SchemaIndexCache` builds it with `CgmesSchemaLoader.indexFromGraphs` from copies of the schema graphs, once per workspace and set of schema version ids (`GraphContext.getRdfGraphVersionId`). Saving a constraints file keeps it. If no schema is a CIM profile, `SparqlValidationApi.checkShaclSyntaxOnly` runs instead and `schemasChecked` is `false`.
+- Identical findings are collapsed. Findings are ordered by line; those without a line come last.
+
 ## Tests
 
 In `backend/src/test/java/org/rdfarchitect/services/validation/`:
@@ -97,3 +121,5 @@ In `backend/src/test/java/org/rdfarchitect/services/validation/`:
 - schema rules: one test per resource type, base class `SchemaValidationTestBase`
 - workspace rules, in `workspace/`: one `*RuleTest` per rule, base class `WorkspaceValidationTestBase`; `CgmesWorkspaceValidationTest` runs the official profiles
 - Markdown output: `MarkdownConversionTest`
+
+Constraints files: `ConstraintsFileFindingsServiceTest` and `SchemaIndexCacheTest` in `services/shacl/files/`, with synthetic files and schemas.

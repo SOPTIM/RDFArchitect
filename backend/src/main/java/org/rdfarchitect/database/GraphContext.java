@@ -35,6 +35,14 @@ public interface GraphContext {
     /** Returns the RDF schema of the graph. */
     Graph getRdfGraph();
 
+    /**
+     * Returns the id of the committed version of the RDF schema. Every commit that changes the
+     * schema gives it a new id; undo and redo return to the id of the version they step to.
+     *
+     * @return the version id
+     */
+    UUID getRdfGraphVersionId();
+
     /** Returns the diagram layout belonging to the graph. */
     DiagramLayout getDiagramLayout();
 

@@ -20,15 +20,21 @@
         faDownload,
         faFileCirclePlus,
         faFloppyDisk,
+        faListCheck,
         faPen,
         faRotateLeft,
         faTrash,
         faUpload,
     } from "@fortawesome/free-solid-svg-icons";
     import { onMount, tick, untrack } from "svelte";
+    import { Fa } from "svelte-fa";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
     import FaIconButton from "$lib/components/FaIconButton.svelte";
+    import {
+        countBySeverity,
+        severityMeta,
+    } from "$lib/components/validation/validationIssues.js";
     import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
@@ -44,7 +50,10 @@
     import { workspaceState } from "$lib/workspaceState.svelte.js";
 
     import ConstraintsFileNameDialog from "./ConstraintsFileNameDialog.svelte";
+    import ConstraintsFileProblems from "./ConstraintsFileProblems.svelte";
     import {
+        checkAllFiles,
+        checkFile,
         createFile,
         deleteFile,
         listFiles,
@@ -77,6 +86,13 @@
     let showImportDialog = $state(false);
     let nameDialog = $state({ show: false, file: null });
 
+    /**
+     * The latest check of each file, by id: `{ revision, checking: true }`, `{ revision, failed:
+     * true }` or `{ revision, result }` with its `ConstraintsFileFindingsDTO`.
+     */
+    let checks = $state({});
+    let checkingAll = $state(false);
+
     /** Counts the loads, so that only the latest one changes what is shown. */
     let latestLoad = 0;
     /** Counts the opens, so that only the latest one changes the editor. */
@@ -101,6 +117,11 @@
         files.filter(file =>
             file.name.toLowerCase().includes(filter.trim().toLowerCase()),
         ),
+    );
+    const openFileCheck = $derived(
+        openFile && checks[openFile.id]?.revision === loaded.revision
+            ? checks[openFile.id]
+            : null,
     );
 
     // Another workspace selected while the open file has unsaved edits asks first; the file stays
@@ -176,6 +197,7 @@
         if (target !== workspace) {
             workspace = target;
             files = [];
+            checks = {};
             close();
         }
         if (!target) {
@@ -242,6 +264,7 @@
             openFile = files.find(file => file.id === fileId) ?? null;
             loaded = read;
             text = read.text;
+            checkOpenFile();
             if (line) {
                 await tick();
                 editor?.reveal(line);
@@ -302,6 +325,9 @@
         if (workspace === from.workspace) {
             replaceInList(outcome.file);
         }
+        if (stillOpen) {
+            checkOpenFile();
+        }
         if (refresh) {
             forceReloadTrigger.trigger();
         }
@@ -309,6 +335,72 @@
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);
         }
         return true;
+    }
+
+    /** Checks the stored text of the open file, unless it does not parse. */
+    async function checkOpenFile() {
+        if (!openFile || openFile.parseError) {
+            return;
+        }
+        const from = {
+            workspace,
+            fileId: openFile.id,
+            revision: loaded.revision,
+        };
+        checks[from.fileId] = { revision: from.revision, checking: true };
+        const result = await checkFile(from.workspace, from.fileId);
+        // An answer for a text stored elsewhere meanwhile says nothing about the text shown here.
+        if (workspace === from.workspace) {
+            record(
+                from.fileId,
+                result?.revision === from.revision
+                    ? { revision: from.revision, result }
+                    : { revision: from.revision, failed: true },
+            );
+        }
+    }
+
+    async function checkAll() {
+        const from = workspace;
+        checkingAll = true;
+        const results = await checkAllFiles(from);
+        checkingAll = false;
+        if (workspace !== from) {
+            return;
+        }
+        if (!results) {
+            toastStore.error("Could not check the files");
+            return;
+        }
+        results.forEach(result =>
+            record(result.fileId, { revision: result.revision, result }),
+        );
+        const withErrors = results.filter(
+            result => countBySeverity(result.findings).ERROR,
+        ).length;
+        toastStore.info(
+            "Checked all files",
+            `Files with errors: ${withErrors} of ${results.length}.`,
+        );
+    }
+
+    /** Keeps the answer of a check, unless the page shows another revision of the file by now. */
+    function record(fileId, check) {
+        const shownRevision =
+            fileId === openFile?.id
+                ? loaded.revision
+                : files.find(file => file.id === fileId)?.revision;
+        if (check.revision === shownRevision) {
+            checks[fileId] = check;
+        }
+    }
+
+    /** Returns the findings per severity of a file's check, if the check is of its listed revision. */
+    function countsOf(file) {
+        const check = checks[file.id];
+        return check?.result && check.revision === file.revision
+            ? countBySeverity(check.result.findings)
+            : null;
     }
 
     function replaceInList(file) {
@@ -392,6 +484,12 @@
                     callOnClick={() => (showImportDialog = true)}
                 />
             </div>
+            <FaIconButton
+                icon={faListCheck}
+                text={checkingAll ? "Checking …" : "Check all files"}
+                disabled={!files.length || checkingAll}
+                callOnClick={checkAll}
+            />
             <input
                 class="border-border bg-window-background h-8 rounded border px-2"
                 type="search"
@@ -404,20 +502,34 @@
                 aria-label="Files"
             >
                 {#each shownFiles as file (file.id)}
+                    {@const counts = countsOf(file)}
                     <li>
                         <button
-                            class="hover:bg-button-hover-background w-full cursor-pointer justify-start rounded px-2 py-1 text-left {file.id ===
+                            class="hover:bg-button-hover-background flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left {file.id ===
                             openFile?.id
                                 ? 'bg-button-hover-background font-semibold'
                                 : ''} {file.parseError ? 'text-red-text' : ''}"
                             title={file.parseError
                                 ? `${file.name}: does not parse`
-                                : file.name}
+                                : counts
+                                  ? `${file.name}: ${counts.ERROR} errors, ${counts.WARNING} warnings, ${counts.INFO} infos`
+                                  : file.name}
                             onclick={() =>
                                 file.id !== openFile?.id &&
                                 whenSaved(() => open(file.id))}
                         >
-                            <span class="min-w-0 truncate">{file.name}</span>
+                            <span class="min-w-0 flex-1 truncate">
+                                {file.name}
+                            </span>
+                            {#if counts?.ERROR}
+                                {@const meta = severityMeta("ERROR")}
+                                <span
+                                    class="flex shrink-0 items-center gap-1 text-xs {meta.text}"
+                                    aria-label={meta.pluralLabel}
+                                >
+                                    <Fa icon={meta.icon} />{counts.ERROR}
+                                </span>
+                            {/if}
                         </button>
                     </li>
                 {:else}
@@ -511,6 +623,13 @@
                         {readOnly}
                     />
                 </div>
+                {#if !openFile.parseError}
+                    <ConstraintsFileProblems
+                        check={openFileCheck}
+                        unsaved={dirty}
+                        onReveal={line => editor?.reveal(line)}
+                    />
+                {/if}
             </div>
         {:else}
             <div class="text-text-subtle p-4">

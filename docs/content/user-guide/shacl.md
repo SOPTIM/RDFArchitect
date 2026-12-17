@@ -30,7 +30,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - Undo and redo in the **Edit** menu cover creating, changing, renaming and deleting files. Ctrl+Z inside the editor undoes typing only.
 - In a [read-only workspace](/user-guide/structuring-schemas#read-only) the files can be read and downloaded, not changed.
 
-![The constraints page with the official Equipment SHACL file opened at the shape ACLineSegment.r-datatype](/img/screenshots/constraints-files.png)
+![The constraints page with the official Equipment SHACL file opened at the shape ACLineSegment.r-datatype, no problems below the editor, and the error count of the Equipment Complex file in the list after Check all files](/img/screenshots/constraints-files.png)
 
 ### Unsaved changes
 
@@ -45,6 +45,22 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - If the file was changed elsewhere since it was opened, for example in another browser tab, saving asks first:
   - **Reload** opens the stored text and drops the edits made here.
   - **Overwrite** saves the edits made here over the stored text.
+
+### Problems {#problems}
+
+The list below the editor shows the problems of the open file.
+
+- The saved text is checked when the file is opened, after each save, and after undo, redo or restore. Unsaved edits are not checked.
+- Each problem has a severity (error, warning, info), a message, a code and, where known, a line. Clicking a problem with a line jumps there.
+- A file that does not parse has no problems list; its parse error is shown instead.
+- **Check all files** checks every file of the workspace. The list on the left then shows each file's number of errors; hovering a file shows its errors, warnings and infos.
+- If a check fails, the list says that the file could not be checked.
+
+What is checked:
+
+- **SHACL:** Apache Jena reads the shapes, for example the SPARQL of a constraint and whether every property shape a node shape names exists. Jena stops at the first problem, so a file gets at most one such error (code `SHACL_PARSE`).
+- **Schemas:** the classes and properties a file names, and the terms in its SPARQL, are looked up in all schemas of the workspace, with [CIMVocabCheck](https://github.com/SOPTIM/OpenCGMES). Codes such as `UNKNOWN_CLASS` and `UNKNOWN_PROPERTY` come from there, with its severities. If no schema of the workspace is a CIM profile, only the SPARQL syntax is checked, and the list says so.
+- **Shared prefixes:** a SPARQL constraint can use prefixes that another file declares with `sh:declare` on a named node, as the official files do. If two files give the same prefix on the same node different namespaces, both get an error (code `PREFIX_CONFLICT`), and neither declaration is used.
 
 ## Import {#import}
 
@@ -100,7 +116,9 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 ## Limitations
 
 - [Snapshots](/user-guide/sharing) do not contain the constraints files. Send the workspace file when they matter.
-- RDFArchitect does not check whether a file's rules fit the schemas. A rule that names a class no schema has is kept and shown nowhere.
+- Files are checked against all schemas of the workspace, not against the profiles they apply to. Checks that depend on the profile, such as whether a cardinality fits the multiplicity of a property, are not made.
+- Files are not compared with each other, for example for one shape in two files.
+- Problems are shown on the constraints page only, not in [workspace validation](/user-guide/validation).
 
 ## Validating instance data
 
