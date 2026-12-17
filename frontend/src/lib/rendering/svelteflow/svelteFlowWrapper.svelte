@@ -61,7 +61,12 @@
         elevateEdges,
         isRaisedBySelection,
         getDiagramBounds,
-        hasDefaultNodeLayout,
+        classesNeedingLayout,
+        edgesNeedingLayout,
+        hiddenUntilLaidOut,
+        laidOut,
+        needsFullLayout,
+        shown,
         onlySelectedEdgeId,
     } from "./diagram/diagramElements.js";
     import { LABEL_NODE_TYPE, labelsOf } from "./diagram/labelNodes.js";
@@ -167,9 +172,9 @@
     });
 
     // svelte-ignore state_referenced_locally
-    let nodes = $state.raw([...inputNodes]);
+    let nodes = $state.raw(inputNodes.map(hiddenUntilLaidOut));
     // svelte-ignore state_referenced_locally
-    let edges = $state.raw([...inputEdges]);
+    let edges = $state.raw(inputEdges.map(hiddenUntilLaidOut));
     let isWorkspaceReadOnly = $state();
     let containerEl;
 
@@ -200,9 +205,17 @@
     let classNodes = $derived(
         nodes.filter(node => node.type !== LABEL_NODE_TYPE),
     );
-    let hasDefaultLayout = $derived(hasDefaultNodeLayout(nodes));
+    let diagramNeedsFullLayout = $derived(needsFullLayout(nodes));
     let applyLayout = $derived(
-        nodesInitialized.current && !layouted && hasDefaultLayout,
+        nodesInitialized.current && !layouted && diagramNeedsFullLayout,
+    );
+    let hasPendingLayout = $derived(
+        !diagramNeedsFullLayout &&
+            (classesNeedingLayout(nodes).length > 0 ||
+                edgesNeedingLayout(edges).length > 0),
+    );
+    let applyPendingLayout = $derived(
+        nodesInitialized.current && !layouted && hasPendingLayout,
     );
 
     $effect(() => {
@@ -324,16 +337,19 @@
         const unregisterAddBendPoint = shortcutStore.register(
             "diagram-add-bend-point-at-cursor",
             ["ctrl", "q"],
-            edgePoints.addBendPointAtCursor,
+            event => !isLoading && edgePoints.addBendPointAtCursor(event),
         );
         const unregisterDeleteEdgePoint = shortcutStore.register(
             "diagram-delete-edge-point-at-cursor",
             ["ctrl", "shift", "q"],
-            edgePoints.deleteEdgePointAtCursor,
+            () => !isLoading && edgePoints.deleteEdgePointAtCursor(),
         );
         const unregisterUnsavedChanges =
             versionControlStore.registerUnsavedChanges({
-                isBusy: () => edgeLayouts.isDragging || labelLayout.dragActive,
+                isBusy: () =>
+                    isLoading ||
+                    edgeLayouts.isDragging ||
+                    labelLayout.dragActive,
                 save: () =>
                     Promise.all([edgeLayouts.saveNow(), labelLayout.settled()]),
             });
@@ -396,7 +412,9 @@
     function applyAutoLayoutIfNeeded() {
         if (applyLayout) {
             applyELKLayout();
-        } else if (!hasDefaultLayout) {
+        } else if (applyPendingLayout) {
+            layoutNewElements();
+        } else if (!diagramNeedsFullLayout && !hasPendingLayout) {
             isLoading = false;
             fitInitiallyIfNeeded();
         }
@@ -483,7 +501,7 @@
      * along with them are saved at the right place.
      */
     function syncDiagramElements() {
-        const nextEdges = decorateEdges(inputEdges);
+        const nextEdges = decorateEdges(inputEdges).map(hiddenUntilLaidOut);
         edgeLayouts.load(nextEdges);
         const diagramId = editorState.selectedDiagram.getProperty("id");
         if (diagramId !== classBoundsDiagramId) {
@@ -491,15 +509,17 @@
             classBounds = new Map();
         }
         labelLayout.reset();
-        const nextNodes = [...inputNodes];
-        const nextHasDefaultLayout = hasDefaultNodeLayout(nextNodes);
+        const nextNodes = inputNodes.map(hiddenUntilLaidOut);
+        const nextNeedsLayout =
+            classesNeedingLayout(nextNodes).length > 0 ||
+            edgesNeedingLayout(nextEdges).length > 0;
 
         nodeOrderCtrl.sync(nextNodes);
         nodes = nodeOrderCtrl.applyZIndices(nextNodes);
         selectionZKey = selectionContentKey(selectedNodeIdSet());
         edges = nextEdges;
         dockingPointsCheckPending = true;
-        resetDiagramSyncState(nextHasDefaultLayout);
+        resetDiagramSyncState(nextNeedsLayout);
     }
 
     function selectedNodeIdSet() {
@@ -512,13 +532,9 @@
         return [...idSet].sort().join("|");
     }
 
-    function resetDiagramSyncState(hasDefaultLayoutAfterSync) {
+    function resetDiagramSyncState(needsLayoutAfterSync) {
         layouted = false;
-
-        // Keep the loading state active until persisted positions or ELK layout
-        if (!hasDefaultLayoutAfterSync) {
-            isLoading = false;
-        }
+        isLoading = needsLayoutAfterSync;
     }
 
     function focusRequestedClassInDiagram() {
@@ -750,12 +766,12 @@
             if (inputNodes !== laidOutInput) {
                 return;
             }
-            nodes = [...layoutedNodes];
+            nodes = layoutedNodes.map(laidOut);
             edges = applyLayoutedEdges(
                 edges,
                 layoutedEdges,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
-            );
+            ).map(laidOut);
             edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
@@ -768,12 +784,17 @@
             // The diagram keeps the positions it has; leaving the spinner up would only look
             // like a layout that never finishes.
             console.error("Laying out the diagram failed:", error);
+            if (inputNodes !== laidOutInput) {
+                return;
+            }
             toastStore.error(
                 "Layout failed",
                 "The diagram could not be laid out automatically.",
             );
         } finally {
             if (inputNodes === laidOutInput) {
+                nodes = nodes.map(shown);
+                edges = edges.map(shown);
                 isLoading = false;
             }
         }
@@ -795,45 +816,87 @@
         if (isLoading) {
             return;
         }
+        await runPartialLayout({ classIds, edgeIds });
+    }
+
+    /**
+     * Places the classes and routes the edges that need a layout, e.g. classes just added to the
+     * diagram or a new association, when the diagram is loaded. The result is saved as automatic, so
+     * it becomes part of the latest step in the history, usually the one that brought the classes or
+     * edges into the diagram.
+     */
+    async function layoutNewElements() {
+        layouted = true;
+        const applied = await runPartialLayout({
+            classIds: untrack(() => classesNeedingLayout(nodes)),
+            edgeIds: untrack(() => edgesNeedingLayout(edges)),
+            automatic: true,
+        });
+        if (applied) {
+            await tick();
+            fitInitiallyIfNeeded();
+        }
+    }
+
+    async function runPartialLayout({
+        classIds = [],
+        edgeIds = [],
+        automatic = false,
+    }) {
         isLoading = true;
         const laidOutInput = inputNodes;
         try {
-            const { positions, routes } = await computePartialLayout({
-                classNodes,
-                edges,
-                classIds: new Set(classIds),
-                edgeIds: new Set(edgeIds),
-            });
+            const [{ positions, routes }] = await Promise.all([
+                computePartialLayout({
+                    classNodes,
+                    edges,
+                    classIds: new Set(classIds),
+                    edgeIds: new Set(edgeIds),
+                }),
+                refreshReadOnlyState(),
+            ]);
             if (inputNodes !== laidOutInput) {
-                return;
+                return false;
             }
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
                 positions.has(node.id)
-                    ? { ...node, position: positions.get(node.id) }
+                    ? { ...laidOut(node), position: positions.get(node.id) }
                     : node,
             );
             edges = applyLayoutedEdges(
                 edges,
                 routes,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
-            );
+            ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
             const placedClasses = classNodes.filter(node =>
                 positions.has(node.id),
             );
+            const resetLabels = labelLayout.resetPositionsOfEdges(
+                new Set(routes.keys()),
+            );
             edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(placedClasses),
-                labels: labelLayout.manuallyPlacedLabelsOf(placedClasses),
+                labels: [
+                    ...resetLabels,
+                    ...labelLayout.manuallyPlacedLabelsOf(placedClasses),
+                ],
+                automatic,
+                edgeIds: new Set(routes.keys()),
             });
             labelLayout.sync(nodes, edges);
+            return true;
         } catch (error) {
-            console.error("Placing classes failed:", error);
+            console.error("Placing classes or routing edges failed:", error);
             toastStore.error(
                 "Layout failed",
-                "The classes could not be placed automatically.",
+                "The classes or edges could not be laid out automatically.",
             );
+            return false;
         } finally {
             if (inputNodes === laidOutInput) {
+                nodes = nodes.map(shown);
+                edges = edges.map(shown);
                 isLoading = false;
             }
         }
@@ -1007,6 +1070,12 @@
 </div>
 
 <style>
+    :global(.svelte-flow__node.pending-layout),
+    :global(.svelte-flow__edge.pending-layout) {
+        /* SvelteFlow sets visibility inline once a node is measured. */
+        visibility: hidden !important;
+    }
+
     /* Hide SvelteFlow's persistent multi-selection bounding box*/
     :global(.svelte-flow__selection-wrapper) {
         display: none;

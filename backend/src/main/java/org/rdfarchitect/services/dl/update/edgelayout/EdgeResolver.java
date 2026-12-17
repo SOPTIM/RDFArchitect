@@ -20,6 +20,7 @@ package org.rdfarchitect.services.dl.update.edgelayout;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.dl.data.dto.relations.EdgeKey;
 import org.rdfarchitect.models.cim.data.dto.facade.CIMModelFacade;
 import org.rdfarchitect.models.cim.data.dto.facade.ICIMClass;
@@ -29,6 +30,7 @@ import org.rdfarchitect.services.diagrams.CrossProfileUtils;
 import org.rdfarchitect.services.rendering.CIMProfileModel;
 import org.rdfarchitect.services.rendering.CIMProfileModels;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,12 +49,33 @@ import java.util.function.Supplier;
 public interface EdgeResolver {
 
     /**
+     * An edge between two classes of a diagram.
+     *
+     * @param name the name of its edge diagram object
+     * @param fromClass the UUID of the sub class or of the class declaring the association
+     * @param toClass the UUID of the super class or of the range of the association
+     */
+    record ResolvedEdge(String name, UUID fromClass, UUID toClass) {
+
+        /**
+         * Tells whether the edge ends at the given class.
+         *
+         * @param classUUID the UUID of the class
+         * @return whether the class is one of the two classes the edge connects
+         */
+        public boolean connects(UUID classUUID) {
+            return fromClass.equals(classUUID) || toClass.equals(classUUID);
+        }
+    }
+
+    /**
      * Resolves the edges between the given classes.
      *
      * @param classUUIDs the UUIDs the classes of a diagram are identified by in the diagram layout
-     * @return the name of the edge diagram object for every edge connecting two of the classes
+     * @return every edge connecting two of the classes, with the name of its edge diagram object
+     *     and the two classes it connects
      */
-    Map<EdgeKey, String> edgesBetween(Set<UUID> classUUIDs);
+    Map<EdgeKey, ResolvedEdge> edgesBetween(Set<UUID> classUUIDs);
 
     /**
      * Resolves edges of a diagram whose classes are identified by the UUIDs they carry in a single
@@ -63,7 +86,7 @@ public interface EdgeResolver {
      */
     static EdgeResolver forGraph(ICIMModelReader model) {
         return classUUIDs -> {
-            var edges = new LinkedHashMap<EdgeKey, String>();
+            var edges = new LinkedHashMap<EdgeKey, ResolvedEdge>();
             for (var classUUID : classUUIDs) {
                 var cimClass = model.getCIMClass(classUUID);
                 if (cimClass != null) {
@@ -99,6 +122,27 @@ public interface EdgeResolver {
     }
 
     /**
+     * Resolves edges of the merged diagrams of a dataset from the graphs of a transaction on it,
+     * see {@link #forMergedProfiles(List)}. Unlike {@link #forDataset}, it sees what the
+     * transaction has written so far, e.g. during an import.
+     *
+     * @param transaction the transaction on the dataset
+     * @return the resolver
+     */
+    static EdgeResolver forTransaction(WorkspaceTransaction transaction) {
+        var profiles = new ArrayList<CIMProfileModel>();
+        for (var schemaName : transaction.schemaNames()) {
+            var model =
+                    new CIMModelFacade(
+                            schemaName,
+                            ModelFactory.createModelForGraph(
+                                    transaction.graph(schemaName).getRdfGraph()));
+            profiles.add(new CIMProfileModel(schemaName, null, null, model));
+        }
+        return forMergedProfiles(profiles);
+    }
+
+    /**
      * Creates a resolver only once it is needed and then keeps it, for callers that may not need
      * one at all, since creating a resolver for a dataset reads every graph of the dataset.
      *
@@ -120,7 +164,7 @@ public interface EdgeResolver {
      */
     static EdgeResolver forMergedProfiles(List<CIMProfileModel> profiles) {
         return mergedUUIDs -> {
-            var edges = new LinkedHashMap<EdgeKey, String>();
+            var edges = new LinkedHashMap<EdgeKey, ResolvedEdge>();
             for (var profile : profiles) {
                 for (var cimClass : profile.model().getCIMClasses()) {
                     var mergedUUID = mergedUuidOf(cimClass);
@@ -143,13 +187,14 @@ public interface EdgeResolver {
             UUID classUUID,
             Set<UUID> classUUIDs,
             Function<ICIMResource, UUID> uuidOf,
-            Map<EdgeKey, String> edges) {
+            Map<EdgeKey, ResolvedEdge> edges) {
         for (var superClass : cimClass.getSuperClasses()) {
             var superClassUUID = uuidOf.apply(superClass);
             if (superClassUUID != null && classUUIDs.contains(superClassUUID)) {
                 edges.putIfAbsent(
                         EdgeKey.inheritance(classUUID, superClassUUID),
-                        edgeName(cimClass, superClass));
+                        new ResolvedEdge(
+                                edgeName(cimClass, superClass), classUUID, superClassUUID));
             }
         }
         for (var association : cimClass.getAssociations()) {
@@ -167,7 +212,8 @@ public interface EdgeResolver {
                 continue;
             }
             edges.putIfAbsent(
-                    EdgeKey.association(associationUUID, inverseUUID), edgeName(cimClass, range));
+                    EdgeKey.association(associationUUID, inverseUUID),
+                    new ResolvedEdge(edgeName(cimClass, range), classUUID, rangeUUID));
         }
     }
 

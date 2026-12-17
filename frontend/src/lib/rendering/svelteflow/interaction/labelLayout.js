@@ -23,6 +23,7 @@ import {
 } from "$lib/api/generated/index.ts";
 import { renderOptions } from "$lib/renderOptions.svelte.js";
 
+import { shownEdges } from "../diagram/diagramElements.js";
 import {
     buildLabelNodes,
     clampToAnchor,
@@ -92,7 +93,7 @@ export class LabelLayoutController {
         }
         const nextLabelNodes = buildLabelNodes(
             currentNodes,
-            currentEdges,
+            shownEdges(currentNodes, currentEdges),
             this.#positions,
             this.#placementCache,
             renderOptions.get("showAssociationLabels"),
@@ -110,9 +111,10 @@ export class LabelLayoutController {
      * Holds a dragged label within its maximum distance from the anchor point. SvelteFlow can only
      * constrain a node to a rectangle, so the radial limit is applied per drag event instead.
      *
-     * This relies on the drag event firing after SvelteFlow has written its own position, so that
-     * the clamped one is what the frame ends on. The drag itself keeps following the pointer
-     * unclamped, which is what lets the label pick it up again on the way back in.
+     * SvelteFlow applies the dragged position in a microtask after the drag event, so the clamped
+     * position is applied in a microtask as well, after it, and is what the frame ends on. The drag
+     * itself keeps following the pointer unclamped, which is what lets the label pick it up again
+     * on the way back in.
      */
     clampDragged(draggedNodes) {
         const clampedById = new Map();
@@ -131,11 +133,13 @@ export class LabelLayoutController {
         if (clampedById.size === 0) {
             return;
         }
-        this.#setNodes(
-            this.#getNodes().map(node =>
-                clampedById.has(node.id)
-                    ? { ...node, position: clampedById.get(node.id) }
-                    : node,
+        queueMicrotask(() =>
+            this.#setNodes(
+                this.#getNodes().map(node =>
+                    clampedById.has(node.id)
+                        ? { ...node, position: clampedById.get(node.id) }
+                        : node,
+                ),
             ),
         );
     }
@@ -175,9 +179,28 @@ export class LabelLayoutController {
      * @returns the label positions to save for the labels that were placed manually
      */
     resetPositions() {
+        return this.#resetPositionsWhere(() => true);
+    }
+
+    /**
+     * Drops the manual placement of the labels of the given edges, e.g. edges that were routed
+     * anew, so they return to their default placement along the new course.
+     *
+     * @param {Set<string>} edgeIds the ids of the edges
+     * @returns the label positions to save for the labels that were placed manually
+     */
+    resetPositionsOfEdges(edgeIds) {
+        return this.#resetPositionsWhere(({ edgeId }) => edgeIds.has(edgeId));
+    }
+
+    #resetPositionsWhere(isAffectedEdge) {
         const resetLabels = [];
-        for (const { label } of collectLabels(this.#getEdges())) {
-            if (!hasManualPlacement(label, this.#positions)) {
+        for (const entry of collectLabels(this.#getEdges())) {
+            const { label } = entry;
+            if (
+                !isAffectedEdge(entry) ||
+                !hasManualPlacement(label, this.#positions)
+            ) {
                 continue;
             }
             this.#positions.set(labelNodeId(label), null);

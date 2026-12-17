@@ -24,13 +24,21 @@ import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+import org.rdfarchitect.api.dto.dl.ClassPositionDTO;
+import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
+import org.rdfarchitect.dl.data.dto.DiagramObject;
+import org.rdfarchitect.dl.data.dto.relations.MRID;
 import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
+import org.rdfarchitect.services.dl.update.classlayout.UpdateClassLayoutService;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
 import org.rdfarchitect.services.update.graph.ImportGraphsUseCase.UncarriedItem;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
@@ -289,6 +297,61 @@ class ImportXmiServiceTest {
             assertThat(positions.values())
                     .extracting(point -> point.getPosition().getX())
                     .containsExactlyInAnyOrder(150.0, 450.0);
+        }
+    }
+
+    @Test
+    void importPackages_edgesBetweenTheClassesOfADiagram_getDiagramObjectsThatNeedNoLayout()
+            throws IOException {
+        importTopology(null);
+
+        assertThat(edgeDOsOfTheTopologyDiagram())
+                .isNotEmpty()
+                .noneMatch(edgeDO -> needsLayoutInTopology(edgeDO.getMRID()));
+    }
+
+    @Test
+    void importPackages_aClassMovedLater_marksNoEdgeAsNeedingLayout() throws IOException {
+        importTopology(null);
+        UUID diagramId;
+        UUID classUUID;
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            var ctx = transaction.graph("Topology");
+            diagramId = ctx.getCustomDiagrams().keySet().iterator().next();
+            classUUID =
+                    DLObjectFetcher.fetchDiagramDOPPerClass(
+                                    ctx.getDiagramLayout().getDiagramLayoutModel(), diagramId)
+                            .keySet()
+                            .iterator()
+                            .next();
+        }
+        var position = new ClassPositionDTO();
+        position.setClassUUID(classUUID);
+        position.setXPosition(900.0F);
+        position.setYPosition(700.0F);
+
+        new UpdateClassLayoutService(databasePort, Mappers.getMapper(PackageMapper.class))
+                .updateClassPositions(
+                        new GraphIdentifier(DATASET, "Topology"), diagramId, List.of(position));
+
+        assertThat(edgeDOsOfTheTopologyDiagram())
+                .isNotEmpty()
+                .noneMatch(edgeDO -> needsLayoutInTopology(edgeDO.getMRID()));
+    }
+
+    private boolean needsLayoutInTopology(MRID edge) {
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            return EdgeLayoutSync.needsLayout(
+                    transaction.graph("Topology").getDiagramLayout().getDiagramLayoutModel(), edge);
+        }
+    }
+
+    private List<DiagramObject> edgeDOsOfTheTopologyDiagram() {
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            var ctx = transaction.graph("Topology");
+            var diagramId = ctx.getCustomDiagrams().keySet().iterator().next();
+            return DLObjectFetcher.fetchDiagramEdgeDOs(
+                    ctx.getDiagramLayout().getDiagramLayoutModel(), new MRID(diagramId));
         }
     }
 

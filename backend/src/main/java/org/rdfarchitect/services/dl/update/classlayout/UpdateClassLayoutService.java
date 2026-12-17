@@ -700,7 +700,13 @@ public class UpdateClassLayoutService
 
     @Override
     public void migrateLayoutToNewClassUri(
-            String workspaceName, UUID oldMergedUuid, UUID newMergedUuid, String newClassUri) {
+            String workspaceName,
+            UUID oldMergedUuid,
+            UUID newMergedUuid,
+            String newClassUri,
+            Map<UUID, UUID> renamedProperties) {
+        var renamed = new HashMap<>(renamedProperties);
+        renamed.put(oldMergedUuid, newMergedUuid);
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             var model = transaction.layout().getDiagramLayoutModel();
 
@@ -710,7 +716,7 @@ public class UpdateClassLayoutService
 
             for (var diagramUUID : diagramUUIDs) {
                 migrateLayoutToNewClassUri(
-                        model, diagramUUID, oldMergedUuid, newMergedUuid, newClassUri);
+                        model, diagramUUID, oldMergedUuid, newMergedUuid, newClassUri, renamed);
             }
             transaction.commit(
                     ChangeDescriptions.actionOn(
@@ -725,7 +731,8 @@ public class UpdateClassLayoutService
             UUID diagramUUID,
             UUID oldMergedUuid,
             UUID newMergedUuid,
-            String newClassUri) {
+            String newClassUri,
+            Map<UUID, UUID> renamed) {
         if (DLObjectFetcher.fetchDiagram(model, diagramUUID) == null) {
             return;
         }
@@ -747,7 +754,16 @@ public class UpdateClassLayoutService
         var oldDOP = DiagramLayoutServiceUtils.classPointOf(model, oldDO.getMRID());
         var position = oldDOP.getPosition();
 
-        var gluePointMRID = DiagramLayoutServiceUtils.insertDiagramObjectGluePoint(model);
+        var gluePointMRID = oldDOP.getBelongsToGluePoint();
+        if (gluePointMRID == null) {
+            gluePointMRID = DiagramLayoutServiceUtils.insertDiagramObjectGluePoint(model);
+        } else {
+            // The old class layout is deleted later; without its reference the glue point survives
+            // that, so the docking points glued to it follow the class to its new layout.
+            model.removeAll(
+                    model.getResource(oldDOP.getMRID().getFullMRID()), DL.belongsToGluePoint, null);
+        }
+        rekeyEdgesAndLabels(model, diagramUUID, renamed);
         var newDoMRID =
                 DiagramLayoutServiceUtils.insertDiagramObject(
                         model, diagramUUID, newClassUri, newMergedUuid, DiagramObjectStyle.CLASS);
@@ -762,5 +778,35 @@ public class UpdateClassLayoutService
                         .belongsToGluePoint(gluePointMRID)
                         .build();
         DLUpdates.insertDiagramObjectPoint(model, newDiagramObjectPoint);
+    }
+
+    /**
+     * Points the edges and labels of a renamed class to the new merged UUIDs of the class and of
+     * its properties, so they keep their points and positions. In workspace diagrams they are
+     * identified by these UUIDs, which are derived from the IRIs: inheritance edges by their
+     * classes, association edges and their labels by the association ends.
+     */
+    private static void rekeyEdgesAndLabels(
+            Model model, UUID diagramUUID, Map<UUID, UUID> renamed) {
+        var diagramObjects =
+                new ArrayList<>(DLObjectFetcher.fetchDiagramEdgeDOs(model, new MRID(diagramUUID)));
+        diagramObjects.addAll(DLObjectFetcher.fetchDiagramLabelDOs(model, diagramUUID));
+        for (var diagramObject : diagramObjects) {
+            var resource = model.getResource(diagramObject.getMRID().getFullMRID());
+            for (var property : List.of(DL.belongsToIdentifiedObject, DL.otherClass)) {
+                for (var entry : renamed.entrySet()) {
+                    var oldObject =
+                            ResourceFactory.createResource(new MRID(entry.getKey()).getFullMRID());
+                    if (model.contains(resource, property, oldObject)) {
+                        model.remove(resource, property, oldObject);
+                        model.add(
+                                resource,
+                                property,
+                                ResourceFactory.createResource(
+                                        new MRID(entry.getValue()).getFullMRID()));
+                    }
+                }
+            }
+        }
     }
 }

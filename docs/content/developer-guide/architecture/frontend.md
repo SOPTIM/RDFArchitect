@@ -84,7 +84,22 @@ The SvelteFlow diagram lives in `lib/rendering/svelteflow/`.
 - Node and edge components get no props from the diagram. State they share with it lives in small modules in `interaction/`.
 - A property opened from the diagram is shown by `routes/mainpage/classEditor/PropertyEditorHost.svelte`. Its editors share the `classEditor` context (`class-editor-context.js`) with the class editor, so both edit one unsaved state.
 - Edges are polylines (`components/edge/PolylineEdge.svelte`). Editing edge points: `interaction/edgePoints.svelte.js`; saving them: `interaction/edgeLayoutPersistence.js`.
-- The automatic layout (`layout/elkLayout.js`, in a web worker) runs only when every class sits at (0,0) or on **Reset Layout** in the filter bar.
+- The full layout (`layout/elkLayout.js`, ELK Layered in a web worker) runs only when every class of the diagram needs a layout, which the rendering data tell with `needsLayout`, or on **Reset Layout** in the filter bar. The worker starts when a diagram opens.
+- From 500 classes and edges together, the full layout uses the Brandes-Koepf node placement instead of network simplex, which takes too long for such diagrams and overflows the stack of the worker for the largest ones.
+
+## Diagram layout
+
+The partial layout places single classes and routes single edges and leaves everything else where it is. It lives in `lib/rendering/svelteflow/layout/`; settings that several modules share or that are tuned together are kept in `layoutConfig.js`.
+
+- `partialLayout.js` places the given classes and routes their edges and further given edges.
+  - New classes are placed in groups of classes connected among each other. ELK lays out only the new classes and their neighborhood, at most two edges away.
+  - `freeSpotSearch.js` moves each group to a free spot near that position, scored by distance, edge length, crossings and edges running under the group.
+  - A new class without an edge to a placed class goes next to a class connected to it by an attribute type, or else right of the diagram.
+  - The result depends only on the diagram, not on the order of its nodes and edges.
+- `edgeRouter.js` routes edges around the classes: the cheapest path over the corners of the classes near the straight line between its two classes; bends and crossings cost extra. It runs in a web worker of its own (`edgeRouter.worker.js`).
+- `layoutGeometry.js` holds the rectangle and segment geometry and the grid indexes.
+- When a diagram is loaded, `svelteFlowWrapper.svelte` lays out every class and edge marked with `needsLayout` in one run and saves the result as an automatic layout, part of the latest step in the history. If no class has a layout yet, the full layout runs instead. `applyPartialLayout` runs the partial layout on request as a step of its own.
+- `lib/components/LoadingOverlay.svelte` covers the diagram while it is opened or laid out anew. While a diagram that is already shown lays out new elements, it only blocks input, also of the filter bar: the new classes and edges stay hidden until they are laid out, and only work that takes longer than 400 ms dims the diagram and shows the spinner, then for at least 500 ms. While any layout runs, undo, redo and the edge point hotkeys are ignored.
 
 How the layout is stored: [Diagram Layout](/developer-guide/mappings/diagram-layout#implementation).
 

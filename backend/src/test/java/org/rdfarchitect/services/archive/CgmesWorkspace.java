@@ -154,7 +154,7 @@ final class CgmesWorkspace {
         }
     }
 
-    private UUID firstPackage(GraphIdentifier graph) {
+    UUID firstPackage(GraphIdentifier graph) {
         return converter.convert(graph, new GraphFilter(false)).getPackages().getFirst().getUuid();
     }
 

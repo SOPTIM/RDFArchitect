@@ -28,7 +28,9 @@ import org.rdfarchitect.api.dto.rendering.svelteflow.sub.EnumEntryDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.NodeDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.NodeDataDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.SuperClassDTO;
+import org.rdfarchitect.dl.data.dto.DiagramObjectPoint;
 import org.rdfarchitect.dl.data.dto.relations.DiagramObjectStyle;
+import org.rdfarchitect.dl.data.dto.relations.EdgeKey;
 import org.rdfarchitect.dl.data.dto.relations.XYZPosition;
 import org.rdfarchitect.models.cim.data.dto.facade.ICIMAssociation;
 import org.rdfarchitect.models.cim.data.dto.facade.ICIMClass;
@@ -202,6 +204,25 @@ public class RenderCIMFacadeCollectionSvelteFlowService
         return merged;
     }
 
+    /**
+     * Whether a class has no position of its own in the diagram yet. A class without a point, or
+     * with its point at (0, 0), has none: classes are added to a diagram at (0, 0) until the editor
+     * places them.
+     */
+    private static boolean needsLayout(DiagramObjectPoint classPoint) {
+        if (classPoint == null || classPoint.getPosition() == null) {
+            return true;
+        }
+        return classPoint.getPosition().getX() == 0 && classPoint.getPosition().getY() == 0;
+    }
+
+    /** Whether an edge is new in the diagram and was never laid out. */
+    private static boolean needsLayout(RenderingLayoutData layoutData, EdgeKey edge) {
+        return layoutData != null
+                && layoutData.getEdgesNeedingLayout() != null
+                && layoutData.getEdgesNeedingLayout().contains(edge);
+    }
+
     private NodeDTO assembleMergedNode(
             MergedFacadeClass merged,
             Map<String, MergedFacadeClass> allClasses,
@@ -216,6 +237,7 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                 NodeDataDTO.builder()
                         .schemaName(merged.sources().getFirst().schemaName())
                         .label(merged.label())
+                        .needsLayout(needsLayout(dop))
                         .belongsToCategory(null)
                         .stereotypes(mergedStereotypes(merged))
                         .attributes(mergedAttributes(merged))
@@ -349,6 +371,12 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                                         EdgeDataDTO.builder()
                                                 .sourceObject(merged.uuid())
                                                 .targetObject(superClass.uuid())
+                                                .needsLayout(
+                                                        needsLayout(
+                                                                layoutData,
+                                                                EdgeKey.inheritance(
+                                                                        merged.uuid(),
+                                                                        superClass.uuid())))
                                                 .edgePoints(
                                                         SvelteFlowEdgePoints.forEdge(
                                                                 layoutData,
@@ -414,6 +442,11 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                                     .schemaName(source.schemaName())
                                     .graphKeyword(source.keyword())
                                     .color(source.color())
+                                    .needsLayout(
+                                            needsLayout(
+                                                    layoutData,
+                                                    EdgeKey.association(
+                                                            sourceObject, targetObject)))
                                     .edgePoints(
                                             SvelteFlowEdgePoints.forEdge(
                                                     layoutData,
@@ -469,6 +502,7 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                                 renderContext
                                         .outsidePackageUris()
                                         .contains(cimClass.getUri().toString()))
+                        .needsLayout(needsLayout(dop))
                         .belongsToCategory(
                                 cimClass.getBelongsToCategory() != null
                                         ? cimClass.getBelongsToCategory().getLabel().getValue()
@@ -695,6 +729,12 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                                         EdgeDataDTO.builder()
                                                 .sourceObject(cimClass.getUuid())
                                                 .targetObject(superClass.getUuid())
+                                                .needsLayout(
+                                                        needsLayout(
+                                                                renderContext.layoutingData(),
+                                                                EdgeKey.inheritance(
+                                                                        cimClass.getUuid(),
+                                                                        superClass.getUuid())))
                                                 .edgePoints(
                                                         SvelteFlowEdgePoints.forEdge(
                                                                 renderContext.layoutingData(),
@@ -760,6 +800,10 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                         .targetAssociationLabel(labels.targetAssociationLabel())
                         .useToAssociation(getAssociationUsedValue(from.getAssociationUsed()))
                         .useFromAssociation(getAssociationUsedValue(to.getAssociationUsed()))
+                        .needsLayout(
+                                needsLayout(
+                                        layoutData,
+                                        EdgeKey.association(from.getUuid(), to.getUuid())))
                         .edgePoints(
                                 SvelteFlowEdgePoints.forEdge(
                                         layoutData,

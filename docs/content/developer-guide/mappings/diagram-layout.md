@@ -168,6 +168,7 @@ The templates below show the triples RDFArchitect writes for each element. Value
 ```
 
 - A class has exactly one `DiagramObject` per diagram, and that `DiagramObject` has exactly one point, which marks the top left corner of the box of the class.
+- A class that is added to a diagram without a position, for example to a custom diagram, gets its point at (0, 0) until the editor places it. A point at (0, 0) therefore means that the class is not laid out yet. Rendering (`RenderCIMFacadeCollectionSvelteFlowService.needsLayout`) is the only place that reads it so; the rendering data carry the result as `needsLayout` in the data of each class node, and the editor only looks at that flag.
 - `zPosition` is the layer of the class: a class with a higher value is drawn above a class with a lower one. A class that is added to a diagram gets the highest value of the diagram plus one, and a point without `zPosition` counts as 0.
 - Every class has a glue point of its own, and the docking points of its edges reference the same glue point, see [Edge points](#edge-points).
 
@@ -213,6 +214,8 @@ The templates below show the triples RDFArchitect writes for each element. Value
 ```
 
 - An edge without points is drawn as a straight line between its two classes.
+- A new edge gets its `DiagramObject` without points. Until points are stored for it, the editor routes it when it opens the diagram, and the rendering data mark it with `needsLayout`. Which edges are new is kept in memory only (`EdgeLayoutSync`), not in the diagram layout, so an edge whose points were removed on purpose stays straight.
+- A layout that comes in with an import, from an Enterprise Architect export or a workspace file, keeps its edges as they are: the edges it misses get their `DiagramObject` during the import, and none of its edges is marked with `needsLayout`.
 - The `sequenceNumber` of a point is its position along the edge. The numbering starts at the end of the edge where the identified object of the `DiagramObject` is: for an inheritance edge that is the sub class, and for an association edge the class the identified association end belongs to. The values are sorted as numbers and not as text, so a point with `10` comes after a point with `2`.
 - Only the first and the last point of an edge can be docking points. A docking point references the glue point of the class at its end, while a bend point has no glue point.
 - The two docking points of a self-association reference the same glue point, because both ends of the edge belong to the same class.
