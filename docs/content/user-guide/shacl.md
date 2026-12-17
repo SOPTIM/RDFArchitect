@@ -44,6 +44,13 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 - `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
 - Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
 
+Generated SHACL checks attributes of other types as follows:
+
+- Enumeration: the value is one of its entries.
+- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are only checked if the class is also concrete.
+- `Statements` of a difference model header (stereotype `rdf`): the value is an `rdf:XMLLiteral`.
+- Any other type, such as a class without one of these stereotypes or from another schema: the type of the value is not checked.
+
 ## Import and export
 
 - Importing a file replaces the schema's custom SHACL.

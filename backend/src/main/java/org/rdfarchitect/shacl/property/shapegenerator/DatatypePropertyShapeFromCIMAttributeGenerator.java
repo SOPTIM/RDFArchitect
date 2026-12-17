@@ -21,6 +21,7 @@ import org.apache.jena.datatypes.xsd.impl.XMLLiteralType;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.riot.system.PrefixEntry;
+import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMAttributeUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMPropertyUtils;
 import org.rdfarchitect.shacl.property.CIMPropertySHACLUtils;
@@ -81,9 +82,15 @@ public class DatatypePropertyShapeFromCIMAttributeGenerator
                     CIMAttributeUtils.listEnumDatatypeEntries(attribute).stream()
                             .map(Resource::getURI)
                             .toList());
-        } else {
+        } else if (CIMAttributeUtils.isStatementAttribute(attribute)) {
+            // RDF/XML parsers read rdf:parseType="Statements" as an rdf:XMLLiteral.
             propertyShapeBuilder.setPrimitiveDatatype(XMLLiteralType.rdfXMLLiteral);
+        } else if (CIMAttributeUtils.hasCompoundDatatype(attribute)) {
+            propertyShapeBuilder.setCompoundClassUri(
+                    attribute.getProperty(CIMS.datatype).getResource().getURI());
         }
+        // For any other type the shape has no datatype constraint. It still declares the path, so
+        // closed node shapes accept the attribute.
         return propertyShapeBuilder.build();
     }
 }
