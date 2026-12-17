@@ -56,19 +56,13 @@ class SchemaIndexCacheTest {
 
     private DatabasePort databasePort;
     private SchemaIndexCache cache;
-    private UUID workspaceId;
 
     @BeforeEach
     void setUp() {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
-        databasePort.createDataset("ws");
-        workspaceId = databasePort.workspaceId("ws");
         cache = new SchemaIndexCache();
-        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
-            transaction.createGraph("Test", RDFParser.fromString(SCHEMA, Lang.TURTLE).toGraph());
-            transaction.commit("Added Test");
-        }
+        addWorkspace("ws");
     }
 
     @AfterEach
@@ -78,19 +72,19 @@ class SchemaIndexCacheTest {
 
     @Test
     void get_constraintsFileSaved_keepsTheIndex() {
-        var before = index();
+        var before = index("ws");
         try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
             var file = new ConstraintsFile(UUID.randomUUID(), "a.ttl", "");
             transaction.constraintsFiles().put(file.getId(), file);
             transaction.commit("Created a.ttl");
         }
 
-        assertThat(index()).isSameAs(before);
+        assertThat(index("ws")).isSameAs(before);
     }
 
     @Test
     void get_schemaChanged_buildsTheIndexAgain() {
-        var before = index();
+        var before = index("ws");
         try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
             transaction
                     .graph("Test")
@@ -103,15 +97,39 @@ class SchemaIndexCacheTest {
             transaction.commit("Added Other");
         }
 
-        var after = index();
+        var after = index("ws");
 
         assertThat(after).isNotSameAs(before);
         assertThat(after.schemaIndex().allClasses())
                 .contains(NodeFactory.createURI("http://iec.ch/TC57/CIM100#Other"));
     }
 
-    private SparqlValidationApi index() {
-        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.READ)) {
+    @Test
+    void get_moreWorkspacesThanEntries_dropsTheLeastRecentlyUsedIndex() {
+        cache = new SchemaIndexCache(2);
+        addWorkspace("ws2");
+        addWorkspace("ws3");
+        var first = index("ws");
+        var second = index("ws2");
+        index("ws");
+
+        index("ws3");
+
+        assertThat(index("ws")).isSameAs(first);
+        assertThat(index("ws2")).isNotSameAs(second);
+    }
+
+    private void addWorkspace(String workspaceName) {
+        databasePort.createDataset(workspaceName);
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
+            transaction.createGraph("Test", RDFParser.fromString(SCHEMA, Lang.TURTLE).toGraph());
+            transaction.commit("Added Test");
+        }
+    }
+
+    private SparqlValidationApi index(String workspaceName) {
+        var workspaceId = databasePort.workspaceId(workspaceName);
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             return cache.get(workspaceId, transaction).orElseThrow();
         }
     }

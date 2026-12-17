@@ -27,29 +27,68 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.io.Serial;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * The schemas of each workspace, indexed for checking constraints files against them. An index is
- * built again only after a schema changed, so saving a constraints file reuses it.
+ * The schemas of the most recently checked workspaces, indexed for checking constraints files
+ * against them. An index is built again only after a schema changed, so saving a constraints file
+ * reuses it.
+ *
+ * <p>Workspaces and sessions end without notice, so the cache keeps a fixed number of indexes and
+ * drops the least recently used one. Building an index again takes a few seconds.
  */
 @Component
 class SchemaIndexCache {
 
     private static final Logger logger = LoggerFactory.getLogger(SchemaIndexCache.class);
 
+    private static final int DEFAULT_MAX_ENTRIES = 8;
+
     /**
      * @param versions the version id of each schema the index was built from
      * @param api the index, {@code null} if no schema is a CIM profile
      */
-    private record Entry(Map<String, UUID> versions, SparqlValidationApi api) {}
+    private record CachedIndex(Map<String, UUID> versions, SparqlValidationApi api) {}
 
-    private final Map<UUID, Entry> entries = new ConcurrentHashMap<>();
+    /** A map in access order that drops its least recently used entry beyond a size. */
+    private static final class LeastRecentlyUsed<K, V> extends LinkedHashMap<K, V> {
+
+        @Serial private static final long serialVersionUID = 1L;
+
+        private final int maxEntries;
+
+        LeastRecentlyUsed(int maxEntries) {
+            super(maxEntries + 1, 1f, true);
+            this.maxEntries = maxEntries;
+        }
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+            return size() > maxEntries;
+        }
+    }
+
+    private final Map<UUID, CachedIndex> entries;
+
+    SchemaIndexCache() {
+        this(DEFAULT_MAX_ENTRIES);
+    }
+
+    /**
+     * Creates a cache that keeps at most {@code maxEntries} indexes.
+     *
+     * @param maxEntries the number of indexes to keep
+     */
+    SchemaIndexCache(int maxEntries) {
+        this.entries = Collections.synchronizedMap(new LeastRecentlyUsed<>(maxEntries));
+    }
 
     /**
      * Returns the index of the schemas a transaction sees.
@@ -67,7 +106,7 @@ class SchemaIndexCache {
                                         name -> transaction.graph(name).getRdfGraphVersionId()));
         var entry = entries.get(workspaceId);
         if (entry == null || !entry.versions().equals(versions)) {
-            entry = new Entry(versions, build(transaction));
+            entry = new CachedIndex(versions, build(transaction));
             entries.put(workspaceId, entry);
         }
         return Optional.ofNullable(entry.api());

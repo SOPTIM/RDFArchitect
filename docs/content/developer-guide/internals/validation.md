@@ -111,7 +111,7 @@ A file that parses is read with its cached graph, in one read transaction with t
 - **Borrowed declarations:** the `sh:declare` triples of the other files that parse, on a named node, with their `sh:prefix` and `sh:namespace`. A contested prefix is borrowed from neither file.
 - **Not shown:** `CARDINALITY_INCOMPATIBLE_WITH_MULTIPLICITY`, `PROPERTY_MAY_BE_ABSENT` and `GRAPH_NOT_CONFIGURED`, because they depend on the profile a file applies to.
 - **Positions:** embedded SPARQL positions are mapped by the library's `EmbeddedSourceMapper`. Otherwise the line of the shape (`TurtleSubjectLines`), otherwise none.
-- **Schema index:** `SchemaIndexCache` builds it with `CgmesSchemaLoader.indexFromGraphs` from copies of the schema graphs, once per workspace and set of schema version ids (`GraphContext.getRdfGraphVersionId`). Saving a constraints file keeps it. If no schema is a CIM profile, `SparqlValidationApi.checkShaclSyntaxOnly` runs instead and `schemasChecked` is `false`.
+- **Schema index:** `SchemaIndexCache` builds it with `CgmesSchemaLoader.indexFromGraphs` from copies of the schema graphs, once per workspace and set of schema version ids (`GraphContext.getRdfGraphVersionId`). Saving a constraints file keeps it. The cache holds the indexes of the 8 most recently checked workspaces and drops the least recently used one, because workspaces and sessions end without notice. If no schema is a CIM profile, `SparqlValidationApi.checkShaclSyntaxOnly` runs instead and `schemasChecked` is `false`.
 - Identical findings are collapsed. Findings are ordered by line; those without a line come last.
 
 ## Tests
