@@ -36,6 +36,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 - Opening another file, deleting the file, selecting another workspace or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
 - Undo, redo and restore save the open file first, so that undo takes back the edit.
+- In the desktop app, **Save Workspace** (Ctrl+S, also while typing in the editor) saves the open file first, so the workspace file holds what the editor shows. If the file cannot be saved, for example because it was changed elsewhere, the workspace is not saved either.
 - After **Cancel** on another workspace, the page keeps the file open until it is saved or discarded. Until then, undo, redo and restore of the other workspace are refused.
 - A file deleted elsewhere stays open while it has unsaved changes, so that its text can be copied. Saving it fails with "The file was deleted elsewhere."
 
