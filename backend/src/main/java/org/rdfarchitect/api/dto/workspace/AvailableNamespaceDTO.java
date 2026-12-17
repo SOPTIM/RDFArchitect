@@ -15,7 +15,7 @@
  *
  */
 
-package org.rdfarchitect.api.dto;
+package org.rdfarchitect.api.dto.workspace;
 
 /**
  * A namespace that exists in a workspace, either because its schemas use it or because the

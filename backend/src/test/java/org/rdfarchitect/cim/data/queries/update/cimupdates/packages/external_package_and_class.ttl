@@ -1,0 +1,13 @@
+PREFIX cims:   <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+PREFIX rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX ex:     <http://example.com#>
+
+ex:Package_package
+    <http://example.org#uuid>   "43836908-c7f7-4749-bb8b-3ac9250de655" .
+
+ex:existing_class
+    <http://example.org#uuid>   "62118c18-10a9-49ba-b605-e74292a85186" ;
+    rdf:type                    rdfs:Class ;
+    rdfs:label                  "existing_class"@en ;
+    cims:belongsToCategory      ex:Package_package .

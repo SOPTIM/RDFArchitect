@@ -23,6 +23,7 @@
         faEye,
         faFolderPlus,
         faLock,
+        faPalette,
         faPaste,
         faPen,
         faPenToSquare,
@@ -57,6 +58,7 @@
     import { inferSelectionLevel } from "../../mainpage/packageNavigation/packageNavigationUtils.svelte.js";
     import { startPaste } from "../../mainpage/packageNavigation/paste-flow.svelte.js";
     import PasteMenuItems from "../../mainpage/packageNavigation/PasteMenuItems.svelte";
+    import SchemaColorsDialog from "../../mainpage/workspaceActions/SchemaColorsDialog.svelte";
     import NamespacesDialog from "../../NamespacesDialog.svelte";
     import NewClassDialog from "../../NewClassDialog.svelte";
     import NewGraphDialog from "../../NewGraphDialog.svelte";
@@ -81,6 +83,7 @@
     let showWorkspaceRenameDialog = $state(false);
     let showPackageEditorDialog = $state(false);
     let showNamespaceDialog = $state(false);
+    let showSchemaColorsDialog = $state(false);
     let showEditOntologyDialog = $state(false);
 
     let packageDialogTarget = $state(null);
@@ -101,7 +104,6 @@
     let canAccessNamespaces = $derived(hasWorkspaceSelected);
     let canEditCurrentPackage = $derived(
         selectedPackageDetails &&
-            !selectedPackageDetails.external &&
             selectedPackageDetails.label !== "default" &&
             !isWorkspaceReadOnly,
     );
@@ -381,7 +383,7 @@
         }
 
         if (packageId === "default") {
-            selectedPackageDetails = null;
+            selectedPackageDetails = { uuid: null, label: "default" };
             return;
         }
 
@@ -622,6 +624,17 @@
                 Edit Namespaces
             {/if}
         </Menubar.Item.Button>
+        <Menubar.Item.Button
+            onSelect={() => (showSchemaColorsDialog = true)}
+            disabled={!hasWorkspaceSelected}
+            faIcon={isWorkspaceReadOnly ? faEye : faPalette}
+        >
+            {#if isWorkspaceReadOnly}
+                View Schema Colors
+            {:else}
+                Edit Schema Colors
+            {/if}
+        </Menubar.Item.Button>
         <Menubar.Separator />
         <Menubar.SubMenu.Root>
             <Menubar.SubMenu.Trigger faIcon={faPen}>
@@ -717,6 +730,10 @@
     onEditHeader={editProfileHeader}
 />
 <NamespacesDialog bind:showDialog={showNamespaceDialog} />
+<SchemaColorsDialog
+    bind:showDialog={showSchemaColorsDialog}
+    workspaceName={selectedWorkspace}
+/>
 {#if ontology}
     <DeleteDependenciesDialog
         bind:showDialog={showOntologyDeleteDependenciesDialog}

@@ -15,32 +15,25 @@
  *
  */
 
-package org.rdfarchitect.api.dto;
+package org.rdfarchitect.services.workspace;
 
-import io.swagger.v3.oas.annotations.media.Schema;
+import org.rdfarchitect.api.dto.workspace.WorkspaceColorDataDTO;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-
-import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
-
-import java.util.List;
-
-@Data
-@AllArgsConstructor
-public class DatasetDTO {
-    private String name;
-    private boolean readOnly;
+public interface WorkspaceColorUseCase {
 
     /**
-     * The namespaces of the workspace with the prefix in {@code substitutedPrefix} and the URI in
-     * {@code prefix}.
+     * Returns the colors that the graphs are assigned in the workspace.
      *
-     * @deprecated Use {@link #namespaces}. Removed in the next major release.
+     * @param workspaceName The name of the workspace.
+     * @return The colors of the graphs.
      */
-    @Deprecated
-    @Schema(deprecated = true)
-    private List<CIMPrefixPair> prefixes;
+    WorkspaceColorDataDTO getWorkspaceColors(String workspaceName);
 
-    private List<NamespaceDTO> namespaces;
+    /**
+     * Replaces the colors that the graphs are assigned in the workspace.
+     *
+     * @param workspaceName The name of the workspace.
+     * @param dto The new colors to use.
+     */
+    void replaceWorkspaceColors(String workspaceName, WorkspaceColorDataDTO dto);
 }

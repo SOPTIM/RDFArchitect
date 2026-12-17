@@ -63,7 +63,7 @@ public class ReadOnlyRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received GET request: \"/api/workspaces/{{}}/readonly\" from \"{}\".",
@@ -92,7 +92,7 @@ public class ReadOnlyRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received PUT request: \"/api/workspaces/{{}}/readonly\" from \"{}\".",
@@ -122,7 +122,7 @@ public class ReadOnlyRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received DELETE request: \"/api/workspaces/{{}}/readonly\" from \"{}\".",

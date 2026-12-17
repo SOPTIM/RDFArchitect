@@ -16,16 +16,18 @@
   -->
 
 <script>
-    import { faMinus } from "@fortawesome/free-solid-svg-icons";
     import { getContext, onMount } from "svelte";
 
     import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
-    import FaIconButton from "$lib/components/FaIconButton.svelte";
     import ViolationMessages from "$lib/components/ViolationMessages.svelte";
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { CONCRETE_STEREOTYPE } from "$lib/models/stereotype-constants.js";
     import { editorState } from "$lib/sharedState.svelte.js";
     import { compareByLocalName } from "$lib/utils/iri.js";
+
+    import RemoveEntryButton, {
+        REMOVED_ROW_CLASS,
+    } from "../RemoveEntryButton.svelte";
 
     let {
         classStereotypes,
@@ -61,7 +63,13 @@
             !stereotype.isModified,
     );
 
-    let effectiveReadonly = $derived(readonly || isProtected);
+    let markedForRemoval = $derived(
+        classStereotypes.isMarkedForRemoval(stereotype),
+    );
+
+    let effectiveReadonly = $derived(
+        readonly || isProtected || markedForRemoval,
+    );
 
     $effect(() => {
         editorState.selectedDiagram.subscribe();
@@ -78,7 +86,7 @@
 </script>
 
 {#if !isManagedConcrete}
-    <tr>
+    <tr class={markedForRemoval && REMOVED_ROW_CLASS}>
         <td>
             <div class="flex gap-0.5">
                 <ComboBoxEditControl
@@ -96,18 +104,20 @@
                 />
                 {#if !readonly && !isProtected}
                     <div class="size-8">
-                        <FaIconButton
+                        <RemoveEntryButton
+                            entries={classStereotypes}
+                            entry={stereotype}
+                            kind="stereotype"
                             variant={iconButtonVariant}
-                            icon={faMinus}
-                            callOnClick={() =>
-                                classStereotypes.remove(stereotype, true)}
                         />
                     </div>
                 {/if}
             </div>
-            <div>
-                <ViolationMessages violations={stereotype.violations} />
-            </div>
+            {#if !markedForRemoval}
+                <div>
+                    <ViolationMessages violations={stereotype.violations} />
+                </div>
+            {/if}
         </td>
     </tr>
 {/if}

@@ -15,7 +15,7 @@
   -
   -->
 <script>
-    import { faCaretUp } from "@fortawesome/free-solid-svg-icons";
+    import { faCaretUp, faMinus } from "@fortawesome/free-solid-svg-icons";
     import { slide } from "svelte/transition";
     import { Fa } from "svelte-fa";
 
@@ -27,6 +27,8 @@
         warn = false,
         isExpanded = $bindable(true),
         isCollapsible = true,
+        /** Shows only the legend, without a way to expand, because there is nothing to list. */
+        isEmpty = false,
         /** Extra classes for the scroll container, for example to limit its height. */
         scrollClass = "",
         accentTextClass = "text-blue",
@@ -80,7 +82,13 @@
         "
     >
         <div class="flex flex-none justify-start text-left">
-            {#if isExpanded === null || !isCollapsible}
+            {#if isEmpty}
+                <span
+                    class="{accentTextClass} flex w-fit items-center pl-1 text-lg"
+                >
+                    {legend}
+                </span>
+            {:else if isExpanded === null || !isCollapsible}
                 <span class="{accentTextClass} w-fit pl-1 text-lg">
                     {legend}
                 </span>
@@ -107,7 +115,12 @@
             </span>
         </div>
 
-        {#if isExpanded === null || !isCollapsible || isExpanded}
+        {#if isEmpty}
+            <div class="text-text-subtle py-1 pl-3" title="No entries">
+                <Fa icon={faMinus} />
+            </div>
+        {/if}
+        {#if !isEmpty && (isExpanded === null || !isCollapsible || isExpanded)}
             <div
                 class="overflow-auto {scrollClass}"
                 bind:this={scrollContainer}

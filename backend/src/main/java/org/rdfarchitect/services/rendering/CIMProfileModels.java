@@ -76,7 +76,7 @@ public final class CIMProfileModels {
 
     /**
      * Loads a graph of the dataset as a {@link CIMProfileModel}, reading it through the CIM facade
-     * and tagging it with its cross-profile color and short name.
+     * and tagging it with its schema color and short name.
      */
     private static CIMProfileModel load(
             DatabasePort databasePort, String workspaceName, String schemaName, String keyword) {
@@ -86,7 +86,7 @@ public final class CIMProfileModels {
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
             graphCopy = GraphUtils.deepCopy(transaction.graph(schemaName).getRdfGraph());
-            color = transaction.crossProfileColors().getColor(schemaName);
+            color = transaction.workspaceColors().getColor(schemaName);
         }
 
         var model = new CIMModelFacade(schemaName, ModelFactory.createModelForGraph(graphCopy));

@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { search } from "$lib/api/generated/index.ts";
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
-import { editorState } from "$lib/sharedState.svelte.js";
+import { DiagramType, editorState } from "$lib/sharedState.svelte.js";
 import { navigateToClass } from "$lib/utils/model-navigation.js";
 
 import Searchbar from "../../src/routes/Searchbar.svelte";
@@ -246,4 +246,42 @@ describe("Searchbar field", () => {
         });
         expect(document.activeElement).toBe(input());
     });
+
+    test.each([
+        ["Package", s => s.selectPackage("Draft", "Core", "p-1"), "p-1"],
+        [
+            "Custom",
+            s =>
+                s.selectCustomDiagram(
+                    "Draft",
+                    "Core",
+                    "d-1",
+                    DiagramType.CUSTOM_GRAPH_DIAGRAM,
+                ),
+            null,
+        ],
+    ])(
+        "chooseFilter_currentPackageIn%sDiagram_filtersByPackageOnlyInPackageDiagrams",
+        async (_, selectDiagram, expectedPackageUUID) => {
+            selectDiagram(editorState);
+            render();
+            await typeQuery("Term");
+
+            scopeButton().click();
+            flushSync();
+            [...target.querySelectorAll("button")]
+                .find(button => button.textContent.trim() === "Current Package")
+                .click();
+            await settle();
+
+            expect(search).toHaveBeenLastCalledWith({
+                query: { query: "Term" },
+                body: {
+                    workspaceName: "Draft",
+                    schemaName: "Core",
+                    packageUUID: expectedPackageUUID,
+                },
+            });
+        },
+    );
 });

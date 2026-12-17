@@ -15,15 +15,33 @@
  *
  */
 
-package org.rdfarchitect.api.dto.cross_profile_diagram;
+package org.rdfarchitect.api.dto.workspace;
+
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
-import java.util.Map;
+import org.rdfarchitect.api.dto.NamespaceDTO;
+import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
+
+import java.util.List;
 
 @Data
 @AllArgsConstructor
-public class CrossProfileDiagramColorDataDTO {
-    Map<String, String> schemaColors;
+public class WorkspaceDTO {
+    private String name;
+    private boolean readOnly;
+
+    /**
+     * The namespaces of the workspace with the prefix in {@code substitutedPrefix} and the URI in
+     * {@code prefix}.
+     *
+     * @deprecated Use {@link #namespaces}. Removed in the next major release.
+     */
+    @Deprecated
+    @Schema(deprecated = true)
+    private List<CIMPrefixPair> prefixes;
+
+    private List<NamespaceDTO> namespaces;
 }

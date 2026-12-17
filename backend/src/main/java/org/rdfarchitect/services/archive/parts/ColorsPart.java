@@ -33,7 +33,7 @@ public final class ColorsPart
     public void write(WorkspaceTransaction source, PartWriter out) {
         var colors = new LinkedHashMap<String, String>();
         for (var schemaName : out.schemaNames()) {
-            var color = source.crossProfileColors().getColor(schemaName);
+            var color = source.workspaceColors().getColor(schemaName);
             if (color != null) {
                 colors.put(schemaName, color);
             }
@@ -72,6 +72,6 @@ public final class ColorsPart
 
     @Override
     public void apply(WorkspaceTransaction target, Map<String, String> colors) {
-        colors.forEach(target.crossProfileColors()::setColor);
+        colors.forEach(target.workspaceColors()::setColor);
     }
 }

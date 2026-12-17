@@ -59,6 +59,7 @@ Most actions in the menu bar apply to what is selected in the tree.
 The search field finds classes, attributes, associations, enum entries and packages by their label.
 
 - The picker at the start of the field sets the scope: all workspaces, the current workspace, schema or package.
+- In a diagram that is not a package, such as a custom diagram, the scope **Current Package** searches like **Current Schema**.
 - Results appear from three characters on; case does not matter.
 - A result for an attribute, association or enum entry opens the class that declares it, with that row highlighted in the class editor.
 - Results from external packages are marked **[external]**.

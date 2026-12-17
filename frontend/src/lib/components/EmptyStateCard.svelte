@@ -18,11 +18,19 @@
 <script>
     import { Fa } from "svelte-fa";
 
-    let { title = "", description = "", icon = null, children } = $props();
+    let {
+        title = "",
+        description = "",
+        icon = null,
+        plain = false,
+        children,
+    } = $props();
 </script>
 
 <div
-    class="empty-state-card mx-auto max-w-md rounded-xl border p-7 text-center shadow-sm backdrop-blur-sm"
+    class="mx-auto max-w-md text-center {plain
+        ? 'px-4 pb-4'
+        : 'empty-state-card rounded-xl border p-7 shadow-sm backdrop-blur-sm'}"
 >
     {#if icon}
         <div class="empty-state-icon">

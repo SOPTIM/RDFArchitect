@@ -22,7 +22,9 @@ import static org.rdfarchitect.models.cim.queries.select.CIMQueryBuilder.Mode.RE
 import lombok.RequiredArgsConstructor;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.database.DatabasePort;
@@ -44,6 +46,7 @@ import org.rdfarchitect.services.dl.update.packagelayout.DeletePackageLayoutData
 import org.rdfarchitect.services.dl.update.packagelayout.ReplaceDiagramUseCase;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -63,20 +66,29 @@ public class UpdatePackageService
 
     @Override
     public UUID addPackage(GraphIdentifier graphIdentifier, PackageDTO packageDTO) {
-        UUID newPackageUUID = UUID.randomUUID();
-        packageDTO.setUuid(newPackageUUID);
+        UUID newPackageUUID;
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
             var newPackage = packageMapper.toCIMObject(packageDTO);
             assertNoClassWithSameIri(graph, newPackage);
+            // Keeps the uuid of an external package, so links to it and its diagram stay valid.
+            var externalPackageUUID = findExternalPackageUuid(graph, newPackage);
+            newPackageUUID = externalPackageUUID.orElseGet(UUID::randomUUID);
+            packageDTO.setUuid(newPackageUUID);
+            newPackage.setUuid(newPackageUUID);
             CIMUpdates.insertPackage(
                     graph,
                     databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
                     newPackage);
-            createPackageLayoutData.createPackageLayoutData(
-                    graphIdentifier, packageDTO, newPackageUUID);
+            if (externalPackageUUID.isPresent()) {
+                replaceDiagramUseCase.replaceDiagram(
+                        graphIdentifier, newPackageUUID, packageDTO.getLabel());
+            } else {
+                createPackageLayoutData.createPackageLayoutData(
+                        graphIdentifier, packageDTO, newPackageUUID);
+            }
             transaction.commit(
                     ChangeDescriptions.actionOn(
                             "Added", "package", ChangeDescriptions.name(packageDTO.getLabel())));
@@ -134,6 +146,20 @@ public class UpdatePackageService
         } catch (IllegalStateException _) {
             return "";
         }
+    }
+
+    /** Returns the uuid of the IRI if classes reference it as a package that is not defined. */
+    private static Optional<UUID> findExternalPackageUuid(Graph graph, CIMPackage newPackage) {
+        var uri = newPackage.getUri().toNode();
+        if (!graph.contains(uri, RDFA.uuid.asNode(), Node.ANY)
+                || !graph.contains(Node.ANY, CIMS.belongsToCategory.asNode(), uri)) {
+            return Optional.empty();
+        }
+        var resource = ModelFactory.createModelForGraph(graph).wrapAsResource(uri);
+        if (!CIMResourceUtils.isExternalResource(resource)) {
+            return Optional.empty();
+        }
+        return Optional.of(CIMResourceUtils.findUuidForResource(resource));
     }
 
     private void assertNoClassWithSameIri(Graph graph, CIMPackage newPackage) {

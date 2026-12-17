@@ -64,7 +64,7 @@ export async function importConstraintsFile(request, workspace, file) {
  */
 export async function setSchemaColors(request, workspace, schemaColors) {
   await ensureOk(
-    request.put(`${workspaceUrl(workspace)}/crossprofilediagramColors`, {
+    request.put(`${workspaceUrl(workspace)}/colors`, {
       data: { schemaColors },
     }),
     'Schema colors not set',

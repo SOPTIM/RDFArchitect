@@ -37,7 +37,7 @@ flowchart TD
     http --> fuseki
 ```
 
-Naming in the code is older than the terms in the app: a workspace is often called *dataset* (`DatasetRESTController`, `ListDatasetsUseCase`) and a schema *graph* (`GraphIdentifier`, `ListGraphsUseCase`).
+Naming in the code is older than the terms in the app: a workspace is often called *dataset* (`WorkspaceRESTController`, `ListDatasetsUseCase`) and a schema *graph* (`GraphIdentifier`, `ListGraphsUseCase`).
 
 ## Use case interfaces
 
@@ -60,7 +60,7 @@ Services live in `services/<feature>/`. One service implements several use cases
 
 ## REST controllers
 
-Controllers are thin. `DatasetRESTController` shows the skeleton.
+Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 - One controller per resource path tier: `api/workspaces`, `api/workspaces/{workspaceName}/schemas`, and so on. A controller does not span tiers.
 - Annotation conventions (`@Operation` on every endpoint): [REST API](/developer-guide/architecture/overview#rest-api).
