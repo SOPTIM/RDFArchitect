@@ -24,7 +24,7 @@
         forceReloadTrigger,
     } from "$lib/sharedState.svelte.js";
 
-    import { importFile } from "./constraintsFiles.js";
+    import { importFile, showFileOnPage } from "./constraintsFiles.js";
 
     let { showDialog = $bindable(), lockedWorkspaceName = null } = $props();
 
@@ -47,15 +47,19 @@
             showReplaceDialog = true;
             return;
         }
-        report(outcome);
+        await report(outcome);
     }
 
     async function replaceHolder() {
-        report(await importFile(workspaceName, file, holder));
+        await report(await importFile(workspaceName, file, holder));
     }
 
-    function report(outcome) {
-        if (outcome.file) {
+    async function report(outcome) {
+        if (outcome.file?.parseError) {
+            // Stored like a saved text that does not parse: the page shows its error.
+            forceReloadTrigger.trigger();
+            await showFileOnPage(workspaceName, outcome.file.id);
+        } else if (outcome.file) {
             toastStore.success(
                 "Constraints imported",
                 `"${outcome.file.name}" is in the workspace "${workspaceName}".`,
@@ -88,7 +92,8 @@
                 >
                     {workspaceName}
                 </span>
-                . Turtle, RDF/XML and N-Triples are accepted.
+                . Turtle, RDF/XML and N-Triples are accepted. Turtle that does not
+                parse is added with its error.
             {:else}
                 Select a workspace first.
             {/if}
