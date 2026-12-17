@@ -45,12 +45,16 @@ public class DatatypePropertyShapeBuilder {
             "The datatype is not literal or it violates the xsd datatype.";
     private static final String MESSAGE_TEXT_ENUMERATION =
             "The datatype is not an IRI (Internationalized Resource Identifier) or its enumerated value is not part of the profile.";
+    private static final String MESSAGE_TEXT_COMPOUND =
+            "Blank node (compound datatype) violation. Either it is not a blank node (nested structure, compound datatype) or it is not the right class.";
 
     private static final Literal DESCRIPTION = ResourceFactory.createPlainLiteral(DESCRIPTION_TEXT);
     private static final Literal MESSAGE_PRIMITIVE =
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_PRIMITIVE);
     private static final Literal MESSAGE_ENUMERATION =
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_ENUMERATION);
+    private static final Literal MESSAGE_COMPOUND =
+            ResourceFactory.createPlainLiteral(MESSAGE_TEXT_COMPOUND);
 
     // Set by user
     private PrefixEntry prefixEntry;
@@ -59,6 +63,7 @@ public class DatatypePropertyShapeBuilder {
     private String propertyGroupUri;
     private RDFDatatype primitiveDatatype;
     private Collection<String> datatypeUris;
+    private String compoundClassUri;
 
     // Internal state
     private final Model shaclModel;
@@ -97,6 +102,12 @@ public class DatatypePropertyShapeBuilder {
             propertyShape.addProperty(asProperty(SHACL.in), shaclModel.createList(datatypes));
             propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_ENUMERATION);
             propertyShape.addProperty(asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.IRI));
+        } else if (compoundClassUri != null) {
+            propertyShape.addProperty(
+                    asProperty(SHACL.class_), shaclModel.createResource(compoundClassUri));
+            propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_COMPOUND);
+            propertyShape.addProperty(
+                    asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.BlankNode));
         }
 
         return propertyShape;
