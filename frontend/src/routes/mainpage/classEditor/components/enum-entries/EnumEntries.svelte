@@ -59,6 +59,8 @@
     bind:isExpanded={expandStereotypes}
     highlight={enumEntries.isModified}
     warn={!enumEntries.isValid}
+    isEmpty={enumEntries.entries.length === 0 &&
+        inheritedEnumEntries.length === 0}
 >
     {#snippet actions()}
         {#if !readonly}
@@ -104,7 +106,7 @@
                     {/each}
                 {/snippet}
             </InheritedSection>
-            {#each enumEntries.values as enumEntry}
+            {#each enumEntries.entries as enumEntry}
                 <EnumEntry {enumEntries} {enumEntry} {openEnumEntryEditor} />
             {/each}
         </tbody>

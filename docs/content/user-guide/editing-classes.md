@@ -39,6 +39,11 @@ If the class editor shows the same class, both editors work on the same unsaved 
 - Every attribute has the `attribute` stereotype; others can be added.
 - The association editor edits both ends. **Use association?** and **Use inverse association?** decide which ends are used.
 
+## Removing entries
+
+- Removing a saved attribute, association, enum entry or stereotype strikes it through until **Save**. Its restore button puts it back.
+- Entries added since the last save disappear right away.
+
 ## Constraints and comments
 
 - **Constraints** at the top of the editor, and the SHACL button in each property row, show the SHACL shapes of the class or property ([SHACL](/user-guide/shacl)).
