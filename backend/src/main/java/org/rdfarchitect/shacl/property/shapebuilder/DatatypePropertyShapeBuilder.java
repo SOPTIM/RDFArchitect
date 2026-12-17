@@ -41,6 +41,8 @@ public class DatatypePropertyShapeBuilder {
 
     private static final String DESCRIPTION_TEXT =
             "This constraint validates the datatype of the property (attribute).";
+    private static final String DESCRIPTION_TEXT_UNCHECKED =
+            "This shape declares the property (attribute). Its datatype is unknown and not validated.";
     private static final String MESSAGE_TEXT_PRIMITIVE =
             "The datatype is not literal or it violates the xsd datatype.";
     private static final String MESSAGE_TEXT_ENUMERATION =
@@ -49,6 +51,8 @@ public class DatatypePropertyShapeBuilder {
             "Blank node (compound datatype) violation. Either it is not a blank node (nested structure, compound datatype) or it is not the right class.";
 
     private static final Literal DESCRIPTION = ResourceFactory.createPlainLiteral(DESCRIPTION_TEXT);
+    private static final Literal DESCRIPTION_UNCHECKED =
+            ResourceFactory.createPlainLiteral(DESCRIPTION_TEXT_UNCHECKED);
     private static final Literal MESSAGE_PRIMITIVE =
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_PRIMITIVE);
     private static final Literal MESSAGE_ENUMERATION =
@@ -78,8 +82,13 @@ public class DatatypePropertyShapeBuilder {
         var shapeUri = prefixEntry.getUri() + propertyShapeName.getString();
         var propertyShape = shaclModel.createResource(shapeUri);
 
+        var validatesDatatype =
+                primitiveDatatype != null || datatypeUris != null || compoundClassUri != null;
+
         propertyShape.addProperty(RDF.type, shaclModel.asRDFNode(SHACL.PropertyShape));
-        propertyShape.addProperty(asProperty(SHACL.description), DESCRIPTION);
+        propertyShape.addProperty(
+                asProperty(SHACL.description),
+                validatesDatatype ? DESCRIPTION : DESCRIPTION_UNCHECKED);
         propertyShape.addProperty(
                 asProperty(SHACL.group), shaclModel.createResource(propertyGroupUri));
         propertyShape.addProperty(asProperty(SHACL.name), propertyShapeName);

@@ -88,9 +88,9 @@ public class DatatypePropertyShapeFromCIMAttributeGenerator
         } else if (CIMAttributeUtils.hasCompoundDatatype(attribute)) {
             propertyShapeBuilder.setCompoundClassUri(
                     attribute.getProperty(CIMS.datatype).getResource().getURI());
-        } else {
-            return null; // The form of the value is unknown, so its datatype is not checked
         }
+        // For any other type the shape has no datatype constraint. It still declares the path, so
+        // closed node shapes accept the attribute.
         return propertyShapeBuilder.build();
     }
 }

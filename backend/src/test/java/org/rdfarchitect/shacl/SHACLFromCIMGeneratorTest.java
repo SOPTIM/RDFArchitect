@@ -22,7 +22,6 @@ import static org.assertj.core.api.Assertions.*;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
-import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.riot.RDFLanguages;
@@ -457,21 +456,20 @@ class SHACLFromCIMGeneratorTest {
                     .isEqualTo(RDF.xmlLiteral.getURI());
         }
 
-        @Test
-        void generate_attributeWithUnknownDatatype_createsOnlyCardinalityShape() {
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_unknownTypeAttributeWithValues_passes(boolean closed) {
             // Arrange
             var ontology = readFile("ontology.ttl");
-            var attribute =
-                    ontology.getResource("http://iec.ch/TC57/CIM100#Child.childUnknownTypeAtt");
+            var instance = readFile("unknownTypeAttributeWithValues.ttl");
 
             // Act
-            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true).generate();
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
 
             // Assert
-            assertThat(shacl.listSubjectsWithProperty(SHACLM.path, attribute).toList())
-                    .extracting(Resource::getURI)
-                    .containsExactly(
-                            PREFIX_ENTRY.getUri() + "Child.childUnknownTypeAtt-cardinality");
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
         }
     }
 

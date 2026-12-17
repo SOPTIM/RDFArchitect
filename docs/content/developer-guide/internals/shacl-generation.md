@@ -37,7 +37,7 @@ One generator per shape type in `shacl/property/shapegenerator/`, each with a bu
 | Generator | Builder | IRI suffix | Applies to | Content |
 | --- | --- | --- | --- | --- |
 | `CardinalityPropertyShapeFromCIMPropertyGenerator` | `CardinalityPropertyShapeBuilder` | `-cardinality` | attributes, used associations | `sh:minCount` if lower bound is above 0, `sh:maxCount` if bounded. No shape for `0..*`. |
-| `DatatypePropertyShapeFromCIMAttributeGenerator` | `DatatypePropertyShapeBuilder` | `-datatype` | attributes with a known type, see [Datatype mapping](#datatype-mapping) | primitive: `sh:datatype` + `sh:nodeKind sh:Literal`; enumeration: `sh:in` (enum entries) + `sh:nodeKind sh:IRI`; compound: `sh:class` + `sh:nodeKind sh:BlankNode` |
+| `DatatypePropertyShapeFromCIMAttributeGenerator` | `DatatypePropertyShapeBuilder` | `-datatype` | attributes | primitive: `sh:datatype` + `sh:nodeKind sh:Literal`; enumeration: `sh:in` (enum entries) + `sh:nodeKind sh:IRI`; compound: `sh:class` + `sh:nodeKind sh:BlankNode`; other types: only `sh:path`, see [Datatype mapping](#datatype-mapping) |
 | `ValueTypePropertyShapeFromCIMAssociationGenerator` | `ValueTypePropertyShapeBuilder` | `-valueType` | used associations | `sh:path (association rdf:type)`, `sh:in` the target class and its instantiable subclasses, `sh:nodeKind sh:IRI` |
 | `CIMAssociationToHasTypePropertyShapeConverter` | `HasTypePropertyShapeBuilder` | `-hasType` | used associations | nested node shape: the target needs an `rdf:type`. Severity `sh:Warning`. |
 | `InverseCardinalityPropertyShapeFromCIMAssociationGenerator` | `InverseCardinalityPropertyShapeBuilder` | `-InverseCardinality` | associations whose inverse end is used and whose target is instantiable or has subclasses | `sh:path [ sh:inversePath <inverse role> ]`, bounds from this end's multiplicity |
@@ -76,7 +76,7 @@ Each generator puts its shapes in one group: `rdfash:CardinalityGroup`, `Datatyp
 - Class with stereotype `Compound`, e.g. `StreetAddress`: `sh:class` the compound class and `sh:nodeKind sh:BlankNode`, on the path of the attribute. The value is a nested blank node with an `rdf:type`.
   - The attributes inside the blank node are only checked if the compound class is also `concrete` and so gets a node shape. No shapes use sequence paths such as `(Location.mainAddress StreetAddress.postalCode)`.
   - The ENTSO-E files put `sh:nodeKind sh:BlankNode` on the path `(attribute rdf:type)`. The value on that path is the class IRI, so these shapes reject every compound value that has an `rdf:type`.
-- Any other type, e.g. a class that the schema does not define: no `-datatype` shape.
+- Any other type, e.g. a class that the schema does not define: a `-datatype` shape with `sh:path` but no constraint. Closed node shapes accept the attribute through its path, also when its multiplicity is `0..*` and it has no `-cardinality` shape.
 
 ## Errors
 

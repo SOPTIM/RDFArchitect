@@ -106,7 +106,7 @@ cim:Child.childUnknownTypeAtt
     rdfs:domain        cim:Child;
     rdfs:label         "childUnknownTypeAtt"@en;
     cims:dataType      cim:UnknownType;
-    cims:multiplicity  cims:M:0..1;
+    cims:multiplicity  cims:M:0..n;
     cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
 
 cim:Child.OtherClass
