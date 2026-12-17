@@ -122,6 +122,13 @@
         void refreshDesktopStatus();
     });
 
+    $effect(() =>
+        versionControlStore.subscribe(() => {
+            canUndo = versionControlStore.knownSteppable("undo");
+            canRedo = versionControlStore.knownSteppable("redo");
+        }),
+    );
+
     onMount(() => {
         installBackendFetchInterceptor();
         probeBackendConnection();
@@ -194,10 +201,11 @@
     }
 
     async function fetchUndoRedo() {
-        const workspaceName = editorState.selectedWorkspace.getValue();
-        await versionControlStore.refreshAfterReload(workspaceName);
-        canUndo = await versionControlStore.canUndo(workspaceName);
-        canRedo = await versionControlStore.canRedo(workspaceName);
+        await versionControlStore.refreshAfterReload(
+            editorState.selectedWorkspace.getValue(),
+        );
+        canUndo = versionControlStore.knownSteppable("undo");
+        canRedo = versionControlStore.knownSteppable("redo");
     }
 
     async function reload() {
@@ -232,6 +240,10 @@
 
         if (event.key === "Escape" && !event.defaultPrevented) {
             eventStack.executeNewestEvent();
+            return;
+        }
+        // Chrome fires a keydown without a key when an entry of a datalist is picked.
+        if (typeof event.key !== "string") {
             return;
         }
 

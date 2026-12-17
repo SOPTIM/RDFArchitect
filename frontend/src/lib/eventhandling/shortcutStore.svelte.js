@@ -76,13 +76,17 @@ export const shortcutStore = {
     /**
      * Runs the shortcut for the keys of a keydown event; called from the global keydown handler
      * in +layout.svelte. While typing, only shortcuts that work while typing take the keys. Keys
-     * that a shortcut claims are kept from the browser, even when no shortcut runs.
+     * that a shortcut claims are kept from the browser, even when no shortcut runs. Keydown events
+     * without a key, which Chrome fires when an entry of a datalist is picked, are ignored.
      *
      * @param {KeyboardEvent} event
      * @param {{typing?: boolean}} [options] whether the focus is in a text field
      * @returns {boolean} whether a shortcut ran
      */
     handleEvent(event, { typing = false } = {}) {
+        if (typeof event.key !== "string") {
+            return false;
+        }
         const normalized = normalizeEvent(event);
         const matching = Object.values(registry)
             .filter(({ combos }) => combos.includes(normalized))

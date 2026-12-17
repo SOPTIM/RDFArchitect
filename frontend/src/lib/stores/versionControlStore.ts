@@ -15,7 +15,7 @@
  *
  */
 
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 
 import {
     undo as sdkUndo,
@@ -169,6 +169,37 @@ function createVersionControlStore() {
         const target = resolveWorkspace(workspace);
         if (!target) return;
         await Promise.all([canUndo(target, true), canRedo(target, true)]);
+    }
+
+    /**
+     * Whether the workspace has a change to step over in this direction, as
+     * far as the store knows, without asking the backend.
+     *
+     * @param direction "undo" or "redo"
+     * @param workspace the workspace, by default the selected one
+     * @returns whether a step is known to be possible
+     */
+    function knownSteppable(direction: Direction, workspace?: string) {
+        const target = resolveWorkspace(workspace);
+        if (!target) return false;
+        return (
+            get(store).steppable.get(stepKey(target, direction))?.data ?? false
+        );
+    }
+
+    /**
+     * Asks for the history ends again once a change was saved that does not
+     * reload the editor, such as a change of the diagram layout. A failed
+     * request changed nothing, so nothing is asked then.
+     *
+     * @param result the answer of the request that saved the change
+     * @returns the answer, unchanged
+     */
+    function refreshAfterSave<T extends { error?: unknown }>(result: T): T {
+        if (!result?.error) {
+            void refresh();
+        }
+        return result;
     }
 
     /**
@@ -490,6 +521,8 @@ function createVersionControlStore() {
         subscribe,
         refresh,
         refreshAfterReload,
+        refreshAfterSave,
+        knownSteppable,
         canUndo,
         canRedo,
         invalidateWorkspace,

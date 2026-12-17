@@ -31,9 +31,6 @@ const LAYOUT_OPTIONS = {
     "elk.separateConnectedComponents": "true",
     "elk.layered.considerModelOrder.components": "MODEL_ORDER",
 
-    //NODE PLACEMENT
-    "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-
     //NODE PROMOTION
     "elk.layered.layering.nodePromotion.strategy": "NIKOLOV_IMPROVED",
 
@@ -64,6 +61,15 @@ const LAYOUT_OPTIONS = {
 const INHERITANCE_EDGE_OPTIONS = {
     "elk.layered.priority.direction": "10",
 };
+
+/**
+ * From this many classes and edges together, the full layout places the classes with
+ * `BRANDES_KOEPF` instead of `NETWORK_SIMPLEX`. Network simplex takes about 3 s at this size and
+ * grows steeply beyond it (about 30 s at 300 classes and 560 edges); in the browser it even overflows
+ * the stack of the worker at around 600 classes and 900 edges. Brandes-Koepf lays out the largest
+ * diagrams in about 15 s. Smaller diagrams keep the look of network simplex.
+ */
+export const BRANDES_KOEPF_THRESHOLD = 500;
 
 let elk = null;
 
@@ -163,6 +169,20 @@ function extractLayoutedEdges(elkGraph) {
 }
 
 /**
+ * Returns the node placement strategy of the full layout for a diagram of the given size, see
+ * {@link BRANDES_KOEPF_THRESHOLD}.
+ *
+ * @param {number} classCount the number of classes of the diagram
+ * @param {number} edgeCount the number of edges of the diagram
+ * @returns {string} the ELK node placement strategy
+ */
+export function nodePlacementStrategy(classCount, edgeCount) {
+    return classCount + edgeCount >= BRANDES_KOEPF_THRESHOLD
+        ? "BRANDES_KOEPF"
+        : "NETWORK_SIMPLEX";
+}
+
+/**
  * Builds the ELK graph input structure from the SvelteFlow nodes and edges.
  * A pure SvelteFlow-to-ELK transformation. Classes with edges come first, so
  * that ELK places the classes without any edge after them, beside the diagram.
@@ -194,7 +214,13 @@ function buildElkGraph(nodes, edges) {
                 layoutOptions: INHERITANCE_EDGE_OPTIONS,
             }),
         })),
-        layoutOptions: LAYOUT_OPTIONS,
+        layoutOptions: {
+            ...LAYOUT_OPTIONS,
+            "elk.layered.nodePlacement.strategy": nodePlacementStrategy(
+                nodes.length,
+                edges.length,
+            ),
+        },
     };
 }
 
