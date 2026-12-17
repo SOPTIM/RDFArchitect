@@ -75,6 +75,12 @@ class ChangeDescriptionsTest {
     }
 
     @Test
+    void className_noUuid_hasNoName() {
+        assertThat(ChangeDescriptions.className(GraphFactory.createDefaultGraph(), (UUID) null))
+                .isEmpty();
+    }
+
+    @Test
     void localName_iri_isTheTailTheEditorShows() {
         assertThat(ChangeDescriptions.localName("http://example.org/cim#Breaker"))
                 .isEqualTo("Breaker");

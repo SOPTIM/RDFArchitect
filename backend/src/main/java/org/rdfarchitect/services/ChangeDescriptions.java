@@ -73,7 +73,7 @@ public final class ChangeDescriptions {
      *     removes one is described after the fact, when there is nothing left to look up
      */
     public static String className(Graph schema, UUID classUUID) {
-        if (schema == null) {
+        if (schema == null || classUUID == null) {
             return "";
         }
         try {

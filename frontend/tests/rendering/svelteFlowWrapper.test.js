@@ -22,9 +22,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 import { EdgeLayoutPersistence } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
 import { layoutDiagram } from "$lib/rendering/svelteflow/layout/elkLayout.js";
-import { computePartialLayout } from "$lib/rendering/svelteflow/layout/partialLayout.js";
+import {
+    computePartialLayout,
+    RoutingTimeoutError,
+} from "$lib/rendering/svelteflow/layout/partialLayout.js";
 import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
+import { userSettings } from "$lib/userSettings.svelte.js";
 
 const flow = vi.hoisted(() => ({
     svelteFlow: {
@@ -35,6 +39,7 @@ const flow = vi.hoisted(() => ({
         setViewport: vi.fn(),
     },
     nodesInitialized: null,
+    props: null,
 }));
 
 function classNode(id, x, y, needsLayout = false) {
@@ -64,7 +69,9 @@ vi.mock("@xyflow/svelte", async importOriginal => {
     const nodesInitialized = fromStore(flow.nodesInitialized);
     return {
         ...(await importOriginal()),
-        SvelteFlow: () => {},
+        SvelteFlow: (_anchor, props) => {
+            flow.props = props;
+        },
         Background: () => {},
         useSvelteFlow: () => flow.svelteFlow,
         useNodes: () => ({ current: [] }),
@@ -80,6 +87,7 @@ vi.mock("$lib/rendering/svelteflow/layout/elkLayout.js", () => ({
 
 vi.mock("$lib/rendering/svelteflow/layout/partialLayout.js", () => ({
     computePartialLayout: vi.fn(),
+    RoutingTimeoutError: class RoutingTimeoutError extends Error {},
 }));
 
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
@@ -393,7 +401,7 @@ describe("svelteFlowWrapper", () => {
 
         expect(showError).toHaveBeenCalledWith(
             "Layout failed",
-            "The classes or edges could not be laid out automatically.",
+            "The diagram elements could not be laid out.",
         );
         expect(computePartialLayout).toHaveBeenCalledTimes(2);
     });
@@ -441,5 +449,138 @@ describe("svelteFlowWrapper", () => {
         await running;
 
         expect(save).not.toHaveBeenCalled();
+    });
+
+    test("applyPartialLayout_failsAfterOtherDiagramLoaded_showsNoError", async () => {
+        const error = vi.spyOn(toastStore, "error");
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        let fail;
+        computePartialLayout.mockImplementation(
+            () => new Promise((_resolve, reject) => (fail = reject)),
+        );
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)]);
+
+        const running = component.applyPartialLayout({ classIds: ["b"] });
+        await reloadDiagram([classNode("c", 10, 20)]);
+        fail(new Error("worker failed"));
+        await running;
+
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    async function dropClassWithRerouting(computeResult) {
+        userSettings.set("rerouteEdgesOfMovedClasses", true);
+        computePartialLayout.mockImplementation(computeResult);
+        const moved = classNode("a", 10, 20);
+        await mountDiagram([moved, classNode("b", 300, 40)], {
+            edges: [associationEdge("ab", "a", "b")],
+        });
+        flow.props.onnodedragstart({ node: moved, nodes: [moved] });
+        flow.props.onnodedragstop({
+            node: moved,
+            nodes: [{ ...moved, position: { x: 50, y: 60 } }],
+        });
+        await new Promise(resolve => setTimeout(resolve));
+        flushSync();
+    }
+
+    test("dropClass_edgesRerouted_savesTheMoveWithAllItsEdgesInOneRequest", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        try {
+            await dropClassWithRerouting(async () => ({
+                positions: new Map(),
+                routes: new Map([
+                    [
+                        "ab",
+                        [
+                            { x: 100, y: 80, role: "source" },
+                            { x: 300, y: 80, role: "target" },
+                        ],
+                    ],
+                ]),
+            }));
+
+            expect(computePartialLayout).toHaveBeenCalledWith(
+                expect.objectContaining({ edgeIds: new Set(["ab"]) }),
+            );
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    classes: [expect.objectContaining({ classUUID: "a" })],
+                    edgeIds: null,
+                }),
+            );
+            expect(loading.isLoading).toBe(false);
+        } finally {
+            userSettings.set("rerouteEdgesOfMovedClasses", false);
+        }
+    });
+
+    test("dropClass_reroutingTakesTooLong_savesTheMoveAndWarns", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        const warning = vi.spyOn(toastStore, "warning");
+        try {
+            await dropClassWithRerouting(async () => {
+                throw new RoutingTimeoutError();
+            });
+
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    classes: [expect.objectContaining({ classUUID: "a" })],
+                }),
+            );
+            expect(warning).toHaveBeenCalledWith(
+                "Edges not rerouted",
+                expect.stringContaining('"a"'),
+            );
+            expect(loading.isLoading).toBe(false);
+        } finally {
+            userSettings.set("rerouteEdgesOfMovedClasses", false);
+        }
+    });
+
+    test("dropClass_otherDiagramLoadedWhileItsEdgesAreRerouted_savesTheMove", async () => {
+        userSettings.set("rerouteEdgesOfMovedClasses", true);
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        computePartialLayout.mockImplementation(() => new Promise(() => {}));
+        const moved = classNode("a", 10, 20);
+        await mountDiagram([moved, classNode("b", 300, 40)], {
+            edges: [associationEdge("ab", "a", "b")],
+        });
+
+        try {
+            flow.props.onnodedragstart({ node: moved, nodes: [moved] });
+            flow.props.onnodedragstop({
+                node: moved,
+                nodes: [{ ...moved, position: { x: 50, y: 60 } }],
+            });
+            await tick();
+            expect(save).not.toHaveBeenCalled();
+            await reloadDiagram([classNode("c", 10, 20)]);
+
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    classes: [
+                        expect.objectContaining({
+                            classUUID: "a",
+                            xPosition: 50,
+                            yPosition: 60,
+                        }),
+                    ],
+                }),
+            );
+        } finally {
+            userSettings.set("rerouteEdgesOfMovedClasses", false);
+        }
     });
 });

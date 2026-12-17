@@ -31,7 +31,7 @@ The borders between navigation tree, diagram and class editor can be dragged.
 **File > Settings** holds your personal settings:
 
 - **Export:** the default export format and whether exported packages get the prefix `Package_` ([Exporting](/user-guide/exporting#schema)).
-- **Visualization:** the default [filters](/user-guide/diagrams#filters) and how edges are drawn ([Diagrams](/user-guide/diagrams)).
+- **Visualization:** the default [filters](/user-guide/diagrams#filters), how edges are drawn, and whether the edges of moved classes are rerouted ([Diagrams](/user-guide/diagrams)).
 - **Normalization:** whether comments are normalized to `xsd:string`.
 
 Settings are stored in this browser, not in the workspace.

@@ -1422,6 +1422,46 @@ class EdgeLayoutTest {
     }
 
     @Test
+    void updateDiagramLayout_rerouteEdgeAction_namesTheEdgeInTheHistory() {
+        layoutClasses(SUB, SUPER);
+        var diagramLayout = new DiagramLayoutDTO();
+        diagramLayout.setEdges(List.of(inheritanceLayout(point(newIds(1).getFirst(), 50, 50))));
+        diagramLayout.setAction(DiagramLayoutDTO.Action.REROUTE_EDGE);
+
+        new UpdateDiagramLayoutService(databasePort)
+                .updateDiagramLayout(graphOne, PACKAGE, diagramLayout);
+
+        assertThat(history().getFirst().message())
+                .startsWith("Rerouted the inheritance from class \"Sub\" to class \"Super\"");
+    }
+
+    @Test
+    void updateDiagramLayout_layoutClassesAction_namesTheClassesInTheHistory() {
+        layoutClasses(SUB, SUPER);
+        var diagramLayout = new DiagramLayoutDTO();
+        diagramLayout.setClasses(positions(SUB, SUPER));
+        diagramLayout.setAction(DiagramLayoutDTO.Action.LAYOUT_CLASSES);
+        diagramLayout.setActionClasses(List.of(SUB, SUPER));
+
+        new UpdateDiagramLayoutService(databasePort)
+                .updateDiagramLayout(graphOne, PACKAGE, diagramLayout);
+
+        assertThat(history().getFirst().message()).startsWith("Laid out 2 classes");
+    }
+
+    @Test
+    void updateDiagramLayout_noAction_namesWhatWasMoved() {
+        layoutClasses(SUB, SUPER);
+        var diagramLayout = new DiagramLayoutDTO();
+        diagramLayout.setEdges(List.of(inheritanceLayout(point(newIds(1).getFirst(), 50, 50))));
+
+        new UpdateDiagramLayoutService(databasePort)
+                .updateDiagramLayout(graphOne, PACKAGE, diagramLayout);
+
+        assertThat(history().getFirst().message()).startsWith("Moved edge points");
+    }
+
+    @Test
     void anAutomaticDiagramLayout_isNotRecordedInTheHistory() {
         layoutClasses(SUB, SUPER);
         var stepsBefore = history().size();

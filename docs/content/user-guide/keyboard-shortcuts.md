@@ -79,6 +79,7 @@ Paste options: [Copy and paste classes](/user-guide/structuring-schemas#manage-c
 | Zoom | Mouse wheel |
 | Add a bend point to the edge closest to the cursor | Ctrl+Q |
 | Delete the edge point under the cursor; held, deletes every point the cursor passes | Ctrl+Shift+Q |
+| Lay out the class under the cursor, with the other selected classes, or route the edge under the cursor anew | Alt+Q |
 | Clear the marking, then the selection | Esc |
 
 Arranging classes and edges: [Arrange a diagram](/user-guide/diagrams#arrange-a-diagram).
