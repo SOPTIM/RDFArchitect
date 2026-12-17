@@ -19,6 +19,7 @@ RDFArchitect keeps workspaces in memory while it runs ([Where your data lives](/
 Saving and opening are in the **File** menu. The context menu of the workspace tab has **Save Workspace** and **Save Workspace As...**.
 
 - **Save Workspace** asks for a file the first time, then writes to the same file. A workspace opened from a file is saved back to it.
+- Unsaved edits of the open file on the constraints page are saved first ([Unsaved changes](/user-guide/shacl#unsaved-changes)).
 - With the app installed from the installer, double-clicking a `.rdfa` file opens it, and starts RDFArchitect if needed.
 - The portable app does not register `.rdfa` files. Start it with the file as argument instead, for example `RDFArchitect.exe model.rdfa` on Windows ([Command-line options](/admin-guide/configuration#desktop-options)).
 - Writing back to the same file needs a browser that lets the page write files, such as Chrome, Edge or Chromium. A file opened by double-click is written back in every browser.
@@ -28,7 +29,7 @@ Saving and opening are in the **File** menu. The context menu of the workspace t
 
 - **Unsaved** in the toolbar marks the active workspace; click it to save. A dot marks every workspace tab with unsaved changes.
 - Undoing back to the saved state makes the workspace saved again.
-- Renaming a workspace marks it unsaved. A workspace without any schema is never marked unsaved.
+- Renaming a workspace marks it unsaved. A workspace with neither a schema nor a [constraints file](/user-guide/shacl) is never marked unsaved.
 
 </TabItem>
 <TabItem value="server" label="Server">

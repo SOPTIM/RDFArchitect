@@ -98,6 +98,11 @@ public class InMemoryDatabaseAdapter implements DatabasePort {
     }
 
     @Override
+    public boolean isWorkspaceEmpty(String workspaceName) {
+        return database.isWorkspaceEmpty(workspaceName);
+    }
+
+    @Override
     public PrefixMapping getPrefixMapping(String workspaceName) {
         return database.getPrefixMapping(workspaceName);
     }

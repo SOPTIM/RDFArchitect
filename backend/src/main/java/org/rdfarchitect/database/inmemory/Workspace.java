@@ -776,6 +776,23 @@ public class Workspace {
         }
     }
 
+    /**
+     * Returns whether the workspace holds neither a schema nor a constraints file. Like {@link
+     * #currentChangeId()}, does not wait for a thread that is writing to the workspace; while one
+     * is, the answer is {@code false}, because the write may add either.
+     */
+    public boolean isEmpty() {
+        var lock = rwLock.readLock();
+        if (!lock.tryLock()) {
+            return false;
+        }
+        try {
+            return graphs.view().isEmpty() && constraintsFiles.isEmpty();
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Returns where the workspace stands in its history. */
     private HistoryPosition historyPosition() {
         var behind = changeLog.undoHistory();

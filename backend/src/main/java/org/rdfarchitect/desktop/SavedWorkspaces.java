@@ -31,7 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Remembers which version of each workspace was last saved to a file, so the desktop app can warn
  * before work is lost. Undoing back to the saved version makes a workspace saved again; one that is
- * being written to counts as unsaved, and one without any schema never counts as unsaved.
+ * being written to counts as unsaved, and one with neither a schema nor a constraints file never
+ * counts as unsaved.
  */
 @Component
 @Profile("desktop")
@@ -80,7 +81,7 @@ public class SavedWorkspaces {
             if (revision.equals(savedRevisions.get(key(workspaceName)))) {
                 return false;
             }
-            return !databasePort.listSchemaNames(workspaceName).isEmpty();
+            return !databasePort.isWorkspaceEmpty(workspaceName);
         } catch (ResourceNotFoundException _) {
             // Deleted since it was listed.
             return false;

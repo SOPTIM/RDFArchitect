@@ -57,6 +57,11 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
         return files;
     }
 
+    /** Returns whether there is no file, without joining a transaction. */
+    boolean isEmpty() {
+        return files.isEmpty();
+    }
+
     /**
      * Returns the graph of a file, parsed once per revision. Drops the graphs of revisions the
      * collection no longer holds, so the cache stays as large as the current files.

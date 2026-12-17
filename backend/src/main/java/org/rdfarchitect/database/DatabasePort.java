@@ -139,6 +139,16 @@ public interface DatabasePort {
     UUID currentChangeId(String workspaceName);
 
     /**
+     * Returns whether the workspace holds neither a schema nor a constraints file. Does not wait
+     * for a thread that is writing to the workspace; while one is, the answer is {@code false},
+     * because the write may add either.
+     *
+     * @param workspaceName literal workspace name
+     * @return whether the workspace is empty
+     */
+    boolean isWorkspaceEmpty(String workspaceName);
+
+    /**
      * Loads the namespace prefix mapping for the dataset.
      *
      * @param workspaceName literal dataset name
