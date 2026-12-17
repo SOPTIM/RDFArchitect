@@ -177,6 +177,7 @@ class InMemorySnapshotAdapterTest {
                     "# a\r\n# b\r\n",
                     transaction.constraintsFiles().get(files.getFirst().getId()).text());
         }
+        assertFalse(databasePort.isWorkspaceEmpty(snapshotName));
     }
 
     private void createSampleDataset() {
