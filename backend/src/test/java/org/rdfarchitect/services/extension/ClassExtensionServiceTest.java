@@ -581,6 +581,33 @@ class ClassExtensionServiceTest {
     }
 
     @Test
+    void extendClasses_superClassPackageIriOnlyHasUuid_createsPackageWithOneUuid() {
+        // given
+        var sourceGraphId = new GraphIdentifier("ext-ds-12", "http://example.org/source12");
+        var targetGraphId = new GraphIdentifier("ext-ds-12", "http://example.org/target12");
+        createGraph(sourceGraphId, "class-extension-source.ttl");
+        createGraph(targetGraphId, "class-extension-target-with-orphaned-core-uuid.ttl");
+
+        // when
+        classExtensionService.extendClasses(
+                sourceGraphId.workspaceName(),
+                List.of(CHILD_UUID),
+                targetGraphId,
+                true,
+                CORE_PACKAGE);
+
+        // then
+        var target = copyOf(targetGraphId);
+        var core = target.getResource(CORE_PACKAGE);
+        assertThat(
+                        target.contains(
+                                core, RDF.type, target.createResource(CIMS_NS + "ClassCategory")))
+                .isTrue();
+        assertThat(target.listObjectsOfProperty(core, target.createProperty(EX + "uuid")).toList())
+                .hasSize(1);
+    }
+
+    @Test
     void extendClasses_superClassesInDefaultPackage_insertsThemWithoutPackage() {
         // given
         var sourceGraphId = new GraphIdentifier("ext-ds-11", "http://example.org/source11");

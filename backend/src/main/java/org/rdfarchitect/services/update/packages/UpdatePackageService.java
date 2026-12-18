@@ -76,6 +76,7 @@ public class UpdatePackageService
             newPackageUUID = externalPackageUUID.orElseGet(UUID::randomUUID);
             packageDTO.setUuid(newPackageUUID);
             newPackage.setUuid(newPackageUUID);
+            CIMUpdates.releaseUriFromExternalResource(graph, newPackage.getUri(), newPackageUUID);
             CIMUpdates.insertPackage(
                     graph,
                     databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
