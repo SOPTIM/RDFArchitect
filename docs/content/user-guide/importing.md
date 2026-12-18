@@ -37,16 +37,16 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 **Fields:**
 
 - **Name:** the name of the new workspace.
-- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S). A URL with a user name or token in it is refused; enter the token in **Token**.
+- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name or token in it is refused; enter the token in **Token**.
 - **Branch:** empty for the default branch of the repository.
 - **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
-- **Token:** a personal or project access token, only for private repositories. Use a token that can only read this one repository.
+- **Token:** a personal or project access token, only for private repositories. Works with GitHub and GitLab, not with Bitbucket Cloud. Use a token that can only read this one repository.
 
 **Behavior:**
 
 - Only the newest commit of the branch is fetched, without history.
 - Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
-- The token is sent to the RDFArchitect server with this import only. It is not stored: not in the browser, not in the workspace, not in workspace files. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
+- The token is sent to the RDFArchitect server with this import only. RDFArchitect does not store it: not in the browser, not in the workspace, not in workspace files. If the browser offers to save it as a password, decline. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
 

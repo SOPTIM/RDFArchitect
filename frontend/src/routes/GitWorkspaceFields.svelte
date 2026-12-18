@@ -92,7 +92,10 @@
         type="password"
         id={fieldIds.token}
         placeholder="Access token, only for private repositories"
-        autocomplete="new-password"
+        autocomplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        data-bwignore
         disabled={gitImport.fetching}
         bind:value={gitImport.token}
     />

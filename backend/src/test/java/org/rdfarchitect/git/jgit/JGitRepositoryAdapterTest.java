@@ -21,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.transport.Transport;
+import org.eclipse.jgit.transport.TransportHttp;
+import org.eclipse.jgit.transport.URIish;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,11 +40,15 @@ import org.rdfarchitect.git.GitSource;
 import org.springframework.util.unit.DataSize;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Reads from a repository on disk, which JGit fetches from the way it fetches over HTTP. */
 class JGitRepositoryAdapterTest {
@@ -135,10 +142,88 @@ class JGitRepositoryAdapterTest {
     }
 
     @Test
-    void read_filesLargerThanTheLimit_failsWithSizeLimitExceeded() {
+    void readFiles_filesLargerThanTheLimit_failsWithSizeLimitExceeded() throws Exception {
+        var properties = new GitImportProperties();
+        properties.setMaxSize(DataSize.ofBytes(SCHEMA.length() - 1L));
+
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            var repository = git.getRepository();
+            assertProblem(
+                    () -> {
+                        try {
+                            GitTreeReader.readFiles(
+                                    repository,
+                                    repository.resolve(mainCommit),
+                                    "rdfs",
+                                    name -> name.endsWith(".rdf"),
+                                    properties);
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    },
+                    Problem.SIZE_LIMIT_EXCEEDED);
+        }
+    }
+
+    @Test
+    void isCancelled_repositoryLargerThanTheLimit_reportsSizeLimitExceeded(@TempDir Path fetched)
+            throws IOException {
+        Files.writeString(fetched.resolve("pack"), "x".repeat(32));
+        var properties = new GitImportProperties();
+        properties.setMaxSize(DataSize.ofBytes(16));
+        var monitor = new LimitingProgressMonitor(properties, fetched);
+
+        assertThat(monitor.isCancelled()).isTrue();
+        assertThat(monitor.exceededLimit().getProblem()).isEqualTo(Problem.SIZE_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void read_slowerThanTheTimeLimit_failsWithTimeLimitExceeded() {
         assertProblem(
-                () -> read(repositoryUrl, "main", "rdfs", DataSize.ofBytes(16)),
-                Problem.SIZE_LIMIT_EXCEEDED);
+                () ->
+                        read(
+                                repositoryUrl,
+                                "main",
+                                "rdfs",
+                                properties -> properties.setTimeout(Duration.ofNanos(1))),
+                Problem.TIME_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void read_hostNotAllowed_failsBeforeConnecting() {
+        assertProblem(
+                () ->
+                        read(
+                                URI.create("https://other.example.com/profiles.git"),
+                                "main",
+                                "rdfs",
+                                properties ->
+                                        properties.setAllowedHosts(List.of("git.example.com"))),
+                Problem.HOST_NOT_ALLOWED);
+    }
+
+    @Test
+    void transportConfig_connectionToHostNotAllowed_isRefused() throws Exception {
+        var properties = new GitImportProperties();
+        properties.setAllowedHosts(List.of(" Git.Example.com "));
+        var transportConfig = new HostAllowlist(properties).transportConfig();
+
+        try (var git = Git.open(repositoryDirectory.toFile());
+                var transport =
+                        Transport.open(
+                                git.getRepository(),
+                                new URIish("https://git.example.com/profiles.git"))) {
+            transportConfig.configure(transport);
+            var connections = ((TransportHttp) transport).getHttpConnectionFactory();
+
+            assertThat(connections.create(URI.create("https://git.example.com/x").toURL()))
+                    .isNotNull();
+            assertThatThrownBy(
+                            () ->
+                                    connections.create(
+                                            URI.create("https://other.example.com/x").toURL()))
+                    .isInstanceOf(HostAllowlist.HostNotAllowedException.class);
+        }
     }
 
     @Test
@@ -153,13 +238,18 @@ class JGitRepositoryAdapterTest {
     }
 
     private static GitFolder read(URI repositoryUrl, String branch, String path) {
-        return read(repositoryUrl, branch, path, DataSize.ofMegabytes(1));
+        return read(repositoryUrl, branch, path, properties -> {});
     }
 
     /** Reads the files the schema import would take: those with a known RDF extension. */
-    private static GitFolder read(URI repositoryUrl, String branch, String path, DataSize maxSize) {
+    private static GitFolder read(
+            URI repositoryUrl,
+            String branch,
+            String path,
+            Consumer<GitImportProperties> configuration) {
         var properties = new GitImportProperties();
-        properties.setMaxSize(maxSize);
+        properties.setMaxSize(DataSize.ofMegabytes(1));
+        configuration.accept(properties);
         return new JGitRepositoryAdapter(properties)
                 .readFolder(
                         new GitSource(repositoryUrl, branch, path),

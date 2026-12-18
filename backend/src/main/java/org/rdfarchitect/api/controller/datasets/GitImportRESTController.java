@@ -65,6 +65,13 @@ public class GitImportRESTController {
                                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                                         schema = @Schema(implementation = ProblemDetail.class))),
                 @ApiResponse(
+                        responseCode = "403",
+                        description = "The server does not allow the Git host",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class))),
+                @ApiResponse(
                         responseCode = "409",
                         description =
                                 "The workspace exists or an import is already running for this session",

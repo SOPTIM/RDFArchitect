@@ -71,13 +71,21 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
                         ? new HostBoundCredentialsProvider(
                                 repositoryUrl.getHost(), TOKEN_USER_NAME, credentials.token())
                         : null;
-        var branch =
-                GitBranchResolver.resolve(
-                        repositoryUrl, remote, source.branch(), credentialsProvider, properties);
+        var allowlist = new HostAllowlist(properties);
+        allowlist.check(repositoryUrl);
 
         var directory = createTempDirectory();
+        // Created before ls-remote, so that the time limit covers the whole read.
         var monitor = new LimitingProgressMonitor(properties, directory);
         try (var git = Git.init().setBare(true).setDirectory(directory.toFile()).call()) {
+            var branch =
+                    GitBranchResolver.resolve(
+                            repositoryUrl,
+                            remote,
+                            source.branch(),
+                            credentialsProvider,
+                            allowlist.transportConfig(),
+                            properties);
             var ref = Constants.R_HEADS + branch;
             git.fetch()
                     .setRemote(remote)
@@ -85,6 +93,7 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
                     .setDepth(1)
                     .setTagOpt(TagOpt.NO_TAGS)
                     .setCredentialsProvider(credentialsProvider)
+                    .setTransportConfigCallback(allowlist.transportConfig())
                     .setTimeout(timeoutSeconds(properties))
                     .setProgressMonitor(monitor)
                     .call();

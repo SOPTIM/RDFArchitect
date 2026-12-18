@@ -44,6 +44,14 @@ class GitImportProblems {
      * message of the cause is not passed on: it is not meant for the user.
      */
     GitImportException translate(Exception e, URI repositoryUrl, GitImportProperties properties) {
+        var hostNotAllowed = causeOf(e, HostAllowlist.HostNotAllowedException.class);
+        if (hostNotAllowed != null) {
+            log.info(
+                    "Git host of {} redirected to {}, which is not allowed.",
+                    repositoryUrl,
+                    hostNotAllowed.host());
+            return hostNotAllowed(hostNotAllowed.host());
+        }
         if (hasCause(e, InterruptedIOException.class)) {
             return timeLimitExceeded(properties);
         }
@@ -73,6 +81,12 @@ class GitImportProblems {
                 "The repository was not found or cannot be accessed. For a private repository,"
                         + " check the token.",
                 e);
+    }
+
+    GitImportException hostNotAllowed(String host) {
+        return new GitImportException(
+                Problem.HOST_NOT_ALLOWED,
+                "The server does not allow importing from the Git host " + host + ".");
     }
 
     GitImportException branchNotFound(String branch) {
@@ -107,11 +121,15 @@ class GitImportProblems {
     }
 
     private boolean hasCause(Throwable throwable, Class<? extends Throwable> type) {
+        return causeOf(throwable, type) != null;
+    }
+
+    private <T extends Throwable> T causeOf(Throwable throwable, Class<T> type) {
         for (var cause = throwable; cause != null; cause = cause.getCause()) {
             if (type.isInstance(cause)) {
-                return true;
+                return type.cast(cause);
             }
         }
-        return false;
+        return null;
     }
 }
