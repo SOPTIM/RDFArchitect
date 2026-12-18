@@ -20,7 +20,7 @@ Endpoints, only with `snapshots.enabled` (default `true`; the desktop app sets `
 Frontend:
 
 - `SnapshotDialog.svelte` creates the snapshot and copies the link `<origin>/?snapshot=<token>`.
-- `+layout.svelte` loads a `?snapshot=` link on start (if `PUBLIC_SHARE_SNAPSHOT_ENABLED`) and forwards `workspace`, `schema`, `package` and `class` parameters to `/mainpage`.
+- `+layout.svelte` loads a `?snapshot=` link on start (if `PUBLIC_SHARE_SNAPSHOT_ENABLED`) and forwards `workspace`, `schema`, `package` and `class` parameters to `/mainpage`. Without `workspace`, it sets `workspace` to the loaded snapshot, found in the session's workspaces by its name `SNAPSHOT_<workspace name>_<token>`.
 - `PUBLIC_SHARE_SNAPSHOT_ENABLED` must match `snapshots.enabled` ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)). The desktop app derives it in `desktop/RuntimeConfigController`.
 
 ## Token and name

@@ -171,8 +171,16 @@
             if (!error) {
                 // Keep any model-selection params so a snapshot link can deep-link into a
                 // workspace/schema/package or class (e.g. /?snapshot=...&class=<iri>).
+                // Without a workspace the editor would open the session's first one, which
+                // need not be the snapshot.
                 const forwarded = new URLSearchParams();
-                for (const key of ["workspace", "schema", "package", "class"]) {
+                const workspace =
+                    page.url.searchParams.get("workspace") ||
+                    (await findSnapshotWorkspace(base64Param));
+                if (workspace) {
+                    forwarded.set("workspace", workspace);
+                }
+                for (const key of ["schema", "package", "class"]) {
                     const value = page.url.searchParams.get(key);
                     if (value) {
                         forwarded.set(key, value);
@@ -191,6 +199,20 @@
                 );
             }
         }
+    }
+
+    /** The workspace a snapshot was loaded into: `SNAPSHOT_<workspace>_<token>`. */
+    async function findSnapshotWorkspace(base64Token) {
+        const workspaces = (await workspaceStore.getWorkspaces(true)) ?? [];
+        return (
+            workspaces
+                .map(workspace => workspace.label)
+                .find(
+                    name =>
+                        name.startsWith("SNAPSHOT_") &&
+                        name.endsWith(`_${base64Token}`),
+                ) ?? null
+        );
     }
 
     async function fetchUndoRedo() {
