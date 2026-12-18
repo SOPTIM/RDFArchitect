@@ -185,7 +185,12 @@
                 return save(loaded.revision, false);
             },
         });
-        const stopWarningOnClose = registerUnappliedEdits(() => dirty);
+        // Saving the workspace to a file saves the open file first, so the file holds what is shown.
+        const stopWarningOnClose = registerUnappliedEdits(
+            () => dirty,
+            target =>
+                dirty && target === workspace ? save() : Promise.resolve(true),
+        );
         return () => {
             stopSavingOnMoves();
             stopWarningOnClose();

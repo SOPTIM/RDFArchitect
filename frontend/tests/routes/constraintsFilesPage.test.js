@@ -18,6 +18,10 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { fetchWorkspaceFile } from "$lib/desktop/desktopApi.js";
+import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
+import { saveFile } from "$lib/utils/fileUtils";
+
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
 import {
     editorState,
@@ -133,6 +137,15 @@ vi.mock("$app/state", () => ({
     page: { url: new URL("http://localhost/shacl") },
 }));
 vi.mock("$app/navigation", () => ({ beforeNavigate: vi.fn(), goto: vi.fn() }));
+vi.mock("$lib/desktop/desktopApi.js", async importOriginal => ({
+    ...(await importOriginal()),
+    fetchWorkspaceFile: vi.fn(),
+    markWorkspaceSaved: vi.fn(),
+}));
+vi.mock("$lib/utils/fileUtils", async importOriginal => ({
+    ...(await importOriginal()),
+    saveFile: vi.fn(),
+}));
 
 beforeEach(async () => {
     files.listFiles.mockResolvedValue([A, B]);
@@ -313,6 +326,48 @@ test("import_turtleThatDoesNotParse_opensTheFileWithoutReportingAFailure", async
     expect(files.showFileOnPage).toHaveBeenCalledWith("ws1", "c");
     expect(error).not.toHaveBeenCalled();
     expect(success).not.toHaveBeenCalled();
+});
+
+test("saveWorkspace_unsavedEditsOnThePage_savesTheFileBeforeTheWorkspace", async () => {
+    const order = [];
+    files.saveText.mockImplementation(async () => {
+        order.push("file");
+        return { file: { ...A, revision: "ra2" } };
+    });
+    vi.mocked(fetchWorkspaceFile).mockImplementation(async () => {
+        order.push("workspace");
+        return {
+            blob: new Blob(["zip"]),
+            version: "v2",
+            workspaceId: null,
+            fileName: "ws1.rdfa",
+        };
+    });
+    await click("A.ttl");
+    await type("edited\n");
+
+    const result = await saveWorkspace("ws1");
+
+    expect(result).toBe("saved");
+    expect(files.saveText).toHaveBeenCalledWith("ws1", "a", "edited\n", "ra");
+    expect(order).toEqual(["file", "workspace"]);
+});
+
+test("saveWorkspace_fileChangedElsewhere_writesNothingAndSaysSo", async () => {
+    const error = vi.spyOn(toastStore, "error");
+    files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("edited\n");
+
+    const result = await saveWorkspace("ws1");
+
+    expect(result).toBe("failed");
+    expect(fetchWorkspaceFile).not.toHaveBeenCalled();
+    expect(saveFile).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+        "Save failed",
+        expect.stringContaining('"ws1" was not saved'),
+    );
 });
 
 test("delete_otherFileEditedWhileDeleting_keepsThatFile", async () => {

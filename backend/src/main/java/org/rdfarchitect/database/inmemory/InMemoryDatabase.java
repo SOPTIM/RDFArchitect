@@ -180,6 +180,16 @@ public interface InMemoryDatabase {
     UUID currentChangeId(String workspaceName);
 
     /**
+     * Returns whether the workspace holds neither a schema nor a constraints file. Does not wait
+     * for a thread that is writing to the workspace; while one is, the answer is {@code false},
+     * because the write may add either.
+     *
+     * @param workspaceName literal workspace name
+     * @return whether the workspace is empty
+     */
+    boolean isWorkspaceEmpty(String workspaceName);
+
+    /**
      * Checks whether a Graph exists in a specified dataset.
      *
      * @param graphIdentifier The identifier of the graph, which includes the dataset name and the
