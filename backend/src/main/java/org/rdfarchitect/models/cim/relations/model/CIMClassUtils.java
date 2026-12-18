@@ -153,4 +153,17 @@ public class CIMClassUtils {
                 !classResource.hasProperty(
                         CIMS.stereotype, CIMStereotypes.cimDataType); // not a CIM datatype
     }
+
+    /**
+     * Checks whether a class has the stereotype {@code Compound}.
+     *
+     * @param classResource the class resource to check
+     * @return true if the class is a compound class, false otherwise
+     */
+    public boolean isCompoundClass(Resource classResource) {
+        return classResource != null
+                && classResource.isURIResource()
+                && classResource.hasProperty(RDF.type, RDFS.Class)
+                && classResource.hasProperty(CIMS.stereotype, CIMStereotypes.compound);
+    }
 }

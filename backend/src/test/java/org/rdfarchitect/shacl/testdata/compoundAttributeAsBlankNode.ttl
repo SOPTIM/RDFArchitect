@@ -6,7 +6,9 @@ ex:child1 a cim:Child ;
           cim:Child.childAtt 42 ;
           cim:Child.childEnumAtt cim:EnumClass.entry2 ;
           cim:Child.childCompoundAtt [ a cim:CompoundClass ;
-                                       cim:CompoundClass.compoundAtt 7 ] ;
+                                       cim:CompoundClass.compoundAtt 7 ;
+                                       cim:CompoundClass.nestedCompoundAtt [ a cim:NestedCompoundClass ;
+                                                                             cim:NestedCompoundClass.nestedAtt "1.5"^^xsd:float ] ] ;
           cim:Child.OtherClass ex:other ;
           cim:Parent.parentAtt "3.14"^^xsd:float .
 
