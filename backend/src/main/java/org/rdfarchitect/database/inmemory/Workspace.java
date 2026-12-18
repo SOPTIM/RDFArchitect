@@ -26,6 +26,7 @@ import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.sparql.graph.PrefixMappingReadOnly;
 import org.rdfarchitect.config.GraphCompressionConfig;
+import org.rdfarchitect.database.ConstraintsFilesGraph;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
@@ -143,9 +144,10 @@ public class Workspace {
     }
 
     /**
-     * Builds a workspace from a Jena dataset, taking over its prefixes and every one of its named
-     * graphs, each under the name {@link SchemaIri#toName(String)} gives for its IRI. The default
-     * graph of the dataset is not taken over: every graph of a workspace is a named graph.
+     * Builds a workspace from a Jena dataset, taking over its prefixes, the constraints files of
+     * its graph {@link ConstraintsFilesGraph#IRI}, and every other named graph as a schema, under
+     * the name {@link SchemaIri#toName(String)} gives for its IRI. The default graph of the dataset
+     * is not taken over: every graph of a workspace is a named graph.
      *
      * @param workspaceName the name the workspace is known by
      * @param dataset the dataset to read
@@ -154,8 +156,15 @@ public class Workspace {
         this(workspaceName);
         try (var transaction = begin(ReadWrite.WRITE)) {
             this.prefixes.addAll(dataset.getPrefixMapping());
+            if (dataset.containsNamedModel(ConstraintsFilesGraph.IRI)) {
+                ConstraintsFilesGraph.read(dataset.getNamedModel(ConstraintsFilesGraph.IRI))
+                        .forEach(file -> transaction.constraintsFiles().put(file.getId(), file));
+            }
             for (Iterator<Resource> it = dataset.listModelNames(); it.hasNext(); ) {
                 var graphIri = it.next().getURI();
+                if (graphIri.equals(ConstraintsFilesGraph.IRI)) {
+                    continue;
+                }
                 graphs.put(
                         SchemaNames.unique(SchemaIri.toName(graphIri), graphs.uris()),
                         new GraphWithContext(

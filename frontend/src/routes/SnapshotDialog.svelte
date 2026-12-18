@@ -108,8 +108,8 @@
             />
         {/if}
         <p class="text-font-secondary mt-2 text-sm">
-            A snapshot contains the schemas and namespaces only. Constraints
-            files, custom diagrams and saved diagram layout are not included;
+            A snapshot contains the schemas, the namespaces and the constraints
+            files. Custom diagrams and saved diagram layout are not included;
             export the workspace file when they matter.
         </p>
 

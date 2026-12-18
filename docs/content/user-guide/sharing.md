@@ -27,7 +27,7 @@ Snapshots are not available in the desktop app.
 
 ![Share Snapshot dialog with the selected workspace and the created snapshot link](/img/screenshots/share-snapshot.png)
 
-- Anyone who opens the link gets the schemas and namespaces as they were when the snapshot was taken, in their own session.
+- Anyone who opens the link gets the schemas, namespaces and constraints files as they were when the snapshot was taken, in their own session.
 - The link is the only access control: anyone who has it can open the snapshot.
 - The recipient needs network access to the same RDFArchitect instance. The snapshot is a link, not a file.
 - The snapshot opens read-only. **Enable Editing** makes the opened copy editable; the stored snapshot does not change ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
@@ -69,4 +69,4 @@ Deep links work on the workspaces of your own browser session. Combined with a s
 
 - Snapshots cannot be deleted from the user interface. An administrator can delete them in the snapshot store ([Snapshot Store](/admin-guide/fuseki#delete-a-snapshot)).
 - Snapshots cannot be updated. To share a newer state, create a new snapshot.
-- A snapshot contains the schemas and namespaces only. Constraints files, custom diagrams and saved diagram layout are not included; send the workspace file when they matter.
+- A snapshot contains the schemas, the namespaces and the [constraints files](/user-guide/shacl). Custom diagrams and saved diagram layout are not included; send the workspace file when they matter.
