@@ -19,6 +19,8 @@ package org.rdfarchitect.services.git.importing;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
+import org.rdfarchitect.api.dto.git.GitImportRequestMapper;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.git.GitImportException;
@@ -43,9 +45,11 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
     private final GitRepositoryPort gitRepositoryPort;
     private final DatabasePort databasePort;
     private final ImportJobUseCase importJobUseCase;
+    private final GitImportRequestMapper gitImportRequestMapper;
 
     @Override
-    public UUID importWorkspaceFromGit(String workspaceName, GitImportRequest request) {
+    public UUID importWorkspaceFromGit(String workspaceName, GitImportRequestDTO requestDTO) {
+        var request = gitImportRequestMapper.toGitImportRequest(requestDTO);
         var source =
                 new GitSource(
                         GitRepositoryUrls.check(request.repositoryUrl()),
@@ -63,17 +67,9 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                         .map(ImportWorkspaceFromGitService::toMultipartFile)
                         .toList();
 
-        databasePort.createDataset(workspaceName);
-        var started = false;
-        try {
-            var jobId = importJobUseCase.startImport(workspaceName, files, null);
-            started = true;
-            return jobId;
-        } finally {
-            if (!started) {
-                databasePort.deleteDataset(workspaceName);
-            }
-        }
+        // The job creates the workspace at its first write, so an import that stores nothing
+        // leaves none behind.
+        return importJobUseCase.startImport(workspaceName, files, null);
     }
 
     /** Checked before fetching, so that a taken name does not cost a download. */

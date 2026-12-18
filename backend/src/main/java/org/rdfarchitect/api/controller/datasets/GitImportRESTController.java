@@ -26,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.rdfarchitect.api.controller.datasets.ImportJobRESTController.ImportJobCreatedResponse;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
-import org.rdfarchitect.api.dto.git.GitImportRequestMapper;
 import org.rdfarchitect.services.git.importing.ImportWorkspaceFromGitUseCase;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -44,12 +43,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class GitImportRESTController {
 
     private final ImportWorkspaceFromGitUseCase importWorkspaceFromGitUseCase;
-    private final GitImportRequestMapper gitImportRequestMapper;
 
     @Operation(
             summary = "Import a workspace from Git",
             description =
-                    "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, creates the workspace and starts importing the files. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
+                    "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, and starts importing the files into a new workspace. The workspace is created when the first schema is stored. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(responseCode = "202", description = "Import started"),
@@ -77,9 +75,7 @@ public class GitImportRESTController {
                 workspaceName,
                 originURL);
 
-        var jobId =
-                importWorkspaceFromGitUseCase.importWorkspaceFromGit(
-                        workspaceName, gitImportRequestMapper.toGitImportRequest(request));
+        var jobId = importWorkspaceFromGitUseCase.importWorkspaceFromGit(workspaceName, request);
 
         log.info(
                 "Sending response to POST request: \"/api/workspaces/{{}}/git-imports\" to \"{}\": job {}.",

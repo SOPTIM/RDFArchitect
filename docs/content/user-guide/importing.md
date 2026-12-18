@@ -47,6 +47,7 @@ Creates a new workspace from the RDFS files in a folder of a public Git reposito
 - Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - If the repository, the branch or the folder cannot be read, or the folder holds no schema files, the dialog shows an error and no workspace is created.
+- The workspace is created when the first schema is stored. An import that stores no schema creates no workspace.
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
 

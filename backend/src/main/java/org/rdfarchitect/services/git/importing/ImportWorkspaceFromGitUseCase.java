@@ -17,6 +17,7 @@
 
 package org.rdfarchitect.services.git.importing;
 
+import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.exception.git.GitImportException;
 
 import java.util.UUID;
@@ -24,8 +25,8 @@ import java.util.UUID;
 public interface ImportWorkspaceFromGitUseCase {
 
     /**
-     * Reads the RDFS files of a folder of a Git repository, creates a new workspace and starts
-     * importing them into it.
+     * Reads the RDFS files of a folder of a Git repository and starts importing them into a new
+     * workspace. The import job creates the workspace when it stores the first schema.
      *
      * @param workspaceName the name of the new workspace
      * @param request the repository, branch and folder to read the files from
@@ -34,5 +35,5 @@ public interface ImportWorkspaceFromGitUseCase {
      * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace exists
      *     or the session already runs an import
      */
-    UUID importWorkspaceFromGit(String workspaceName, GitImportRequest request);
+    UUID importWorkspaceFromGit(String workspaceName, GitImportRequestDTO request);
 }

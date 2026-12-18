@@ -5553,7 +5553,7 @@
     },
     "/api/workspaces/{workspaceName}/git-imports" : {
       "post" : {
-        "description" : "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, creates the workspace and starts importing the files. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
+        "description" : "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, and starts importing the files into a new workspace. The workspace is created when the first schema is stored. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
         "operationId" : "importWorkspaceFromGit",
         "parameters" : [
           {
