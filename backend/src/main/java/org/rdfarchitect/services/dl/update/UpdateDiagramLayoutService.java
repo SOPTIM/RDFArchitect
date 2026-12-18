@@ -25,7 +25,6 @@ import org.rdfarchitect.api.dto.dl.DiagramLayoutDTO;
 import org.rdfarchitect.api.dto.dl.EdgeLayoutDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
-import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
 import org.rdfarchitect.services.ChangeDescriptions;
 import org.rdfarchitect.services.dl.update.classlayout.UpdateClassLayoutService;
 import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
@@ -56,7 +55,8 @@ public class UpdateDiagramLayoutService implements UpdateDiagramLayoutUseCase {
             var resolvedDiagramUUID =
                     diagramUUID != null ? diagramUUID : layout.getDefaultPackageMRID().getUuid();
             var firstLayout =
-                    DLObjectFetcher.fetchDiagram(diagramLayoutModel, resolvedDiagramUUID) == null;
+                    DiagramLayoutServiceUtils.hasNoClassLayout(
+                            diagramLayoutModel, resolvedDiagramUUID);
             applyDiagramLayout(
                     diagramLayoutModel,
                     resolvedDiagramUUID,
@@ -81,7 +81,8 @@ public class UpdateDiagramLayoutService implements UpdateDiagramLayoutUseCase {
             String workspaceName, UUID diagramUUID, DiagramLayoutDTO diagramLayout) {
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             var diagramLayoutModel = transaction.layout().getDiagramLayoutModel();
-            var firstLayout = DLObjectFetcher.fetchDiagram(diagramLayoutModel, diagramUUID) == null;
+            var firstLayout =
+                    DiagramLayoutServiceUtils.hasNoClassLayout(diagramLayoutModel, diagramUUID);
             applyDiagramLayout(
                     diagramLayoutModel,
                     diagramUUID,

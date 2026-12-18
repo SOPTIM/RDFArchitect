@@ -49,7 +49,7 @@
     import AddToGraphDiagramDialog from "./custom-diagram-dialogs/AddToGraphDiagramDialog.svelte";
     import AddToWorkspaceDiagramDialog from "./custom-diagram-dialogs/AddToWorkspaceDiagramDialog.svelte";
     import RemoveFromDiagramDialog from "./custom-diagram-dialogs/RemoveFromDiagramDialog.svelte";
-    import ExtendSchemaSubMenu from "./ExtendSchemaSubMenu.svelte";
+    import ExtendClassSubMenu from "./ExtendClassSubMenu.svelte";
     import {
         classHighlight,
         isClassEditorTarget,
@@ -417,17 +417,7 @@
                 View Constraints (SHACL)
             </ContextMenu.Item.Button>
             <ContextMenu.Separator />
-            <ExtendSchemaSubMenu
-                label="Extend with Inheritance"
-                withInheritance
-                workspaceName={workspaceNavEntry.id}
-                classUuids={extendClassUuids}
-                currentSchemaName={graphNavEntry.id}
-                selectedClassUuid={multiActive ? null : classNavEntry.id}
-                readOnly={readonly}
-            />
-            <ExtendSchemaSubMenu
-                label="Extend in Schema"
+            <ExtendClassSubMenu
                 workspaceName={workspaceNavEntry.id}
                 classUuids={extendClassUuids}
                 currentSchemaName={graphNavEntry.id}

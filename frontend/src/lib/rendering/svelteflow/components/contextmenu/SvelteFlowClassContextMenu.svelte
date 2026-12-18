@@ -46,7 +46,7 @@
     import AddToGraphDiagramDialog from "../../../../../routes/mainpage/packageNavigation/custom-diagram-dialogs/AddToGraphDiagramDialog.svelte";
     import AddToWorkspaceDiagramDialog from "../../../../../routes/mainpage/packageNavigation/custom-diagram-dialogs/AddToWorkspaceDiagramDialog.svelte";
     import RemoveFromDiagramDialog from "../../../../../routes/mainpage/packageNavigation/custom-diagram-dialogs/RemoveFromDiagramDialog.svelte";
-    import ExtendSchemaSubMenu from "../../../../../routes/mainpage/packageNavigation/ExtendSchemaSubMenu.svelte";
+    import ExtendClassSubMenu from "../../../../../routes/mainpage/packageNavigation/ExtendClassSubMenu.svelte";
     import SHACLClassSpecificPopUp from "../../../../../routes/shacl/shaclclassspecific/SHACLClassSpecificPopUp.svelte";
     import {
         getContextMenuTriggerStyle,
@@ -310,18 +310,7 @@
                     : "Copy Class"}
             </ContextMenu.Item.Button>
         {/if}
-        <ExtendSchemaSubMenu
-            label="Extend with Inheritance"
-            withInheritance
-            {workspaceName}
-            classUuids={extendClassUuids}
-            {currentSchemaName}
-            selectedClassUuid={multiActive ? null : contextMenuClass?.uuid}
-            {readOnly}
-            onDone={onClose}
-        />
-        <ExtendSchemaSubMenu
-            label="Extend in Schema"
+        <ExtendClassSubMenu
             {workspaceName}
             classUuids={extendClassUuids}
             {currentSchemaName}
