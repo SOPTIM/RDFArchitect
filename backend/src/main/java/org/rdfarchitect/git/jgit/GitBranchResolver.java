@@ -20,6 +20,7 @@ package org.rdfarchitect.git.jgit;
 import lombok.experimental.UtilityClass;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.TransportConfigCallback;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.JGitInternalException;
 import org.eclipse.jgit.lib.Constants;
@@ -46,6 +47,7 @@ class GitBranchResolver {
             String remote,
             String requested,
             CredentialsProvider credentialsProvider,
+            TransportConfigCallback transportConfig,
             GitImportProperties properties) {
         Map<String, Ref> refs;
         try {
@@ -53,6 +55,7 @@ class GitBranchResolver {
                     Git.lsRemoteRepository()
                             .setRemote(remote)
                             .setCredentialsProvider(credentialsProvider)
+                            .setTransportConfigCallback(transportConfig)
                             .setTimeout(JGitRepositoryAdapter.timeoutSeconds(properties))
                             .callAsMap();
         } catch (GitAPIException | JGitInternalException e) {

@@ -5637,6 +5637,16 @@
             },
             "description" : "Invalid repository URL, or credentials in the URL"
           },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The server does not allow the Git host"
+          },
           "409" : {
             "content" : {
               "application/problem+json" : {

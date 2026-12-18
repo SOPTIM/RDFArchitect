@@ -480,22 +480,46 @@ class ImportJobServiceTest {
     @Test
     void startImportIntoNewWorkspace_importThrowing_deletesTheWorkspaceBeforeTheJobEnds() {
         var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
-        database.createDataset(DATASET);
         service =
-                new ImportJobService(
+                jobServiceWith(
+                        database,
                         (workspaceName, files, schemaNames, listener) -> {
+                            database.createWorkspaceIfAbsent(workspaceName);
                             throw new IllegalStateException("import blew up");
-                        },
-                        xmiImportService(),
-                        (workspaceName, archive, listener) -> {
-                            throw new UnsupportedOperationException();
-                        },
-                        database);
+                        });
 
         var jobId = service.startImportIntoNewWorkspace(DATASET, List.of(graphFile("first.ttl")));
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
         assertThat(database.listDatasets()).doesNotContain(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_workspaceExistedBefore_keepsIt() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        database.createDataset(DATASET);
+        service =
+                jobServiceWith(
+                        database,
+                        (workspaceName, files, schemaNames, listener) -> {
+                            throw new IllegalStateException("import blew up");
+                        });
+
+        var jobId = service.startImportIntoNewWorkspace(DATASET, List.of(graphFile("first.ttl")));
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
+        assertThat(database.listDatasets()).contains(DATASET);
+    }
+
+    private static ImportJobService jobServiceWith(
+            InMemoryDatabaseAdapter database, ImportGraphsUseCase importGraphs) {
+        return new ImportJobService(
+                importGraphs,
+                xmiImportService(),
+                (workspaceName, archive, listener) -> {
+                    throw new UnsupportedOperationException();
+                },
+                database);
     }
 
     @Test

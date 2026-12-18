@@ -333,10 +333,13 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
     }
 
     /**
-     * Deletes the workspace again unless the import stored a schema and was not cancelled. Runs on
-     * the job's thread, so nothing writes to the workspace after it is deleted.
+     * Deletes the workspace again unless the import stored a schema and was not cancelled, but only
+     * if this job created it. Runs on the job's thread, so nothing writes to the workspace after it
+     * is deleted.
      */
     private GraphsImported importGraphsIntoNewWorkspace(ImportJob job, List<MultipartFile> files) {
+        var workspaceName = job.getWorkspaceName();
+        var existedBefore = databasePort.listDatasets().contains(workspaceName);
         var kept = false;
         try {
             var outcome = importGraphs(job, files, null);
@@ -345,13 +348,13 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
                     ? outcome
                     : new GraphsImported(List.of(), outcome.failedFileNames(), outcome.warnings());
         } finally {
-            if (!kept) {
-                deleteWorkspace(job.getWorkspaceName());
+            if (!kept && !existedBefore) {
+                deleteWorkspaceIfPresent(workspaceName);
             }
         }
     }
 
-    private void deleteWorkspace(String workspaceName) {
+    private void deleteWorkspaceIfPresent(String workspaceName) {
         try {
             if (!databasePort.listDatasets().contains(workspaceName)) {
                 return;

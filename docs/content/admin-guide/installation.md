@@ -62,6 +62,13 @@ The backend accepts uploads up to 256 MB ([Configuration](/admin-guide/configura
 - nginx: `client_max_body_size`. The compose gateway sets `256m` in `docker/nginx.local.conf`; nginx's own default is 1 MB.
 - A request over a proxy's limit fails with `413 Payload Too Large` before it reaches the backend.
 
+### Request timeout {#request-timeout}
+
+The [import from Git](/user-guide/importing#git-import) reads the repository within the request, for up to `git.import.timeout` (45 s, [Configuration](/admin-guide/configuration#git-import)). Every proxy in front of the backend must wait longer for an answer:
+
+- nginx: `proxy_read_timeout`, 60 s by default. `docker/nginx.local.conf` keeps the default.
+- A proxy that gives up earlier answers `504 Gateway Timeout`, while the backend still starts the import.
+
 ## Verify the installation {#verifying}
 
 1. Open `http://localhost:3000` (or your host) and click **Open Editor**.

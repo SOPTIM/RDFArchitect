@@ -25,6 +25,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.util.unit.DataSize;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 /** The settings of the import of workspaces from Git, {@code git.import} in the configuration. */
 @Getter
@@ -35,9 +37,15 @@ public class GitImportProperties {
 
     private boolean enabled = true;
 
-    /** How long fetching a repository may take. */
-    private Duration timeout = Duration.ofSeconds(60);
+    /**
+     * How long reading a repository may take, from the first request to the Git host on. Stays
+     * below the 60 seconds that proxies such as nginx wait for an answer by default.
+     */
+    private Duration timeout = Duration.ofSeconds(45);
 
     /** How much a fetch may download, and how large the imported files may be together. */
     private DataSize maxSize = DataSize.ofMegabytes(500);
+
+    /** The Git hosts the import may connect to, also through redirects. Empty: every host. */
+    private List<String> allowedHosts = new ArrayList<>();
 }

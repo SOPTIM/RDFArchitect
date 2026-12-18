@@ -27,7 +27,8 @@ public interface ImportIntoNewWorkspaceUseCase {
     /**
      * Starts importing graph files into a new workspace and returns immediately. The job creates
      * the workspace when it stores the first schema, and deletes it again if the import is
-     * cancelled, fails or imports no schema, before the job reports its end.
+     * cancelled, fails or imports no schema, before the job reports its end. A workspace that
+     * already existed when the job started is never deleted.
      *
      * @param workspaceName the name of the new workspace, which must not exist yet
      * @param files the graph files to import
