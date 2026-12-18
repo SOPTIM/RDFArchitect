@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,6 +47,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 class SHACLFromCIMGeneratorTest {
 
@@ -470,6 +472,75 @@ class SHACLFromCIMGeneratorTest {
             // Assert
             ShLib.printReport(report);
             assertThat(report.conforms()).isTrue();
+        }
+    }
+
+    @Nested
+    class CompoundClassTests {
+
+        private static final String COMPOUND_CLASS = "http://iec.ch/TC57/CIM100#CompoundClass";
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_invalidValuesInsideCompoundValue_fails(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("compoundAttributeWithInvalidNestedValues.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.conforms()).isFalse();
+            assertThat(report.getEntries())
+                    .allSatisfy(
+                            entry -> {
+                                assertThat(entry.severity()).isEqualTo(Severity.Violation);
+                                assertThat(entry.focusNode().isBlank()).isTrue();
+                            })
+                    .extracting(
+                            entry -> entry.resultPath().toString(),
+                            ReportEntry::sourceConstraintComponent,
+                            ReportEntry::message)
+                    .containsExactlyInAnyOrder(
+                            tuple(
+                                    "<http://iec.ch/TC57/CIM100#CompoundClass.compoundAtt>",
+                                    SHACL.MinCountConstraintComponent,
+                                    "Missing required property (attribute)."),
+                            tuple(
+                                    "<http://iec.ch/TC57/CIM100#NestedCompoundClass.nestedAtt>",
+                                    SHACL.DatatypeConstraintComponent,
+                                    "The datatype is not literal or it violates the xsd datatype."));
+        }
+
+        @Test
+        void generateForClassOnly_compoundClass_createsNodeShapeWithItsPropertyShapes() {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var classUuid = UUID.randomUUID();
+            ontology.getResource(COMPOUND_CLASS).addProperty(RDFA.uuid, classUuid.toString());
+
+            // Act
+            var shacl =
+                    new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true)
+                            .generateForClassOnly(classUuid);
+
+            // Assert
+            var nodeShape = shacl.getResource(PREFIX_ENTRY.getUri() + "CompoundClass");
+            assertThat(
+                            shacl.contains(
+                                    nodeShape,
+                                    SHACLM.targetClass,
+                                    shacl.getResource(COMPOUND_CLASS)))
+                    .isTrue();
+            assertThat(shacl.listObjectsOfProperty(nodeShape, SHACLM.property).toList())
+                    .extracting(shape -> shape.asResource().getURI())
+                    .containsExactlyInAnyOrder(
+                            PREFIX_ENTRY.getUri() + "CompoundClass.compoundAtt-cardinality",
+                            PREFIX_ENTRY.getUri() + "CompoundClass.compoundAtt-datatype",
+                            PREFIX_ENTRY.getUri() + "CompoundClass.nestedCompoundAtt-cardinality",
+                            PREFIX_ENTRY.getUri() + "CompoundClass.nestedCompoundAtt-datatype");
         }
     }
 
