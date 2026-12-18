@@ -61,7 +61,10 @@ What is checked:
 
 - **SHACL:** Apache Jena reads the shapes, for example the SPARQL of a constraint and whether every property shape a node shape names exists. Jena stops at the first problem, so a file gets at most one such error (code `SHACL_PARSE`).
 - **Schemas:** the classes and properties a file names, and the terms in its SPARQL, are looked up in all schemas of the workspace, with [CIMVocabCheck](https://github.com/SOPTIM/OpenCGMES). Codes such as `UNKNOWN_CLASS` and `UNKNOWN_PROPERTY` come from there, with its severities. If no schema of the workspace is a CIM profile, only the SPARQL syntax is checked, and the list says so.
-- **Shared prefixes:** a SPARQL constraint can use prefixes that another file declares with `sh:declare` on a named node, as the official files do. If two files give the same prefix on the same node different namespaces, both get an error (code `PREFIX_CONFLICT`), and neither declaration is used.
+- **Shared prefixes:** a SPARQL constraint finds its prefixes through `sh:prefixes`, which names a node that declares them with `sh:declare`. That node may be declared in another file, as in the official files:
+  - Each file is checked together with the `sh:declare` declarations of every other file of the workspace that parses, if they are made on a named node, for example `cim:`.
+  - `owl:imports` is not followed. The file that declares the prefixes has to be in the workspace; without it, the constraints that use them get a `SHACL_PARSE` error ("Unresolved prefixed name").
+  - If two files give the same prefix on the same node different namespaces, both get an error (code `PREFIX_CONFLICT`), and neither declaration is used.
 
 ## Import {#import}
 
