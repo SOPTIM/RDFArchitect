@@ -44,7 +44,7 @@ import java.util.Set;
  * resolved as {@link ConstraintsFile} resolves them.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class TurtleSubjectLines {
+public final class TurtleSubjectLines {
 
     private static final Set<String> DIRECTIVES = Set.of("prefix", "base", "version");
 
@@ -58,7 +58,7 @@ final class TurtleSubjectLines {
      * @param turtle the Turtle text
      * @return the lines by subject IRI
      */
-    static Map<String, Integer> linesBySubject(String turtle) {
+    public static Map<String, Integer> linesBySubject(String turtle) {
         if (turtle == null || turtle.isEmpty()) {
             return Map.of();
         }

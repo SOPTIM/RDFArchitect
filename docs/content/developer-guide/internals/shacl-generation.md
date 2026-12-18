@@ -88,3 +88,4 @@ Hand-written SHACL lives in the workspace's constraints files, not in a schema.
 - `database/inmemory/ConstraintsFileCollection`: the workspace's files as one history participant (`ParticipantId.Kind.SHACL`, workspace-scoped). It caches parsed graphs by revision (`WorkspaceTransaction.constraintsGraph`) and drops the graphs of revisions it no longer holds.
 - `services/shacl/files/ConstraintsFileService`: the REST use cases under `/api/workspaces/{workspaceName}/shacl/files`.
 - `services/shacl/SHACLRelationsService`: runs `SHACLShapesFetcher` and `PropertyShapeToClassAssigner` on each file that parses, never on a merged graph, and adds each shape's line from `TurtleSubjectLines`.
+- `services/shacl/files/ConstraintsFileFindingsService`: checks the files ([Validation](/developer-guide/internals/validation#constraints-files)).
