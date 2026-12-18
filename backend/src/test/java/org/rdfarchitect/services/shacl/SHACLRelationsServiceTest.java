@@ -172,6 +172,39 @@ class SHACLRelationsServiceTest {
                         });
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "cim:TopologicalNode.ConnectivityNodeContainer, false",
+        "cim:IdentifiedObject.name, true",
+    })
+    void getSHACLToClassRelations_untypedPropertyShapeWithoutTargetClass_listsItLikeThePropertyView(
+            String path, boolean inherited) {
+        addFile(
+                "subjects.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:required> a sh:NodeShape ;
+                    sh:targetSubjectsOf cim:TopologicalNode.BaseVoltage ;
+                    sh:property [ sh:path %s ; sh:minCount 1 ] .
+                """
+                        .formatted(path));
+
+        var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+
+        assertThat(result.custom())
+                .filteredOn(file -> file.fileName().equals("subjects.ttl"))
+                .singleElement()
+                .satisfies(
+                        file ->
+                                assertThat(
+                                                inherited
+                                                        ? file.derivedPropertyShapes()
+                                                        : file.propertyShapes())
+                                        .extracting(PropertyShapesWrapper::getLabel)
+                                        .containsExactly(path.substring("cim:".length())));
+    }
+
     @Test
     void getPropertySHACL_untypedInlinePropertyShape_listsItWithoutLine() {
         addFile(

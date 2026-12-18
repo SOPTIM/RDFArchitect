@@ -103,7 +103,6 @@ public class PropertyShapeToClassAssigner {
                                     cims:stereotype <http://iec.ch/TC57/NonStandard/UML#attribute>.
                     }
                     GRAPH <SHACL_GRAPH_URI> {
-                        ?PropertyShape  rdf:type    sh:PropertyShape.
                         {
                             ?PropertyShape  sh:path ?Property.
                         }
@@ -169,7 +168,6 @@ public class PropertyShapeToClassAssigner {
                         }
                     }
                     GRAPH <SHACL_GRAPH_URI> {
-                        ?PropertyShape  rdf:type  sh:PropertyShape.
                         {
                             ?PropertyShape  sh:path ?Property.
                         }
