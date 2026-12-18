@@ -20,6 +20,7 @@ package org.rdfarchitect.services.git.importing;
 import lombok.experimental.UtilityClass;
 
 import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.exception.git.GitImportException.Problem;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -36,8 +37,7 @@ public class GitRepositoryUrls {
      * Checks that a repository URL is an https or http URL with a host and without credentials.
      *
      * @param repositoryUrl the URL as the user entered it
-     * @return the URL, without surrounding white space and with a lower case scheme, which JGit
-     *     needs
+     * @return the URL without surrounding white space
      * @throws GitImportException if the URL is not an https or http URL with a host, or contains
      *     credentials
      */
@@ -57,13 +57,17 @@ public class GitRepositoryUrls {
         }
         // Rejected so that credentials can neither reach the log nor be sent to the Git host.
         if (uri.getRawUserInfo() != null) {
-            throw new GitImportException("The URL contains credentials. Remove them from the URL.");
+            throw new GitImportException(
+                    Problem.URL_WITH_CREDENTIALS,
+                    "The URL contains credentials. Remove them from the URL and enter the token in"
+                            + " the Token field.");
         }
-        return URI.create(scheme.toLowerCase(Locale.ROOT) + trimmed.substring(scheme.length()));
+        return uri;
     }
 
     private GitImportException invalidUrl() {
         return new GitImportException(
+                Problem.INVALID_URL,
                 "Enter the https:// or http:// clone URL of the repository, e.g."
                         + " https://github.com/owner/repository.git.");
     }

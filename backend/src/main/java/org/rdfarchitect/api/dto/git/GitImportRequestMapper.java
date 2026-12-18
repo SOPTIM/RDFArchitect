@@ -18,10 +18,17 @@
 package org.rdfarchitect.api.dto.git;
 
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.services.git.importing.GitImportRequest;
 
 @Mapper(componentModel = "spring")
 public interface GitImportRequestMapper {
 
+    @Mapping(target = "credentials", source = "token")
     GitImportRequest toGitImportRequest(GitImportRequestDTO request);
+
+    default GitCredentials toGitCredentials(String token) {
+        return new GitCredentials(token);
+    }
 }

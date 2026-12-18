@@ -63,6 +63,7 @@ public final class OpenApiSpecExport {
         // Use an ephemeral port so we never collide with a developer's running backend.
         System.setProperty("server.port", "0");
         System.setProperty("snapshots.enabled", "true");
+        System.setProperty("git.import.enabled", "true");
         System.setProperty("springdoc.api-docs.enabled", "true");
         System.setProperty("desktop.exit-when-closed", "false");
 

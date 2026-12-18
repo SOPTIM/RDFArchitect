@@ -66,7 +66,7 @@ Services live in `services/<feature>/`. One service implements several use cases
 
 ## The Git port {#git-port}
 
-`git/GitRepositoryPort` is the only way to Git repositories. Its adapter, `git/jgit/JGitRepositoryAdapter`, is the only code that uses JGit. Services use the domain types next to the port (`GitSource`, `GitFolder`, `GitFile`). Details: [Git Import](/developer-guide/internals/git-import).
+`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Details: [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
@@ -113,6 +113,7 @@ Schema files (`GraphBulkContentRESTController`, and `GitImportRESTController` fo
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
+- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or imports no schema.
 
 ```mermaid
 stateDiagram-v2
