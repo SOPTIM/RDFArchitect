@@ -37,10 +37,7 @@ public class GitImportProperties {
 
     private boolean enabled = true;
 
-    /**
-     * How long reading a repository may take, from the first request to the Git host on. Stays
-     * below the 60 seconds that proxies such as nginx wait for an answer by default.
-     */
+    /** How long reading a repository may take, from the first request to the Git host on. */
     private Duration timeout = Duration.ofSeconds(45);
 
     /** How much a fetch may download, and how large the imported files may be together. */

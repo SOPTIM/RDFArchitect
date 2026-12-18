@@ -69,6 +69,35 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.job.progress).toBeNull();
     });
 
+    test("start_jobFailsWhileReadingTheRepository_returnsToFormWithError", async () => {
+        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+            error: null,
+            data: { jobId: "job-1" },
+        });
+        vi.mocked(graphStore.getImportStatus)
+            .mockResolvedValueOnce({
+                data: { state: JobState.READING_SOURCE, files: [] },
+            })
+            .mockResolvedValue({
+                data: {
+                    state: JobState.FAILED,
+                    files: [],
+                    errorMessage: 'The branch "release" does not exist.',
+                },
+            });
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "Profiles";
+        gitImport.branch = "release";
+
+        await gitImport.start();
+        await vi.runAllTimersAsync();
+
+        expect(gitImport.error).toBe('The branch "release" does not exist.');
+        expect(gitImport.job.progress).toBeNull();
+        expect(gitImport.branch).toBe("release");
+    });
+
     test("dismiss_cancelledWhileRunning_doesNotOpenWorkspace", async () => {
         const importedFile = { state: FileState.IMPORTED, schemaName: "EQ" };
         vi.mocked(workspaceStore.startGitImport).mockResolvedValue({

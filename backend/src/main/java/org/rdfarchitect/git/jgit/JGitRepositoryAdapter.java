@@ -39,6 +39,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -62,7 +63,10 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
 
     @Override
     public GitFolder readFolder(
-            GitSource source, GitCredentials credentials, Predicate<String> fileNameFilter) {
+            GitSource source,
+            GitCredentials credentials,
+            Predicate<String> fileNameFilter,
+            BooleanSupplier cancelled) {
         var repositoryUrl = source.repositoryUrl();
         var remote = remoteOf(repositoryUrl);
         var path = folderPath(source.path());
@@ -76,7 +80,7 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
 
         var directory = createTempDirectory();
         // Created before ls-remote, so that the time limit covers the whole read.
-        var monitor = new LimitingProgressMonitor(properties, directory);
+        var monitor = new LimitingProgressMonitor(properties, directory, cancelled);
         try (var git = Git.init().setBare(true).setDirectory(directory.toFile()).call()) {
             var branch =
                     GitBranchResolver.resolve(
@@ -86,6 +90,7 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
                             credentialsProvider,
                             allowlist.transportConfig(),
                             properties);
+            monitor.stopIfCancelled();
             var ref = Constants.R_HEADS + branch;
             git.fetch()
                     .setRemote(remote)
@@ -97,6 +102,7 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
                     .setTimeout(timeoutSeconds(properties))
                     .setProgressMonitor(monitor)
                     .call();
+            monitor.stopIfCancelled();
             if (monitor.exceededLimit() != null) {
                 throw monitor.exceededLimit();
             }
@@ -116,6 +122,7 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
                     commitId.name());
             return new GitFolder(branch, path, commitId.name(), files);
         } catch (GitAPIException | JGitInternalException | IOException e) {
+            monitor.stopIfCancelled();
             throw monitor.exceededLimit() != null
                     ? monitor.exceededLimit()
                     : GitImportProblems.translate(e, repositoryUrl, properties);

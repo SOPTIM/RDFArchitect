@@ -138,9 +138,8 @@ The session id is the value of the session cookie. Whoever has it can read and c
 
 The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
 
-- **Limits:** an import fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=30s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
-- **Proxy timeout:** the repository is read within the request. Keep `git.import.timeout` below the read timeout of every proxy in front of the backend ([Installation](/admin-guide/installation#request-timeout)).
-- **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. Other hosts are answered with `403`.
+- **Limits:** an import fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:
   - backend: `GIT_IMPORT_ENABLED=false` removes the endpoint;

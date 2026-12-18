@@ -47,10 +47,11 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - Only the newest commit of the branch is fetched, without history.
 - Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
 - The token is sent to the RDFArchitect server with this import only. RDFArchitect does not store it: not in the browser, not in the workspace, not in workspace files. If the browser offers to save it as a password, decline. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
+- While the repository is read, the dialog shows **Reading the repository...**. **Cancel** stops reading.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
 
-**Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog, and no workspace is created.
+**Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog next to the fields, and no workspace is created.
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
 

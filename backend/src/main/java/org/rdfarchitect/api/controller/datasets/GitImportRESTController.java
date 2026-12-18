@@ -53,7 +53,7 @@ public class GitImportRESTController {
     @Operation(
             summary = "Import a workspace from Git",
             description =
-                    "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, and starts importing the files into a new workspace. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. The token is used for this request only and is not stored. Errors are problem details with the message in detail and the kind of problem in problem.",
+                    "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. The token is used for this import only and is not stored.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(responseCode = "202", description = "Import started"),
@@ -65,24 +65,9 @@ public class GitImportRESTController {
                                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                                         schema = @Schema(implementation = ProblemDetail.class))),
                 @ApiResponse(
-                        responseCode = "403",
-                        description = "The server does not allow the Git host",
-                        content =
-                                @Content(
-                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                                        schema = @Schema(implementation = ProblemDetail.class))),
-                @ApiResponse(
                         responseCode = "409",
                         description =
                                 "The workspace exists or an import is already running for this session",
-                        content =
-                                @Content(
-                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                                        schema = @Schema(implementation = ProblemDetail.class))),
-                @ApiResponse(
-                        responseCode = "422",
-                        description =
-                                "The repository, branch or folder cannot be read, holds no importable files, or a limit is exceeded",
                         content =
                                 @Content(
                                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
