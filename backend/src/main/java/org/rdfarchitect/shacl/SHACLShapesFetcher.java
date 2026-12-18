@@ -32,9 +32,10 @@ import org.rdfarchitect.shacl.dto.PropertyShape;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class SHACLShapesFetcher {
 
@@ -45,22 +46,36 @@ public class SHACLShapesFetcher {
     }
 
     /**
-     * Returns a string representation of the SHACL shapes referencing a given property.
+     * Returns the property shapes of a property: every subject of {@code sh:path} whose path is the
+     * property, a list holding it, or the inverse of one of the given properties.
      *
-     * @param propertyUri the uri of the property
-     * @return a List of {@link PropertyShape} objects containing the string representation of the
-     *     SHACL shapes referencing the property
+     * @param propertyUri the IRI of the property
+     * @param inverseProperties the IRIs whose {@code sh:inversePath} reaches the property, see
+     *     {@link ClassShapeTargets#inversePropertiesOf}
+     * @return the property shapes, each with its triples and order
      */
-    public List<PropertyShape> getPropertyShapesOfProperty(Model ontology, String propertyUri) {
-        if (ontology == null) {
-            return Collections.emptyList();
-        }
+    public List<PropertyShape> getPropertyShapesOfProperty(
+            String propertyUri, Collection<String> inverseProperties) {
         // Every subject of sh:path is a property shape, also without rdf:type sh:PropertyShape.
+        var inverseBranch =
+                inverseProperties.isEmpty()
+                        ? ""
+                        : """
+                          UNION
+                          {
+                              ?propertyShape  sh:path [ sh:inversePath ?inverse ].
+                              VALUES ?inverse { INVERSE }
+                          }
+                          """
+                                .replace(
+                                        "INVERSE",
+                                        inverseProperties.stream()
+                                                .map(uri -> "<" + uri + ">")
+                                                .collect(Collectors.joining(" ")));
         var query =
                 """
                 PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                 PREFIX  sh:   <http://www.w3.org/ns/shacl#>
-                PREFIX cims:    <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
 
                 SELECT DISTINCT ?propertyShape
                 WHERE {
@@ -72,16 +87,12 @@ public class SHACLShapesFetcher {
                         ?propertyShape  sh:path ?list.
                         ?list (rdf:rest*/rdf:first) <PROPERTY_URI>.
                     }
-                    UNION
-                    {
-                        ?propertyShape  sh:path [ sh:inversePath ?inverseRoleName  ].
-                        ?inverseRoleName cims:inverseRoleName <PROPERTY_URI> .
-                    }
+                    INVERSE_BRANCH
                 }
                 """
+                        .replace("INVERSE_BRANCH", inverseBranch)
                         .replace("PROPERTY_URI", propertyUri);
-        var shaclModelWithOntology = ModelFactory.createUnion(shaclModel, ontology);
-        try (var qexec = QueryExecutionFactory.create(query, shaclModelWithOntology)) {
+        try (var qexec = QueryExecutionFactory.create(query, shaclModel)) {
             var results = qexec.execSelect();
             var propertyShapes = new ArrayList<PropertyShape>();
             results.forEachRemaining(
