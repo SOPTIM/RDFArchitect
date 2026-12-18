@@ -39,6 +39,17 @@ const NAMED = { uuid: { value: "u1" }, label: { value: "A" } };
 let mounted;
 let target;
 
+function mountDialog(component, props) {
+    api.getGeneratedShaclNamespacesAsString.mockResolvedValue({ data: "" });
+    api.getClassesReferencingThisClass.mockResolvedValue({ data: {} });
+    target = document.createElement("div");
+    document.body.append(target);
+    mounted = mount(component, {
+        target,
+        props: { ...props, showDialog: true },
+    });
+}
+
 vi.mock("$lib/api/generated/index.ts", () => api);
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/environment", () => ({ browser: false }));
@@ -50,6 +61,37 @@ afterEach(() => {
     unmount(mounted);
     target.remove();
     vi.clearAllMocks();
+});
+
+test.each([
+    {
+        name: "classDialog_loadingThenFailing_saysSoInsteadOfNoFile",
+        component: SHACLClassSpecificPopUp,
+        props: { workspaceName: "ws", schemaName: "eq", reactiveClass: NAMED },
+        sdk: "getShaclRelatedToClass",
+    },
+    {
+        name: "propertyDialog_loadingThenFailing_saysSoInsteadOfNoFile",
+        component: SHACLPropertySpecificDialog,
+        props: { property: NAMED, classUuidOverride: "c1" },
+        sdk: "getAssociationShacl",
+    },
+])("$name", async ({ component, props, sdk }) => {
+    editorState.selectedWorkspace.updateValue("ws");
+    let finish;
+    api[sdk].mockReturnValue(new Promise(resolve => (finish = resolve)));
+    mountDialog(component, props);
+    const text = () => document.body.textContent;
+
+    await vi.waitFor(() => expect(text()).toContain("Loading constraints"));
+    expect(text()).not.toContain("No constraints file mentions");
+
+    finish({ error: { status: 500 } });
+    await vi.waitFor(() =>
+        expect(text()).toContain("The constraints could not be loaded."),
+    );
+    expect(text()).not.toContain("No constraints file mentions");
+    expect(text()).not.toContain("Loading constraints");
 });
 
 test.each([
@@ -95,14 +137,7 @@ test.each([
 ])("$name", async ({ component, props, sdk, data, hrefs }) => {
     editorState.selectedWorkspace.updateValue("ws");
     api[sdk].mockResolvedValue({ data });
-    api.getGeneratedShaclNamespacesAsString.mockResolvedValue({ data: "" });
-    api.getClassesReferencingThisClass.mockResolvedValue({ data: {} });
-    target = document.createElement("div");
-    document.body.append(target);
-    mounted = mount(component, {
-        target,
-        props: { ...props, showDialog: true },
-    });
+    mountDialog(component, props);
 
     const links = () => [
         ...document.querySelectorAll("a[data-constraints-file]"),

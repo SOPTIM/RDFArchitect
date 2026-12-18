@@ -28,6 +28,7 @@
     import { editorState } from "$lib/sharedState.svelte.js";
 
     import { followFileLink } from "./constraintsFiles.js";
+    import ConstraintsLoadStatus from "./ConstraintsLoadStatus.svelte";
     import FileLineLink from "./shaclclassspecific/FileLineLink.svelte";
 
     let {
@@ -42,6 +43,10 @@
     let showGeneratedShacl = $state(false);
     /** Whose namespaces are shown: a file id, or "generated". */
     let shownNamespaces = $state(null);
+    /** "loading", "loaded" or "failed". */
+    let loadStatus = $state("loading");
+    /** Counts the fetches, so that only the latest one changes what is shown. */
+    let latestFetch = 0;
 
     let classWorkspaceName = $derived(
         editorState.selectedClassWorkspace.getValue() ??
@@ -57,46 +62,63 @@
             classUuidOverride ?? editorState.selectedClass.getProperty("id");
         if (classUUID && property) {
             fetchShacl(classUUID, property.uuid.value);
+        } else {
+            loadStatus = "failed";
         }
     }
 
     function onClose() {
+        latestFetch++;
         fileGroups = [];
         generated = { namespaces: "", propertyShapes: [] };
         showGeneratedShacl = false;
         shownNamespaces = null;
+        loadStatus = "loading";
     }
 
     async function fetchShacl(classUUID, propertyUUID) {
+        const request = ++latestFetch;
+        loadStatus = "loading";
         const path = {
             workspaceName: classWorkspaceName,
             schemaName: classSchemaName,
             classUUID,
         };
-        const [shacl, namespaces] = await Promise.all([
-            property instanceof ReactiveAttribute
-                ? getAttributeShacl({
-                      path: { ...path, attributeUUID: propertyUUID },
-                  })
-                : getAssociationShacl({
-                      path: { ...path, associationUUID: propertyUUID },
-                  }),
-            getGeneratedShaclNamespacesAsString({
-                path: {
-                    workspaceName: classWorkspaceName,
-                    schemaName: classSchemaName,
-                },
-            }),
-        ]);
+        let shacl;
+        let namespaces;
+        try {
+            [shacl, namespaces] = await Promise.all([
+                property instanceof ReactiveAttribute
+                    ? getAttributeShacl({
+                          path: { ...path, attributeUUID: propertyUUID },
+                      })
+                    : getAssociationShacl({
+                          path: { ...path, associationUUID: propertyUUID },
+                      }),
+                getGeneratedShaclNamespacesAsString({
+                    path: {
+                        workspaceName: classWorkspaceName,
+                        schemaName: classSchemaName,
+                    },
+                }),
+            ]);
+        } catch (error) {
+            shacl = { error };
+        }
+        if (request !== latestFetch) {
+            return;
+        }
         if (shacl.error) {
             console.warn("Failed to fetch SHACL:", shacl.error);
+            loadStatus = "failed";
             return;
         }
         fileGroups = shacl.data.custom;
         generated = {
-            namespaces: namespaces.data ?? "",
+            namespaces: namespaces?.data ?? "",
             propertyShapes: shacl.data.generated,
         };
+        loadStatus = "loaded";
     }
 </script>
 
@@ -165,7 +187,9 @@
                         () => (showDialog = false),
                     )}
             >
-                {#if showGeneratedShacl}
+                {#if loadStatus !== "loaded"}
+                    <ConstraintsLoadStatus status={loadStatus} />
+                {:else if showGeneratedShacl}
                     {@render shapes(
                         generated.namespaces,
                         generated.propertyShapes,
