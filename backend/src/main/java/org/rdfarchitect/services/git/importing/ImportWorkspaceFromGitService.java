@@ -25,6 +25,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitRepositoryPort;
 import org.rdfarchitect.git.GitSource;
@@ -34,8 +35,10 @@ import org.rdfarchitect.services.update.graph.InMemoryMultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 @Service
 @RequiredArgsConstructor
@@ -57,21 +60,26 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                         request.branch(),
                         request.path());
         assertWorkspaceIsNew(workspaceName);
+        return importIntoNewWorkspaceUseCase.startImportIntoNewWorkspace(
+                workspaceName, cancelled -> readFiles(source, request.credentials(), cancelled));
+    }
+
+    /** Reads the importable files of the folder; runs on the thread of the import job. */
+    private List<MultipartFile> readFiles(
+            GitSource source, GitCredentials credentials, BooleanSupplier cancelled) {
         var folder =
                 gitRepositoryPort.readFolder(
-                        source, request.credentials(), ImportWorkspaceFromGitService::isImportable);
+                        source,
+                        credentials,
+                        ImportWorkspaceFromGitService::isImportable,
+                        cancelled);
         if (folder.files().isEmpty()) {
             throw new GitImportException(
                     Problem.NO_IMPORTABLE_FILES,
                     "The folder \"%s\" holds no RDFS files or zip archives. Subfolders are not searched."
                             .formatted(folder.path().isEmpty() ? "/" : folder.path()));
         }
-        var files =
-                folder.files().stream()
-                        .map(ImportWorkspaceFromGitService::toMultipartFile)
-                        .toList();
-
-        return importIntoNewWorkspaceUseCase.startImportIntoNewWorkspace(workspaceName, files);
+        return folder.files().stream().map(ImportWorkspaceFromGitService::toMultipartFile).toList();
     }
 
     /** Checked before fetching, so that a taken name does not cost a download. */

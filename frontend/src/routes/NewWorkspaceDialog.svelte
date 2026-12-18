@@ -91,8 +91,8 @@
             };
         }
         return {
-            primaryLabel: gitImport.fetching
-                ? "Reading..."
+            primaryLabel: gitImport.starting
+                ? "Starting..."
                 : "Create Workspace",
             onPrimary: () => gitImport.start(),
             disablePrimary: !gitImport.canStart,
@@ -159,7 +159,7 @@
                     role="tab"
                     aria-selected={activeTab === tab}
                     class={`-mb-px cursor-pointer border-b-2 px-3 py-1 ${activeTab === tab ? "border-blue text-default-text font-medium" : "text-nav-secondary-text hover:text-default-text border-transparent"}`}
-                    disabled={gitImport.fetching}
+                    disabled={gitImport.starting}
                     onclick={() => (activeTab = tab)}
                 >
                     {label}

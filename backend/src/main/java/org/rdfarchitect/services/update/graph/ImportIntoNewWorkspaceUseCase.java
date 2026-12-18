@@ -21,18 +21,39 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 public interface ImportIntoNewWorkspaceUseCase {
 
+    /** Reads the files to import, on the job's thread. */
+    @FunctionalInterface
+    interface FileSource {
+
+        /**
+         * Reads the files.
+         *
+         * @param cancelled tells whether the job was cancelled; a long read should stop then
+         * @return the graph files to import
+         * @throws java.util.concurrent.CancellationException if reading stopped because the job was
+         *     cancelled
+         * @throws org.springframework.web.server.ResponseStatusException with a 4xx status if the
+         *     files cannot be read for a reason the user can act on; its reason becomes the error
+         *     message of the job
+         */
+        List<MultipartFile> read(BooleanSupplier cancelled);
+    }
+
     /**
-     * Starts importing graph files into a new workspace and returns immediately. The job creates
-     * the workspace when it stores the first schema, and deletes it again if the import is
-     * cancelled, fails or imports no schema, before the job reports its end. A workspace that
-     * already existed when the job started is never deleted.
+     * Starts a job that reads graph files from a source and imports them into a new workspace, and
+     * returns immediately. The job creates the workspace when it stores the first schema, and
+     * deletes it again if the import is cancelled, fails or imports no schema, before the job
+     * reports its end. A workspace that already existed when the job started is never deleted.
      *
      * @param workspaceName the name of the new workspace, which must not exist yet
-     * @param files the graph files to import
+     * @param source reads the files while the job is in the state {@code READING_SOURCE}
      * @return the id of the started job, followed like the job of any other import
+     * @throws org.rdfarchitect.exception.database.ResourceConflictException if the session already
+     *     runs an import
      */
-    UUID startImportIntoNewWorkspace(String workspaceName, List<MultipartFile> files);
+    UUID startImportIntoNewWorkspace(String workspaceName, FileSource source);
 }

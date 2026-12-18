@@ -2,7 +2,7 @@ git:
   import:
     # false: the import of workspaces from Git is switched off and its endpoint is not registered
     enabled: true
-    # How long reading a repository may take; keep it below the read timeout of a proxy in front
+    # How long reading a repository may take
     timeout: 45s
     # How much a fetch may download
     max-size: 500MB

@@ -22,31 +22,36 @@ How a workspace is imported from a Git repository. User view: [Import a workspac
 
 ## Flow
 
-1. Check the URL (`GitRepositoryUrls`) and that the workspace name is free. Branch, path and token go to the port as entered; the adapter removes surrounding white space, lowercases the scheme of the URL for JGit and removes the outer slashes of the path.
-2. The adapter checks the host against `git.import.allowed-hosts` and starts the time limit. `ls-remote`: resolves an empty branch to the target of `HEAD` and checks that the branch exists. A branch given as `refs/heads/...` is accepted.
-3. Fetch the branch with depth 1 into a new temporary bare repository.
-4. Read the files directly in the folder that the service asks for: schema files (`RDFFileLanguages`) and `.zip`. Subfolders, symlinks and submodules are skipped. No such file is an error.
-5. Delete the temporary repository, also on errors.
-6. Start a graph import job with the files (`ImportIntoNewWorkspaceUseCase.startImportIntoNewWorkspace`). As in the RDFS import, the job creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace.
-7. The job deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept. The frontend follows the job like an RDFS import (`GET /imports/{jobId}`) and cancels it if the dialog was closed before the job started (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`).
+In the request:
 
-Steps 1 to 6 run in the request, so their errors reach the dialog before a workspace exists.
+1. Check the URL (`GitRepositoryUrls`) and that the workspace name is free.
+2. Start an import job (`ImportIntoNewWorkspaceUseCase.startImportIntoNewWorkspace`) with a `FileSource` that reads the folder, and answer `202` with the job id. A running import of the same session answers `409`.
+
+In the job, state `READING_SOURCE`:
+
+3. The adapter checks the host against `git.import.allowed-hosts` and starts the time limit. Branch, path and token go to the port as entered; the adapter removes surrounding white space, lowercases the scheme of the URL for JGit and removes the outer slashes of the path.
+4. `ls-remote`: resolves an empty branch to the target of `HEAD` and checks that the branch exists. A branch given as `refs/heads/...` is accepted.
+5. Fetch the branch with depth 1 into a new temporary bare repository.
+6. Read the files directly in the folder that the service asks for: schema files (`RDFFileLanguages`) and `.zip`. Subfolders, symlinks and submodules are skipped. No such file is an error.
+7. Delete the temporary repository, also on errors.
+
+Then the job imports the files like an RDFS import. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
+
+The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the job like an RDFS import (`GET /imports/{jobId}`). **Cancel** also stops the fetch: `LimitingProgressMonitor` asks the job. If the job fails while it reads the repository, the dialog shows the form again with the error.
 
 ## Errors
 
-`GitImportException` (`exception/git/`) is a `ResponseStatusException` with a `Problem`. The answer is a problem detail: the message for the user in `detail`, the problem in `problem`. Messages never contain the token or the message of the JGit exception.
+`GitImportException` (`exception/git/`) is a `ResponseStatusException` with a `Problem`. Messages never contain the token or the message of the JGit exception.
 
-- `400`: `INVALID_URL`, `URL_WITH_CREDENTIALS`.
-- `403`: `HOST_NOT_ALLOWED`.
-- `422`: all other problems, e.g. `BRANCH_NOT_FOUND`, `HOST_NOT_REACHABLE`, `SIZE_LIMIT_EXCEEDED`.
-- `409`: a taken workspace name or a running import of the same session, as usual.
+- In the request: `400` with `INVALID_URL` or `URL_WITH_CREDENTIALS`, as a problem detail with the message in `detail` and the problem in `problem`. `409` for a taken workspace name or a running import of the same session.
+- In the job: all other problems, e.g. `HOST_NOT_ALLOWED`, `BRANCH_NOT_FOUND`, `SIZE_LIMIT_EXCEEDED`. `ImportJobService` ends the job as `FAILED` with the message as `errorMessage`, as for every `ResponseStatusException` with a 4xx status that a `FileSource` throws.
 - The `DatasetFilter` lets `POST .../git-imports` through for a workspace that does not exist yet.
 
 ## Limits
 
 The adapter reads `git.import.timeout` and `git.import.max-size` from `GitImportProperties`; the port has no limit parameters.
 
-- `LimitingProgressMonitor` cancels the fetch when the read takes too long or the temporary repository grows too large. Its deadline starts before `ls-remote`. JGit asks it only between objects, so one large object can exceed both limits.
+- `LimitingProgressMonitor` cancels the fetch when the job is cancelled, the read takes too long or the temporary repository grows too large. Its deadline starts before `ls-remote`. JGit asks it only between objects, so one large object can exceed both limits.
 - `ls-remote` and the fetch also get the timeout as JGit's I/O timeout.
 - The files read from the folder count against the size limit.
 

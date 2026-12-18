@@ -48,6 +48,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** Reads from a repository on disk, which JGit fetches from the way it fetches over HTTP. */
@@ -171,7 +173,7 @@ class JGitRepositoryAdapterTest {
         Files.writeString(fetched.resolve("pack"), "x".repeat(32));
         var properties = new GitImportProperties();
         properties.setMaxSize(DataSize.ofBytes(16));
-        var monitor = new LimitingProgressMonitor(properties, fetched);
+        var monitor = new LimitingProgressMonitor(properties, fetched, () -> false);
 
         assertThat(monitor.isCancelled()).isTrue();
         assertThat(monitor.exceededLimit().getProblem()).isEqualTo(Problem.SIZE_LIMIT_EXCEEDED);
@@ -187,6 +189,12 @@ class JGitRepositoryAdapterTest {
                                 "rdfs",
                                 properties -> properties.setTimeout(Duration.ofNanos(1))),
                 Problem.TIME_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void read_cancelled_stopsWithCancellation() {
+        assertThatThrownBy(() -> read(repositoryUrl, "main", "rdfs", properties -> {}, () -> true))
+                .isInstanceOf(CancellationException.class);
     }
 
     @Test
@@ -241,12 +249,21 @@ class JGitRepositoryAdapterTest {
         return read(repositoryUrl, branch, path, properties -> {});
     }
 
-    /** Reads the files the schema import would take: those with a known RDF extension. */
     private static GitFolder read(
             URI repositoryUrl,
             String branch,
             String path,
             Consumer<GitImportProperties> configuration) {
+        return read(repositoryUrl, branch, path, configuration, () -> false);
+    }
+
+    /** Reads the files the schema import would take: those with a known RDF extension. */
+    private static GitFolder read(
+            URI repositoryUrl,
+            String branch,
+            String path,
+            Consumer<GitImportProperties> configuration,
+            BooleanSupplier cancelled) {
         var properties = new GitImportProperties();
         properties.setMaxSize(DataSize.ofMegabytes(1));
         configuration.accept(properties);
@@ -254,7 +271,8 @@ class JGitRepositoryAdapterTest {
                 .readFolder(
                         new GitSource(repositoryUrl, branch, path),
                         new GitCredentials(null),
-                        name -> name.endsWith(".rdf") || name.endsWith(".ttl"));
+                        name -> name.endsWith(".rdf") || name.endsWith(".ttl"),
+                        cancelled);
     }
 
     private static long temporaryRepositories(Path temporaryDirectory) throws IOException {

@@ -27,11 +27,13 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 
 /**
- * Stops a fetch that runs out of time or downloads more than allowed, and keeps the problem to
- * report. JGit asks it between the objects it receives; the size of the repository directory is
- * checked at most every few hundred milliseconds.
+ * Stops a fetch that the caller cancels, that runs out of time or that downloads more than allowed,
+ * and keeps the problem to report. JGit asks it between the objects it receives; the size of the
+ * repository directory is checked at most every few hundred milliseconds.
  */
 final class LimitingProgressMonitor extends EmptyProgressMonitor {
 
@@ -39,13 +41,16 @@ final class LimitingProgressMonitor extends EmptyProgressMonitor {
 
     private final GitImportProperties properties;
     private final Path directory;
+    private final BooleanSupplier cancelled;
     private final Instant end;
     private Instant nextSizeCheck = Instant.now();
     private GitImportException exceededLimit;
 
-    LimitingProgressMonitor(GitImportProperties properties, Path directory) {
+    LimitingProgressMonitor(
+            GitImportProperties properties, Path directory, BooleanSupplier cancelled) {
         this.properties = properties;
         this.directory = directory;
+        this.cancelled = cancelled;
         this.end = Instant.now().plus(properties.getTimeout());
     }
 
@@ -56,8 +61,22 @@ final class LimitingProgressMonitor extends EmptyProgressMonitor {
         return exceededLimit;
     }
 
+    /**
+     * Throws if the caller cancelled the read.
+     *
+     * @throws CancellationException if it did
+     */
+    void stopIfCancelled() {
+        if (cancelled.getAsBoolean()) {
+            throw new CancellationException("The read from Git was cancelled.");
+        }
+    }
+
     @Override
     public boolean isCancelled() {
+        if (cancelled.getAsBoolean()) {
+            return true;
+        }
         var now = Instant.now();
         if (now.isAfter(end)) {
             exceededLimit = GitImportProblems.timeLimitExceeded(properties);

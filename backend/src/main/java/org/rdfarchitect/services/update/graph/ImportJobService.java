@@ -34,6 +34,7 @@ import org.rdfarchitect.exception.graph.InvalidNamespaceException;
 import org.rdfarchitect.exception.graph.InvalidSelectionException;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
 import org.rdfarchitect.services.archive.importing.InvalidWorkspaceArchiveException;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.FileSource;
 import org.rdfarchitect.services.update.graph.ImportOutcome.GraphsImported;
 import org.rdfarchitect.services.update.graph.ImportOutcome.PackagesScanned;
 import org.rdfarchitect.services.update.graph.ImportOutcome.WorkspaceImported;
@@ -41,6 +42,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -52,6 +54,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -92,13 +95,13 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
     }
 
     @Override
-    public UUID startImportIntoNewWorkspace(String workspaceName, List<MultipartFile> files) {
+    public UUID startImportIntoNewWorkspace(String workspaceName, FileSource source) {
         return start(
                 workspaceName,
-                files,
-                true,
+                List.of(),
+                false,
                 ImportKind.GRAPH_IMPORT,
-                this::importGraphsIntoNewWorkspace);
+                (job, noUpload) -> importIntoNewWorkspace(job, source));
     }
 
     @Override
@@ -301,6 +304,15 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
             logger.info(
                     "Import job {} rejected the workspace file: {}", job.getId(), e.getProblems());
             job.reject(e.getProblems());
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().is4xxClientError()) {
+                logger.info(
+                        "Import job {} could not read its files: {}", job.getId(), e.getReason());
+                job.fail(e.getReason());
+            } else {
+                logger.error("Import job {} failed.", job.getId(), e);
+                job.fail(e.getMessage());
+            }
         } catch (Throwable throwable) {
             logger.error("Import job {} failed.", job.getId(), throwable);
             job.fail(throwable.getMessage());
@@ -337,6 +349,21 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
      * if this job created it. Runs on the job's thread, so nothing writes to the workspace after it
      * is deleted.
      */
+    private GraphsImported importIntoNewWorkspace(ImportJob job, FileSource source) {
+        job.readingSource();
+        List<MultipartFile> files;
+        try {
+            files = source.read(job::isCancelled);
+        } catch (CancellationException _) {
+            return new GraphsImported(List.of(), List.of(), List.of());
+        }
+        if (job.isCancelled()) {
+            return new GraphsImported(List.of(), List.of(), List.of());
+        }
+        job.sourceRead();
+        return importGraphsIntoNewWorkspace(job, files);
+    }
+
     private GraphsImported importGraphsIntoNewWorkspace(ImportJob job, List<MultipartFile> files) {
         var workspaceName = job.getWorkspaceName();
         var existedBefore = databasePort.listDatasets().contains(workspaceName);

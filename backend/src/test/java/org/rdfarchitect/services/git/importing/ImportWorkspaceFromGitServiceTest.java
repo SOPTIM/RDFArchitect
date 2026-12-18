@@ -65,7 +65,7 @@ class ImportWorkspaceFromGitServiceTest {
             """;
 
     private static final Set<JobState> RUNNING_STATES =
-            EnumSet.of(JobState.RUNNING, JobState.SCANNING_PREFIXES);
+            EnumSet.of(JobState.READING_SOURCE, JobState.RUNNING, JobState.SCANNING_PREFIXES);
 
     private DatabasePort database;
     private ImportJobService jobService;
@@ -105,10 +105,24 @@ class ImportWorkspaceFromGitServiceTest {
     }
 
     @Test
+    void importWorkspaceFromGit_folderWithoutSchemaFiles_failsTheJobWithAMessage() {
+        GitRepositoryPort emptyFolder =
+                (source, credentials, fileNameFilter, cancelled) ->
+                        new GitFolder(source.branch(), source.path(), "0".repeat(40), List.of());
+
+        var jobId = service(emptyFolder).importWorkspaceFromGit(WORKSPACE, REQUEST);
+
+        var status = awaitFinished(jobId);
+        assertThat(status.state()).isEqualTo(JobState.FAILED);
+        assertThat(status.errorMessage()).contains("holds no RDFS files");
+        assertThat(database.listDatasets()).doesNotContain(WORKSPACE);
+    }
+
+    @Test
     void importWorkspaceFromGit_nameTaken_throwsConflictBeforeFetching() {
         database.createDataset(WORKSPACE);
         GitRepositoryPort unreachable =
-                (source, credentials, fileNameFilter) -> {
+                (source, credentials, fileNameFilter, cancelled) -> {
                     throw new AssertionError("fetched although the name is taken");
                 };
 
@@ -126,7 +140,7 @@ class ImportWorkspaceFromGitServiceTest {
 
     private static GitRepositoryPort folderWith(String fileName, String content) {
         var file = new GitFile(fileName, content.getBytes(StandardCharsets.UTF_8));
-        return (source, credentials, fileNameFilter) ->
+        return (source, credentials, fileNameFilter, cancelled) ->
                 new GitFolder(source.branch(), source.path(), "0".repeat(40), List.of(file));
     }
 

@@ -28,8 +28,8 @@ import { JobState } from "./importProgress.svelte.js";
 
 /**
  * The "Workspace from Git" tab of the new workspace dialog: its fields, their checks, and the import
- * that runs once the backend has read the files. The backend deletes the workspace again if its
- * import is cancelled, fails or imports nothing.
+ * job, which reads the repository first and then imports the files. The backend deletes the
+ * workspace again if its import is cancelled, fails or imports nothing.
  */
 export class GitWorkspaceImport {
     name = $state("");
@@ -39,17 +39,17 @@ export class GitWorkspaceImport {
     token = $state("");
     /** Names of the existing workspaces, which the new one must not take. */
     existingNames = $state([]);
-    /** Why the backend refused to start the import, empty while it did not. */
+    /** Why the import could not start or could not read the repository, empty otherwise. */
     error = $state("");
-    /** Set while the backend fetches the repository, before the import job runs. */
-    fetching = $state(false);
+    /** Set while the request that starts the import job is on its way. */
+    starting = $state(false);
 
-    job = new ImportJobRunner();
+    job = new ImportJobRunner(progress => this.#showReadError(progress));
 
     /** Counts the resets, so that a start can tell that the dialog was closed while it fetched. */
     #resets = 0;
     /**
-     * Set from the request until its job is followed or cancelled. Unlike `fetching` it survives a
+     * Set from the request until its job is followed or cancelled. Unlike `starting` it survives a
      * reset, so that a reopened dialog cannot start a second import while the first is pending.
      */
     #requestPending = $state(false);
@@ -79,7 +79,7 @@ export class GitWorkspaceImport {
         return (
             !this.nameError &&
             isInvalidGitRepositoryUrl(this.repositoryUrl).length === 0 &&
-            !this.fetching &&
+            !this.starting &&
             !this.#requestPending &&
             this.job.progress === null
         );
@@ -99,12 +99,12 @@ export class GitWorkspaceImport {
         this.name = "";
         this.existingNames = existingNames;
         this.error = "";
-        this.fetching = false;
+        this.starting = false;
     }
 
     /**
-     * Asks the backend to read the files and follows the import job it starts. A job that starts
-     * after the dialog was closed or reset is cancelled, since nobody follows it any more.
+     * Starts the import job, which reads the repository, and follows it. A job that starts after
+     * the dialog was closed or reset is cancelled, since nobody follows it any more.
      */
     async start() {
         if (!this.canStart) {
@@ -113,7 +113,7 @@ export class GitWorkspaceImport {
         const resets = this.#resets;
         const workspaceName = this.name.trim();
         this.error = "";
-        this.fetching = true;
+        this.starting = true;
         this.#requestPending = true;
         const result = await workspaceStore.startGitImport(workspaceName, {
             repositoryUrl: this.repositoryUrl.trim(),
@@ -128,7 +128,7 @@ export class GitWorkspaceImport {
             this.#requestPending = false;
             return;
         }
-        this.fetching = false;
+        this.starting = false;
         this.#requestPending = false;
         if (result.error || !result.data) {
             this.error =
@@ -138,6 +138,25 @@ export class GitWorkspaceImport {
         }
         const started = { error: null, data: result.data };
         await this.job.start(workspaceName, async () => started);
+    }
+
+    /**
+     * Goes back to the form with the error when the job failed before it planned any file, i.e.
+     * while it read the repository, so that the fields can be corrected.
+     *
+     * @param {import("./importProgress.svelte.js").ImportProgress} progress the polled status
+     */
+    #showReadError(progress) {
+        if (
+            progress.jobState !== JobState.FAILED ||
+            progress.files.length > 0
+        ) {
+            return;
+        }
+        this.error =
+            progress.errorMessage ??
+            "The workspace could not be imported from Git.";
+        void this.job.dismiss();
     }
 
     /**
