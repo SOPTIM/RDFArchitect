@@ -19,14 +19,13 @@
     import { v4 as uuidv4 } from "uuid";
 
     import GraphFilePicker from "$lib/components/GraphFilePicker.svelte";
-    import ImportProgressPanel from "$lib/components/ImportProgressPanel.svelte";
-    import NamespacePrefixComparison from "$lib/components/NamespacePrefixComparison.svelte";
-    import SkippedFilesNotice from "$lib/components/SkippedFilesNotice.svelte";
+    import ImportJobPanel from "$lib/components/ImportJobPanel.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { graphStore } from "$lib/stores/graphStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import {
         ImportJobRunner,
+        importJobButtons,
         newWorkspaceNameError as nameErrorOfNewWorkspace,
         openImportedWorkspace,
     } from "$lib/utils/importJob.svelte.js";
@@ -44,11 +43,7 @@
     const uniqueId = uuidv4();
     const workspaceInputId = `workspaceNameImport-${uniqueId}`;
     const workspaceListId = `workspaceNamesImport-${uniqueId}`;
-    const job = new ImportJobRunner(progress => {
-        if (!progress.awaitingPrefixResolution) {
-            submittingResolutions = false;
-        }
-    });
+    const job = new ImportJobRunner();
     let workspaceNameUserInput = $state("");
     let files = $state([]);
     let filesValid = $state(true);
@@ -56,35 +51,21 @@
     let readOnlyWorkspaces = $state([]);
     let modifiableWorkspaces = $state([]);
 
-    /** What the comparison decided, and whether those decisions can be sent as they are. */
-    let prefixResolutions = $state([]);
-    let prefixResolutionsValid = $state(true);
-    let submittingResolutions = $state(false);
-
     let progress = $derived(job.progress);
-    let importing = $derived(progress !== null && !progress.finished);
     let resolvingPrefixes = $derived(
         progress?.awaitingPrefixResolution ?? false,
     );
-    let unreadableFiles = $derived(progress?.failed ?? []);
-    let primaryLabel = $derived(
-        resolvingPrefixes
-            ? "Continue import"
-            : progress?.finished
-              ? "Close"
-              : "Import",
-    );
-    let primaryAction = $derived(
-        resolvingPrefixes
-            ? submitPrefixResolutions
-            : progress?.finished
-              ? closeAfterImport
-              : importGraphs,
-    );
-    let primaryDisabled = $derived(
-        resolvingPrefixes
-            ? !prefixResolutionsValid || submittingResolutions
-            : !progress?.finished && !enableSubmit,
+    let buttons = $derived(
+        importJobButtons(job, {
+            busyLabel: "Import",
+            onClose: closeAfterImport,
+        }) ?? {
+            primaryLabel: "Import",
+            onPrimary: importGraphs,
+            disablePrimary: !enableSubmit,
+            closeOnPrimary: false,
+            secondaryLabel: undefined,
+        },
     );
     /** Why the name cannot be that of a new workspace, empty while it can. */
     let newWorkspaceNameError = $derived(
@@ -131,9 +112,6 @@
         files = [];
         modifiableWorkspaces = [];
         readOnlyWorkspaces = [];
-        prefixResolutions = [];
-        prefixResolutionsValid = true;
-        submittingResolutions = false;
     }
 
     function isWorkspaceReadOnly(workspaceName) {
@@ -161,22 +139,6 @@
         );
     }
 
-    /** Hands the decisions to the import; a rejected answer leaves it waiting for a new one. */
-    async function submitPrefixResolutions() {
-        if (!job.jobId || submittingResolutions || !prefixResolutionsValid) {
-            return;
-        }
-        submittingResolutions = true;
-        const { error } = await graphStore.resolvePrefixConflicts(
-            job.workspaceName,
-            job.jobId,
-            prefixResolutions,
-        );
-        if (error) {
-            submittingResolutions = false;
-        }
-    }
-
     /**
      * Ends the dialog's part in the current import and opens what it imported either way: a
      * cancelled import keeps the graphs it already wrote.
@@ -202,29 +164,12 @@
     bind:showDialog
     {onOpen}
     {onClose}
-    {primaryLabel}
-    onPrimary={primaryAction}
-    disablePrimary={primaryDisabled}
-    secondaryLabel={importing ? "Cancel" : undefined}
-    onSecondary={() => job.cancel()}
-    disableSecondary={progress?.cancelling}
-    closeOnPrimary={false}
+    {...buttons}
     title="Import Schema (RDFS)"
     size={resolvingPrefixes ? "w-1/2" : "w-1/3"}
 >
-    {#if resolvingPrefixes}
-        <SkippedFilesNotice
-            heading="These files could not be read and will not be imported:"
-            names={unreadableFiles.map(file => file.fileName)}
-            placement="mx-2 mt-2"
-        />
-        <NamespacePrefixComparison
-            comparison={progress.prefixComparison}
-            bind:resolutions={prefixResolutions}
-            bind:isValid={prefixResolutionsValid}
-        />
-    {:else if progress}
-        <ImportProgressPanel {progress} />
+    {#if progress}
+        <ImportJobPanel {job} />
     {:else}
         <div class="mx-2 flex h-full max-h-[80vh] flex-col">
             {#if !workspaceSelectionLocked}
