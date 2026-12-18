@@ -21,11 +21,13 @@ import {
     discardRecoveredWorkspace,
     listRecoveredWorkspaces,
 } from "$lib/desktop/desktopApi.js";
+import { desktopSession } from "$lib/desktop/desktopSession.svelte.js";
 import {
     RecoveredWorkspaceGoneError,
     restoreRecoveredWorkspace,
 } from "$lib/desktop/recovery.js";
 import RecoveryDialog from "$lib/desktop/RecoveryDialog.svelte";
+import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 
 const KEPT = [
@@ -49,6 +51,26 @@ async function settle() {
         await new Promise(resolve => setTimeout(resolve, 0));
         flushSync();
     }
+}
+
+async function mountDialog() {
+    target = document.createElement("div");
+    document.body.appendChild(target);
+    mounted = mount(RecoveryDialog, { target });
+    await settle();
+}
+
+function unmountDialog() {
+    if (mounted) unmount(mounted);
+    mounted = null;
+    target?.remove();
+}
+
+async function clickLater() {
+    [...document.querySelectorAll("button")]
+        .find(button => button.textContent.trim() === "Later")
+        .click();
+    await settle();
 }
 
 async function clickRestoreOf(workspaceName) {
@@ -91,16 +113,14 @@ beforeEach(async () => {
     vi.clearAllMocks();
     vi.mocked(listRecoveredWorkspaces).mockResolvedValue(KEPT);
     vi.mocked(discardRecoveredWorkspace).mockResolvedValue();
-    target = document.createElement("div");
-    document.body.appendChild(target);
-    mounted = mount(RecoveryDialog, { target });
-    await settle();
+    localStorage.clear();
+    desktopSession.instanceId = "run-1";
+    await mountDialog();
 });
 
 afterEach(() => {
-    if (mounted) unmount(mounted);
-    mounted = null;
-    target?.remove();
+    unmountDialog();
+    desktopSession.instanceId = null;
 });
 
 describe("RecoveryDialog", () => {
@@ -125,6 +145,36 @@ describe("RecoveryDialog", () => {
         await clickRestoreOf("Draft");
 
         expect(toastStore.error).toHaveBeenCalledTimes(1);
+        expect(offered()).toEqual(["Draft", "Other"]);
+    });
+
+    test("laterButton_windowReloadedInSameRun_doesNotAskAgain", async () => {
+        await clickLater();
+
+        unmountDialog();
+        await mountDialog();
+
+        expect(offered()).toEqual([]);
+    });
+
+    test("escapeKey_windowReloadedInSameRun_doesNotAskAgain", async () => {
+        // The layout hands Escape to the newest open dialog this way.
+        eventStack.executeNewestEvent();
+        await settle();
+
+        unmountDialog();
+        await mountDialog();
+
+        expect(offered()).toEqual([]);
+    });
+
+    test("laterButton_nextStart_asksAgain", async () => {
+        await clickLater();
+
+        unmountDialog();
+        desktopSession.instanceId = "run-2";
+        await mountDialog();
+
         expect(offered()).toEqual(["Draft", "Other"]);
     });
 });

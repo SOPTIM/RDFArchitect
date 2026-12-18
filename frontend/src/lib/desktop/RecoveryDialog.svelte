@@ -27,10 +27,18 @@
         discardRecoveredWorkspace,
         listRecoveredWorkspaces,
     } from "./desktopApi.js";
+    import { desktopSession } from "./desktopSession.svelte.js";
     import {
         RecoveredWorkspaceGoneError,
         restoreRecoveredWorkspace,
     } from "./recovery.js";
+
+    /**
+     * The backend run in which the dialog was put off. Local storage is shared by all windows of
+     * the app, so neither a reload nor another window of that run asks again; the next start is a
+     * new run and asks.
+     */
+    const POSTPONED_RUN_KEY = "rdfarchitect.recovery.postponedRun";
 
     const savedAtFormat = new Intl.DateTimeFormat(undefined, {
         dateStyle: "medium",
@@ -41,11 +49,21 @@
     let recovered = $state([]);
     /** The id of the kept workspace being restored or discarded right now. */
     let busy = $state(null);
+    let offered = false;
+
+    // The run is known once the first heartbeat is answered.
+    $effect(() => {
+        const run = desktopSession.instanceId;
+        if (offered || !run || recovered.length === 0) {
+            return;
+        }
+        offered = true;
+        showDialog = postponedRun() !== run;
+    });
 
     onMount(async () => {
         try {
             recovered = await listRecoveredWorkspaces();
-            showDialog = recovered.length > 0;
         } catch (error) {
             console.warn(
                 "[RecoveryDialog] Could not list kept workspaces",
@@ -53,6 +71,31 @@
             );
         }
     });
+
+    function postponedRun() {
+        try {
+            return localStorage.getItem(POSTPONED_RUN_KEY);
+        } catch {
+            // Storage can be switched off in the browser; then every window asks.
+            return null;
+        }
+    }
+
+    function postpone() {
+        if (recovered.length === 0 || !desktopSession.instanceId) {
+            return;
+        }
+        try {
+            localStorage.setItem(POSTPONED_RUN_KEY, desktopSession.instanceId);
+        } catch (error) {
+            console.warn("[RecoveryDialog] Could not remember Later", error);
+        }
+    }
+
+    function later() {
+        postpone();
+        showDialog = false;
+    }
 
     async function restore(entry) {
         busy = entry.id;
@@ -114,7 +157,8 @@
     title="Restore Unsaved Workspaces"
     titleIcon={faClockRotateLeft}
     primaryLabel="Later"
-    onPrimary={() => (showDialog = false)}
+    onPrimary={later}
+    onClose={postpone}
     size="w-1/3"
 >
     <div class="mx-2 flex flex-col gap-3 text-sm">

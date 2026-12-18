@@ -48,6 +48,13 @@ export const desktopSession = $state({
      * @type {Record<string, string>}
      */
     workspaceIds: {},
+    /**
+     * The backend run this window started with, see `DesktopStatusDTO.instanceId`. `null` until
+     * the first heartbeat is answered.
+     *
+     * @type {string | null}
+     */
+    instanceId: null,
     /** Whether the backend stopped or was restarted, which leaves this window without its data. */
     stopped: false,
 });
@@ -57,8 +64,6 @@ let timer = null;
 let inFlight = null;
 let queued = null;
 let missedHeartbeats = 0;
-/** The backend run this window started with, see `DesktopStatusDTO.instanceId`. */
-let instanceId = null;
 let refreshTimer = null;
 let stopListeningToWrites = () => {};
 let releaseWindowLock = () => {};
@@ -144,8 +149,8 @@ export function stopDesktopSession() {
     desktopSession.workspacesWithFile = [];
     desktopSession.workspaceIds = {};
     desktopSession.stopped = false;
+    desktopSession.instanceId = null;
     missedHeartbeats = 0;
-    instanceId = null;
 }
 
 /**
@@ -187,8 +192,11 @@ async function sendOneHeartbeat() {
     try {
         const status = await sendHeartbeat(windowId);
         missedHeartbeats = 0;
-        instanceId ??= status?.instanceId ?? null;
-        if (status?.instanceId && status.instanceId !== instanceId) {
+        desktopSession.instanceId ??= status?.instanceId ?? null;
+        if (
+            status?.instanceId &&
+            status.instanceId !== desktopSession.instanceId
+        ) {
             // Restarted: nothing this window shows exists there.
             desktopSession.stopped = true;
             return;
