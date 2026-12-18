@@ -59,11 +59,6 @@
         ),
     );
 
-    const nothingToExtend = $derived(
-        schemaOccurrences.length > 0 &&
-            extendSchemas.every(occurrence => occurrence.present),
-    );
-
     async function loadSchemaOccurrences() {
         if (loadingSchemas || classUuids.length === 0) {
             return;
@@ -135,10 +130,7 @@
 >
     <ContextMenu.SubMenu.Trigger
         faIcon={faFileExport}
-        disabled={disabled ||
-            extending ||
-            classUuids.length === 0 ||
-            nothingToExtend}
+        disabled={disabled || extending || classUuids.length === 0}
     >
         {label}
     </ContextMenu.SubMenu.Trigger>

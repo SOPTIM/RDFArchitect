@@ -104,7 +104,7 @@ export async function loadClassSchemas(workspaceName, classUuids) {
 /**
  * Creates the stubs of the given classes in another schema. Classes that the
  * target schema already defines are kept as they are. With inheritance, asks
- * for the Core package of the new superclasses where it is not clear.
+ * for the package of the new superclasses.
  *
  * @param {string} workspaceName the workspace of the classes
  * @param {string[]} classUuids the classes to extend
@@ -173,8 +173,8 @@ export async function extendClassesToSchema(
 }
 
 /**
- * Returns the package for the superclasses an extension creates: the single
- * Core package of the target schema, otherwise the one the user picks.
+ * Asks for the package of the superclasses an extension creates, with a Core
+ * package of the target schema preselected.
  *
  * @returns {Promise<{superClassPackage: string|null}|null>} the package IRI, null for the default package, or null instead of an object on failure or when cancelled
  */
@@ -201,15 +201,11 @@ async function chooseCorePackage(
         return { superClassPackage: null };
     }
     const packages = await packageStore.getPackages(workspaceName, schemaName);
-    const cores = corePackageIris(packages);
-    if (cores.length === 1) {
-        return { superClassPackage: cores[0] };
-    }
     return askForCorePackage({
         workspaceName,
         targetLabel: targetLabel ?? schemaName,
         superClassIris,
-        corePackageIris: cores,
+        corePackageIris: corePackageIris(packages),
         packageIris: [
             ...(packages?.internal ?? []),
             ...(packages?.external ?? []),

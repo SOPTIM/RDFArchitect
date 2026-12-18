@@ -36,14 +36,15 @@ The new classes:
 - A new class is a stub: same IRI, label, comment, superclass and stereotypes, but abstract and without attributes, associations or enum entries.
 - A class goes into the package with the IRI of its source package. The target schema gets that package, with the comment of the source package, if it does not have it; an external package with that IRI becomes a package of the schema. A class without package stays in the default package.
 - Classes the target schema already defines are left as they are, including their package.
-- Schemas that already define the classes cannot be chosen.
+- Schemas that already define the classes are listed as **already exists** and cannot be chosen, in both variants.
 - If the schemas that define the class disagree on label, superclass, package, stereotypes or comment, a dialog asks which schema to copy from. This happens when extending from the merged view or with **Create Class in Schema**.
 
 The Core package:
 
 - With inheritance, all new superclasses go into one package, by default the Core package (IRI ending in `Package_Core`), or into the default package. Superclasses the target schema already defines stay where they are.
-- If the target schema has exactly one Core package, it is used.
-- Otherwise a dialog lists the superclasses that are copied and asks for the target package: a package with namespace and label, the label preset to `Core` and the namespace to an existing Core package or the namespace of the superclasses, or the default package. It shows the resulting package and whether it exists or is created.
+- If new superclasses are created, a dialog lists them and asks for the target package: a package with namespace and label, or the default package.
+- The label is preset to `Core`, the namespace to the Core package of the target schema, or to the namespace of the superclasses if the schema has none. With several Core packages, the dialog offers each of them.
+- The dialog shows the resulting package and whether it exists or is created.
 - Closing the dialog creates nothing.
 - One extension, with the packages it creates, is one step for undo.
 

@@ -135,6 +135,18 @@ describe("CorePackageDialog", () => {
         expect(onPick).toHaveBeenCalledWith({ superClassPackage: null });
     });
 
+    test("pickCorePackage_oneCorePackageExists_preselectsIt", async () => {
+        const onPick = vi.fn();
+        const cores = [EU + "Package_Core"];
+        await open(onPick, { corePackageIris: cores, packageIris: cores });
+
+        button("Extend Class").click();
+
+        expect(onPick).toHaveBeenCalledWith({
+            superClassPackage: EU + "Package_Core",
+        });
+    });
+
     test("pickCorePackage_severalCorePackagesExist_picksTheClickedOne", async () => {
         const onPick = vi.fn();
         const cores = [CIM + "Package_Core", EU + "Package_Core"];
