@@ -23,7 +23,7 @@ The terms used throughout this documentation are explained in [Concepts](/concep
 - Maintain [namespaces](/user-guide/namespaces) and the [profile header](/user-guide/profile-header).
 - Use classes from [several schemas](/user-guide/working-across-schemas) of a workspace together.
 - Arrange [diagrams](/user-guide/diagrams) per package or in diagrams of your own. The layout is stored in the CGMES Diagram Layout profile.
-- Generate [SHACL](/user-guide/shacl) from the schema and keep imported SHACL next to it.
+- Generate [SHACL](/user-guide/shacl) from the schema and keep SHACL files, such as the official ones, in the workspace.
 - [Validate](/user-guide/validation) whether the schemas of a workspace fit together.
 - Undo, redo and restore earlier states from the [history](/user-guide/history).
 - [Compare](/user-guide/comparing-schemas) two versions of a schema and generate a SPARQL [migration](/user-guide/migration) script with a migration report.

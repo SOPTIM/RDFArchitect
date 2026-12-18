@@ -49,11 +49,11 @@
                 { description: "Import Schema (RDFS)", keys: ["Ctrl", "I"] },
                 { description: "Export Schema (RDFS)", keys: ["Ctrl", "E"] },
                 {
-                    description: "Import Constraints (SHACL)",
+                    description: "Import Constraints File",
                     keys: ["Ctrl", "Shift", "I"],
                 },
                 {
-                    description: "Export Constraints (SHACL)",
+                    description: "Export Generated Constraints (SHACL)",
                     keys: ["Ctrl", "Shift", "E"],
                 },
                 {
@@ -130,7 +130,7 @@
                     keys: ["Ctrl", "Shift", "D"],
                 },
                 {
-                    description: "View Constraints (SHACL)",
+                    description: "Constraints Files",
                     keys: ["Ctrl", "Shift", "L"],
                 },
             ],

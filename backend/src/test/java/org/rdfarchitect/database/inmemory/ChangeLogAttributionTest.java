@@ -33,6 +33,7 @@ import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
 import org.rdfarchitect.models.changelog.ContextDelta;
 import org.rdfarchitect.models.changelog.ValueChange;
@@ -261,11 +262,12 @@ class ChangeLogAttributionTest {
         }
 
         @Test
-        void aChangeToTheShapes_isToldApartFromOneToTheSchema() {
+        void aChangeToTheConstraintsFiles_isToldApartFromOneToTheSchema() {
             createGraph(GRAPH_A);
 
             try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-                transaction.graph(GRAPH_A).getCustomSHACL().add(triple("s p o"));
+                var file = new ConstraintsFile(UUID.randomUUID(), "a.ttl", "");
+                transaction.constraintsFiles().put(file.getId(), file);
                 transaction.commit("changed the shapes");
             }
 

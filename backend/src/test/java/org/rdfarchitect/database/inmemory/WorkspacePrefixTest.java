@@ -42,12 +42,12 @@ class WorkspacePrefixTest {
     }
 
     @Test
-    void commit_customShaclPrefix_isVisibleInSubsequentReadTransaction() {
+    void commit_graphPrefix_isVisibleInSubsequentReadTransaction() {
         setPrefix();
 
         try (var transaction = workspace.begin(ReadWrite.READ)) {
             var model =
-                    ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getCustomSHACL());
+                    ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getRdfGraph());
             assertThat(model.getNsPrefixURI("foo")).isEqualTo(FOO_URI);
         }
     }
@@ -60,20 +60,20 @@ class WorkspacePrefixTest {
     }
 
     @Test
-    void undo_revertsCustomShaclPrefix() {
+    void undo_revertsGraphPrefix() {
         setPrefix();
 
         workspace.undo();
 
         try (var transaction = workspace.begin(ReadWrite.READ)) {
             var model =
-                    ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getCustomSHACL());
+                    ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getRdfGraph());
             assertThat(model.getNsPrefixURI("foo")).isNull();
         }
     }
 
     @Test
-    void redo_reappliesCustomShaclPrefix() {
+    void redo_reappliesGraphPrefix() {
         setPrefix();
         workspace.undo();
 
@@ -81,14 +81,14 @@ class WorkspacePrefixTest {
 
         try (var transaction = workspace.begin(ReadWrite.READ)) {
             var model =
-                    ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getCustomSHACL());
+                    ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getRdfGraph());
             assertThat(model.getNsPrefixURI("foo")).isEqualTo(FOO_URI);
         }
     }
 
     private void setPrefix() {
         try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-            ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getCustomSHACL())
+            ModelFactory.createModelForGraph(transaction.graph(GRAPH_URI).getRdfGraph())
                     .setNsPrefix("foo", FOO_URI);
             transaction.commit("set prefix");
         }

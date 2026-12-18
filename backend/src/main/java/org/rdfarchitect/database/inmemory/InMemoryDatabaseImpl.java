@@ -146,6 +146,11 @@ public class InMemoryDatabaseImpl implements InMemoryDatabase {
         return getOrCreateSessionDataStore().currentChangeId(workspaceName);
     }
 
+    @Override
+    public boolean isWorkspaceEmpty(String workspaceName) {
+        return getOrCreateSessionDataStore().isWorkspaceEmpty(workspaceName);
+    }
+
     private void initializeNewDataset(SessionDataStore store, String workspaceName) {
         store.enableEditing(workspaceName);
         var prefixMapping = new PrefixMappingImpl().setNsPrefixes(PrefixMapping.Standard);

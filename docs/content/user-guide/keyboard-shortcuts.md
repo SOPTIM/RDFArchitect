@@ -23,8 +23,8 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 | Save Workspace As (desktop app) | Ctrl+Shift+S |
 | Import Schema (RDFS) | Ctrl+I |
 | Export Schema (RDFS) | Ctrl+E |
-| Import Constraints (SHACL) | Ctrl+Shift+I |
-| Export Constraints (SHACL) | Ctrl+Shift+E |
+| Import Constraints File | Ctrl+Shift+I |
+| Export Generated Constraints (SHACL) | Ctrl+Shift+E |
 | Export Documentation | Ctrl+Alt+H |
 | Share Snapshot (server, if enabled) | Ctrl+Shift+S |
 | Settings | Ctrl+Alt+S |
@@ -60,7 +60,7 @@ Paste options: [Copy and paste classes](/user-guide/structuring-schemas#manage-c
 | Changelog | Ctrl+Shift+H |
 | Migrate Schema | Ctrl+Shift+M |
 | Validate Schema | Ctrl+Shift+D |
-| View Constraints (SHACL) | Ctrl+Shift+L |
+| Constraints Files | Ctrl+Shift+L |
 
 ## Diagram
 

@@ -18,16 +18,24 @@
 package org.rdfarchitect.services.archive.parts;
 
 import org.apache.jena.graph.Graph;
-import org.apache.jena.rdf.model.ModelFactory;
-import org.rdfarchitect.rdf.graph.GraphUtils;
+import org.apache.jena.riot.RDFFormat;
+import org.apache.jena.riot.RDFWriter;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 
-/** The custom SHACL of a graph, {@code shacl.ttl}. */
+import java.util.UUID;
+
+/**
+ * The {@code shacl.ttl} of a graph. Format 1.0 holds the graph's custom SHACL there and requires
+ * the file, so the export writes it empty. The import turns one with triples into a constraints
+ * file named {@code <schema>-shacl.ttl}, written as Turtle by Jena, because format 1.0 does not
+ * hold the original text.
+ */
 public final class ShaclPart implements WorkspaceFilePart<GraphScope, Graph> {
 
     @Override
     public void write(GraphScope source, PartWriter out) {
-        out.writeRdf(WorkspaceArchiveFormat.SHACL, source.graph().getCustomSHACL());
+        out.writeText(WorkspaceArchiveFormat.SHACL, "");
     }
 
     @Override
@@ -37,9 +45,14 @@ public final class ShaclPart implements WorkspaceFilePart<GraphScope, Graph> {
 
     @Override
     public void apply(GraphScope target, Graph shacl) {
-        var shaclModel = ModelFactory.createModelForGraph(target.graph().getCustomSHACL());
-        var normalized = GraphUtils.normalizeBlankNodes(shacl);
-        shaclModel.add(ModelFactory.createModelForGraph(normalized));
-        shaclModel.setNsPrefixes(normalized.getPrefixMapping());
+        if (shacl.isEmpty()) {
+            return;
+        }
+        var file =
+                new ConstraintsFile(
+                        UUID.randomUUID(),
+                        target.schemaName() + "-shacl.ttl",
+                        RDFWriter.source(shacl).format(RDFFormat.TURTLE).asString());
+        target.transaction().constraintsFiles().put(file.getId(), file);
     }
 }

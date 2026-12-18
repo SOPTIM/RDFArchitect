@@ -36,3 +36,15 @@ const cgmes2415Rdfs = path.join(
 export const CGMES_2_4_15 = {
   Equipment: path.join(cgmes2415Rdfs, 'EquipmentProfileCoreRDFSAugmented-v2_4_15-4Sep2020.rdf'),
 };
+
+const cgmesShacl = path.join(
+  repoRoot,
+  'external/entsoe-application-profiles-library/CGMES/CurrentRelease/SHACL/TTL',
+);
+
+/** CGMES 3.0 SHACL files from the ENTSO-E submodule. */
+export const CGMES_SHACL = {
+  EquipmentSimple: path.join(cgmesShacl, '61970-600-2_Equipment-AP-Con-Simple-SHACL.ttl'),
+  EquipmentComplex: path.join(cgmesShacl, '61970-301_Equipment-AP-Con-Complex-SHACL.ttl'),
+  TopologySimple: path.join(cgmesShacl, '61970-600-2_Topology-AP-Con-Simple-SHACL.ttl'),
+};

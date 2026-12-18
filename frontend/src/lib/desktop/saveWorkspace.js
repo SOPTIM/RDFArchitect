@@ -26,6 +26,7 @@ import {
 import {
     desktopSession,
     refreshDesktopStatus,
+    saveUnappliedEdits,
 } from "./desktopSession.svelte.js";
 import { workspaceFiles } from "./workspaceFiles.js";
 
@@ -85,8 +86,9 @@ export function suggestedFileName(workspaceName) {
 /**
  * Saves the workspace to a workspace file: to the file it was opened from or last saved to, or
  * to one the user chooses for Save As or when there is none. The backend writes a file the
- * operating system handed over; the browser can only write files it chose itself. One save runs
- * at a time.
+ * operating system handed over; the browser can only write files it chose itself. Edits not sent
+ * yet, such as those of the constraints page, are saved first; if that fails, nothing is written.
+ * One save runs at a time.
  *
  * @param {string} workspaceName
  * @param {{saveAs?: boolean}} [options]
@@ -111,12 +113,14 @@ async function save(workspaceName, saveAs) {
     try {
         const workspaceId = desktopSession.workspaceIds[workspaceName] ?? null;
         let handle = saveAs ? null : (workspaceFiles.get(workspaceId) ?? null);
-        if (
+        const toItsFile =
             !saveAs &&
             !handle &&
-            desktopSession.workspacesWithFile.includes(workspaceName) &&
-            (await saveWorkspaceToItsFile(workspaceName))
-        ) {
+            desktopSession.workspacesWithFile.includes(workspaceName);
+        if (toItsFile && !(await sentUnappliedEdits(workspaceName))) {
+            return "failed";
+        }
+        if (toItsFile && (await saveWorkspaceToItsFile(workspaceName))) {
             await refreshDesktopStatus();
             toastStore.success(
                 "Workspace saved",
@@ -132,6 +136,9 @@ async function save(workspaceName, saveAs) {
                     suggestedName: suggestedFileName(workspaceName),
                 });
             }
+        }
+        if (!(await sentUnappliedEdits(workspaceName))) {
+            return "failed";
         }
         const file = await fetchWorkspaceFile(workspaceName);
         if (handle && !saveAs && file.workspaceId !== workspaceId) {
@@ -169,6 +176,18 @@ async function save(workspaceName, saveAs) {
         );
         return "failed";
     }
+}
+
+/** Sends the edits not sent yet, such as those of the constraints page; reports a failure. */
+async function sentUnappliedEdits(workspaceName) {
+    if (await saveUnappliedEdits(workspaceName)) {
+        return true;
+    }
+    toastStore.error(
+        "Save failed",
+        `Workspace "${workspaceName}" was not saved because the edits in the editor could not be saved first.`,
+    );
+    return false;
 }
 
 /**

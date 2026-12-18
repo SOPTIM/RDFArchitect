@@ -34,7 +34,7 @@ Frontend:
 - The schemas of the workspace, without `rdfa:uuid` triples. The editor adds new UUIDs on load.
 - The namespace prefixes of the workspace.
 
-Not included: custom SHACL, layout, custom diagrams, colors, history. Layout and diagrams refer to UUIDs, which are not kept.
+Not included: constraints files, layout, custom diagrams, colors, history. Layout and diagrams refer to UUIDs, which are not kept.
 
 ## Fuseki adapter
 

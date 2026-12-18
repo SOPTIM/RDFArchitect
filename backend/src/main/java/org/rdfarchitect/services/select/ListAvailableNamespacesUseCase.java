@@ -28,8 +28,8 @@ public interface ListAvailableNamespacesUseCase {
      * regardless of whether the workspace defines a prefix for them.
      *
      * <p>A schema uses a namespace if an IRI in subject, predicate or object position of its RDF
-     * graph belongs to it. Predicates are split like the RDF/XML writer splits them. Custom SHACL
-     * shapes are not taken into account. Configured namespaces are always listed.
+     * graph belongs to it. Predicates are split like the RDF/XML writer splits them. Constraints
+     * files are not taken into account. Configured namespaces are always listed.
      *
      * <p>For each namespace it also tells whether RDF/XML exports write it with a generated prefix.
      *

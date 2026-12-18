@@ -27,4 +27,7 @@ public class NodeShape {
     private String id;
 
     private String triples;
+
+    /** The line the shape's subject is written on in its file, {@code null} if unknown. */
+    private Integer line;
 }

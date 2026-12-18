@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
@@ -83,6 +84,19 @@ class SavedWorkspacesTest {
 
         addSchema("b");
         assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
+    }
+
+    @Test
+    void unsavedWorkspaces_onlyConstraintsFiles_containsItUntilSaved() {
+        try (var transaction = databasePort.beginTransaction(WORKSPACE, ReadWrite.WRITE)) {
+            var file = new ConstraintsFile(UUID.randomUUID(), "rules.ttl", "");
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("Created rules.ttl");
+        }
+        assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
+
+        savedWorkspaces.markSavedNow(WORKSPACE);
+        assertThat(savedWorkspaces.unsavedWorkspaces()).isEmpty();
     }
 
     @Test
@@ -152,6 +166,7 @@ class SavedWorkspacesTest {
             assertThat(writing.await(5, TimeUnit.SECONDS)).isTrue();
 
             assertThat(databasePort.currentChangeId(WORKSPACE)).isNull();
+            assertThat(databasePort.isWorkspaceEmpty(WORKSPACE)).isFalse();
             assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
             assertThat(savedWorkspaces.markSavedNow(WORKSPACE)).isFalse();
         } finally {

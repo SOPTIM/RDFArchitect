@@ -107,6 +107,11 @@
                 placeholder="Select workspace"
             />
         {/if}
+        <p class="text-font-secondary mt-2 text-sm">
+            A snapshot contains the schemas and namespaces only. Constraints
+            files, custom diagrams and saved diagram layout are not included;
+            export the workspace file when they matter.
+        </p>
 
         <div class="mt-4 flex h-full flex-col">
             <p class="mb-1">Snapshot Link</p>

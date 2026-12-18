@@ -16,6 +16,8 @@
   -->
 
 <script>
+    import { tick } from "svelte";
+
     import { holdsText, openText, pushExternalText } from "./externalText.js";
     import { loadMonaco, TURTLE_LANGUAGE_ID } from "./monaco.js";
 
@@ -64,6 +66,9 @@
      * changed just because it was opened.
      */
     let givenText = { version: undefined, text: undefined };
+
+    /** The line `reveal` asked for before the editor existed. */
+    let pendingLine = null;
 
     /** Height of the auto-growing box; ignored when the parent sizes the editor. */
     const grownHeight = $derived(Math.max(contentHeight, minHeight));
@@ -190,11 +195,36 @@
         } finally {
             applyingExternalChange = false;
         }
+        if (pendingLine) {
+            showLine(editor, pendingLine);
+            pendingLine = null;
+        }
     });
 
     $effect(() => {
         editor?.updateOptions({ readOnly });
     });
+
+    function showLine(target, line) {
+        target.setPosition({ lineNumber: line, column: 1 });
+        target.revealLineInCenter(line);
+        target.focus();
+    }
+
+    /**
+     * Puts the cursor at the start of a line and scrolls it into view, once the text given with
+     * the latest `value` is in the editor.
+     *
+     * @param {number} line the 1-based line
+     */
+    export async function reveal(line) {
+        await tick();
+        if (editor) {
+            showLine(editor, line);
+        } else {
+            pendingLine = line;
+        }
+    }
 </script>
 
 <!--
