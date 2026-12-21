@@ -250,6 +250,16 @@ class WorkspaceArchiveReaderTest {
     }
 
     @Test
+    void read_constraintsFileNotUtf8_isRejected() {
+        var files = new TreeMap<String, byte[]>();
+        archive.forEach((path, text) -> files.put(path, text.getBytes(StandardCharsets.UTF_8)));
+        files.put(FILE_TEXT, new byte[] {'#', ' ', (byte) 0xE9, '\n'});
+
+        assertThat(problemsOf(ArchiveFiles.zipBytes(files)))
+                .containsExactly(FILE_TEXT + ": the file is not valid UTF-8.");
+    }
+
+    @Test
     void read_brokenJson_namesWhereItBreaks() {
         archive.put("diagrams.json", "{\n  \"customDiagrams\": [{\"diagramId\": }]\n}");
 
