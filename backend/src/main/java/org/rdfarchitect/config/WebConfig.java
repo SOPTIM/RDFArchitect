@@ -17,6 +17,7 @@
 
 package org.rdfarchitect.config;
 
+import org.rdfarchitect.api.controller.datasets.shacl.ConstraintsFilesRESTController;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -37,7 +38,10 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedOrigins(frontendConfig.getUrl())
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD")
                 .allowedHeaders("*")
-                .exposedHeaders(HttpHeaders.CONTENT_DISPOSITION, HttpHeaders.ETAG)
+                .exposedHeaders(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        HttpHeaders.ETAG,
+                        ConstraintsFilesRESTController.REVISION_HEADER)
                 .allowCredentials(true)
                 .maxAge(3600);
     }

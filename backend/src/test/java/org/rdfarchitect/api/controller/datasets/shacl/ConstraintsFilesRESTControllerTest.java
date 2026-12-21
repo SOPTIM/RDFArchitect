@@ -38,6 +38,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mapstruct.factory.Mappers;
+import org.rdfarchitect.api.dto.shacl.ConstraintsFileMapper;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.ConstraintsFile;
@@ -63,6 +65,10 @@ class ConstraintsFilesRESTControllerTest {
 
     private static final String FILES = "/api/workspaces/ws/shacl/files";
     private static final String TEXT = "<urn:s> <urn:p> <urn:o> .\r\n";
+
+    /** "# é" in ISO-8859-1, which is no valid UTF-8. */
+    private static final byte[] NOT_UTF8 = {'#', ' ', (byte) 0xE9, '\n'};
+
     private static final String RDF_XML =
             """
             <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
@@ -83,8 +89,14 @@ class ConstraintsFilesRESTControllerTest {
         mockMvc =
                 MockMvcBuilders.standaloneSetup(
                                 new ConstraintsFilesRESTController(
-                                        service, service, service, service, service, service,
-                                        service))
+                                        service,
+                                        service,
+                                        service,
+                                        service,
+                                        service,
+                                        service,
+                                        service,
+                                        Mappers.getMapper(ConstraintsFileMapper.class)))
                         .setControllerAdvice(new GenericExceptionHandler())
                         .build();
     }
@@ -95,7 +107,7 @@ class ConstraintsFilesRESTControllerTest {
     }
 
     @Test
-    void lifecycle_eachChangeIsOneNamedStep() throws Exception {
+    void createReplaceRenameDelete_eachRequest_isOneNamedChange() throws Exception {
         var created = body(create("a.ttl", "").andExpect(status().isCreated()));
         var id = created.get("id").asText();
 
@@ -115,6 +127,10 @@ class ConstraintsFilesRESTControllerTest {
         mockMvc.perform(get(FILES + "/" + id))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ETAG, "\"" + revisionOf(TEXT) + "\""))
+                .andExpect(
+                        header().string(
+                                        ConstraintsFilesRESTController.REVISION_HEADER,
+                                        revisionOf(TEXT)))
                 .andExpect(
                         header().string(
                                         HttpHeaders.CONTENT_DISPOSITION,
@@ -162,9 +178,10 @@ class ConstraintsFilesRESTControllerTest {
                 "stale   | text/turtle                    | 412",
                 "none    | text/turtle                    | 400",
                 "current | text/turtle;charset=ISO-8859-1 | 415",
+                "current | text/turtle;charset=x-bogus    | 415",
             })
-    void replaceText_checksRevisionAndCharset(String ifMatch, String contentType, int expected)
-            throws Exception {
+    void replaceText_ifMatchAndContentType_answersWithTheirStatus(
+            String ifMatch, String contentType, int expected) throws Exception {
         var file = body(create("a.ttl", ""));
         var request =
                 put(FILES + "/" + file.get("id").asText()).contentType(contentType).content(TEXT);
@@ -179,6 +196,30 @@ class ConstraintsFilesRESTControllerTest {
         }
 
         mockMvc.perform(request).andExpect(status().is(expected));
+    }
+
+    @Test
+    void replaceText_bodyNotUtf8_answersBadRequest() throws Exception {
+        var file = body(create("a.ttl", ""));
+
+        mockMvc.perform(
+                        put(FILES + "/" + file.get("id").asText())
+                                .header(HttpHeaders.IF_MATCH, etag(file))
+                                .contentType("text/turtle")
+                                .content(NOT_UTF8))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void importFile_turtleNotUtf8_answersBadRequest() throws Exception {
+        mockMvc.perform(
+                        multipart(FILES + "/import")
+                                .file(new MockMultipartFile("file", "EQ.ttl", null, NOT_UTF8)))
+                .andExpect(status().isBadRequest());
+
+        assertThat(databasePort.listChanges("ws"))
+                .extracting(WorkspaceChangeLogEntry::message)
+                .noneMatch(message -> message.startsWith("Created"));
     }
 
     @ParameterizedTest
@@ -196,7 +237,7 @@ class ConstraintsFilesRESTControllerTest {
                 "EQ            | turtle   | 415 | none",
                 "EQ.nt         | broken   | 400 | none",
             })
-    void importFile_storesUnderTheNameOfItsFormat(
+    void importFile_uploadInEachFormat_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
         var bytes =
                 switch (content) {

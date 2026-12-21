@@ -28,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.controller.DownloadHeaders;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileDTO;
+import org.rdfarchitect.api.dto.shacl.ConstraintsFileMapper;
 import org.rdfarchitect.api.dto.shacl.CreateConstraintsFileRequestDTO;
 import org.rdfarchitect.api.dto.shacl.RenameConstraintsFileRequestDTO;
 import org.rdfarchitect.database.ConstraintsFile;
@@ -39,6 +40,8 @@ import org.rdfarchitect.services.shacl.files.ImportConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.ListConstraintsFilesUseCase;
 import org.rdfarchitect.services.shacl.files.RenameConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.ReplaceConstraintsFileTextUseCase;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -74,6 +77,20 @@ public class ConstraintsFilesRESTController {
             new MediaType("text", "turtle", StandardCharsets.UTF_8);
     private static final String ETAG_DESCRIPTION = "The file's revision as a strong entity tag.";
 
+    /**
+     * Names the revision of the text a response carries. Unlike {@code ETag}, a proxy that
+     * compresses responses leaves it as it is.
+     */
+    public static final String REVISION_HEADER = "X-Constraints-File-Revision";
+
+    private static final String REVISION_DESCRIPTION =
+            "The file's revision, as If-Match takes it in quotes.";
+
+    private static final String FILES_PATH = "/api/workspaces/{{}}/shacl/files";
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(ConstraintsFilesRESTController.class);
+
     private final ListConstraintsFilesUseCase listConstraintsFilesUseCase;
     private final CreateConstraintsFileUseCase createConstraintsFileUseCase;
     private final ImportConstraintsFileUseCase importConstraintsFileUseCase;
@@ -81,6 +98,7 @@ public class ConstraintsFilesRESTController {
     private final ReplaceConstraintsFileTextUseCase replaceConstraintsFileTextUseCase;
     private final RenameConstraintsFileUseCase renameConstraintsFileUseCase;
     private final DeleteConstraintsFileUseCase deleteConstraintsFileUseCase;
+    private final ConstraintsFileMapper constraintsFileMapper;
 
     @Operation(
             summary = "List constraints files",
@@ -88,11 +106,26 @@ public class ConstraintsFilesRESTController {
             tags = {"shacl"})
     @GetMapping
     public List<ConstraintsFileDTO> listConstraintsFiles(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
-        return listConstraintsFilesUseCase.listConstraintsFiles(workspaceName).stream()
-                .map(ConstraintsFileDTO::of)
-                .toList();
+        logger.info(
+                "Received GET request: \"" + FILES_PATH + "\" from \"{}\".",
+                workspaceName,
+                originURL);
+        var files =
+                constraintsFileMapper.toDTOList(
+                        listConstraintsFilesUseCase.listConstraintsFiles(workspaceName));
+        logger.info(
+                "Sending response to GET request: \"" + FILES_PATH + "\" to \"{}\".",
+                workspaceName,
+                originURL);
+        return files;
     }
 
     @Operation(
@@ -116,12 +149,26 @@ public class ConstraintsFilesRESTController {
             })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ConstraintsFileDTO> createConstraintsFile(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @RequestBody CreateConstraintsFileRequestDTO request) {
+        logger.info(
+                "Received POST request: \"" + FILES_PATH + "\" from \"{}\".",
+                workspaceName,
+                originURL);
         var file =
                 createConstraintsFileUseCase.createConstraintsFile(
                         workspaceName, request.name(), request.text());
+        logger.info(
+                "Sending response to POST request: \"" + FILES_PATH + "\" to \"{}\".",
+                workspaceName,
+                originURL);
         return withRevision(ResponseEntity.status(HttpStatus.CREATED), file);
     }
 
@@ -169,6 +216,12 @@ public class ConstraintsFilesRESTController {
             })
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ConstraintsFileDTO> importConstraintsFile(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The file to import.") @RequestParam("file")
@@ -180,6 +233,10 @@ public class ConstraintsFilesRESTController {
                     @RequestPart(value = "replaceRevision", required = false)
                     String replaceRevision)
             throws IOException {
+        logger.info(
+                "Received POST request: \"" + FILES_PATH + "/import\" from \"{}\".",
+                workspaceName,
+                originURL);
         var imported =
                 importConstraintsFileUseCase.importConstraintsFile(
                         workspaceName,
@@ -187,6 +244,10 @@ public class ConstraintsFilesRESTController {
                         file.getBytes(),
                         replaceFileId == null ? null : uuid(replaceFileId),
                         replaceRevision);
+        logger.info(
+                "Sending response to POST request: \"" + FILES_PATH + "/import\" to \"{}\".",
+                workspaceName,
+                originURL);
         return withRevision(
                 replaceFileId == null
                         ? ResponseEntity.status(HttpStatus.CREATED)
@@ -203,6 +264,7 @@ public class ConstraintsFilesRESTController {
                         responseCode = "200",
                         headers = {
                             @Header(name = HttpHeaders.ETAG, description = ETAG_DESCRIPTION),
+                            @Header(name = REVISION_HEADER, description = REVISION_DESCRIPTION),
                             @Header(name = HttpHeaders.CONTENT_DISPOSITION)
                         },
                         content = @Content(mediaType = TURTLE, schema = @Schema(type = "string"))),
@@ -210,13 +272,30 @@ public class ConstraintsFilesRESTController {
             })
     @GetMapping(path = "/{fileId}", produces = TURTLE)
     public ResponseEntity<String> getConstraintsFileText(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the file.") @PathVariable UUID fileId) {
+        logger.info(
+                "Received GET request: \"" + FILES_PATH + "/{{}}\" from \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
         var file = getConstraintsFileTextUseCase.getConstraintsFile(workspaceName, fileId);
+        logger.info(
+                "Sending response to GET request: \"" + FILES_PATH + "/{{}}\" to \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
         return ResponseEntity.ok()
                 .headers(DownloadHeaders.attachment(file.getName()))
                 .eTag(file.getRevision())
+                .header(REVISION_HEADER, file.getRevision())
                 .contentType(TURTLE_UTF8)
                 .body(file.text());
     }
@@ -249,6 +328,12 @@ public class ConstraintsFilesRESTController {
             })
     @PutMapping(path = "/{fileId}", consumes = TURTLE)
     public ResponseEntity<ConstraintsFileDTO> replaceConstraintsFileText(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the file.") @PathVariable UUID fileId,
@@ -258,6 +343,11 @@ public class ConstraintsFilesRESTController {
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.CONTENT_TYPE)
                     MediaType contentType,
             @RequestBody(required = false) byte[] body) {
+        logger.info(
+                "Received PUT request: \"" + FILES_PATH + "/{{}}\" from \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
         if (contentType.getCharset() != null
                 && !StandardCharsets.UTF_8.equals(contentType.getCharset())) {
             throw new ResponseStatusException(
@@ -270,6 +360,11 @@ public class ConstraintsFilesRESTController {
         var file =
                 replaceConstraintsFileTextUseCase.replaceConstraintsFileText(
                         workspaceName, fileId, expectedRevision(ifMatch), text);
+        logger.info(
+                "Sending response to PUT request: \"" + FILES_PATH + "/{{}}\" to \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
         return withRevision(ResponseEntity.ok(), file);
     }
 
@@ -290,13 +385,30 @@ public class ConstraintsFilesRESTController {
             })
     @PatchMapping(path = "/{fileId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ConstraintsFileDTO renameConstraintsFile(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the file.") @PathVariable UUID fileId,
             @RequestBody RenameConstraintsFileRequestDTO request) {
-        return ConstraintsFileDTO.of(
+        logger.info(
+                "Received PATCH request: \"" + FILES_PATH + "/{{}}\" from \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
+        var renamed =
                 renameConstraintsFileUseCase.renameConstraintsFile(
-                        workspaceName, fileId, request.name()));
+                        workspaceName, fileId, request.name());
+        logger.info(
+                "Sending response to PATCH request: \"" + FILES_PATH + "/{{}}\" to \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
+        return constraintsFileMapper.toDTO(renamed);
     }
 
     @Operation(
@@ -308,22 +420,38 @@ public class ConstraintsFilesRESTController {
             })
     @DeleteMapping("/{fileId}")
     public ResponseEntity<Void> deleteConstraintsFile(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the file.") @PathVariable UUID fileId) {
+        logger.info(
+                "Received DELETE request: \"" + FILES_PATH + "/{{}}\" from \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
         deleteConstraintsFileUseCase.deleteConstraintsFile(workspaceName, fileId);
+        logger.info(
+                "Sending response to DELETE request: \"" + FILES_PATH + "/{{}}\" to \"{}\".",
+                workspaceName,
+                fileId,
+                originURL);
         return ResponseEntity.noContent().build();
     }
 
     @ExceptionHandler(ConstraintsFileNameTakenException.class)
     public ResponseEntity<ConstraintsFileDTO> handleNameTaken(ConstraintsFileNameTakenException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(ConstraintsFileDTO.of(e.getHolder()));
+                .body(constraintsFileMapper.toDTO(e.getHolder()));
     }
 
-    private static ResponseEntity<ConstraintsFileDTO> withRevision(
+    private ResponseEntity<ConstraintsFileDTO> withRevision(
             ResponseEntity.BodyBuilder response, ConstraintsFile file) {
-        return response.eTag(file.getRevision()).body(ConstraintsFileDTO.of(file));
+        return response.eTag(file.getRevision()).body(constraintsFileMapper.toDTO(file));
     }
 
     private static UUID uuid(String id) {

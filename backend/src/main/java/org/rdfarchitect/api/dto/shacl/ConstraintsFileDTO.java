@@ -17,14 +17,12 @@
 
 package org.rdfarchitect.api.dto.shacl;
 
-import org.rdfarchitect.database.ConstraintsFile;
-
 import java.util.UUID;
 
 /**
  * A constraints file without its text.
  *
- * @param revision the lowercase hex SHA-256 of the text's UTF-8 bytes, the file's ETag unquoted
+ * @param revision the lowercase hex SHA-256 of the text's UTF-8 bytes
  * @param parseError where the text stops being Turtle, {@code null} if it parses
  */
 public record ConstraintsFileDTO(UUID id, String name, String revision, ParseErrorDTO parseError) {
@@ -36,26 +34,4 @@ public record ConstraintsFileDTO(UUID id, String name, String revision, ParseErr
      * @param column the 1-based column, {@code null} if unknown
      */
     public record ParseErrorDTO(Long line, Long column, String message) {}
-
-    /**
-     * Describes a constraints file.
-     *
-     * @param file the file
-     * @return its description
-     */
-    public static ConstraintsFileDTO of(ConstraintsFile file) {
-        var error = file.getParseError();
-        return new ConstraintsFileDTO(
-                file.getId(),
-                file.getName(),
-                file.getRevision(),
-                error == null
-                        ? null
-                        : new ParseErrorDTO(
-                                known(error.line()), known(error.column()), error.message()));
-    }
-
-    private static Long known(long position) {
-        return position < 0 ? null : position;
-    }
 }
