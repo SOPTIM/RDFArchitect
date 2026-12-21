@@ -34,6 +34,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -71,22 +72,23 @@ public class ConstraintsFilesGraph {
 
     /**
      * Reads the files of a reserved graph. A resource that does not make one valid file is skipped
-     * and logged: a subject that is no {@code urn:uuid:} IRI, not exactly one name and one text, a
-     * literal that is no {@code xsd:string}, an invalid name, or a name already taken. A text that
-     * does not parse is read with its parse error.
+     * and logged: a subject that is no {@code urn:uuid:} IRI in either case, not exactly one name
+     * and one text, a literal that is no {@code xsd:string}, an invalid name, or an id or a name
+     * already taken. A text that does not parse is read with its parse error.
      *
      * @param model the reserved graph
      * @return the files, ordered by name
      */
     public static List<ConstraintsFile> read(Model model) {
         var files = new ArrayList<ConstraintsFile>();
+        var ids = new HashSet<UUID>();
         var names = new HashSet<String>();
         model.listSubjects().toList().stream()
                 .sorted(Comparator.comparing(Resource::toString))
                 .forEach(
                         subject ->
                                 readFile(subject)
-                                        .filter(file -> isFirstWithItsName(file, names))
+                                        .filter(file -> isFirstWithItsIdAndName(file, ids, names))
                                         .ifPresent(files::add));
         files.sort(Comparator.comparing(ConstraintsFile::getName));
         return files;
@@ -105,25 +107,39 @@ public class ConstraintsFilesGraph {
         return Optional.of(new ConstraintsFile(id, name, text));
     }
 
-    private static boolean isFirstWithItsName(ConstraintsFile file, Collection<String> names) {
-        if (names.add(file.getName())) {
-            return true;
+    private static boolean isFirstWithItsIdAndName(
+            ConstraintsFile file, Set<UUID> ids, Set<String> names) {
+        if (ids.contains(file.getId())) {
+            log.warn(
+                    "Skipped the constraints file '{}' of a stored dataset: the id {} is taken.",
+                    file.getName(),
+                    file.getId());
+            return false;
         }
-        log.warn(
-                "Skipped the constraints file {} of a stored dataset: the name '{}' is taken.",
-                file.getId(),
-                file.getName());
-        return false;
+        if (names.contains(file.getName())) {
+            log.warn(
+                    "Skipped the constraints file {} of a stored dataset: the name '{}' is taken.",
+                    file.getId(),
+                    file.getName());
+            return false;
+        }
+        ids.add(file.getId());
+        names.add(file.getName());
+        return true;
     }
 
+    /**
+     * Returns the id of a {@code urn:uuid:} subject, whose scheme and hex digits may be upper case.
+     */
     private static UUID idOf(Resource subject) {
-        if (!subject.isURIResource() || !subject.getURI().startsWith(FILE_PREFIX)) {
+        if (!subject.isURIResource()
+                || !subject.getURI().regionMatches(true, 0, FILE_PREFIX, 0, FILE_PREFIX.length())) {
             return null;
         }
         var text = subject.getURI().substring(FILE_PREFIX.length());
         try {
             var id = UUID.fromString(text);
-            return id.toString().equals(text) ? id : null;
+            return id.toString().equalsIgnoreCase(text) ? id : null;
         } catch (IllegalArgumentException _) {
             return null;
         }

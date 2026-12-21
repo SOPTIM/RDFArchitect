@@ -83,6 +83,34 @@ class ConstraintsFilesGraphTest {
                 .containsExactly(tuple("00000000-0000-0000-0000-000000000001", "valid.ttl"));
     }
 
+    @Test
+    void read_upperCaseUrnUuid_readsTheFile() {
+        var model =
+                turtle(
+                        "<URN:UUID:0000000A-0000-0000-0000-00000000000B> f:name \"upper.ttl\" ;"
+                                + " f:text \"\" .");
+
+        var read = ConstraintsFilesGraph.read(model);
+
+        assertThat(read)
+                .extracting(file -> file.getId().toString(), ConstraintsFile::getName)
+                .containsExactly(tuple("0000000a-0000-0000-0000-00000000000b", "upper.ttl"));
+    }
+
+    @Test
+    void read_oneIdInTwoSpellings_readsOneFile() {
+        var model =
+                turtle(
+                        "<urn:uuid:0000000a-0000-0000-0000-00000000000b> f:name \"lower.ttl\" ;"
+                                + " f:text \"\" .\n"
+                                + "<urn:uuid:0000000A-0000-0000-0000-00000000000B> f:name"
+                                + " \"upper.ttl\" ; f:text \"\" .");
+
+        var read = ConstraintsFilesGraph.read(model);
+
+        assertThat(read).hasSize(1);
+    }
+
     private static Model transfer(Model model) {
         var out = new StringWriter();
         RDFDataMgr.write(out, model, Lang.NTRIPLES);

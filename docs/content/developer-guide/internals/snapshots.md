@@ -45,7 +45,7 @@ Not included: layout, custom diagrams, colors, history. Layout and diagrams refe
 
 - One resource per file, `<urn:uuid:{id}>`, with `<urn:rdfarchitect:shacl-files#name>` and `<urn:rdfarchitect:shacl-files#text>` as `xsd:string` literals.
 - `Workspace(String, Dataset)` reads the graph into files and never turns it into a schema. This applies to loaded snapshots and to datasets a session loads on start. A dataset without the graph has no files.
-- A resource that does not make one valid file is skipped and logged: a subject that is no `urn:uuid:` IRI, not exactly one name and one text, a literal that is no `xsd:string`, an invalid name, or a name already taken.
+- A resource that does not make one valid file is skipped and logged: a subject that is no `urn:uuid:` IRI (upper or lower case), not exactly one name and one text, a literal that is no `xsd:string`, an invalid name, or an id or a name already taken.
 - A text that does not parse is loaded with its parse error.
 
 ## Fuseki adapter
