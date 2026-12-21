@@ -82,4 +82,4 @@ Fuseki itself is not protected: [read-only snapshots](/admin-guide/fuseki#read-o
 
 ## Tests
 
-In `backend/src/test/java/org/rdfarchitect/database/snapshots/`: `FallbackSnapshotAdapterTest`, `InMemorySnapshotAdapterTest`. `FusekiSnapshotAdapter` has no unit test; `ConstraintsFilesGraphTest` and `WorkspaceTest` cover how it writes and loads the constraints files.
+In `backend/src/test/java/org/rdfarchitect/database/snapshots/`: `FallbackSnapshotAdapterTest`, `FusekiSnapshotAdapterTest` (creating a snapshot against a stub Fuseki: which graphs are written), `InMemorySnapshotAdapterTest`. `ConstraintsFilesGraphTest` and `WorkspaceTest` cover how the constraints files graph is written and loaded.
