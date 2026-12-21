@@ -11,6 +11,7 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 - While the cursor is in a text field, the shortcuts are left to the field. These still work:
   - Esc
   - Save Class, outside dialogs
+  - Save Constraints File (server), outside dialogs
   - Open Workspace, Save Workspace and Save Workspace As (desktop app)
 - Undo and redo do not work while a dialog is open.
 
@@ -36,6 +37,7 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 | Undo | Ctrl+Z |
 | Redo | Ctrl+Y or Ctrl+Shift+Z |
 | Save Class (while the class editor has changes) | Ctrl+S |
+| Save Constraints File (server, while the open file on the constraints page has changes; in the desktop app, Save Workspace saves it first) | Ctrl+S |
 | New Class | Shift+N |
 | New Package | Alt+N |
 | Edit Package | Ctrl+Shift+K |

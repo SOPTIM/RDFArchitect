@@ -32,7 +32,6 @@ public final class WorkspaceFileParts {
     public static final List<WorkspaceFilePart<GraphScope, ?>> OF_GRAPH =
             List.of(
                     new SchemaPart(),
-                    new ShaclPart(),
                     new LayoutPart<>(scope -> scope.graph().getDiagramLayout()),
                     new GraphDiagramsPart());
 

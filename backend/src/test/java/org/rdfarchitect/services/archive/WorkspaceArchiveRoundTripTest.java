@@ -91,6 +91,33 @@ class WorkspaceArchiveRoundTripTest {
     }
 
     @Test
+    void importWorkspace_customShaclNamedLikeAListedFile_keepsEveryNameUnique() {
+        var schemaName = cgmes.build("original", List.of(CgmesWorkspace.HEADER)).getFirst();
+        var taken = schemaName + "-shacl.ttl";
+        try (var transaction = databasePort.beginTransaction("original", ReadWrite.WRITE)) {
+            var file = new ConstraintsFile(UUID.randomUUID(), taken, "# listed");
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("added a file");
+        }
+        var files = unzip(exportService.exportWorkspace("original"));
+        files.put(
+                WorkspaceArchiveFormat.schemaEntry(schemaName, WorkspaceArchiveFormat.SHACL),
+                "<urn:shape> a <http://www.w3.org/ns/shacl#NodeShape> .\n");
+
+        importService.importWorkspace(
+                "imported",
+                new ByteArrayInputStream(ArchiveFiles.zip(files)),
+                ImportProgressListener.NOOP);
+
+        try (var transaction = databasePort.beginTransaction("imported", ReadWrite.READ)) {
+            assertThat(transaction.constraintsFiles().values())
+                    .extracting(ConstraintsFile::getName)
+                    .contains(taken, schemaName + "-shacl-2.ttl")
+                    .doesNotHaveDuplicates();
+        }
+    }
+
+    @Test
     void importedWorkspace_drawsItsDiagramsWhereTheOriginalDid() {
         var schemaNames =
                 cgmes.build("original", List.of(CgmesWorkspace.HEADER, CgmesWorkspace.TOPOLOGY));

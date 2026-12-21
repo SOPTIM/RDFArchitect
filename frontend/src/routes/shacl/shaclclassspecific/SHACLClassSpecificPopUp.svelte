@@ -22,6 +22,7 @@
     import { ClassType, editorState } from "$lib/sharedState.svelte.js";
 
     import { followFileLink } from "../constraintsFiles.js";
+    import ConstraintsLoadStatus from "../ConstraintsLoadStatus.svelte";
     import ClassReferencedVia from "./ClassReferencedVia.svelte";
     import FileLineLink from "./FileLineLink.svelte";
     import SHACLShapeTtlRenderer from "./SHACLShapeTtlRenderer.svelte";
@@ -45,41 +46,53 @@
     let generatedShacl = $state(defaultShacl());
     let showGeneratedShacl = $state(false);
     let fetchKey = $state(0);
+    /** "loading", "loaded" or "failed". */
+    let loadStatus = $state("loading");
+    /** Counts the fetches, so that only the latest one changes what is shown. */
+    let latestFetch = 0;
 
     function onOpen() {
         fetchShacl();
     }
 
     function onClose() {
+        latestFetch++;
         fileGroups = [];
         generatedShacl = defaultShacl();
         fetchKey = 0;
+        loadStatus = "loading";
     }
 
     /**
      * fetches the SHACL rules for the selected class.
      */
     async function fetchShacl() {
+        const request = ++latestFetch;
+        loadStatus = "loading";
+        let result;
         try {
-            const { data, error } = await getShaclRelatedToClass({
+            result = await getShaclRelatedToClass({
                 path: {
                     workspaceName: workspaceName,
                     schemaName: schemaName,
                     classUUID: reactiveClass.uuid.value,
                 },
             });
-
-            if (error) {
-                console.warn("Failed to fetch SHACL:", error);
-                return;
-            }
-
-            fileGroups = data.custom;
-            generatedShacl = data.generated;
-            fetchKey++;
         } catch (error) {
-            console.warn("Failed to fetch SHACL:", error);
+            result = { error };
         }
+        if (request !== latestFetch) {
+            return;
+        }
+        if (result.error) {
+            console.warn("Failed to fetch SHACL:", result.error);
+            loadStatus = "failed";
+            return;
+        }
+        fileGroups = result.data.custom;
+        generatedShacl = result.data.generated;
+        fetchKey++;
+        loadStatus = "loaded";
     }
 
     function goToClass(classUUID) {
@@ -138,7 +151,9 @@
                         )}
                 >
                     {#key fetchKey}
-                        {#if showGeneratedShacl}
+                        {#if loadStatus !== "loaded"}
+                            <ConstraintsLoadStatus status={loadStatus} />
+                        {:else if showGeneratedShacl}
                             <SHACLShapeTtlRenderer
                                 namespaces={generatedShacl.namespaces}
                                 nodeShapesList={generatedShacl.nodeShapes}

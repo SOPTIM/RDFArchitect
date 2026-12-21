@@ -35,9 +35,12 @@
         countBySeverity,
         severityMeta,
     } from "$lib/components/validation/validationIssues.js";
+    import { PUBLIC_DESKTOP } from "$lib/config/runtime";
     import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
+    import { isDialogOpen } from "$lib/dialog/openDialogs.js";
+    import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
     import {
@@ -80,6 +83,8 @@
     let editor = $state();
 
     let pendingAction = null;
+    /** Set while the unsaved-changes dialog asks because another workspace was selected. */
+    let askingForWorkspaceSwitch = false;
     let showUnsavedDialog = $state(false);
     let showStaleDialog = $state(false);
     let showDeleteDialog = $state(false);
@@ -101,6 +106,8 @@
     let latestOpen = 0;
     /** Set while a file is being opened, which a load then leaves alone. */
     let opening = false;
+    /** The saves in the order they were asked for; each waits for the one before. */
+    let saves = Promise.resolve();
 
     /** The file and line the address asks for, opened once the list is there. */
     let requested = page.url.searchParams.get("file")
@@ -134,6 +141,7 @@
         untrack(() => {
             if (dirty && selected !== workspace) {
                 pendingAction = null;
+                askingForWorkspaceSwitch = true;
                 showUnsavedDialog = true;
             } else {
                 load(selected);
@@ -145,6 +153,19 @@
         const selected = editorState.selectedWorkspace.getValue();
         if (!dirty && selected !== workspace) {
             untrack(() => load(selected));
+        }
+    });
+
+    // Cancel, or closing the dialog without an answer, keeps the page's workspace selected, so that
+    // the menus and undo act on the workspace the page shows.
+    $effect(() => {
+        if (!showUnsavedDialog) {
+            untrack(() => {
+                if (askingForWorkspaceSwitch) {
+                    askingForWorkspaceSwitch = false;
+                    workspaceState.activate(workspace);
+                }
+            });
         }
     });
     $effect(() => {
@@ -159,6 +180,7 @@
                 return;
             }
             const line = Number(page.url.searchParams.get("line")) || null;
+            await forgetAddressedFile();
             if (editorState.selectedWorkspace.getValue() !== workspace) {
                 // The workspace switch loads the list and opens the file.
                 requested = { fileId, line };
@@ -184,18 +206,32 @@
                     return Promise.resolve(false);
                 }
                 // The move refreshes undo and redo itself.
-                return save(loaded.revision, false);
+                return save({ refresh: false }).then(result => result.saved);
             },
         });
         // Saving the workspace to a file saves the open file first, so the file holds what is shown.
         const stopWarningOnClose = registerUnappliedEdits(
             () => dirty,
-            target =>
-                dirty && target === workspace ? save() : Promise.resolve(true),
+            saveForWorkspaceFile,
         );
+        // On the desktop, Ctrl+S saves the workspace, which saves the open file first.
+        const stopSavingOnCtrlS = PUBLIC_DESKTOP
+            ? () => {}
+            : shortcutStore.register(
+                  "saveConstraintsFile",
+                  ["ctrl", "s"],
+                  () => void save(),
+                  {
+                      isActive: () => dirty && !readOnly,
+                      // A dialog on top, such as the name dialog, holds edits of its own.
+                      whileTyping: () => !isDialogOpen(),
+                      keepsEdits: true,
+                  },
+              );
         return () => {
             stopSavingOnMoves();
             stopWarningOnClose();
+            stopSavingOnCtrlS();
         };
     });
 
@@ -229,6 +265,7 @@
         if (requested) {
             const { fileId, line } = requested;
             requested = null;
+            await forgetAddressedFile();
             await open(fileId, line);
             return;
         }
@@ -303,36 +340,56 @@
     }
 
     /**
-     * Saves the editor's text over the revision it was based on, or over any revision with `*`.
+     * Saves the editor's text, one save at a time: a save waits for the one before, then stores
+     * the text only if it still differs from the stored one, over the revision that save stored.
      *
-     * @param {string} revision the revision the text was based on, or `*`
-     * @param {boolean} refresh whether to reload undo and redo afterwards
-     * @returns {Promise<boolean>} whether the text was saved
+     * @param {{overwrite?: boolean, refresh?: boolean, quiet?: boolean}} [options]
+     *     `overwrite`: over any revision; `refresh`: reload undo and redo afterwards; `quiet`: leave
+     *     an error other than a change made elsewhere to the caller instead of a toast
+     * @returns {Promise<{saved: boolean, error?: string}>} whether the text is stored, and why
+     *     not, unless the stale dialog says so
      */
-    async function save(revision = loaded.revision, refresh = true) {
+    function save({ overwrite = false, refresh = true, quiet = false } = {}) {
+        const target = { workspace, fileId: openFile?.id };
+        const result = saves.then(() =>
+            saveNow(target, { overwrite, refresh, quiet }),
+        );
+        saves = result.catch(() => {});
+        return result;
+    }
+
+    async function saveNow(target, { overwrite, refresh, quiet }) {
+        // The file of this save was closed meanwhile, after its edits were saved or discarded.
+        if (workspace !== target.workspace || openFile?.id !== target.fileId) {
+            return { saved: true };
+        }
+        if (!dirty) {
+            return { saved: true };
+        }
         const sent = text;
-        const from = { workspace, fileId: openFile.id };
         const outcome = await saveText(
-            from.workspace,
-            from.fileId,
+            target.workspace,
+            target.fileId,
             sent,
-            revision,
+            overwrite ? "*" : loaded.revision,
         );
         // The editor may show another file by now; the reply must not become its saved state.
         const stillOpen =
-            workspace === from.workspace && openFile?.id === from.fileId;
+            workspace === target.workspace && openFile?.id === target.fileId;
         if (outcome.stale) {
             showStaleDialog = stillOpen;
-            return false;
+            return { saved: false };
         }
         if (!outcome.file) {
-            toastStore.error("Save failed", outcome.error);
-            return false;
+            if (!quiet) {
+                toastStore.error("Save failed", outcome.error);
+            }
+            return { saved: false, error: outcome.error };
         }
         if (stillOpen) {
             loaded = { text: sent, revision: outcome.file.revision };
         }
-        if (workspace === from.workspace) {
+        if (workspace === target.workspace) {
             replaceInList(outcome.file);
         }
         if (refresh) {
@@ -344,7 +401,34 @@
         if (!outcome.file.parseError) {
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);
         }
-        return true;
+        return { saved: true };
+    }
+
+    /**
+     * Saves the open file before its workspace is saved to a workspace file.
+     *
+     * @param {string} target the workspace about to be saved
+     * @returns {Promise<{name: string, error: string | null} | null>} `null` once nothing is left
+     *     unsaved, otherwise the file and the error, `null` where the stale dialog already says so
+     */
+    async function saveForWorkspaceFile(target) {
+        if (!dirty || target !== workspace) {
+            return null;
+        }
+        const name = openFile.name;
+        const result = await save({ quiet: true });
+        return result.saved ? null : { name, error: result.error ?? null };
+    }
+
+    /**
+     * Drops `file` and `line` from the address once they were acted on, so that reloading or going
+     * back does not open that file again and the same link opens it once more.
+     */
+    async function forgetAddressedFile() {
+        if (page.url.searchParams.has("file")) {
+            handledAddress = "";
+            await goto(page.url.pathname, { replace: true });
+        }
     }
 
     /** Checks the stored text of the open file, unless it does not parse. */
@@ -465,7 +549,8 @@
     }
 
     beforeNavigate(navigation => {
-        if (!dirty) {
+        // Another file of this page is opened by the page itself, which asks first.
+        if (!dirty || navigation.to?.url.pathname === page.url.pathname) {
             return;
         }
         navigation.cancel();
@@ -479,6 +564,12 @@
 <Splitpanes theme="opencgmes-theme" class="flex h-full">
     <Pane size={25} maxSize={40} class="bg-window-background">
         <div class="flex h-full flex-col gap-2 p-2">
+            {#if workspace}
+                <p class="truncate" title={`Workspace: ${workspace}`}>
+                    <span class="text-text-subtle">Workspace</span>
+                    <span class="font-semibold">{workspace}</span>
+                </p>
+            {/if}
             <div class="flex gap-2">
                 <FaIconButton
                     icon={faFileCirclePlus}
@@ -658,14 +749,20 @@
     hideSave={readOnly}
     onCancel={() => (pendingAction = null)}
     onDiscard={() => {
+        askingForWorkspaceSwitch = false;
         text = loaded.text;
         runPendingAction();
     }}
     onSave={async () => {
-        if (await save()) {
+        const switching = askingForWorkspaceSwitch;
+        askingForWorkspaceSwitch = false;
+        if ((await save()).saved) {
             runPendingAction();
-        } else {
-            pendingAction = null;
+            return;
+        }
+        pendingAction = null;
+        if (switching) {
+            workspaceState.activate(workspace);
         }
     }}
 />
@@ -680,7 +777,7 @@
     }}
     primaryLabel="Overwrite"
     primaryVariant="danger"
-    onPrimary={() => save("*")}
+    onPrimary={() => save({ overwrite: true })}
 >
     <p class="mx-2">
         "{openFile?.name}" was changed since it was opened here. Reload it and

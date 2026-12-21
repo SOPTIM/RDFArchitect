@@ -28,7 +28,14 @@ const MISSED_HEARTBEATS_UNTIL_STOPPED = 2;
 /** Delay after a write before the next heartbeat, so a burst of writes causes one. */
 const REFRESH_DELAY_MS = 200;
 
-/** @type {Set<{check: () => boolean, save: ((workspaceName: string) => Promise<boolean>) | null}>} */
+/**
+ * What could not be saved before a workspace file was written: the name of the file, and the error
+ * to show, `null` where the component already shows why.
+ *
+ * @typedef {{name: string, error: string | null}} UnsavedEdits
+ */
+
+/** @type {Set<{check: () => boolean, save: ((workspaceName: string) => Promise<UnsavedEdits | null>) | null}>} */
 const unappliedEditChecks = new Set();
 
 /**
@@ -70,8 +77,8 @@ let releaseWindowLock = () => {};
  * file sends the edits first, see `saveUnappliedEdits`.
  *
  * @param {() => boolean} check
- * @param {((workspaceName: string) => Promise<boolean>) | null} [save] sends the edits that
- *     belong to the workspace, if any; resolves to whether nothing is left unsent
+ * @param {((workspaceName: string) => Promise<UnsavedEdits | null>) | null} [save] sends the edits
+ *     that belong to the workspace, if any; resolves to `null` once nothing is left unsent
  * @returns {() => void} removes the check
  */
 export function registerUnappliedEdits(check, save = null) {
@@ -89,15 +96,16 @@ function holdsUnappliedEdits() {
  * workspace is saved to a file. Stops at the first that fails.
  *
  * @param {string} workspaceName the workspace about to be saved
- * @returns {Promise<boolean>} whether every one was sent
+ * @returns {Promise<UnsavedEdits | null>} `null` once every one was sent, otherwise what was not
  */
 export async function saveUnappliedEdits(workspaceName) {
     for (const { save } of [...unappliedEditChecks]) {
-        if (save && !(await save(workspaceName))) {
-            return false;
+        const unsaved = save ? await save(workspaceName) : null;
+        if (unsaved) {
+            return unsaved;
         }
     }
-    return true;
+    return null;
 }
 
 /**

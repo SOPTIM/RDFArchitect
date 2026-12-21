@@ -35,6 +35,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.shacl.ClassShapeTargets;
 import org.rdfarchitect.shacl.PropertyShapeToClassAssigner;
 import org.rdfarchitect.shacl.SHACLFromCIMGenerator;
 import org.rdfarchitect.shacl.SHACLShapesFetcher;
@@ -49,6 +50,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -83,23 +85,19 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
             var ontology = ontology(transaction, graphIdentifier);
             ontology.setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
-            var classUri = resourceOf(ontology, classUUID).getURI();
+            var targets = ClassShapeTargets.of(ontology, classUUID);
             var custom =
                     parsedFiles(transaction)
                             .map(
                                     parsed ->
                                             skipOnFailure(
-                                                    parsed,
-                                                    () ->
-                                                            fileRelations(
-                                                                    parsed, ontology, classUri,
-                                                                    classUUID)))
+                                                    parsed, () -> fileRelations(parsed, targets)))
                             .filter(Objects::nonNull)
                             .toList();
             var generated =
                     new SHACLFromCIMGenerator(ontology, SHACLExportService.SHACL_NAMESPACE, true)
                             .generateForClassOnly(classUUID);
-            return new ClassSHACLDTO(custom, relations(ontology, generated, classUri, classUUID));
+            return new ClassSHACLDTO(custom, relations(generated, targets));
         }
     }
 
@@ -113,6 +111,8 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                     property.getPropertyResourceValue(RDFS.domain)
                             .getProperty(RDFA.uuid)
                             .getString();
+            var inverseProperties =
+                    ClassShapeTargets.inversePropertiesOf(ontology, property.getURI());
             var custom =
                     parsedFiles(transaction)
                             .map(
@@ -122,8 +122,8 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                                                     () ->
                                                             filePropertyShapes(
                                                                     parsed,
-                                                                    ontology,
-                                                                    property.getURI())))
+                                                                    property.getURI(),
+                                                                    inverseProperties)))
                             .filter(Objects::nonNull)
                             .toList();
             var generated =
@@ -132,16 +132,16 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             return new PropertySHACLDTO(
                     custom,
                     new SHACLShapesFetcher(generated)
-                            .getPropertyShapesOfProperty(ontology, property.getURI()));
+                            .getPropertyShapesOfProperty(property.getURI(), inverseProperties));
         }
     }
 
     /** Returns the file's shapes that mention the property, {@code null} if there are none. */
     private static FilePropertyShapesDTO filePropertyShapes(
-            ParsedFile parsed, Model ontology, String propertyUri) {
+            ParsedFile parsed, String propertyUri, Set<String> inverseProperties) {
         var shapes =
                 new SHACLShapesFetcher(parsed.model())
-                        .getPropertyShapesOfProperty(ontology, propertyUri);
+                        .getPropertyShapesOfProperty(propertyUri, inverseProperties);
         if (shapes.isEmpty()) {
             return null;
         }
@@ -152,8 +152,8 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
 
     /** Returns the file's shapes that mention the class, {@code null} if there are none. */
     private static FileClassRelationsDTO fileRelations(
-            ParsedFile parsed, Model ontology, String classUri, UUID classUUID) {
-        var relations = relations(ontology, parsed.model(), classUri, classUUID);
+            ParsedFile parsed, ClassShapeTargets targets) {
+        var relations = relations(parsed.model(), targets);
         if (relations.getNodeShapes().isEmpty()
                 && relations.getPropertyShapes().isEmpty()
                 && relations.getDerivedPropertyShapes().isEmpty()) {
@@ -188,14 +188,14 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
         }
     }
 
-    private static SHACLToClassRelations relations(
-            Model ontology, Model shacl, String classUri, UUID classUUID) {
-        var assigner = new PropertyShapeToClassAssigner(shacl, ontology);
+    private static SHACLToClassRelations relations(Model shacl, ClassShapeTargets targets) {
+        var assigner = new PropertyShapeToClassAssigner(shacl, targets);
         return SHACLToClassRelations.builder()
                 .namespaces(prefixesAsTurtle(shacl))
-                .nodeShapes(new SHACLShapesFetcher(shacl).getNodeShapesOfClass(classUri))
-                .propertyShapes(assigner.getPropertyShapes(classUUID))
-                .derivedPropertyShapes(assigner.getDerivedPropertyShapesOfClass(classUUID))
+                .nodeShapes(
+                        new SHACLShapesFetcher(shacl).getNodeShapesOfClass(targets.target().uri()))
+                .propertyShapes(assigner.getPropertyShapes())
+                .derivedPropertyShapes(assigner.getDerivedPropertyShapes())
                 .build();
     }
 

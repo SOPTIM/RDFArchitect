@@ -81,6 +81,11 @@ class TurtleSubjectLinesTest {
                         "@prefix ex: <http://example.org/> .\r# c\rex:S ex:p 1 .\r",
                         Map.of(EX + "S", 3)),
                 Arguments.of(
+                        "a leading byte order mark",
+                        "\uFEFF<http://example.org/R> a <http://example.org/T> .\n"
+                                + "PREFIX ex: <http://example.org/>\nex:S a ex:T .\n",
+                        Map.of(EX + "R", 1, EX + "S", 3)),
+                Arguments.of(
                         "nothing after a lexical error",
                         PREFIXES
                                 + "ex:Before ex:p 1 .\nex:Broken ex:p \"no end\nex:After ex:p 1 .\n",
@@ -89,7 +94,7 @@ class TurtleSubjectLinesTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("texts")
-    void linesBySubject_findsTheLineEachNamedSubjectStartsOn(
+    void linesBySubject_turtle_returnsTheLineEachNamedSubjectStartsOn(
             String description, String turtle, Map<String, Integer> expected) {
         assertThat(TurtleSubjectLines.linesBySubject(turtle))
                 .containsExactlyInAnyOrderEntriesOf(expected);

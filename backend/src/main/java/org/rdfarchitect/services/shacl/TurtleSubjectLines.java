@@ -48,6 +48,8 @@ public final class TurtleSubjectLines {
 
     private static final Set<String> DIRECTIVES = Set.of("prefix", "base", "version");
 
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
+
     /**
      * Returns the 1-based line each named subject's statement starts on.
      *
@@ -69,8 +71,11 @@ public final class TurtleSubjectLines {
                         ConstraintsFile.iriResolver(),
                         false);
         // Lines are counted as the editor counts them, where a lone \r ends one too. The tokenizer
-        // counts only \n.
+        // counts only \n, and reads a byte order mark as the start of a token.
         var text = turtle.replace("\r\n", "\n").replace('\r', '\n');
+        if (text.startsWith(BYTE_ORDER_MARK)) {
+            text = text.substring(1);
+        }
         var tokens =
                 TokenizerText.create()
                         .fromString(text)

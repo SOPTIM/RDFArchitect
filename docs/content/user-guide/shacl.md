@@ -22,9 +22,11 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 **View > Constraints Files** (Ctrl+Shift+L) opens the constraints files of the workspace selected in the editor.
 
+- The workspace is named above the list.
 - The list on the left shows the files by name, with a filter. A file whose text does not parse is shown in red.
 - Selecting a file opens it in the [Turtle editor](#turtle-editor).
-- **Save** stores the text. **Discard** goes back to the saved text.
+- **Save** stores the text; on a server, so does Ctrl+S. **Discard** goes back to the saved text.
+- A link to a file, such as **line &lt;n&gt;** in the class view, opens it at that line. The address then shows the page without the file again, so reloading the page does not open it once more.
 - **New** creates an empty file, **Import** adds a file ([Import](#import)).
 - The buttons next to the file name rename, download and delete the open file.
 - Undo and redo in the **Edit** menu cover creating, changing, renaming and deleting files. Ctrl+Z inside the editor undoes typing only.
@@ -35,13 +37,14 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 ### Unsaved changes
 
 - Opening another file, deleting the file, selecting another workspace or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
-- Undo, redo and restore save the open file first, so that undo takes back the edit.
+- Undo, redo and restore save the open file first; undo then takes that save back.
 - In the desktop app, **Save Workspace** (Ctrl+S, also while typing in the editor) saves the open file first, so the workspace file holds what the editor shows. If the file cannot be saved, for example because it was changed elsewhere, the workspace is not saved either.
-- After **Cancel** on another workspace, the page keeps the file open until it is saved or discarded. Until then, undo, redo and restore of the other workspace are refused.
+- **Cancel** on another workspace keeps the file open and selects its workspace again, so that menus and undo act on the workspace the page shows.
 - A file deleted elsewhere stays open while it has unsaved changes, so that its text can be copied. Saving it fails with "The file was deleted elsewhere."
 
 ### Saving
 
+- One save runs at a time. A save asked for while another runs waits for it and then stores what is still unsaved.
 - A text that does not parse is saved anyway. The page shows the error with its line and column, and **Go to line** jumps there. The file is skipped in the class and property views until it parses.
 - If the file was changed elsewhere since it was opened, for example in another browser tab, saving asks first:
   - **Reload** opens the stored text and drops the edits made here.
@@ -83,9 +86,11 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 
 **Constraints** in the [class editor](/user-guide/editing-classes) and the SHACL button in each property row show the shapes of a class or property. Both views are read-only.
 
-- **Constraints Files** lists, per constraints file, the shapes that mention the class or property. A file only appears if it mentions it. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
+- **Constraints Files** lists, per constraints file, the shapes that mention the class or property, in the class view also those of its inherited properties. A file only appears if it holds such a shape. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
 - **Generated Constraints** shows the shapes generated from the schema.
+- Until the shapes are loaded, both tabs show **Loading constraints…**; if they cannot be loaded, **The constraints could not be loaded.**
 - The file name opens the file on the constraints page. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
+- A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 - The class view also lists the classes that refer to this class.
 

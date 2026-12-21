@@ -20,6 +20,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { fetchWorkspaceFile } from "$lib/desktop/desktopApi.js";
 import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
+import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
 import { saveFile } from "$lib/utils/fileUtils";
 
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
@@ -27,9 +28,11 @@ import {
     editorState,
     forceReloadTrigger,
 } from "../../src/lib/sharedState.svelte.js";
-import { versionControlStore } from "../../src/lib/stores/versionControlStore.ts";
 import Page from "../../src/routes/shacl/+page.svelte";
+import { pageState } from "./pageState.svelte.js";
 import { revealed } from "./TurtleEditorStub.svelte";
+
+import { beforeNavigate, goto } from "$app/navigation";
 
 const files = vi.hoisted(() => ({
     listFiles: vi.fn(),
@@ -55,6 +58,7 @@ const UNKNOWN_CLASS = {
     line: 7,
     column: null,
 };
+const C = { id: "c", name: "C.ttl", revision: "rc", parseError: null };
 
 let mounted;
 let target;
@@ -122,6 +126,36 @@ async function submitName(opener, name, submit) {
     await click(submit);
 }
 
+/** Opens the page at an address, as a link or a reload does. */
+async function mountAt(address) {
+    pageState.url = new URL(address, "http://localhost");
+    target = document.createElement("div");
+    document.body.append(target);
+    mounted = mount(Page, { target });
+    await settle();
+}
+
+/** Changes the address while the page is shown, as a link to the page does. */
+async function navigateTo(address) {
+    pageState.url = new URL(address, "http://localhost");
+    await settle();
+}
+
+function heading() {
+    return document.querySelector("h1")?.textContent.trim();
+}
+
+function pressCtrlS() {
+    const event = new KeyboardEvent("keydown", {
+        key: "s",
+        code: "KeyS",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+    });
+    return shortcutStore.handleEvent(event, { typing: true });
+}
+
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
 vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
@@ -130,13 +164,29 @@ vi.mock(
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
     workspaceStore: { isReadOnly: async () => false, invalidate: () => {} },
 }));
-vi.mock("$lib/workspaceState.svelte.js", () => ({
-    workspaceState: { load: vi.fn() },
+vi.mock("$lib/workspaceState.svelte.js", async () => {
+    const { editorState } = await import("$lib/sharedState.svelte.js");
+    return {
+        workspaceState: {
+            load: vi.fn(),
+            activate: vi.fn(name =>
+                editorState.selectedWorkspace.updateValue(name),
+            ),
+        },
+    };
+});
+vi.mock("$app/state", async () => ({
+    page: (await import("./pageState.svelte.js")).pageState,
 }));
-vi.mock("$app/state", () => ({
-    page: { url: new URL("http://localhost/shacl") },
-}));
-vi.mock("$app/navigation", () => ({ beforeNavigate: vi.fn(), goto: vi.fn() }));
+vi.mock("$app/navigation", async () => {
+    const { pageState } = await import("./pageState.svelte.js");
+    return {
+        beforeNavigate: vi.fn(),
+        goto: vi.fn(async url => {
+            pageState.url = new URL(url, "http://localhost");
+        }),
+    };
+});
 vi.mock("$lib/desktop/desktopApi.js", async importOriginal => ({
     ...(await importOriginal()),
     fetchWorkspaceFile: vi.fn(),
@@ -163,10 +213,7 @@ beforeEach(async () => {
         findings(id, `r${id}`),
     );
     editorState.selectedWorkspace.updateValue("ws1");
-    target = document.createElement("div");
-    document.body.append(target);
-    mounted = mount(Page, { target });
-    await settle();
+    await mountAt("/shacl");
 });
 
 afterEach(() => {
@@ -210,37 +257,60 @@ test("open_supersededByALaterOpen_showsTheLaterFile", async () => {
 
 test.each([
     {
-        name: "save_succeeds_refreshesUndoAndRedo",
+        name: "save_succeeds_showsTheFileSavedAndReloadsUndo",
         act: async () => {
+            files.listFiles.mockResolvedValue([{ ...A, revision: "ra2" }, B]);
             await type("edited\n");
             await click("Save");
         },
-    },
-    {
-        name: "delete_succeeds_refreshesUndoAndRedo",
-        act: async () => {
-            await click("Delete");
-            await click("Delete");
+        shows: () => {
+            expect(heading()).toBe("A.ttl");
+            expect(editor().value).toBe("edited\n");
         },
     },
     {
-        name: "new_succeeds_refreshesUndoAndRedo",
-        act: () => submitName("New", "C.ttl", "New File"),
+        name: "delete_succeeds_listsTheFileNoMoreAndReloadsUndo",
+        act: async () => {
+            files.listFiles.mockResolvedValue([B]);
+            await click("Delete");
+            await click("Delete");
+        },
+        shows: () => {
+            expect(button("A.ttl")).toBeUndefined();
+            expect(heading()).toBeUndefined();
+        },
     },
     {
-        name: "rename_succeeds_refreshesUndoAndRedo",
-        act: () => submitName("Rename", "C.ttl", "Rename File"),
+        name: "new_succeeds_opensTheNewFileAndReloadsUndo",
+        act: async () => {
+            files.listFiles.mockResolvedValue([A, B, C]);
+            await submitName("New", "C.ttl", "New File");
+        },
+        shows: () => expect(heading()).toBe("C.ttl"),
     },
-])("$name", async ({ act }) => {
+    {
+        name: "rename_succeeds_listsTheNewNameAndReloadsUndo",
+        act: async () => {
+            files.listFiles.mockResolvedValue([{ ...A, name: "C.ttl" }, B]);
+            await submitName("Rename", "C.ttl", "Rename File");
+        },
+        shows: () => {
+            expect(heading()).toBe("C.ttl");
+            expect(button("A.ttl")).toBeUndefined();
+        },
+    },
+])("$name", async ({ act, shows }) => {
     await click("A.ttl");
-    const trigger = vi.spyOn(forceReloadTrigger, "trigger");
+    // The layout reloads undo and redo on this trigger.
+    const reload = vi.spyOn(forceReloadTrigger, "trigger");
 
     await act();
 
-    expect(trigger).toHaveBeenCalled();
+    shows();
+    expect(reload).toHaveBeenCalled();
 });
 
-test("undo_otherWorkspaceSelectedWithUnsavedEdits_skipsTheStep", async () => {
+test("switchWorkspace_cancel_keepsThePagesWorkspaceSelected", async () => {
     await click("A.ttl");
     await type("edited\n");
 
@@ -248,11 +318,23 @@ test("undo_otherWorkspaceSelectedWithUnsavedEdits_skipsTheStep", async () => {
     await settle();
     expect(dialogTitles()).toContain("Unsaved changes");
     await click("Cancel");
-    const result = await versionControlStore.undo();
 
-    expect(result.skipped).toBe(true);
-    expect(files.saveText).not.toHaveBeenCalled();
+    expect(editorState.selectedWorkspace.getValue()).toBe("ws1");
+    expect(document.body.textContent).toContain("Workspace ws1");
     expect(editor().value).toBe("edited\n");
+});
+
+test("switchWorkspace_saveFails_keepsThePagesWorkspaceSelected", async () => {
+    files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("edited\n");
+
+    editorState.selectedWorkspace.updateValue("ws2");
+    await settle();
+    await click("Save");
+
+    expect(editorState.selectedWorkspace.getValue()).toBe("ws1");
+    expect(dialogTitles()).toContain("File changed elsewhere");
 });
 
 test("delete_withUnsavedEdits_asksToSaveFirst", async () => {
@@ -302,18 +384,19 @@ test("new_typedWhileCreating_asksBeforeOpeningTheNewFile", async () => {
     expect(editor().value).toBe("typed\n");
 });
 
-test("import_turtleThatDoesNotParse_opensTheFileWithoutReportingAFailure", async () => {
+test("import_turtleThatDoesNotParse_opensTheFileWithItsError", async () => {
     const error = vi.spyOn(toastStore, "error");
     const success = vi.spyOn(toastStore, "success");
-    files.importFile.mockResolvedValue({
-        file: {
-            ...B,
-            id: "c",
-            name: "C.ttl",
-            parseError: { line: 3, column: 5, message: "Undefined prefix" },
-        },
-    });
+    const broken = {
+        ...C,
+        parseError: { line: 3, column: 5, message: "Undefined prefix: dct" },
+    };
+    files.importFile.mockResolvedValue({ file: broken });
+    files.showFileOnPage.mockImplementation((_workspace, id) =>
+        navigateTo(`/shacl?file=${id}`),
+    );
     await click("Import");
+    files.listFiles.mockResolvedValue([A, B, broken]);
     const input = document.querySelector("[role=dialog] input[type=file]");
     Object.defineProperty(input, "files", {
         value: [new File(["dct:x"], "C.ttl")],
@@ -322,8 +405,12 @@ test("import_turtleThatDoesNotParse_opensTheFileWithoutReportingAFailure", async
     await settle();
 
     await click("Import");
+    await settle();
 
-    expect(files.showFileOnPage).toHaveBeenCalledWith("ws1", "c");
+    expect(heading()).toBe("C.ttl");
+    expect(document.querySelector("[role=alert]").textContent).toContain(
+        "does not parse (line 3, column 5)",
+    );
     expect(error).not.toHaveBeenCalled();
     expect(success).not.toHaveBeenCalled();
 });
@@ -353,9 +440,27 @@ test("saveWorkspace_unsavedEditsOnThePage_savesTheFileBeforeTheWorkspace", async
     expect(order).toEqual(["file", "workspace"]);
 });
 
-test("saveWorkspace_fileChangedElsewhere_writesNothingAndSaysSo", async () => {
+test("saveWorkspace_fileChangedElsewhere_writesNothingAndLeavesItToTheDialog", async () => {
     const error = vi.spyOn(toastStore, "error");
     files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("edited\n");
+
+    const result = await saveWorkspace("ws1");
+    await settle();
+
+    expect(result).toBe("failed");
+    expect(fetchWorkspaceFile).not.toHaveBeenCalled();
+    expect(saveFile).not.toHaveBeenCalled();
+    expect(dialogTitles()).toContain("File changed elsewhere");
+    expect(error).not.toHaveBeenCalled();
+});
+
+test("saveWorkspace_fileDeletedElsewhere_writesNothingAndNamesTheFileOnce", async () => {
+    const error = vi.spyOn(toastStore, "error");
+    files.saveText.mockResolvedValue({
+        error: "The file was deleted elsewhere.",
+    });
     await click("A.ttl");
     await type("edited\n");
 
@@ -363,11 +468,10 @@ test("saveWorkspace_fileChangedElsewhere_writesNothingAndSaysSo", async () => {
 
     expect(result).toBe("failed");
     expect(fetchWorkspaceFile).not.toHaveBeenCalled();
-    expect(saveFile).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(
-        "Save failed",
-        expect.stringContaining('"ws1" was not saved'),
-    );
+    expect(error).toHaveBeenCalledOnce();
+    expect(error.mock.calls[0][1]).toContain('"A.ttl" could not be saved');
+    expect(error.mock.calls[0][1]).toContain('workspace "ws1" was not saved');
+    expect(error.mock.calls[0][1]).toContain("The file was deleted elsewhere.");
 });
 
 test("delete_otherFileEditedWhileDeleting_keepsThatFile", async () => {
@@ -477,4 +581,108 @@ test("checkAll_filesWithErrors_showTheirErrorCount", async () => {
     );
     expect(buttonContaining("A.ttl").textContent).toContain("2");
     expect(buttonContaining("B.ttl").textContent.trim()).toBe("B.ttl");
+});
+
+test("save_clickedTwice_savesOnce", async () => {
+    let finishSave;
+    files.saveText.mockImplementationOnce(
+        () => new Promise(resolve => (finishSave = resolve)),
+    );
+    await click("A.ttl");
+    await type("edited\n");
+
+    button("Save").click();
+    await click("Save");
+    finishSave({ file: { ...A, revision: "ra2" } });
+    await settle();
+
+    expect(files.saveText).toHaveBeenCalledOnce();
+    expect(heading()).toBe("A.ttl");
+    expect(dialogTitles()).not.toContain("File changed elsewhere");
+});
+
+test("save_typedWhileSaving_savesTheNewTextOverTheNewRevision", async () => {
+    let finishSave;
+    files.saveText.mockImplementationOnce(
+        () => new Promise(resolve => (finishSave = resolve)),
+    );
+    await click("A.ttl");
+    await type("first\n");
+    await click("Save");
+    await type("second\n");
+    await click("Save");
+
+    finishSave({ file: { ...A, revision: "ra2" } });
+    await settle();
+
+    expect(files.saveText).toHaveBeenNthCalledWith(
+        1,
+        "ws1",
+        "a",
+        "first\n",
+        "ra",
+    );
+    expect(files.saveText).toHaveBeenNthCalledWith(
+        2,
+        "ws1",
+        "a",
+        "second\n",
+        "ra2",
+    );
+    expect(dialogTitles()).not.toContain("File changed elsewhere");
+});
+
+test("ctrlS_unsavedEdits_savesTheFile", async () => {
+    await click("A.ttl");
+    expect(pressCtrlS()).toBe(false);
+    await type("edited\n");
+
+    expect(pressCtrlS()).toBe(true);
+    await settle();
+
+    expect(files.saveText).toHaveBeenCalledWith("ws1", "a", "edited\n", "ra");
+    expect(heading()).toBe("A.ttl");
+});
+
+test("address_changedWhileShown_opensItsFileAndForgetsIt", async () => {
+    await click("A.ttl");
+
+    await navigateTo("/shacl?file=b&line=1");
+
+    expect(heading()).toBe("B.ttl");
+    expect(goto).toHaveBeenCalledWith("/shacl", { replace: true });
+    expect(pageState.url.search).toBe("");
+});
+
+test("address_sameFileAgainAfterAnother_opensItAgain", async () => {
+    await navigateTo("/shacl?file=b");
+    await click("A.ttl");
+
+    await navigateTo("/shacl?file=b");
+
+    expect(heading()).toBe("B.ttl");
+});
+
+test("leave_unsavedEdits_asksFirst", async () => {
+    const guard = vi.mocked(beforeNavigate).mock.calls[0][0];
+    const leaving = (url, from = "/shacl") => ({
+        to: { url: new URL(url, "http://localhost") },
+        from: { url: new URL(from, "http://localhost") },
+        willUnload: false,
+        cancel: vi.fn(),
+    });
+    await click("A.ttl");
+    await type("edited\n");
+
+    const toEditor = leaving("/mainpage");
+    guard(toEditor);
+    await settle();
+    const toOtherFile = leaving("/shacl?file=b");
+    guard(toOtherFile);
+
+    expect(toEditor.cancel).toHaveBeenCalled();
+    expect(dialogTitles()).toContain("Unsaved changes");
+    expect(toOtherFile.cancel).not.toHaveBeenCalled();
+    await click("Discard");
+    expect(goto).toHaveBeenCalledWith(new URL("/mainpage", "http://localhost"));
 });

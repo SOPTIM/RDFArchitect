@@ -62,6 +62,7 @@ It does not hold the undo history.
 
 - Files written by older versions of RDFArchitect open in newer ones. Custom SHACL that such a file holds per schema becomes a constraints file named `<schema name>-shacl.ttl`.
 - A file written by a newer version opens with a notice if it only adds to the format; whatever this version does not know is left out.
+- Versions that read only format 1.0 leave out all constraints files of a file of format 1.1. They show only the general notice about a newer format, which does not name the constraints files.
 - A file whose format has changed incompatibly is refused, and the dialog says which format it has.
 
 The file is a zip archive; each schema in it is a Turtle file that can be used on its own. Format details: [Workspace File](/developer-guide/internals/workspace-file).

@@ -10765,6 +10765,16 @@
         "operationId" : "listConstraintsFiles",
         "parameters" : [
           {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
             "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
@@ -10798,6 +10808,16 @@
         "description" : "Creates a constraints file. Text that does not parse is stored; its parse error is part of the response.",
         "operationId" : "createConstraintsFile",
         "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
           {
             "description" : "The name of the workspace.",
             "in" : "path",
@@ -10870,6 +10890,16 @@
         "description" : "Imports a Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) or N-Triples (.nt) file. Turtle is stored as written without a byte order mark; the other formats are stored as Turtle under the base name with .ttl. With replaceFileId and replaceRevision, the upload replaces the text of that file, which needs the same name. Turtle that does not parse is stored; its parse error is part of the response.",
         "operationId" : "importConstraintsFile",
         "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
           {
             "description" : "The name of the workspace.",
             "in" : "path",
@@ -11008,6 +11038,16 @@
         "operationId" : "deleteConstraintsFile",
         "parameters" : [
           {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
             "description" : "The name of the workspace.",
             "in" : "path",
             "name" : "workspaceName",
@@ -11044,6 +11084,16 @@
         "description" : "Returns the stored text, named after the file.",
         "operationId" : "getConstraintsFileText",
         "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
           {
             "description" : "The name of the workspace.",
             "in" : "path",
@@ -11087,6 +11137,13 @@
                   "type" : "string"
                 },
                 "style" : "simple"
+              },
+              "X-Constraints-File-Revision" : {
+                "description" : "The file's revision, as If-Match takes it in quotes.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
               }
             }
           },
@@ -11109,6 +11166,16 @@
       "patch" : {
         "operationId" : "renameConstraintsFile",
         "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
           {
             "description" : "The name of the workspace.",
             "in" : "path",
@@ -11190,6 +11257,16 @@
         "description" : "Stores the body exactly as received, provided the file still has the revision If-Match names; * matches any revision. Text that does not parse is stored; its parse error is part of the response.",
         "operationId" : "replaceConstraintsFileText",
         "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
           {
             "description" : "The name of the workspace.",
             "in" : "path",
