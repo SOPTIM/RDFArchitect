@@ -65,7 +65,7 @@ Not included: layout, custom diagrams, colors, history. Layout and diagrams refe
 | create | Fuseki if `isAvailable()` (ping) succeeds; if the ping fails or Fuseki then throws a `DatabaseException`, the snapshot goes to memory. A warning is logged. |
 | load | memory first (its tokens are unknown to Fuseki), then Fuseki. A Fuseki error fails the load. |
 
-On create, errors count as unavailable because Fuseki can answer the ping and still refuse the admin API.
+On create, errors count as unavailable because Fuseki can answer the ping and still refuse the admin API. The workspace is read before the Fuseki dataset is created; a read failure that is no `DatabaseException` is not caught, because the in-memory adapter would read the same workspace.
 
 In-memory snapshots are shared by all sessions of the backend and lost on restart, so their links stop working.
 
