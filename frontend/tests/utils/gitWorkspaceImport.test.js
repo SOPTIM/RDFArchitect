@@ -15,12 +15,15 @@
  *
  */
 
+import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
 import { FileState, JobState } from "$lib/utils/importProgress.svelte.js";
+
+import GitWorkspaceFields from "../../src/routes/GitWorkspaceFields.svelte";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
 
@@ -42,20 +45,80 @@ vi.mock("$lib/stores/versionControlStore.ts", () => ({
 }));
 
 describe("GitWorkspaceImport", () => {
+    let gitImport;
+
     beforeEach(() => {
         vi.useFakeTimers();
-        vi.mocked(graphStore.getImportStatus).mockReset();
-        vi.mocked(graphStore.cancelImport).mockReset();
-        vi.mocked(workspaceStore.startGitImport).mockReset();
-        vi.mocked(workspaceStore.getWorkspaces).mockReset();
+        vi.resetAllMocks();
+        gitImport = new GitWorkspaceImport();
     });
 
     afterEach(() => {
         vi.useRealTimers();
     });
 
+    test("repositoryUrl_enteredAndCleared_keepsTokenUntilReset", () => {
+        gitImport.token = "sample";
+        gitImport.repositoryUrl = URL;
+        expect(gitImport.token).toBe("sample");
+
+        gitImport.repositoryUrl = "";
+        expect(gitImport.token).toBe("sample");
+
+        gitImport.reset();
+        expect(gitImport.token).toBe("");
+    });
+
+    test("next_confirmedSteps_keepSourceReadOnlyAndPreserveEdits", async () => {
+        gitImport.repositoryUrl = URL;
+        gitImport.token = "sample";
+        const target = document.createElement("div");
+        document.body.appendChild(target);
+        const app = mount(GitWorkspaceFields, { target, props: { gitImport } });
+        try {
+            flushSync();
+            expect(target.querySelectorAll("input")).toHaveLength(2);
+            await gitImport.next();
+            flushSync();
+            expect(gitImport.step).toBe("branch");
+            expect(gitImport.canContinue).toBe(true);
+            expect(target.textContent).toContain(URL);
+            expect(target.innerHTML).not.toContain("sample");
+            await gitImport.next();
+            flushSync();
+            expect(gitImport.step).toBe("folder");
+            expect(target.textContent).not.toContain("Workspace name");
+            gitImport.path = "/profiles/EQ/";
+            gitImport.existingNames = ["EQ"];
+            expect(gitImport.canContinue).toBe(true);
+            await gitImport.next();
+            flushSync();
+            expect(gitImport.step).toBe("name");
+            expect(target.textContent).toContain("profiles/EQ");
+            expect(gitImport.canContinue).toBe(false);
+            gitImport.name = "Custom";
+            expect(gitImport.canContinue).toBe(true);
+            target.querySelector('[aria-label="Edit Folder"]').click();
+            flushSync();
+            expect(gitImport.step).toBe("folder");
+            expect(gitImport.path).toBe("/profiles/EQ/");
+            gitImport.path = "/ TP/";
+            expect(gitImport.canContinue).toBe(true);
+            await gitImport.next();
+            flushSync();
+            expect(gitImport.path).toBe("/ TP/");
+            expect(gitImport.name).toBe("Custom");
+            target.querySelector('[aria-label="Edit Branch"]').click();
+            flushSync();
+            expect(gitImport.step).toBe("branch");
+            expect(gitImport.name).toBe("Custom");
+        } finally {
+            await unmount(app);
+            target.remove();
+        }
+    });
+
     test("name_notEdited_followsPath", () => {
-        const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
         gitImport.path = "CGMES/RDFS";
 
@@ -63,7 +126,6 @@ describe("GitWorkspaceImport", () => {
     });
 
     test("name_edited_staysAsTyped", () => {
-        const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
         gitImport.name = "Profiles";
         gitImport.path = "CGMES/RDFS";
@@ -72,10 +134,9 @@ describe("GitWorkspaceImport", () => {
     });
 
     test("start_backendRefuses_keepsFormWithError", async () => {
-        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+        workspaceStore.startGitImport.mockResolvedValue({
             error: new Error('The branch "release" does not exist.'),
         });
-        const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
         gitImport.branch = "release";
 
@@ -86,11 +147,11 @@ describe("GitWorkspaceImport", () => {
     });
 
     test("start_jobFailsWhileReadingTheRepository_returnsToFormWithError", async () => {
-        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+        workspaceStore.startGitImport.mockResolvedValue({
             error: null,
             data: { jobId: "job-1" },
         });
-        vi.mocked(graphStore.getImportStatus)
+        graphStore.getImportStatus
             .mockResolvedValueOnce({
                 data: { state: JobState.READING_SOURCE, files: [] },
             })
@@ -101,7 +162,6 @@ describe("GitWorkspaceImport", () => {
                     errorMessage: 'The branch "release" does not exist.',
                 },
             });
-        const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
         gitImport.name = "Profiles";
         gitImport.branch = "release";
@@ -116,18 +176,17 @@ describe("GitWorkspaceImport", () => {
 
     test("dismiss_cancelledWhileRunning_doesNotOpenWorkspace", async () => {
         const importedFile = { state: FileState.IMPORTED, schemaName: "EQ" };
-        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+        workspaceStore.startGitImport.mockResolvedValue({
             error: null,
             data: { jobId: "job-1" },
         });
-        vi.mocked(graphStore.getImportStatus)
+        graphStore.getImportStatus
             .mockResolvedValueOnce({
                 data: { state: JobState.RUNNING, files: [importedFile] },
             })
             .mockResolvedValue({
                 data: { state: JobState.CANCELLED, files: [importedFile] },
             });
-        const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
         await gitImport.start();
 
