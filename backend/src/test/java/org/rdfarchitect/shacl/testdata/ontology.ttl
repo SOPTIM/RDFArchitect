@@ -84,6 +84,28 @@ cim:CompoundClass.compoundAtt
     rdfs:domain        cim:CompoundClass;
     rdfs:label         "compoundAtt"@en;
     cims:dataType      cim:Integer;
+    cims:multiplicity  cims:M:1..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:CompoundClass.nestedCompoundAtt
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:CompoundClass;
+    rdfs:label         "nestedCompoundAtt"@en;
+    cims:dataType      cim:NestedCompoundClass;
+    cims:multiplicity  cims:M:0..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:NestedCompoundClass
+    rdf:type             rdfs:Class;
+    rdfs:label              "NestedCompoundClass"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Compound" .
+
+cim:NestedCompoundClass.nestedAtt
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:NestedCompoundClass;
+    rdfs:label         "nestedAtt"@en;
+    cims:dataType      cim:Float;
     cims:multiplicity  cims:M:0..1;
     cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
 

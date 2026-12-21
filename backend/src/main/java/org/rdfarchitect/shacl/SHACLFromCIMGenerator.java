@@ -83,12 +83,12 @@ public class SHACLFromCIMGenerator {
     public Model generate() {
         initResultModel();
         // create propertyShapes and nodeShapes
-        for (var instantiableClass : listInstantiableClasses()) {
+        for (var classWithNodeShape : listClassesWithNodeShape()) {
             var propertyShapes = new HashSet<Resource>();
-            for (var property : CIMClassUtils.listAllProperties(instantiableClass)) {
+            for (var property : CIMClassUtils.listAllProperties(classWithNodeShape)) {
                 propertyShapes.addAll(createPropertyShape(property));
             }
-            createNodeShape(instantiableClass, propertyShapes);
+            createNodeShape(classWithNodeShape, propertyShapes);
         }
         new PropertyGroupFactory(shacl, shaclPrefix)
                 .createReferencedPropertyGroups()
@@ -108,12 +108,11 @@ public class SHACLFromCIMGenerator {
                                 RDFA.uuid, ontology.createLiteral(classUUID.toString()))
                         .next();
         initResultModel();
-        var instantiableDerivingClasses =
+        var derivingClassesWithNodeShape =
                 CIMClassUtils.findDerivingClasses(classResource).stream()
-                        .filter(CIMClassUtils::isInstantiableClass)
+                        .filter(SHACLFromCIMGenerator::hasNodeShape)
                         .collect(Collectors.toSet());
-        if (!CIMClassUtils.isInstantiableClass(classResource)
-                && instantiableDerivingClasses.isEmpty()) {
+        if (!hasNodeShape(classResource) && derivingClassesWithNodeShape.isEmpty()) {
             return shacl;
         }
         // create node shapes and property shapes
@@ -121,7 +120,7 @@ public class SHACLFromCIMGenerator {
         for (var property : CIMClassUtils.listAllProperties(classResource)) {
             propertyShapes.addAll(createPropertyShape(property));
         }
-        if (CIMClassUtils.isInstantiableClass(classResource) && !propertyShapes.isEmpty()) {
+        if (hasNodeShape(classResource) && !propertyShapes.isEmpty()) {
             createNodeShape(classResource, propertyShapes);
         }
         new PropertyGroupFactory(shacl, shaclPrefix)
@@ -138,14 +137,25 @@ public class SHACLFromCIMGenerator {
     }
 
     /**
-     * List all classes that can be instantiated
+     * List all classes that get a node shape
      *
      * @return a set of resources
      */
-    private Set<Resource> listInstantiableClasses() {
+    private Set<Resource> listClassesWithNodeShape() {
         return ontology.listSubjectsWithProperty(RDF.type, RDFS.Class).toSet().stream()
-                .filter(CIMClassUtils::isInstantiableClass)
+                .filter(SHACLFromCIMGenerator::hasNodeShape)
                 .collect(Collectors.toSet());
+    }
+
+    /**
+     * Instantiable classes get a node shape, and so do compound classes, whose values are nested
+     * blank nodes typed with the class. A compound class with the stereotype {@code rdf}, such as
+     * {@code Statements}, gets none: RDF/XML parsers read its values as {@code rdf:XMLLiteral}.
+     */
+    private static boolean hasNodeShape(Resource classResource) {
+        return CIMClassUtils.isInstantiableClass(classResource)
+                || (CIMClassUtils.isCompoundClass(classResource)
+                        && !CIMClassUtils.isStatementsClass(classResource));
     }
 
     /**

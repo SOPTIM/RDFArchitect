@@ -18,17 +18,18 @@ The combined export merges custom and generated SHACL with `ModelResourceExclusi
 
 ## What is generated
 
-- One `sh:NodeShape` per instantiable class, property shapes per the table below.
+- One `sh:NodeShape` per instantiable or compound class, property shapes per the table below.
 - Packages and enum entries get no shapes. Enum entries appear in `sh:in` of the attributes that use the enumeration.
 - No ontology header (`owl:Ontology`) is written.
 
 ### Node shapes
 
 - Instantiable: stereotype `concrete`, and neither `enumeration` nor `CIMDatatype` (`CIMClassUtils.isInstantiableClass`).
+- Compound: stereotype `Compound` (`CIMClassUtils.isCompoundClass`), but not `rdf`. Compound values are nested blank nodes with an `rdf:type`, so `sh:targetClass` selects them. A compound class with stereotype `rdf`, e.g. `Statements`, gets no node shape: its values are XML literals.
 - IRI: `rdfash:` + local name of the class; `sh:targetClass` the class.
 - `sh:closed true` with `sh:ignoredProperties (rdf:type)`.
 - `sh:property` lists the shapes of all properties of the class, inherited ones included. Each property gets its shapes once; inheriting classes share them.
-- `generate()` creates a node shape for every instantiable class, also without properties. `generateForClassOnly()` creates it only if there are property shapes, and returns the property shapes of an abstract class if it has instantiable subclasses.
+- `generate()` creates a node shape for every instantiable or compound class, also without properties. `generateForClassOnly()` creates it only if there are property shapes, and returns the property shapes of an abstract class if it has subclasses with a node shape.
 
 ### Property shapes
 
@@ -74,7 +75,7 @@ Each generator puts its shapes in one group: `rdfash:CardinalityGroup`, `Datatyp
 - Enumeration (`rdfs:range`): `sh:in` with its entries.
 - Class with stereotype `rdf`, e.g. `Statements` of the difference model header: `sh:datatype rdf:XMLLiteral`. RDF/XML parsers read `rdf:parseType="Statements"` as an XML literal.
 - Class with stereotype `Compound`, e.g. `StreetAddress`: `sh:class` the compound class and `sh:nodeKind sh:BlankNode`, on the path of the attribute. The value is a nested blank node with an `rdf:type`.
-  - The attributes inside the blank node are only checked if the compound class is also `concrete` and so gets a node shape. No shapes use sequence paths such as `(Location.mainAddress StreetAddress.postalCode)`.
+  - The node shape of the compound class checks the attributes inside the blank node, nested compounds included. No shapes use sequence paths such as `(Location.mainAddress StreetAddress.postalCode)`.
 - Any other type, e.g. a class that the schema does not define: a `-datatype` shape with `sh:path` but no constraint. Closed node shapes accept the attribute through its path, also when its multiplicity is `0..*` and it has no `-cardinality` shape.
 
 ## Errors

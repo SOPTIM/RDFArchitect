@@ -21,6 +21,7 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 
 - SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
 - The class view also lists the classes that refer to this class.
+- Compound classes, such as `StreetAddress`, have generated constraints like concrete classes: a node shape and the property shapes of their attributes. They check the nested values of the compound class.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
@@ -47,7 +48,7 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 Generated SHACL checks attributes of other types as follows:
 
 - Enumeration: the value is one of its entries.
-- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are only checked if the class is also concrete.
+- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are checked like those of any other class, by the node shape of the compound class.
 - `Statements` of a difference model header (stereotype `rdf`): the value is an `rdf:XMLLiteral`.
   - A compound class without the stereotype `rdf`, such as `dcatcim:Statements` in NC Dataset Metadata, is checked as a compound: its values must be typed blank nodes. An `rdf:XMLLiteral` value, such as one written with `rdf:parseType="Statements"`, is reported.
 - Any other type, such as a class without one of these stereotypes or from another schema: the type of the value is not checked.
