@@ -29,6 +29,8 @@ import {
     createDataset,
     renameDataset,
     importWorkspaceFromGit,
+    listGitBranches,
+    type GitBrowseRequestDto,
     type GitImportRequestDto,
     type GitLinkDto,
 } from "../api/generated";
@@ -394,6 +396,28 @@ function createWorkspaceStore() {
         }));
     }
 
+    async function gitResult<T>(
+        request: Promise<{ data?: T; error?: unknown; response?: Response }>,
+    ): Promise<Result<T>> {
+        try {
+            const { data, error, response } = await request;
+            if (data && !error) return { data, error: null };
+            return {
+                error: new Error(
+                    gitImportErrorMessage(error, response?.status),
+                ),
+            };
+        } catch {
+            return {
+                error: new Error("The RDFArchitect backend cannot be reached."),
+            };
+        }
+    }
+
+    function getGitBranches(body: GitBrowseRequestDto, signal: AbortSignal) {
+        return gitResult(listGitBranches({ body, signal }));
+    }
+
     /**
      * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
      * them. The token is sent with this request only. Errors are returned, not shown as a toast,
@@ -409,25 +433,16 @@ function createWorkspaceStore() {
         console.log(
             `${LOG_PREFIX} Starting the import of workspace "${workspaceName}" from Git`,
         );
-        try {
-            const { data, error, response } = await importWorkspaceFromGit({
-                path: { workspaceName },
-                body: request,
-            });
-            if (error || !data?.jobId) {
-                const message = gitImportErrorMessage(error, response?.status);
-                console.error(
-                    `${LOG_PREFIX} Could not import "${workspaceName}" from Git:`,
-                    message,
-                );
-                return { error: new Error(message) };
-            }
-            return { error: null, data: { jobId: data.jobId } };
-        } catch (error) {
-            const message = "The RDFArchitect backend cannot be reached.";
-            console.error(`${LOG_PREFIX} ${message}`, error);
-            return { error: new Error(message) };
-        }
+        const { data, error } = await gitResult(
+            importWorkspaceFromGit({ path: { workspaceName }, body: request }),
+        );
+        if (data?.jobId) return { error: null, data: { jobId: data.jobId } };
+        const failure = error ?? new Error(gitImportErrorMessage(undefined));
+        console.error(
+            `${LOG_PREFIX} Could not import "${workspaceName}" from Git:`,
+            failure,
+        );
+        return { error: failure };
     }
 
     return {
@@ -444,6 +459,7 @@ function createWorkspaceStore() {
         getAvailableNamespaces,
         getSelectableNamespaces,
         saveNamespaces,
+        getGitBranches,
         startGitImport,
     };
 }

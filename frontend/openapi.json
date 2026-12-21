@@ -1049,6 +1049,41 @@
         },
         "type" : "object"
       },
+      "GitBranches" : {
+        "properties" : {
+          "branches" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "defaultBranch" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "branches"
+        ],
+        "type" : "object"
+      },
+      "GitBrowseRequestDTO" : {
+        "properties" : {
+          "repositoryUrl" : {
+            "type" : "string"
+          },
+          "token" : {
+            "format" : "password",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "repositoryUrl"
+        ],
+        "type" : "object"
+      },
       "GitImportRequestDTO" : {
         "properties" : {
           "branch" : {
@@ -3645,6 +3680,67 @@
         "summary" : "Workspace saved",
         "tags" : [
           "desktop"
+        ]
+      }
+    },
+    "/api/git/branches" : {
+      "post" : {
+        "operationId" : "listGitBranches",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GitBrowseRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitBranches"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid repository URL"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Git host not allowed"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Cannot list remote branches"
+          }
+        },
+        "summary" : "List remote Git branches and the default branch",
+        "tags" : [
+          "dataset"
         ]
       }
     },

@@ -16,8 +16,10 @@
   -->
 
 <script>
-    import { faCheck } from "@fortawesome/free-solid-svg-icons";
+    import { faCheck, faChevronDown } from "@fortawesome/free-solid-svg-icons";
     import { Fa } from "svelte-fa";
+
+    import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
 
     let { gitImport } = $props();
     const id = $props.id();
@@ -28,7 +30,9 @@
     const fieldId = $derived(id + gitImport.step);
 
     $effect(() => {
-        document.getElementById(fieldId)?.focus();
+        const input = document.getElementById(fieldId);
+        input?.focus();
+        if (gitImport.step === "branch") input?.select();
     });
 </script>
 
@@ -117,12 +121,40 @@
             gitImport.token.trim() ? "Token provided" : "No token",
         )}
         {#if gitImport.step === "branch"}
-            {@render field("branch", "2. Branch", "Default branch")}
+            <div class="relative mt-2 [&_input]:pr-6">
+                <ComboBoxEditControl
+                    id={fieldId}
+                    label="2. Branch"
+                    placeholder="Search branches"
+                    bind:value={gitImport.branch}
+                    optionValues={gitImport.branches}
+                    showAllForSelection
+                    disabled={gitImport.starting}
+                >
+                    {#snippet item(option)}
+                        {option}{option === gitImport.defaultBranch
+                            ? " (default)"
+                            : ""}
+                    {/snippet}
+                </ComboBoxEditControl>
+                <span
+                    class="text-nav-secondary-text pointer-events-none absolute right-3 bottom-2"
+                >
+                    <Fa icon={faChevronDown} size="xs" />
+                </span>
+            </div>
+            <div class="text-nav-secondary-text text-sm">
+                {#if gitImport.branch && !gitImport.validBranch}
+                    Choose a branch from the list.
+                {:else if !gitImport.defaultBranch}
+                    No default branch.
+                {/if}
+            </div>
         {:else}
             {@render summary(
                 "branch",
                 "Branch",
-                gitImport.branch.trim() || "Default branch",
+                gitImport.branch || "Default branch",
             )}
             {#if gitImport.step === "folder"}
                 {@render field("path", "3. Folder", "Repository root")}

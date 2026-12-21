@@ -20,8 +20,7 @@ package org.rdfarchitect.git;
 import java.net.URI;
 
 /**
- * A folder of a branch of a Git repository, as the user entered it. Surrounding white space is
- * ignored.
+ * A folder of a branch of a Git repository. Branch names retain non-ASCII whitespace.
  *
  * @param repositoryUrl the URL of the repository
  * @param branch the name of the branch or its full ref, empty or {@code null} for the default
@@ -29,4 +28,9 @@ import java.net.URI;
  * @param path the folder, with or without leading and trailing slashes, empty or {@code null} for
  *     the repository root
  */
-public record GitSource(URI repositoryUrl, String branch, String path) {}
+public record GitSource(URI repositoryUrl, String branch, String path) {
+    public GitSource {
+        // Git forbids ASCII spaces and control characters but permits Unicode spaces in refs.
+        branch = branch == null ? "" : branch.trim();
+    }
+}

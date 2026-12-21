@@ -36,7 +36,7 @@ Override any key at runtime, without rebuilding:
 | `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
 | `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
-| `git.import.enabled` | `true` | Import of workspaces from Git and its endpoint ([Git import](#git-import)) |
+| `git.import.enabled` | `true` | Import of workspaces from Git and its endpoints ([Git import](#git-import)) |
 | `git.import.timeout` | `45s` | How long reading a repository may take, from the first request to the Git host on |
 | `git.import.max-size` | `500MB` | How much an import from Git may download |
 | `git.import.allowed-hosts` | empty | Git hosts the import may connect to, also through redirects. Empty: every host |
@@ -142,7 +142,7 @@ The [import from Git](/user-guide/importing#git-import) lets the backend fetch f
 - **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:
-  - backend: `GIT_IMPORT_ENABLED=false` removes the endpoint;
+  - backend: `GIT_IMPORT_ENABLED=false` removes the import and browse endpoints;
   - frontend: `PUBLIC_GIT_IMPORT_ENABLED=false` removes the entries from the dialogs and menus.
 
 In the desktop app, the import is on.
