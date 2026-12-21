@@ -76,7 +76,7 @@ The mapping between DTOs and wrappers lives in `lib/models/reactive/mapper/`. A 
 
 - `lib/desktop/` holds the code that only runs in the desktop app, behind `{#if PUBLIC_DESKTOP}`.
 - Unlike the stores, `desktopApi.js` throws when a request fails.
-- A component that holds edits it has not sent to the backend yet reports them with `registerUnappliedEdits(check, save)`, so that closing the window asks first. With `save`, saving a workspace to a file sends the edits first and stops if that fails (the constraints page); without it, the file holds what the backend has (the class editor).
+- A component that holds edits it has not sent to the backend yet reports them with `registerUnappliedEdits(check, save)`, so that closing the window asks first. With `save`, saving a workspace to a file sends the edits first and stops if that fails (the constraints page); `save` resolves to `null` once nothing is left unsent, or to the file's name and the error to show, `null` where the component shows the reason itself. Without `save`, the file holds what the backend has (the class editor).
 - Details: [Desktop App](/developer-guide/architecture/desktop-app).
 
 ## Diagram interaction

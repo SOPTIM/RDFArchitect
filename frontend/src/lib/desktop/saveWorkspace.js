@@ -117,7 +117,7 @@ async function save(workspaceName, saveAs) {
             !saveAs &&
             !handle &&
             desktopSession.workspacesWithFile.includes(workspaceName);
-        if (toItsFile && !(await sentUnappliedEdits(workspaceName))) {
+        if (toItsFile && !(await saveEditsFirst(workspaceName))) {
             return "failed";
         }
         if (toItsFile && (await saveWorkspaceToItsFile(workspaceName))) {
@@ -137,7 +137,7 @@ async function save(workspaceName, saveAs) {
                 });
             }
         }
-        if (!(await sentUnappliedEdits(workspaceName))) {
+        if (!(await saveEditsFirst(workspaceName))) {
             return "failed";
         }
         const file = await fetchWorkspaceFile(workspaceName);
@@ -178,15 +178,23 @@ async function save(workspaceName, saveAs) {
     }
 }
 
-/** Sends the edits not sent yet, such as those of the constraints page; reports a failure. */
-async function sentUnappliedEdits(workspaceName) {
-    if (await saveUnappliedEdits(workspaceName)) {
+/**
+ * Saves the edits not sent yet, such as those of the constraints page, and tells why it could not,
+ * unless the editor already does, as its dialog for a file changed elsewhere does.
+ *
+ * @returns {Promise<boolean>} whether nothing is left unsaved
+ */
+async function saveEditsFirst(workspaceName) {
+    const unsaved = await saveUnappliedEdits(workspaceName);
+    if (!unsaved) {
         return true;
     }
-    toastStore.error(
-        "Save failed",
-        `Workspace "${workspaceName}" was not saved because the edits in the editor could not be saved first.`,
-    );
+    if (unsaved.error) {
+        toastStore.error(
+            "Save failed",
+            `"${unsaved.name}" could not be saved, so workspace "${workspaceName}" was not saved either. ${unsaved.error}`,
+        );
+    }
     return false;
 }
 
