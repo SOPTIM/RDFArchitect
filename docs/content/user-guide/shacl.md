@@ -64,7 +64,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 
 **Constraints** in the [class editor](/user-guide/editing-classes) and the SHACL button in each property row show the shapes of a class or property. Both views are read-only.
 
-- **Constraints Files** lists, per constraints file, the shapes that mention the class or property. A file only appears if it mentions it. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
+- **Constraints Files** lists, per constraints file, the shapes that mention the class or property, in the class view also those of its inherited properties. A file only appears if it holds such a shape. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
 - **Generated Constraints** shows the shapes generated from the schema.
 - Until the shapes are loaded, both tabs show **Loading constraints…**; if they cannot be loaded, **The constraints could not be loaded.**
 - The file name opens the file on the constraints page. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.

@@ -26,15 +26,17 @@ How the frontend code is structured and which patterns new code follows. Paths a
 | `/changelog` | change history |
 | `/compare` | schema comparison results |
 | `/migrate` | migration wizard |
+| `/shacl` | constraints files of the selected workspace, with the Turtle editor |
 | `/validate` | validation results |
 
-Most dialogs live as components next to the routes (`routes/*.svelte`, `routes/shacl/`), not as routes of their own.
+Most dialogs live as components next to the routes (`routes/*.svelte`), not as routes of their own. `routes/shacl/` holds the constraints page and the SHACL dialogs.
 
 URL parameters:
 
 - `/mainpage?workspace=...&schema=...&package=...&class=...`: deep link, resolved in `lib/utils/deep-link.js`. For users: [Sharing](/user-guide/sharing).
 - `?snapshot=<token>`: loads a snapshot (`routes/+layout.svelte`).
 - `/mainpage?open=<ids>`: desktop app only, opens workspace files the operating system handed over.
+- `/shacl?file=<id>&line=<n>`: opens a constraints file of the selected workspace at a line; `line` is optional. Links of the class and property views use it (`constraintsFileHref` in `routes/shacl/constraintsFiles.js`). The page drops both parameters from the address once it acted on them.
 
 ## Reactive models
 
