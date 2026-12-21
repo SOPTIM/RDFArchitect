@@ -19,8 +19,13 @@ package org.rdfarchitect.services.shacl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.sparql.graph.GraphWrapper;
+import org.apache.jena.util.iterator.ExtendedIterator;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +38,9 @@ import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphContext;
 import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
@@ -44,11 +51,16 @@ import org.rdfarchitect.shacl.dto.PropertyShapesWrapper;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 class SHACLRelationsServiceTest {
@@ -172,6 +184,59 @@ class SHACLRelationsServiceTest {
                         });
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "cim:TopologicalNode.ConnectivityNodeContainer, false",
+        "cim:IdentifiedObject.name, true",
+    })
+    void getSHACLToClassRelations_untypedPropertyShapeWithoutTargetClass_listsItLikeThePropertyView(
+            String path, boolean inherited) {
+        addFile(
+                "subjects.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:required> a sh:NodeShape ;
+                    sh:targetSubjectsOf cim:TopologicalNode.BaseVoltage ;
+                    sh:property [ sh:path %s ; sh:minCount 1 ] .
+                """
+                        .formatted(path));
+
+        var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+
+        assertThat(result.custom())
+                .filteredOn(file -> file.fileName().equals("subjects.ttl"))
+                .singleElement()
+                .satisfies(
+                        file ->
+                                assertThat(
+                                                inherited
+                                                        ? file.derivedPropertyShapes()
+                                                        : file.propertyShapes())
+                                        .extracting(PropertyShapesWrapper::getLabel)
+                                        .containsExactly(path.substring("cim:".length())));
+    }
+
+    @Test
+    void getSHACLToClassRelations_moreFiles_readsTheSchemaNoMoreOften() {
+        var schemaReads = new AtomicInteger();
+        var counted = new SHACLRelationsService(countingSchemaReads(databasePort, schemaReads));
+        var topologicalNode = uuidOf("TopologicalNode");
+        counted.getSHACLToClassRelations(schema, topologicalNode);
+        schemaReads.set(0);
+        counted.getSHACLToClassRelations(schema, topologicalNode);
+        var readsWithOneFile = schemaReads.get();
+
+        addFile("copy-1.ttl", shapesText);
+        addFile("copy-2.ttl", shapesText);
+        addFile("copy-3.ttl", shapesText);
+        schemaReads.set(0);
+        var result = counted.getSHACLToClassRelations(schema, topologicalNode);
+
+        assertThat(result.custom()).hasSize(4);
+        assertThat(schemaReads.get()).isEqualTo(readsWithOneFile);
+    }
+
     @Test
     void getPropertySHACL_untypedInlinePropertyShape_listsItWithoutLine() {
         addFile(
@@ -201,6 +266,77 @@ class SHACLRelationsServiceTest {
                                                     assertThat(shape.getTriples())
                                                             .contains("sh:path");
                                                 }));
+    }
+
+    /**
+     * Returns the database port with every read of a schema graph counted: each find on the graph
+     * of {@link WorkspaceTransaction#graph}.
+     */
+    private static DatabasePort countingSchemaReads(DatabasePort port, AtomicInteger reads) {
+        return delegating(
+                DatabasePort.class,
+                port,
+                (method, result) ->
+                        result instanceof WorkspaceTransaction transaction
+                                ? delegating(
+                                        WorkspaceTransaction.class,
+                                        transaction,
+                                        (inner, graph) ->
+                                                graph instanceof GraphContext context
+                                                        ? countingGraphContext(context, reads)
+                                                        : graph)
+                                : result);
+    }
+
+    private static GraphContext countingGraphContext(GraphContext context, AtomicInteger reads) {
+        return delegating(
+                GraphContext.class,
+                context,
+                (method, result) ->
+                        method.getName().equals("getRdfGraph")
+                                ? new GraphWrapper((Graph) result) {
+                                    @Override
+                                    public ExtendedIterator<Triple> find(Triple triple) {
+                                        reads.incrementAndGet();
+                                        return super.find(triple);
+                                    }
+
+                                    @Override
+                                    public ExtendedIterator<Triple> find(Node s, Node p, Node o) {
+                                        reads.incrementAndGet();
+                                        return super.find(s, p, o);
+                                    }
+
+                                    @Override
+                                    public boolean contains(Node s, Node p, Node o) {
+                                        reads.incrementAndGet();
+                                        return super.contains(s, p, o);
+                                    }
+
+                                    @Override
+                                    public boolean contains(Triple triple) {
+                                        reads.incrementAndGet();
+                                        return super.contains(triple);
+                                    }
+                                }
+                                : result);
+    }
+
+    /** Returns a proxy that calls the target and lets {@code adapt} replace what it returns. */
+    @SuppressWarnings("unchecked")
+    private static <T> T delegating(
+            Class<T> type, T target, BiFunction<Method, Object, Object> adapt) {
+        return (T)
+                Proxy.newProxyInstance(
+                        type.getClassLoader(),
+                        new Class<?>[] {type},
+                        (proxy, method, args) -> {
+                            try {
+                                return adapt.apply(method, method.invoke(target, args));
+                            } catch (InvocationTargetException e) {
+                                throw e.getCause();
+                            }
+                        });
     }
 
     private void addFile(String name, String text) {

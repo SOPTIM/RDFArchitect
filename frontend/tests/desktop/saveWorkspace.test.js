@@ -65,7 +65,7 @@ vi.mock("$lib/desktop/desktopApi.js", () => ({
 vi.mock("$lib/desktop/desktopSession.svelte.js", () => ({
     desktopSession: { workspacesWithFile: [], workspaceIds: {} },
     refreshDesktopStatus: vi.fn(() => Promise.resolve()),
-    saveUnappliedEdits: vi.fn(() => Promise.resolve(true)),
+    saveUnappliedEdits: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock("$lib/eventhandling/toastStore.svelte.js", () => ({
     toastStore: { success: vi.fn(), error: vi.fn() },

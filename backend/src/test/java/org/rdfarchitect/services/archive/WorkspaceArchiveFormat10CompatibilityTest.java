@@ -22,6 +22,7 @@ import static org.rdfarchitect.services.archive.ArchiveFiles.assertContainsEvery
 import static org.rdfarchitect.services.archive.ArchiveFiles.json;
 import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 import static org.rdfarchitect.services.archive.ArchiveFiles.unzip;
+import static org.rdfarchitect.services.archive.ArchiveFiles.zip;
 
 import org.apache.jena.query.ReadWrite;
 import org.junit.jupiter.api.AfterEach;
@@ -32,6 +33,7 @@ import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
@@ -43,6 +45,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /** Every release has to import this archive: never regenerate it. Deleting this test drops 1.0. */
@@ -82,7 +85,8 @@ class WorkspaceArchiveFormat10CompatibilityTest {
     }
 
     @Test
-    void keepsEverythingTheArchiveHolds_turningCustomShaclIntoAConstraintsFile() {
+    void
+            importWorkspace_formatOneZeroArchive_keepsEverythingAndTurnsCustomShaclIntoAConstraintsFile() {
         importArchive();
         var reexported =
                 new ExportWorkspaceService(databasePort, new AppVersionResolver("test"))
@@ -109,6 +113,32 @@ class WorkspaceArchiveFormat10CompatibilityTest {
                 (path, content) ->
                         path.endsWith("/" + WorkspaceArchiveFormat.SHACL) ? "" : content);
         assertContainsEverythingOf(original, unzip(reexported));
+    }
+
+    @Test
+    void importWorkspace_schemaNameTooLongForTheSuffix_namesTheConstraintsFileWithinTheLimit() {
+        var longName = "H".repeat(SchemaNames.MAX_LENGTH - 5);
+        var files = new TreeMap<String, String>();
+        unzip(archive)
+                .forEach(
+                        (path, content) ->
+                                files.put(
+                                        path.replace(HEADER, longName),
+                                        content.replace(HEADER, longName)));
+        archive = zip(files);
+
+        importArchive();
+
+        assertThat(constraintsFiles("imported"))
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.getName())
+                                    .startsWith("HHH")
+                                    .endsWith("-shacl.ttl")
+                                    .hasSizeLessThanOrEqualTo(SchemaNames.MAX_LENGTH);
+                            assertThat(SchemaNames.isValid(file.getName())).isTrue();
+                        });
     }
 
     @Test

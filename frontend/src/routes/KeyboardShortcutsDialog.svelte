@@ -76,6 +76,14 @@
                 { description: "Undo", keys: ["Ctrl", "Z"] },
                 { description: "Redo", keys: ["Ctrl", "Y"] },
                 { description: "Save Class", keys: ["Ctrl", "S"] },
+                ...(PUBLIC_DESKTOP
+                    ? []
+                    : [
+                          {
+                              description: "Save Constraints File",
+                              keys: ["Ctrl", "S"],
+                          },
+                      ]),
                 { description: "New Class", keys: ["Shift", "N"] },
                 { description: "New Package", keys: ["Alt", "N"] },
                 { description: "Edit Package", keys: ["Ctrl", "Shift", "K"] },

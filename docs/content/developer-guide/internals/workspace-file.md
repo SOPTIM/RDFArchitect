@@ -38,7 +38,7 @@ A zip archive named `.rdfa`, not `.zip`: the schema import unpacks every zip.
 `-- schemas/
     `-- <schema name>/         one folder per schema
         |-- schema.ttl         SchemaPart
-        |-- shacl.ttl          ShaclPart
+        |-- shacl.ttl          ConstraintsFilesPart
         |-- layout.ttl         LayoutPart
         `-- diagrams.json      GraphDiagramsPart
 ```
@@ -65,7 +65,7 @@ Contents:
   - The import rejects the file if the index does not parse, an id or a name is listed twice, a name is invalid, an entry has no text, a text has no entry, or a text is not UTF-8.
 - `schemas/<schema name>/`:
   - `schema.ttl`: the schema graph with its `rdfa:uuid` triples
-  - `shacl.ttl`: empty. Format 1.0 holds the schema's custom SHACL here and requires the file. The import turns one with triples into a constraints file named `<schema name>-shacl.ttl`, written as Turtle by Jena. Generated SHACL is not stored.
+  - `shacl.ttl`: empty. Format 1.0 holds the schema's custom SHACL here and requires the file. The import turns one with triples into a constraints file named `<schema name>-shacl.ttl`, written as Turtle by Jena. Where that name is taken by another file, `-2`, `-3`, ... goes before `.ttl`; where it would be longer than 200 characters, the schema name is shortened. Generated SHACL is not stored.
   - `layout.ttl`: the layout of the schema's package and schema diagrams
   - `diagrams.json`: `defaultPackageMRID` and `customDiagrams` of the schema, each with `diagramId`, `name` and `classes` (class UUIDs of this schema only)
 

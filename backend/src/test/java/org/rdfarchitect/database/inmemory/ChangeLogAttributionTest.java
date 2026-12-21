@@ -262,7 +262,7 @@ class ChangeLogAttributionTest {
         }
 
         @Test
-        void aChangeToTheConstraintsFiles_isToldApartFromOneToTheSchema() {
+        void commit_constraintsFilesChanged_attributesItToShacl() {
             createGraph(GRAPH_A);
 
             try (var transaction = workspace.begin(ReadWrite.WRITE)) {

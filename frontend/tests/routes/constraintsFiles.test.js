@@ -20,12 +20,14 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
     createFile,
     importFile,
+    readFile,
     renameFile,
     saveText,
 } from "../../src/routes/shacl/constraintsFiles.js";
 
 const api = vi.hoisted(() => ({
     createConstraintsFile: vi.fn(),
+    getConstraintsFileText: vi.fn(),
     importConstraintsFile: vi.fn(),
     renameConstraintsFile: vi.fn(),
     replaceConstraintsFileText: vi.fn(),
@@ -48,6 +50,33 @@ vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
 describe("constraintsFiles", () => {
+    test.each([
+        {
+            name: "readFile_weakEtagFromNginxGzip_returnsTheRevision",
+            etag: 'W/"abc"',
+        },
+        {
+            name: "readFile_etagFromApacheModDeflate_returnsTheRevision",
+            etag: '"abc-gzip"',
+        },
+    ])("$name", async ({ etag }) => {
+        api.getConstraintsFileText.mockResolvedValue({
+            data: "text",
+            response: {
+                status: 200,
+                headers: new Headers({
+                    ETag: etag,
+                    "X-Constraints-File-Revision": "abc",
+                }),
+            },
+        });
+
+        expect(await readFile("ws", "f1")).toEqual({
+            text: "text",
+            revision: "abc",
+        });
+    });
+
     test.each([
         {
             name: "saveText_currentRevision_sendsQuotedIfMatch",

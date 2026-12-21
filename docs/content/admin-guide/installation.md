@@ -53,6 +53,7 @@ Production setup: [Fuseki](/admin-guide/fuseki).
 - Put a reverse proxy with authentication in front of the gateway ([Security](/admin-guide/security)).
 - Set the session cookie flags for HTTPS ([Configuration](/admin-guide/configuration#session-cookie)).
 - If users open the frontend on another origin than the API, set `FRONTEND_URL` on the backend to it (CORS).
+- A proxy may compress responses and change their `ETag`, as nginx `gzip` and Apache `mod_deflate` do. Saving constraints files does not rely on `ETag`. The proxy has to pass the response header `X-Constraints-File-Revision` and the request header `If-Match` through unchanged.
 - Keep Fuseki's data on a persistent volume ([Fuseki](/admin-guide/fuseki)).
 
 ### File upload size {#file-upload-size}

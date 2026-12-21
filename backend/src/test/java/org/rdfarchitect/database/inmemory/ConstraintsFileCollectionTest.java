@@ -133,7 +133,7 @@ class ConstraintsFileCollectionTest {
     }
 
     @Test
-    void constraintsGraph_isParsedOncePerRevision() {
+    void constraintsGraph_sameRevision_isParsedOnce() {
         put("a.ttl", "<urn:s> <urn:p> <urn:old> .");
         var old = graph();
         var again = graph();

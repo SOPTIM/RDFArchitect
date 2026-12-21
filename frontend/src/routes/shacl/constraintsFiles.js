@@ -30,6 +30,9 @@ import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import { goto } from "$app/navigation";
 
+/** The response header that names the revision of a file's text, see `ConstraintsFilesRESTController`. */
+const REVISION_HEADER = "X-Constraints-File-Revision";
+
 /**
  * What a write to a constraints file came to. Exactly one field is set:
  * - `file`: the stored file's `ConstraintsFileDTO`;
@@ -142,7 +145,8 @@ export async function readFile(workspaceName, fileId) {
     }
     return {
         text: data,
-        revision: response.headers.get("ETag")?.replaceAll('"', "") ?? "",
+        // Not the ETag, which a proxy that compresses responses changes.
+        revision: response.headers.get(REVISION_HEADER) ?? "",
     };
 }
 

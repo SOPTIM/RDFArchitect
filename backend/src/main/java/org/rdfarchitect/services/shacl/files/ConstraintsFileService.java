@@ -20,6 +20,7 @@ package org.rdfarchitect.services.shacl.files;
 import lombok.RequiredArgsConstructor;
 
 import org.apache.commons.io.FilenameUtils;
+import org.apache.jena.irix.IRIException;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFFormat;
@@ -124,7 +125,7 @@ public class ConstraintsFileService
                         "'%s' cannot replace '%s'."
                                 .formatted(imported.getName(), current.getName()));
             }
-            return replace(transaction, current, replaceRevision, imported.text());
+            return replace(transaction, current, replaceRevision, imported.parsedText());
         }
     }
 
@@ -138,8 +139,10 @@ public class ConstraintsFileService
     @Override
     public ConstraintsFile replaceConstraintsFileText(
             String workspaceName, UUID fileId, String expectedRevision, String text) {
+        // Parsed before the workspace is locked, because a large file takes a while.
+        var parsed = ConstraintsFile.ParsedText.of(text);
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
-            return replace(transaction, find(transaction, fileId), expectedRevision, text);
+            return replace(transaction, find(transaction, fileId), expectedRevision, parsed);
         }
     }
 
@@ -169,7 +172,7 @@ public class ConstraintsFileService
             WorkspaceTransaction transaction,
             ConstraintsFile current,
             String expectedRevision,
-            String text) {
+            ConstraintsFile.ParsedText text) {
         if (expectedRevision != null && !expectedRevision.equals(current.getRevision())) {
             throw new RevisionMismatchException(
                     "'%s' has changed since revision %s."
@@ -224,7 +227,7 @@ public class ConstraintsFileService
                             .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
                             .toGraph();
             return RDFWriter.source(graph).format(RDFFormat.TURTLE).asString();
-        } catch (RiotException e) {
+        } catch (RiotException | IRIException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
