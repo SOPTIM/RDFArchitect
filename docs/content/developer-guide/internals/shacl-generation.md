@@ -75,7 +75,6 @@ Each generator puts its shapes in one group: `rdfash:CardinalityGroup`, `Datatyp
 - Class with stereotype `rdf`, e.g. `Statements` of the difference model header: `sh:datatype rdf:XMLLiteral`. RDF/XML parsers read `rdf:parseType="Statements"` as an XML literal.
 - Class with stereotype `Compound`, e.g. `StreetAddress`: `sh:class` the compound class and `sh:nodeKind sh:BlankNode`, on the path of the attribute. The value is a nested blank node with an `rdf:type`.
   - The attributes inside the blank node are only checked if the compound class is also `concrete` and so gets a node shape. No shapes use sequence paths such as `(Location.mainAddress StreetAddress.postalCode)`.
-  - The ENTSO-E files put `sh:nodeKind sh:BlankNode` on the path `(attribute rdf:type)`. The value on that path is the class IRI, so these shapes reject every compound value that has an `rdf:type`.
 - Any other type, e.g. a class that the schema does not define: a `-datatype` shape with `sh:path` but no constraint. Closed node shapes accept the attribute through its path, also when its multiplicity is `0..*` and it has no `-cardinality` shape.
 
 ## Errors
