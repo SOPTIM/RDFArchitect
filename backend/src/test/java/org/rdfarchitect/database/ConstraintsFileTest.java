@@ -51,7 +51,10 @@ class ConstraintsFileTest {
                 Arguments.of("ex:a ex:b ex:c .", new ParseError(1, 1, "Undefined prefix: ex")),
                 Arguments.of(
                         "@prefix ex: <http://example.org/> .\nex:a ex:b .\n",
-                        new ParseError(2, 11, "Unrecognized (expected an RDF Term): [DOT]")));
+                        new ParseError(2, 11, "Unrecognized (expected an RDF Term): [DOT]")),
+                Arguments.of(
+                        "@base <http://example.org:8o80/> .\n<a> <b> <c> .\n",
+                        new ParseError(-1, -1, "<http://example.org:8o80/> : Bad port")));
     }
 
     @ParameterizedTest

@@ -23,10 +23,12 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.irix.IRIException;
 import org.apache.jena.irix.IRIxResolver;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RDFParserBuilder;
+import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.RiotParseException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.apache.jena.riot.system.StreamRDFLib;
@@ -80,6 +82,34 @@ public final class ConstraintsFile {
     public record ParseError(long line, long column, String message) {}
 
     /**
+     * A text that was parsed once, to be stored under an id and name that are known only later,
+     * such as those of the file it replaces.
+     */
+    public static final class ParsedText {
+
+        private final String revision;
+        private final ParseError parseError;
+        private final byte[] deflatedText;
+
+        private ParsedText(String revision, ParseError parseError, byte[] deflatedText) {
+            this.revision = revision;
+            this.parseError = parseError;
+            this.deflatedText = deflatedText;
+        }
+
+        /**
+         * Parses a text.
+         *
+         * @param text the text to store
+         * @return the text with its revision and parse error
+         */
+        public static ParsedText of(String text) {
+            var bytes = text.getBytes(StandardCharsets.UTF_8);
+            return new ParsedText(sha256Hex(bytes), parse(bytes), deflate(bytes));
+        }
+    }
+
+    /**
      * Creates a file and parses its text once.
      *
      * @param id the file's id
@@ -88,8 +118,29 @@ public final class ConstraintsFile {
      * @throws org.rdfarchitect.exception.graph.InvalidSchemaNameException if the name is invalid
      */
     public ConstraintsFile(UUID id, String name, String text) {
-        var bytes = text.getBytes(StandardCharsets.UTF_8);
-        this(id, SchemaNames.validate(name), sha256Hex(bytes), parse(bytes), deflate(bytes));
+        this(id, name, ParsedText.of(text));
+    }
+
+    /**
+     * Creates a file from a text parsed before.
+     *
+     * @param id the file's id
+     * @param name the file's name, which has to follow {@link SchemaNames#validate}
+     * @param text the parsed text to store
+     * @throws org.rdfarchitect.exception.graph.InvalidSchemaNameException if the name is invalid
+     */
+    public ConstraintsFile(UUID id, String name, ParsedText text) {
+        this(id, SchemaNames.validate(name), text.revision, text.parseError, text.deflatedText);
+    }
+
+    /**
+     * Returns the text of this file as parsed, to store it under another id without parsing it
+     * again.
+     *
+     * @return the parsed text
+     */
+    public ParsedText parsedText() {
+        return new ParsedText(revision, parseError, deflatedText);
     }
 
     /**
@@ -151,6 +202,9 @@ public final class ConstraintsFile {
             return null;
         } catch (RiotParseException e) {
             return new ParseError(e.getLine(), e.getCol(), e.getOriginalMessage());
+        } catch (RiotException | IRIException e) {
+            // Such as a base IRI that the tokenizer accepts but the resolver refuses.
+            return new ParseError(-1, -1, e.getMessage());
         }
     }
 
