@@ -16,101 +16,130 @@
   -->
 
 <script>
-    import { v4 as uuidv4 } from "uuid";
+    import { faCheck } from "@fortawesome/free-solid-svg-icons";
+    import { Fa } from "svelte-fa";
 
     let { gitImport } = $props();
+    const id = $props.id();
 
     const inputClasses =
         "border-border bg-window-background focus:border-blue ring-none h-9 w-full rounded border-2 p-2 outline-none disabled:opacity-60";
-    const id = uuidv4();
-    const fieldIds = {
-        name: `gitWorkspaceName-${id}`,
-        repositoryUrl: `gitRepositoryUrl-${id}`,
-        branch: `gitBranch-${id}`,
-        path: `gitPath-${id}`,
-        token: `gitToken-${id}`,
-    };
+
+    const fieldId = $derived(id + gitImport.step);
+
+    $effect(() => {
+        document.getElementById(fieldId)?.focus();
+    });
 </script>
 
-<div class="mx-2 flex flex-col gap-1">
-    <label for={fieldIds.name}>Name</label>
-    <input
-        class={inputClasses}
-        type="text"
-        id={fieldIds.name}
-        placeholder="Workspace name"
-        autocomplete="off"
-        disabled={gitImport.starting}
-        value={gitImport.name}
-        oninput={event => (gitImport.name = event.currentTarget.value)}
-    />
-    {#if gitImport.nameError && gitImport.name !== ""}
-        <div class="text-red text-sm">{gitImport.nameError}</div>
-    {/if}
-
-    <label for={fieldIds.repositoryUrl} class="mt-2">Repository URL</label>
-    <input
-        class={inputClasses}
-        type="url"
-        id={fieldIds.repositoryUrl}
-        placeholder="https://github.com/owner/repository.git"
-        autocomplete="off"
-        spellcheck="false"
-        disabled={gitImport.starting}
-        bind:value={gitImport.repositoryUrl}
-    />
-    {#if gitImport.repositoryUrlError}
-        <div class="text-red text-sm">{gitImport.repositoryUrlError}</div>
-    {/if}
-
-    <label for={fieldIds.branch} class="mt-2">Branch</label>
-    <input
-        class={inputClasses}
-        type="text"
-        id={fieldIds.branch}
-        placeholder="Default branch of the repository"
-        autocomplete="off"
-        spellcheck="false"
-        disabled={gitImport.starting}
-        bind:value={gitImport.branch}
-    />
-
-    <label for={fieldIds.path} class="mt-2">Path</label>
-    <input
-        class={inputClasses}
-        type="text"
-        id={fieldIds.path}
-        placeholder="Folder in the repository, e.g. CGMES/RDFS. Empty: repository root"
-        autocomplete="off"
-        spellcheck="false"
-        disabled={gitImport.starting}
-        bind:value={gitImport.path}
-    />
-
-    <label for={fieldIds.token} class="mt-2">Token</label>
-    <input
-        class={inputClasses}
-        type="password"
-        id={fieldIds.token}
-        placeholder="Access token, only for private repositories"
-        autocomplete="off"
-        data-1p-ignore
-        data-lpignore="true"
-        data-bwignore
-        disabled={gitImport.starting}
-        bind:value={gitImport.token}
-    />
-    {#if gitImport.sendsTokenUnencrypted}
-        <div class="text-orange text-sm">
-            The URL starts with http://, so the token is sent unencrypted to the
-            Git host.
-        </div>
-    {/if}
-    <div class="text-nav-secondary-text text-sm">
-        The token is used for this import only and is not stored.
+{#snippet errorMessage(message)}
+    <div
+        class="text-red text-sm"
+        role="alert"
+        {@attach node => node.scrollIntoView?.({ block: "nearest" })}
+    >
+        {message}
     </div>
+{/snippet}
 
+{#snippet field(key, label, placeholder = undefined)}
+    <label for={fieldId} class:font-semibold={key !== "repositoryUrl"}>
+        {label}
+    </label>
+    <input
+        class={inputClasses}
+        type={key === "repositoryUrl" ? "url" : "text"}
+        id={fieldId}
+        {placeholder}
+        autocomplete="off"
+        spellcheck="false"
+        disabled={gitImport.starting}
+        bind:value={gitImport[key]}
+    />
+{/snippet}
+
+{#snippet summary(step, label, value, detail = undefined)}
+    <div class="border-border flex items-center gap-2 border-b py-2">
+        <Fa icon={faCheck} class="text-green" />
+        <div class="min-w-0 flex-1">
+            <div class="text-nav-secondary-text text-xs">
+                {label}{detail ? " · " + detail : ""}
+            </div>
+            <div class="break-all whitespace-pre-wrap">{value}</div>
+        </div>
+        <button
+            type="button"
+            class="text-blue cursor-pointer hover:underline disabled:opacity-50"
+            disabled={gitImport.starting}
+            aria-label="Edit {label}"
+            onclick={() => gitImport.edit(step)}
+        >
+            Edit
+        </button>
+    </div>
+{/snippet}
+
+<div
+    class="mx-2 flex max-h-[calc(95vh-11rem)] flex-col gap-1 overflow-y-auto px-1"
+>
+    {#if gitImport.step === "repository"}
+        <h3 class="font-semibold">1. Repository</h3>
+        {@render field("repositoryUrl", "Repository URL")}
+        {#if gitImport.repositoryUrlError}
+            <div class="text-red text-sm">{gitImport.repositoryUrlError}</div>
+        {/if}
+
+        <label for={id + "token"} class="mt-2">Token (optional)</label>
+        <input
+            class={inputClasses}
+            type="password"
+            id={id + "token"}
+            autocomplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            disabled={gitImport.starting}
+            bind:value={gitImport.token}
+        />
+        {#if gitImport.sendsTokenUnencrypted}
+            <div class="text-orange text-sm">
+                HTTP sends the token unencrypted.
+            </div>
+        {/if}
+        <div class="text-nav-secondary-text text-sm">
+            The token is not stored.
+        </div>
+    {:else}
+        {@render summary(
+            "repository",
+            "Repository",
+            gitImport.repositoryUrl.trim(),
+            gitImport.token.trim() ? "Token provided" : "No token",
+        )}
+        {#if gitImport.step === "branch"}
+            {@render field("branch", "2. Branch", "Default branch")}
+        {:else}
+            {@render summary(
+                "branch",
+                "Branch",
+                gitImport.branch.trim() || "Default branch",
+            )}
+            {#if gitImport.step === "folder"}
+                {@render field("path", "3. Folder", "Repository root")}
+            {:else}
+                {@render summary(
+                    "folder",
+                    "Folder",
+                    gitImport.normalizedPath || "Repository root",
+                )}
+                {@render field("name", "4. Workspace name")}
+                {#if gitImport.nameError && gitImport.name !== ""}
+                    {@render errorMessage(gitImport.nameError)}
+                {/if}
+            {/if}
+        {/if}
+    {/if}
     {#if gitImport.error}
-        <div class="text-red mt-2 text-sm" role="alert">{gitImport.error}</div>
+        {@render errorMessage(gitImport.error)}
     {/if}
 </div>

@@ -18,6 +18,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, test } from "vitest";
 
+import ActionDialog from "$lib/dialog/ActionDialog.svelte";
+
 import NestedDialogs from "./NestedDialogs.svelte";
 
 let mounted = null;
@@ -27,10 +29,10 @@ function dialogs() {
     return [...document.querySelectorAll("[role='dialog']")];
 }
 
-function render() {
+function render(component = NestedDialogs, props = {}) {
     target = document.createElement("div");
     document.body.appendChild(target);
-    mounted = mount(NestedDialogs, { target });
+    mounted = mount(component, { target, props });
     flushSync();
     return mounted;
 }
@@ -63,4 +65,34 @@ describe("DialogBase", () => {
             expect(dialog.closest("[data-dialog-layer]")).not.toBeNull();
         }
     });
+});
+
+test("enter_newConfirmationDialog_runsPrimaryAction", async () => {
+    let confirmed = false;
+    render(ActionDialog, {
+        showDialog: true,
+        onPrimary: () => (confirmed = true),
+    });
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(document.activeElement).toBe(dialogs()[0]);
+    document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            cancelable: true,
+        }),
+    );
+    expect(confirmed).toBe(true);
+});
+
+test("enter_focusedCloseButton_leavesActivationToTheButton", () => {
+    render(ActionDialog, { showDialog: true, onPrimary: () => {} });
+    const close = dialogs()[0].querySelector("button");
+    const enter = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+    });
+    close.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(false);
 });

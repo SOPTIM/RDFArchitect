@@ -82,7 +82,7 @@
     function gitDialogProps() {
         const jobButtons = importJobButtons(gitImport.job, {
             busyLabel: "Create Workspace",
-            onClose: closeAfterGitImport,
+            onClose: closeDialog,
         });
         if (jobButtons) {
             return {
@@ -90,15 +90,26 @@
                 size: gitResolvingPrefixes ? "w-1/2" : undefined,
             };
         }
+        const previousStep = {
+            branch: "repository",
+            folder: "branch",
+            name: "folder",
+        }[gitImport.step];
+        const canGoBack = previousStep && !gitImport.starting;
         return {
             primaryLabel: gitImport.starting
-                ? "Starting..."
-                : "Create Workspace",
-            onPrimary: () => gitImport.start(),
-            disablePrimary: !gitImport.canStart,
+                ? "Starting…"
+                : gitImport.step === "name"
+                  ? "Create Workspace"
+                  : "Next",
+            onPrimary: () => gitImport.next(),
+            disablePrimary: !gitImport.canContinue,
             closeOnPrimary: false,
-            secondaryLabel: undefined,
-            size: undefined,
+            secondaryLabel: canGoBack ? "Back" : "Cancel",
+            onSecondary: canGoBack
+                ? () => gitImport.edit(previousStep)
+                : closeDialog,
+            size: "w-[36rem] max-w-[95vw] max-h-[95vh]",
         };
     }
 
@@ -123,18 +134,20 @@
      */
     function importFromXmi() {
         handedOverName = trimmedName;
-        showDialog = false;
+        closeDialog();
         showXmiImportDialog = true;
     }
 
     async function createWorkspace() {
-        if (!(await workspaceState.create(trimmedName))) {
+        const name = trimmedName;
+        onClose();
+        if (!(await workspaceState.create(name))) {
             return;
         }
         forceReloadTrigger.trigger();
     }
 
-    function closeAfterGitImport() {
+    function closeDialog() {
         showDialog = false;
         onClose();
     }
