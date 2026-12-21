@@ -62,6 +62,10 @@ WHERE {
     }
   )
 
+  # Skips properties without a domain class in the schema, such as properties that only have
+  # schema:domainIncludes. The editor shows a property only in its class.
+  FILTER(?typeURI != rdf:Property || BOUND(?domainURI))
+
   FILTER(
     ?packageFilterMode = "any"
     || (?packageFilterMode = "none" && !BOUND(?packageURI))
