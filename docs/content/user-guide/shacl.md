@@ -50,6 +50,7 @@ Generated SHACL checks attributes of other types as follows:
 - Enumeration: the value is one of its entries.
 - Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are checked like those of any other class, by the node shape of the compound class.
 - `Statements` of a difference model header (stereotype `rdf`): the value is an `rdf:XMLLiteral`.
+  - A compound class without the stereotype `rdf`, such as `dcatcim:Statements` in NC Dataset Metadata, is checked as a compound: its values must be typed blank nodes. An `rdf:XMLLiteral` value, such as one written with `rdf:parseType="Statements"`, is reported.
 - Any other type, such as a class without one of these stereotypes or from another schema: the type of the value is not checked.
 
 ## Import and export
