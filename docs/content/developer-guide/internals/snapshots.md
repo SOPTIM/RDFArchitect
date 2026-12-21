@@ -69,6 +69,8 @@ On create, errors count as unavailable because Fuseki can answer the ping and st
 
 In-memory snapshots are shared by all sessions of the backend and lost on restart, so their links stop working.
 
+Opening an in-memory link again in the same session writes the snapshot into the existing copy: its schemas replace those of the same name, and its constraints files replace all files of the copy.
+
 ## Read-only
 
 A loaded snapshot opens read-only:

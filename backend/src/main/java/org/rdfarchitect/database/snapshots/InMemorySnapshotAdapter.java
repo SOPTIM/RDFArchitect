@@ -97,8 +97,11 @@ public class InMemorySnapshotAdapter implements SnapshotPort {
                 transaction.createGraph(entry.getKey(), GraphUtils.deepCopy(entry.getValue()));
             }
             transaction.setPrefixes(snapshot.prefixMapping());
-            snapshot.constraintsFiles()
-                    .forEach(file -> transaction.constraintsFiles().put(file.getId(), file));
+            // Opening the link again replaces the files of the earlier copy, as the Fuseki path
+            // does: merging by id could leave two files with one name.
+            var files = transaction.constraintsFiles();
+            files.clear();
+            snapshot.constraintsFiles().forEach(file -> files.put(file.getId(), file));
             // Loading a snapshot is not a change the user made and cannot mean to undo.
             transaction.commitWithoutHistory();
         }

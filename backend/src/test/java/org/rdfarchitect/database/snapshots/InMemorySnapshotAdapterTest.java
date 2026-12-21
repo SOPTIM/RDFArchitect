@@ -180,6 +180,34 @@ class InMemorySnapshotAdapterTest {
         assertFalse(databasePort.isWorkspaceEmpty(snapshotName));
     }
 
+    @Test
+    void fetchSnapshot_openedAgainAfterEdits_hasExactlyTheSnapshotsFiles() {
+        SessionContext.setSessionId("session-a");
+        var shared = new ConstraintsFile(UUID.randomUUID(), "x.ttl", "# shared\n");
+        databasePort.createWorkspaceIfAbsent(DATASET);
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.WRITE)) {
+            transaction.constraintsFiles().put(shared.getId(), shared);
+            transaction.commit("added x.ttl");
+        }
+        var token = adapter.createSnapshot(DATASET);
+        SessionContext.setSessionId("session-b");
+        adapter.fetchSnapshot(token);
+        var snapshotName = SnapshotUtils.constructSnapshotName(DATASET, token);
+        databasePort.enableEditing(snapshotName);
+        try (var transaction = databasePort.beginTransaction(snapshotName, ReadWrite.WRITE)) {
+            transaction.constraintsFiles().put(shared.getId(), shared.withName("y.ttl"));
+            var created = new ConstraintsFile(UUID.randomUUID(), "x.ttl", "# own\n");
+            transaction.constraintsFiles().put(created.getId(), created);
+            transaction.commit("renamed x.ttl to y.ttl and added x.ttl");
+        }
+
+        adapter.fetchSnapshot(token);
+
+        try (var transaction = databasePort.beginTransaction(snapshotName, ReadWrite.READ)) {
+            assertEquals(Set.of(shared), Set.copyOf(transaction.constraintsFiles().values()));
+        }
+    }
+
     private void createSampleDataset() {
         var graph = GraphFactory.createDefaultGraph();
         graph.add(CLASS_TRIPLE);
