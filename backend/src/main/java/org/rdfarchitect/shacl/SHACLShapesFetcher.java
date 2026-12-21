@@ -25,14 +25,18 @@ import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shacl.vocabulary.SHACLM;
+import org.apache.jena.vocabulary.RDF;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.shacl.dto.NodeShape;
 import org.rdfarchitect.shacl.dto.PropertyShape;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -56,65 +60,73 @@ public class SHACLShapesFetcher {
      */
     public List<PropertyShape> getPropertyShapesOfProperty(
             String propertyUri, Collection<String> inverseProperties) {
+        var property = shaclModel.createResource(propertyUri);
+        var inverse = new HashSet<Resource>();
+        inverseProperties.forEach(uri -> inverse.add(shaclModel.createResource(uri)));
         // Every subject of sh:path is a property shape, also without rdf:type sh:PropertyShape.
-        var inverseBranch =
-                inverseProperties.isEmpty()
-                        ? ""
-                        : """
-                          UNION
-                          {
-                              ?propertyShape  sh:path [ sh:inversePath ?inverse ].
-                              VALUES ?inverse { INVERSE }
-                          }
-                          """
-                                .replace(
-                                        "INVERSE",
-                                        inverseProperties.stream()
-                                                .map(uri -> "<" + uri + ">")
-                                                .collect(Collectors.joining(" ")));
-        var query =
-                """
-                PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                PREFIX  sh:   <http://www.w3.org/ns/shacl#>
+        var shapes = new LinkedHashSet<Resource>();
+        shaclModel
+                .listStatements(null, SHACLM.path, (RDFNode) null)
+                .forEach(
+                        path -> {
+                            if (names(path.getObject(), property, inverse)) {
+                                shapes.add(path.getSubject());
+                            }
+                        });
+        return shapes.stream()
+                .map(
+                        shape -> {
+                            var propertyShapesModel = ModelFactory.createDefaultModel();
+                            propertyShapesModel.setNsPrefixes(shaclModel);
+                            copySHACLShapeToNewModel(shaclModel, propertyShapesModel, shape);
+                            return PropertyShape.builder()
+                                    .id(shape.toString())
+                                    .triples(
+                                            modelToTtlString(
+                                                    propertyShapesModel, propertyUri, false))
+                                    .order(getPropertyShapeOrder(propertyShapesModel))
+                                    .build();
+                        })
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
 
-                SELECT DISTINCT ?propertyShape
-                WHERE {
-                    {
-                        ?propertyShape  sh:path <PROPERTY_URI>.
-                    }
-                    UNION
-                    {
-                        ?propertyShape  sh:path ?list.
-                        ?list (rdf:rest*/rdf:first) <PROPERTY_URI>.
-                    }
-                    INVERSE_BRANCH
-                }
-                """
-                        .replace("INVERSE_BRANCH", inverseBranch)
-                        .replace("PROPERTY_URI", propertyUri);
-        try (var qexec = QueryExecutionFactory.create(query, shaclModel)) {
-            var results = qexec.execSelect();
-            var propertyShapes = new ArrayList<PropertyShape>();
-            results.forEachRemaining(
-                    querySolution -> {
-                        var propertyShapesModel = ModelFactory.createDefaultModel();
-                        propertyShapesModel.setNsPrefixes(shaclModel);
-                        copySHACLShapeToNewModel(
-                                shaclModel,
-                                propertyShapesModel,
-                                querySolution.get("?propertyShape"));
-                        var propertyShape =
-                                PropertyShape.builder()
-                                        .id(querySolution.get("?propertyShape").toString())
-                                        .triples(
-                                                modelToTtlString(
-                                                        propertyShapesModel, propertyUri, false))
-                                        .order(getPropertyShapeOrder(propertyShapesModel))
-                                        .build();
-                        propertyShapes.add(propertyShape);
-                    });
-            return propertyShapes;
+    /**
+     * Returns whether a path is the property, a list that holds it, or the inverse of one of the
+     * given properties.
+     */
+    private static boolean names(RDFNode path, Resource property, Set<Resource> inverse) {
+        if (path.equals(property)) {
+            return true;
         }
+        if (!path.isResource()) {
+            return false;
+        }
+        var node = path.asResource();
+        return node.listProperties(SHACLM.inversePath)
+                        .filterKeep(statement -> inverse.contains(statement.getObject()))
+                        .hasNext()
+                || listHolds(node, property);
+    }
+
+    /**
+     * Follows {@code rdf:rest} from {@code list}, also where it loops, looking for {@code member}.
+     */
+    private static boolean listHolds(Resource list, Resource member) {
+        var seen = new HashSet<Resource>();
+        var pending = new ArrayDeque<Resource>(List.of(list));
+        while (!pending.isEmpty()) {
+            var node = pending.pop();
+            if (!seen.add(node)) {
+                continue;
+            }
+            if (node.hasProperty(RDF.first, member)) {
+                return true;
+            }
+            node.listProperties(RDF.rest)
+                    .filterKeep(statement -> statement.getObject().isResource())
+                    .forEach(statement -> pending.push(statement.getResource()));
+        }
+        return false;
     }
 
     /**

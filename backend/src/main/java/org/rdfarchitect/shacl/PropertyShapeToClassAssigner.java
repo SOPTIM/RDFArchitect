@@ -17,7 +17,6 @@
 
 package org.rdfarchitect.shacl;
 
-import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
@@ -31,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -139,39 +139,40 @@ public class PropertyShapeToClassAssigner {
     }
 
     private List<PropertyShapesWrapper> getSparqlConstraints(ClassShapeTargets.Target target) {
-        var query =
-                """
-                PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                PREFIX  sh:   <http://www.w3.org/ns/shacl#>
+        return propertyShapesOf(target, true).stream()
+                .filter(
+                        shape ->
+                                shape.hasProperty(RDF.type, SHACLM.PropertyShape)
+                                        && shape.hasProperty(SHACLM.sparql))
+                .map(
+                        shape ->
+                                PropertyShapesWrapper.builder()
+                                        .domain(target.uuid())
+                                        .propertyType("sparql")
+                                        .label(labelOf(shape))
+                                        .propertyShapes(
+                                                new ArrayList<>(
+                                                        List.of(fetcher.getPropertyShape(shape))))
+                                        .build())
+                .toList();
+    }
 
-                SELECT DISTINCT ?PropertyShape
-                WHERE {
-                    ?NodeShape      sh:targetClass <CLASS_URI>;
-                                    rdf:type sh:NodeShape;
-                                    sh:property ?PropertyShape.
-                    ?PropertyShape  rdf:type sh:PropertyShape;
-                                    sh:sparql ?sparql.
-                }
-                """
-                        .replace("CLASS_URI", target.uri());
-        try (var quexec = QueryExecutionFactory.create(query, shaclModel)) {
-            var results = quexec.execSelect();
-            var propertyShapes = new ArrayList<PropertyShapesWrapper>();
-            while (results.hasNext()) {
-                var propertyShape = results.next().getResource("?PropertyShape");
-                var propertyShapeWrapper =
-                        PropertyShapesWrapper.builder()
-                                .domain(target.uuid())
-                                .propertyType("sparql")
-                                .label(labelOf(propertyShape))
-                                .propertyShapes(
-                                        new ArrayList<>(
-                                                List.of(fetcher.getPropertyShape(propertyShape))))
-                                .build();
-                propertyShapes.add(propertyShapeWrapper);
-            }
-            return propertyShapes;
-        }
+    /**
+     * Returns the {@code sh:property} shapes of the node shapes with {@code sh:targetClass} of the
+     * class, of those typed {@code sh:NodeShape} only if {@code typedOnly}.
+     */
+    private Set<Resource> propertyShapesOf(ClassShapeTargets.Target target, boolean typedOnly) {
+        var shapes = new LinkedHashSet<Resource>();
+        shaclModel
+                .listSubjectsWithProperty(
+                        SHACLM.targetClass, shaclModel.createResource(target.uri()))
+                .filterKeep(node -> !typedOnly || node.hasProperty(RDF.type, SHACLM.NodeShape))
+                .forEach(
+                        node ->
+                                node.listProperties(SHACLM.property)
+                                        .filterKeep(property -> property.getObject().isResource())
+                                        .forEach(property -> shapes.add(property.getResource())));
+        return shapes;
     }
 
     /**
@@ -189,39 +190,23 @@ public class PropertyShapeToClassAssigner {
                         .flatMap(wrapper -> wrapper.getPropertyShapes().stream())
                         .map(PropertyShape::getId)
                         .collect(Collectors.toSet());
-        var query =
-                """
-                PREFIX  sh:   <http://www.w3.org/ns/shacl#>
-
-                SELECT DISTINCT ?propertyShape
-                WHERE {
-                    ?NodeShape  sh:targetClass <CLASS_URI>;
-                                sh:property ?propertyShape.
-                }
-                """
-                        .replace("CLASS_URI", target.uri());
-        try (var qexec = QueryExecutionFactory.create(query, shaclModel)) {
-            var results = qexec.execSelect();
-            while (results.hasNext()) {
-                var propertyShape = results.next().getResource("propertyShape");
-                if (knownShapes.contains(propertyShape.toString())) {
-                    continue;
-                }
-                var label = labelOf(propertyShape);
-                if (target.superClassLabels().stream().anyMatch(label::startsWith)) {
-                    continue;
-                }
-                var propertyShapeWrapper =
-                        PropertyShapesWrapper.builder()
-                                .domain(target.uuid())
-                                .propertyType("other")
-                                .label(label)
-                                .propertyShapes(
-                                        new ArrayList<>(
-                                                List.of(fetcher.getPropertyShape(propertyShape))))
-                                .build();
-                propertyShapesWrapperList.add(propertyShapeWrapper);
+        for (var propertyShape : propertyShapesOf(target, false)) {
+            if (knownShapes.contains(propertyShape.toString())) {
+                continue;
             }
+            var label = labelOf(propertyShape);
+            if (target.superClassLabels().stream().anyMatch(label::startsWith)) {
+                continue;
+            }
+            propertyShapesWrapperList.add(
+                    PropertyShapesWrapper.builder()
+                            .domain(target.uuid())
+                            .propertyType("other")
+                            .label(label)
+                            .propertyShapes(
+                                    new ArrayList<>(
+                                            List.of(fetcher.getPropertyShape(propertyShape))))
+                            .build());
         }
     }
 
