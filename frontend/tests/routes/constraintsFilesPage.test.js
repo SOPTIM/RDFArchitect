@@ -424,6 +424,46 @@ test("checkOpenFile_answerForASavedOverRevision_isDropped", async () => {
     expect(problems()).toContain("No problems found");
 });
 
+test("load_reloadWithTheOpenFileUnchanged_checksItAgainAndForgetsOtherResults", async () => {
+    files.checkAllFiles.mockResolvedValue([
+        findings("a", "ra"),
+        findings("b", "rb", [UNKNOWN_CLASS]),
+    ]);
+    await click("A.ttl");
+    await click("Check all files");
+    expect(buttonContaining("B.ttl").title).toContain("1 errors");
+    const checks = files.checkFile.mock.calls.length;
+
+    forceReloadTrigger.trigger();
+    await settle();
+
+    expect(files.checkFile).toHaveBeenCalledTimes(checks + 1);
+    expect(buttonContaining("B.ttl").title).toBe("B.ttl");
+});
+
+test("checkOpenFile_answerForANewerStoredRevision_isNotShownAsFailure", async () => {
+    files.checkFile.mockResolvedValueOnce(
+        findings("a", "ra-elsewhere", [UNKNOWN_CLASS]),
+    );
+
+    await click("A.ttl");
+
+    expect(problems()).not.toContain("could not be checked");
+    expect(problems()).not.toContain("Unknown class");
+    expect(problems()).toContain("has changed since it was opened here");
+});
+
+test("checkOpenFile_schemasTheTermsWereNotCheckedAgainst_namesThem", async () => {
+    files.checkFile.mockResolvedValueOnce({
+        ...findings("a", "ra"),
+        skippedSchemas: ["Plain"],
+    });
+
+    await click("A.ttl");
+
+    expect(problems()).toContain("Not checked against Plain");
+});
+
 test("checkAll_filesWithErrors_showTheirErrorCount", async () => {
     files.checkAllFiles.mockResolvedValue([
         findings("a", "ra", [UNKNOWN_CLASS, { ...UNKNOWN_CLASS, line: 9 }]),

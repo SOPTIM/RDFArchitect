@@ -825,6 +825,12 @@
           },
           "schemasChecked" : {
             "type" : "boolean"
+          },
+          "skippedSchemas" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -11333,7 +11339,7 @@
                 }
               }
             },
-            "description" : "The file is unknown."
+            "description" : "The workspace or the file is unknown."
           }
         },
         "summary" : "Check a constraints file",
@@ -11370,6 +11376,19 @@
               }
             },
             "description" : "OK"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConstraintsFileFindingsDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "The workspace is unknown."
           }
         },
         "summary" : "Check all constraints files",

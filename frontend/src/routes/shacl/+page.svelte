@@ -88,7 +88,9 @@
 
     /**
      * The latest check of each file, by id: `{ revision, checking: true }`, `{ revision, failed:
-     * true }` or `{ revision, result }` with its `ConstraintsFileFindingsDTO`.
+     * true }`, `{ revision, outdated: true }` or `{ revision, result }` with its
+     * `ConstraintsFileFindingsDTO`. Emptied on every reload, because a file's findings also depend
+     * on the other files and the schemas.
      */
     let checks = $state({});
     let checkingAll = $state(false);
@@ -223,6 +225,7 @@
         }
         files = list;
         readOnly = !!isReadOnly;
+        checks = {};
         if (requested) {
             const { fileId, line } = requested;
             requested = null;
@@ -237,6 +240,8 @@
             await open(current.id);
         } else if (current) {
             openFile = current;
+            // Other files or the schemas may have changed, and its findings with them.
+            checkOpenFile();
         } else if (!dirty) {
             close();
         }
@@ -330,11 +335,11 @@
         if (workspace === from.workspace) {
             replaceInList(outcome.file);
         }
-        if (stillOpen) {
-            checkOpenFile();
-        }
         if (refresh) {
+            // The reload checks the open file again.
             forceReloadTrigger.trigger();
+        } else if (stillOpen) {
+            checkOpenFile();
         }
         if (!outcome.file.parseError) {
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);
@@ -354,14 +359,16 @@
         };
         checks[from.fileId] = { revision: from.revision, checking: true };
         const result = await checkFile(from.workspace, from.fileId);
-        // An answer for a text stored elsewhere meanwhile says nothing about the text shown here.
-        if (workspace === from.workspace) {
-            record(
-                from.fileId,
-                result?.revision === from.revision
-                    ? { revision: from.revision, result }
-                    : { revision: from.revision, failed: true },
-            );
+        if (workspace !== from.workspace) {
+            return;
+        }
+        if (!result) {
+            record(from.fileId, { revision: from.revision, failed: true });
+        } else if (result.revision !== from.revision) {
+            // The findings of a text stored elsewhere meanwhile don't match the lines shown here.
+            record(from.fileId, { revision: from.revision, outdated: true });
+        } else {
+            record(from.fileId, { revision: from.revision, result });
         }
     }
 

@@ -21,6 +21,7 @@ import de.soptim.opencgmes.cimvocabcheck.core.SparqlValidationAnnotation;
 import de.soptim.opencgmes.cimvocabcheck.core.SparqlValidationApi;
 import de.soptim.opencgmes.cimvocabcheck.core.SparqlValidationCode;
 import de.soptim.opencgmes.cimvocabcheck.core.shacl.EmbeddedSourceMapper;
+import de.soptim.opencgmes.cimvocabcheck.core.shacl.EmbeddedSparql;
 import de.soptim.opencgmes.cimvocabcheck.core.shacl.ShaclValidationResult;
 
 import lombok.RequiredArgsConstructor;
@@ -43,10 +44,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -83,17 +86,16 @@ public class ConstraintsFileFindingsService
     private final SchemaIndexCache schemaIndexes;
 
     /**
-     * What the checks read from a workspace, taken in one read transaction. The graphs are shared
-     * with the workspace and must not be changed.
+     * What the checks read from a workspace. The graphs may be shared with the workspace and must
+     * not be changed.
      *
      * @param graphs the graph of each file that parses, by file id
-     * @param schemas the index of the schemas, {@code null} if none is a CIM profile
      */
     private record WorkspaceState(
             Map<UUID, ConstraintsFile> files,
             Map<UUID, Graph> graphs,
             PrefixDeclarations declarations,
-            SparqlValidationApi schemas) {}
+            SchemaIndexCache.IndexedSchemas schemas) {}
 
     @Override
     public ConstraintsFileFindingsDTO getConstraintsFileFindings(
@@ -116,46 +118,94 @@ public class ConstraintsFileFindingsService
                 .toList();
     }
 
+    /**
+     * Reads the files and the schemas in a read transaction and does the slow work after it:
+     * parsing texts not parsed yet and building the schema index. Saves and schema edits so wait
+     * only for the copying.
+     */
     private WorkspaceState read(String workspaceName) {
         var workspaceId = databasePort.workspaceId(workspaceName);
+        Map<UUID, ConstraintsFile> files;
+        var graphs = new HashMap<UUID, Graph>();
+        SchemaIndexCache.Lookup schemas;
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            var files = Map.copyOf(transaction.constraintsFiles());
-            var graphs = new HashMap<UUID, Graph>();
+            files = Map.copyOf(transaction.constraintsFiles());
             for (var file : files.values()) {
-                var graph = transaction.constraintsGraph(file);
+                var graph = transaction.parsedConstraintsGraph(file);
                 if (graph != null) {
                     graphs.put(file.getId(), graph);
                 }
             }
-            return new WorkspaceState(
-                    files,
-                    graphs,
-                    PrefixDeclarations.of(files.values(), graphs),
-                    schemaIndexes.get(workspaceId, transaction).orElse(null));
+            schemas = schemaIndexes.lookUp(workspaceId, transaction);
         }
+        var parsed = new HashMap<ConstraintsFile, Graph>();
+        for (var file : files.values()) {
+            if (!graphs.containsKey(file.getId()) && file.getParseError() == null) {
+                var graph = file.parseGraph();
+                graphs.put(file.getId(), graph);
+                parsed.put(file, graph);
+            }
+        }
+        if (!parsed.isEmpty()) {
+            try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+                parsed.forEach(transaction::keepConstraintsGraph);
+            }
+        }
+        return new WorkspaceState(
+                files,
+                graphs,
+                PrefixDeclarations.of(files.values(), graphs),
+                schemaIndexes.resolve(schemas));
     }
 
     private static ConstraintsFileFindingsDTO check(
             WorkspaceState workspace, ConstraintsFile file) {
         var graph = workspace.graphs().get(file.getId());
+        var schemas = workspace.schemas();
         if (graph == null) {
             return new ConstraintsFileFindingsDTO(
-                    file.getId(), file.getRevision(), false, List.of());
+                    file.getId(), file.getRevision(), false, List.of(), List.of());
         }
         var source = new Source(file.text());
-        var findings = new ArrayList<ConstraintsFileFindingDTO>();
-        workspace.declarations().conflictsOf(file).stream()
-                .map(conflict -> conflictFinding(conflict, source))
-                .forEach(findings::add);
         // The cached graph is shared, so the borrowed declarations go into a graph of their own.
         var shapes = new Union(graph, workspace.declarations().borrowedBy(file));
-        findings.addAll(shaclFindings(shapes, source));
-        findings.addAll(schemaFindings(shapes, source, workspace.schemas()));
+        var findings = new ArrayList<ConstraintsFileFindingDTO>();
+        findings.addAll(shaclFindings(workspace.declarations(), file, shapes, source));
+        findings.addAll(schemaFindings(shapes, source, schemas));
         return new ConstraintsFileFindingsDTO(
                 file.getId(),
                 file.getRevision(),
-                workspace.schemas() != null,
+                schemas.api() != null,
+                schemas.skippedSchemas(),
                 findings.stream().distinct().sorted(BY_POSITION).toList());
+    }
+
+    /**
+     * Reports prefixes this file and another declare differently, then reads the shapes with Jena,
+     * which stops at the first problem.
+     */
+    private static List<ConstraintsFileFindingDTO> shaclFindings(
+            PrefixDeclarations declarations, ConstraintsFile file, Graph shapes, Source source) {
+        var findings = new ArrayList<ConstraintsFileFindingDTO>();
+        try {
+            declarations.conflictsOf(file).stream()
+                    .map(conflict -> conflictFinding(conflict, source))
+                    .forEach(findings::add);
+            Shapes.parse(shapes);
+        } catch (ShaclParseException e) {
+            findings.add(
+                    new ConstraintsFileFindingDTO(
+                            FindingKind.SHACL,
+                            "SHACL_PARSE",
+                            ValidationSeverity.ERROR,
+                            e.getMessage(),
+                            null,
+                            source.lineOfFirstSubjectIn(e.getMessage()),
+                            null));
+        } catch (RuntimeException e) {
+            findings.add(checkFailed(FindingKind.SHACL, e));
+        }
+        return findings;
     }
 
     private static ConstraintsFileFindingDTO conflictFinding(
@@ -176,70 +226,64 @@ public class ConstraintsFileFindingsService
                 null);
     }
 
-    /** Reads the shapes with Jena, which stops at the first problem. */
-    private static List<ConstraintsFileFindingDTO> shaclFindings(Graph shapes, Source source) {
-        try {
-            Shapes.parse(shapes);
-            return List.of();
-        } catch (ShaclParseException e) {
-            return List.of(
-                    new ConstraintsFileFindingDTO(
-                            FindingKind.SHACL,
-                            "SHACL_PARSE",
-                            ValidationSeverity.ERROR,
-                            e.getMessage(),
-                            null,
-                            source.lineOfFirstSubjectIn(e.getMessage()),
-                            null));
-        } catch (RuntimeException e) {
-            return List.of(checkFailed(FindingKind.SHACL, e));
-        }
-    }
-
     /** Checks the terms and the embedded SPARQL against all schemas, or only the SPARQL syntax. */
     private static List<ConstraintsFileFindingDTO> schemaFindings(
-            Graph shapes, Source source, SparqlValidationApi schemas) {
-        ShaclValidationResult result;
-        try {
-            result =
-                    schemas != null
-                            ? schemas.validateShacl(shapes, schemas.schemaIndex().getAllProfiles())
-                            : SparqlValidationApi.checkShaclSyntaxOnly(shapes);
-        } catch (RuntimeException e) {
-            return List.of(checkFailed(FindingKind.SCHEMA, e));
-        }
+            Graph shapes, Source source, SchemaIndexCache.IndexedSchemas schemas) {
         var findings = new ArrayList<ConstraintsFileFindingDTO>();
-        for (var annotation : result.shapeAnnotations()) {
-            if (isShown(annotation)) {
-                var hint = annotation.locationHint();
-                findings.add(
-                        schemaFinding(
-                                annotation,
-                                hint != null && hint.isURI() ? source.lineOf(hint.getURI()) : null,
-                                null));
-            }
+        if (schemas.failure() != null) {
+            findings.add(checkFailed(FindingKind.SCHEMA, schemas.failure()));
         }
-        for (var embedded : result.embeddedResults()) {
-            for (var annotation : embedded.result().annotations()) {
-                if (!isShown(annotation)) {
-                    continue;
-                }
-                if (annotation.line() != null) {
-                    var position =
-                            EmbeddedSourceMapper.toTurtlePosition(
-                                    annotation, embedded.embedded(), source.text());
-                    findings.add(schemaFinding(annotation, position[0] + 1, position[1] + 1));
-                } else {
-                    var container = embedded.embedded().container();
+        try {
+            var api = schemas.api();
+            ShaclValidationResult result =
+                    api != null
+                            ? api.validateShacl(shapes, api.schemaIndex().getAllProfiles())
+                            : SparqlValidationApi.checkShaclSyntaxOnly(shapes);
+            for (var annotation : result.shapeAnnotations()) {
+                if (isShown(annotation)) {
+                    var hint = annotation.locationHint();
                     findings.add(
                             schemaFinding(
                                     annotation,
-                                    container.isURI() ? source.lineOf(container.getURI()) : null,
+                                    hint != null && hint.isURI()
+                                            ? source.lineOf(hint.getURI())
+                                            : null,
                                     null));
                 }
             }
+            for (var embedded : result.embeddedResults()) {
+                for (var annotation : embedded.result().annotations()) {
+                    if (isShown(annotation)) {
+                        findings.add(
+                                embeddedFinding(annotation, embedded.embedded(), shapes, source));
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            findings.add(checkFailed(FindingKind.SCHEMA, e));
         }
         return findings;
+    }
+
+    /**
+     * Places a finding of an embedded query in the text of its own shape. Shapes often share one
+     * query text, so the text is searched from the line of the query's container, or of the named
+     * shape that holds it, rather than from the start of the file.
+     */
+    private static ConstraintsFileFindingDTO embeddedFinding(
+            SparqlValidationAnnotation annotation,
+            EmbeddedSparql embedded,
+            Graph shapes,
+            Source source) {
+        var shapeLine = source.lineOfNamedHolder(shapes, embedded.container());
+        if (annotation.line() == null) {
+            return schemaFinding(annotation, shapeLine, null);
+        }
+        var start = shapeLine == null ? 1 : shapeLine;
+        var position =
+                EmbeddedSourceMapper.toTurtlePosition(
+                        annotation, embedded, source.text().substring(source.offsetOfLine(start)));
+        return schemaFinding(annotation, start + position[0], position[1] + 1);
     }
 
     private static boolean isShown(SparqlValidationAnnotation annotation) {
@@ -316,6 +360,46 @@ public class ConstraintsFileFindingsService
                 }
             }
             return null;
+        }
+
+        /**
+         * Returns the line of a node, if it is a named subject of the file, or else of the nearest
+         * named subject that refers to it through blank nodes.
+         */
+        Integer lineOfNamedHolder(Graph graph, Node node) {
+            var visited = new HashSet<Node>();
+            var frontier = new ArrayDeque<Node>(List.of(node));
+            while (!frontier.isEmpty()) {
+                var current = frontier.poll();
+                if (!visited.add(current)) {
+                    continue;
+                }
+                if (current.isURI()) {
+                    var line = lineOf(current.getURI());
+                    if (line != null) {
+                        return line;
+                    }
+                } else if (current.isBlank()) {
+                    graph.find(Node.ANY, Node.ANY, current)
+                            .forEachRemaining(triple -> frontier.add(triple.getSubject()));
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Returns the offset at which a 1-based line starts, counting line ends as {@link
+         * TurtleSubjectLines} does.
+         */
+        int offsetOfLine(int line) {
+            var offset = 0;
+            for (var current = 1; current < line && offset < text.length(); offset++) {
+                var c = text.charAt(offset);
+                if (c == '\n' || (c == '\r' && !text.startsWith("\n", offset + 1))) {
+                    current++;
+                }
+            }
+            return offset;
         }
     }
 }

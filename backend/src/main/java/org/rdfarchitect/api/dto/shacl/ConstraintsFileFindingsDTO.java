@@ -28,12 +28,15 @@ import java.util.UUID;
  * @param revision the revision of the text the lines refer to
  * @param schemasChecked whether the terms were checked against the schemas of the workspace; {@code
  *     false} if no schema could be read as a CIM profile or the file does not parse
+ * @param skippedSchemas the schemas of the workspace the terms were not checked against, by name,
+ *     because they are not CIM profiles or are header profiles; their terms are reported as unknown
  * @param findings the problems, ordered by line, those without a line last
  */
 public record ConstraintsFileFindingsDTO(
         UUID fileId,
         String revision,
         boolean schemasChecked,
+        List<String> skippedSchemas,
         List<ConstraintsFileFindingDTO> findings) {
 
     /** The check a finding comes from. */

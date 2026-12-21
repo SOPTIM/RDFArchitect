@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -67,14 +68,36 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
      * collection no longer holds, so the cache stays as large as the current files.
      */
     Graph graph(ConstraintsFile file) {
-        var held =
-                files.values().stream()
-                        .map(ConstraintsFile::getRevision)
-                        .collect(Collectors.toSet());
-        graphsByRevision.keySet().retainAll(held);
+        dropGraphsOfRevisionsNoLongerHeld();
         return file.getParseError() != null
                 ? null
                 : graphsByRevision.computeIfAbsent(file.getRevision(), _ -> file.parseGraph());
+    }
+
+    /** Returns the graph of a file if its revision has been parsed already, without parsing it. */
+    Graph parsedGraph(ConstraintsFile file) {
+        return graphsByRevision.get(file.getRevision());
+    }
+
+    /**
+     * Keeps a graph parsed outside the transaction, if the collection still holds its revision and
+     * has no graph for it yet.
+     */
+    void keepGraph(ConstraintsFile file, Graph graph) {
+        if (heldRevisions().contains(file.getRevision())) {
+            graphsByRevision.putIfAbsent(file.getRevision(), graph);
+        }
+        dropGraphsOfRevisionsNoLongerHeld();
+    }
+
+    private void dropGraphsOfRevisionsNoLongerHeld() {
+        graphsByRevision.keySet().retainAll(heldRevisions());
+    }
+
+    private Set<String> heldRevisions() {
+        return files.values().stream()
+                .map(ConstraintsFile::getRevision)
+                .collect(Collectors.toSet());
     }
 
     @Override

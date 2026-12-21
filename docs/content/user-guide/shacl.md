@@ -51,16 +51,16 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 The list below the editor shows the problems of the open file.
 
-- The saved text is checked when the file is opened, after each save, and after undo, redo or restore. Unsaved edits are not checked.
+- The saved text is checked when the file is opened, after each save, and after undo, redo or restore, also when these change only other files or the schemas. Unsaved edits are not checked.
 - Each problem has a severity (error, warning, info), a message, a code and, where known, a line. Clicking a problem with a line jumps there.
 - A file that does not parse has no problems list; its parse error is shown instead.
-- **Check all files** checks every file of the workspace. The list on the left then shows each file's number of errors; hovering a file shows its errors, warnings and infos.
+- **Check all files** checks every file of the workspace. The list on the left then shows each file's number of errors; hovering a file shows its errors, warnings and infos. A save, undo, redo or restore clears the numbers, because a file's problems also depend on the other files and the schemas.
 - If a check fails, the list says that the file could not be checked.
 
 What is checked:
 
 - **SHACL:** Apache Jena reads the shapes, for example the SPARQL of a constraint and whether every property shape a node shape names exists. Jena stops at the first problem, so a file gets at most one such error (code `SHACL_PARSE`).
-- **Schemas:** the classes and properties a file names, and the terms in its SPARQL, are looked up in all schemas of the workspace, with [CIMVocabCheck](https://github.com/SOPTIM/OpenCGMES). Codes such as `UNKNOWN_CLASS` and `UNKNOWN_PROPERTY` come from there, with its severities. If no schema of the workspace is a CIM profile, only the SPARQL syntax is checked, and the list says so.
+- **Schemas:** the classes and properties a file names, and the terms in its SPARQL, are looked up in all schemas of the workspace, with [CIMVocabCheck](https://github.com/SOPTIM/OpenCGMES). Codes such as `UNKNOWN_CLASS` and `UNKNOWN_PROPERTY` come from there, with its severities. If no schema of the workspace is a CIM profile, only the SPARQL syntax is checked, and the list says so. Schemas that are not CIM profiles, such as an own RDFS vocabulary, and header profiles are not used for the check; the list names them, and their terms are reported as unknown.
 - **Shared prefixes:** a SPARQL constraint finds its prefixes through `sh:prefixes`, which names a node that declares them with `sh:declare`. That node may be declared in another file, as in the official files:
   - Each file is checked together with the `sh:declare` declarations of every other file of the workspace that parses, if they are made on a named node, for example `cim:`.
   - `owl:imports` is not followed. The file that declares the prefixes has to be in the workspace; without it, the constraints that use them get a `SHACL_PARSE` error ("Unresolved prefixed name").
@@ -122,6 +122,10 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 - [Snapshots](/user-guide/sharing) do not contain the constraints files. Send the workspace file when they matter.
 - Files are checked against all schemas of the workspace, not against the profiles they apply to. Checks that depend on the profile, such as whether a cardinality fits the multiplicity of a property, are not made.
 - Files are not compared with each other, for example for one shape in two files.
+- A file for profiles the workspace does not hold, for example an NC file in a CGMES 3.0 workspace, gets an `UNKNOWN_CLASS` or `UNKNOWN_PROPERTY` error for each of their terms.
+- Terms of schemas that are not CIM profiles are reported as unknown; the problems list names these schemas.
+- The terms of the IEC 61970-552 model header (`md:`, `dm:`) are reported as unknown, also when the header RDFS is in the workspace.
+- The values of an `sh:in` inside a `sh:qualifiedValueShape` are checked as terms, and their problems have no line. The NC `DatasetMetadata` constraints, which list profile IRIs as `dcterms:conformsTo` values this way, get an `UNKNOWN_CLASS` error for each of them.
 - Problems are shown on the constraints page only, not in [workspace validation](/user-guide/validation).
 
 ## Validating instance data

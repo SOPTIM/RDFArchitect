@@ -29,6 +29,8 @@ public interface ListConstraintsFileFindingsUseCase {
      *
      * @param workspaceName the workspace
      * @return the problems found per file, ordered by file name
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if the workspace does
+     *     not exist
      */
     List<ConstraintsFileFindingsDTO> listConstraintsFileFindings(String workspaceName);
 }

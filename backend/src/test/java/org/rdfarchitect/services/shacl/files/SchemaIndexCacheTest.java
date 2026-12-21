@@ -129,8 +129,10 @@ class SchemaIndexCacheTest {
 
     private SparqlValidationApi index(String workspaceName) {
         var workspaceId = databasePort.workspaceId(workspaceName);
+        SchemaIndexCache.Lookup lookup;
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            return cache.get(workspaceId, transaction).orElseThrow();
+            lookup = cache.lookUp(workspaceId, transaction);
         }
+        return cache.resolve(lookup).api();
     }
 }

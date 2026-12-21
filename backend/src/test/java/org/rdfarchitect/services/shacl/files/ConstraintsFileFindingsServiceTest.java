@@ -21,6 +21,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.soptim.opencgmes.cimvocabcheck.core.CgmesSchemaLoader;
+import de.soptim.opencgmes.cimvocabcheck.core.SparqlValidationApi;
+import de.soptim.opencgmes.cimvocabcheck.core.SparqlValidationCode;
+
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
@@ -37,6 +41,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 
 import java.util.List;
 import java.util.UUID;
@@ -223,8 +228,131 @@ class ConstraintsFileFindingsServiceTest {
                 .satisfies(
                         finding -> {
                             assertThat(finding.code()).isEqualTo("SYNTAX_ERROR");
-                            assertThat(finding.line()).isBetween(11, 14);
+                            assertThat(finding.line()).isEqualTo(14);
                         });
+    }
+
+    @Test
+    void getConstraintsFileFindings_twoShapesShareOneQuery_placesEachFindingInItsOwnShape() {
+        addSchema();
+        var query =
+                "SELECT $this ?value WHERE { $this <http://iec.ch/TC57/CIM100#Thing.missing> ?value }";
+        var file =
+                addFile(
+                        "shapes.ttl",
+                        HEAD
+                                + """
+                                ex:FirstSparql a sh:SPARQLConstraint ;
+                                    sh:select "%1$s" .
+                                ex:First a sh:NodeShape ; sh:targetClass cim:Thing ; sh:sparql ex:FirstSparql .
+
+                                ex:Second a sh:NodeShape ;
+                                    sh:targetClass cim:Thing ;
+                                    sh:sparql [ sh:select "%1$s" ] .
+                                """
+                                        .formatted(query));
+
+        var findings = service.getConstraintsFileFindings("ws", file).findings();
+
+        assertThat(findings)
+                .extracting(ConstraintsFileFindingDTO::code, ConstraintsFileFindingDTO::line)
+                .containsExactly(tuple("UNKNOWN_PROPERTY", 6), tuple("UNKNOWN_PROPERTY", 11));
+    }
+
+    @Test
+    void getConstraintsFileFindings_libraryWarning_isReportedAsWarning() {
+        addSchema();
+        var file =
+                addFile(
+                        "shapes.ttl",
+                        HEAD
+                                + """
+                                ex:Shape a sh:NodeShape ;
+                                    sh:targetClass cim:Thing ;
+                                    sh:sparql [ sh:select "SELECT $this WHERE { $this <http://iec.ch/TC57/CIM100#Thing.name> ?unused }" ] .
+                                """);
+
+        var findings = service.getConstraintsFileFindings("ws", file).findings();
+
+        assertThat(findings)
+                .extracting(
+                        ConstraintsFileFindingDTO::code,
+                        ConstraintsFileFindingDTO::severity,
+                        ConstraintsFileFindingDTO::line)
+                .containsExactly(tuple("UNUSED_VARIABLE", ValidationSeverity.WARNING, 7));
+    }
+
+    @Test
+    void getConstraintsFileFindings_cardinalityAgainstMultiplicity_isNotShown() throws Exception {
+        addSchema(
+                SCHEMA
+                        + """
+                        cim:Thing.name <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#multiplicity>
+                            <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#M:1..1> .
+                        """);
+        var shapes =
+                HEAD
+                        + """
+                        ex:NameShape a sh:PropertyShape ; sh:path cim:Thing.name ; sh:minCount 2 .
+                        ex:Shape a sh:NodeShape ; sh:targetClass cim:Thing ; sh:property ex:NameShape .
+                        """;
+        var file = addFile("shapes.ttl", shapes);
+        var library = libraryFindingsOf(shapes);
+
+        var findings = service.getConstraintsFileFindings("ws", file).findings();
+
+        assertThat(library)
+                .contains(SparqlValidationCode.CARDINALITY_INCOMPATIBLE_WITH_MULTIPLICITY);
+        assertThat(findings)
+                .extracting(ConstraintsFileFindingDTO::code)
+                .doesNotContain("CARDINALITY_INCOMPATIBLE_WITH_MULTIPLICITY");
+    }
+
+    @Test
+    void getConstraintsFileFindings_schemaThatIsNoCimProfile_isNamedAsSkipped() {
+        addSchema();
+        addSchema(
+                "Plain",
+                """
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                <http://example.org/vocab#Gadget> a rdfs:Class .
+                """);
+        var file =
+                addFile(
+                        "shapes.ttl",
+                        HEAD
+                                + """
+                                ex:Shape a sh:NodeShape ; sh:targetClass <http://example.org/vocab#Gadget> .
+                                """);
+
+        var result = service.getConstraintsFileFindings("ws", file);
+
+        assertThat(result.schemasChecked()).isTrue();
+        assertThat(result.skippedSchemas()).containsExactly("Plain");
+        assertThat(result.findings())
+                .extracting(ConstraintsFileFindingDTO::code)
+                .containsExactly("UNKNOWN_CLASS");
+    }
+
+    @Test
+    void getConstraintsFileFindings_schemasCannotBeIndexed_reportsCheckFailedAndChecksTheSyntax() {
+        var failing =
+                new SchemaIndexCache() {
+                    @Override
+                    IndexedSchemas resolve(Lookup lookup) {
+                        return new IndexedSchemas(
+                                null, List.of(), new IllegalStateException("no index"));
+                    }
+                };
+        service = new ConstraintsFileFindingsService(databasePort, failing);
+        var file = addFile("shapes.ttl", HEAD + "ex:Shape a sh:NodeShape .\n");
+
+        var result = service.getConstraintsFileFindings("ws", file);
+
+        assertThat(result.schemasChecked()).isFalse();
+        assertThat(result.findings())
+                .extracting(ConstraintsFileFindingDTO::kind, ConstraintsFileFindingDTO::code)
+                .containsExactly(tuple(FindingKind.SCHEMA, "CHECK_FAILED"));
     }
 
     @Test
@@ -255,9 +383,33 @@ class ConstraintsFileFindingsServiceTest {
     }
 
     private void addSchema() {
+        addSchema(SCHEMA);
+    }
+
+    private void addSchema(String schema) {
+        addSchema("Test", schema);
+    }
+
+    private void addSchema(String name, String schema) {
         try (var transaction = databasePort.beginTransaction("ws", ReadWrite.WRITE)) {
-            transaction.createGraph("Test", RDFParser.fromString(SCHEMA, Lang.TURTLE).toGraph());
-            transaction.commit("Added Test");
+            transaction.createGraph(name, RDFParser.fromString(schema, Lang.TURTLE).toGraph());
+            transaction.commit("Added " + name);
+        }
+    }
+
+    /** Returns the codes the library reports for shapes against the workspace's schemas. */
+    private List<SparqlValidationCode> libraryFindingsOf(String shapes) throws Exception {
+        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.READ)) {
+            var copies =
+                    transaction.schemaNames().stream()
+                            .map(name -> GraphUtils.deepCopy(transaction.graph(name).getRdfGraph()))
+                            .toList();
+            var api = new SparqlValidationApi(CgmesSchemaLoader.indexFromGraphs(copies));
+            var result =
+                    api.validateShacl(
+                            RDFParser.fromString(shapes, Lang.TURTLE).toGraph(),
+                            api.schemaIndex().getAllProfiles());
+            return result.shapeAnnotations().stream().map(a -> a.code()).toList();
         }
     }
 

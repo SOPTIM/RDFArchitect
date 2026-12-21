@@ -480,8 +480,7 @@
         <dependencies>
             <!-- cimxml and cimvocabcheck-core ask for an older Jena. Managing jena-arq, which
                  every other Jena module comes through, keeps one Jena version without relying on
-                 declaration order. jena-bom is not imported: its parent imports shiro-bom, which
-                 would pin Spring to another version. -->
+                 declaration order. -->
             <dependency>
                 <groupId>org.apache.jena</groupId>
                 <artifactId>jena-arq</artifactId>

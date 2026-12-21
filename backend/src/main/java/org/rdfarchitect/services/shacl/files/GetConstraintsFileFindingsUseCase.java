@@ -29,8 +29,8 @@ public interface GetConstraintsFileFindingsUseCase {
      * @param workspaceName the workspace
      * @param fileId the file's id
      * @return the problems found, none if the text does not parse
-     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if the file does not
-     *     exist
+     * @throws org.rdfarchitect.exception.database.ResourceNotFoundException if the workspace or the
+     *     file does not exist
      */
     ConstraintsFileFindingsDTO getConstraintsFileFindings(String workspaceName, UUID fileId);
 }

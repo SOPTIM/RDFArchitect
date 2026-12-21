@@ -25,8 +25,9 @@
 
     let {
         /**
-         * The check of the open file: `{ checking: true }`, `{ failed: true }`, `{ result }` with
-         * its `ConstraintsFileFindingsDTO`, or null before the first check.
+         * The check of the open file: `{ checking: true }`, `{ failed: true }`, `{ outdated: true }`
+         * when the stored text changed after it was opened here, `{ result }` with its
+         * `ConstraintsFileFindingsDTO`, or null before the first check.
          */
         check,
         /** Whether the editor holds edits that were not checked. */
@@ -37,6 +38,14 @@
 
     const findings = $derived(check?.result?.findings ?? []);
     const counts = $derived(countBySeverity(findings));
+    const skippedSchemas = $derived(check?.result?.skippedSchemas ?? []);
+    // A schema index that could not be built is reported as a finding of its own.
+    const indexFailed = $derived(
+        findings.some(
+            finding =>
+                finding.kind === "SCHEMA" && finding.code === "CHECK_FAILED",
+        ),
+    );
 </script>
 
 <section
@@ -61,11 +70,17 @@
                 Checking …
             {:else if check?.failed}
                 The file could not be checked.
+            {:else if check?.outdated}
+                The stored file has changed since it was opened here; its
+                problems are not shown.
             {:else if check?.result}
                 {findings.length ? "" : "No problems found."}
-                {check.result.schemasChecked
+                {check.result.schemasChecked || indexFailed
                     ? ""
                     : "Terms were not checked: no schema of the workspace is a CIM profile."}
+                {skippedSchemas.length
+                    ? `Not checked against ${skippedSchemas.join(", ")}: their terms are reported as unknown.`
+                    : ""}
                 {unsaved ? "Unsaved edits are not checked." : ""}
             {/if}
         </span>
