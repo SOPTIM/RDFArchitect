@@ -121,14 +121,42 @@ public class SchemaNames {
 
     /** Cuts {@code name} to {@link #MAX_LENGTH} characters, without splitting a surrogate pair. */
     private static String truncated(String name) {
-        if (name.length() <= MAX_LENGTH) {
+        return truncated(name, MAX_LENGTH);
+    }
+
+    private static String truncated(String name, int maxLength) {
+        if (name.length() <= maxLength) {
             return name;
         }
-        var end = MAX_LENGTH;
+        var end = maxLength;
         if (Character.isHighSurrogate(name.charAt(end - 1))) {
             end--;
         }
         return name.substring(0, end);
+    }
+
+    /**
+     * Returns {@code base + suffix + extension}, with {@code -2}, {@code -3}, ... before the
+     * extension until it is not in {@code takenNames}. {@code base} is shortened as far as the name
+     * needs to stay within {@link #MAX_LENGTH}; {@code suffix} and {@code extension} are kept.
+     *
+     * @param base the start of the name, a valid name itself
+     * @param suffix what follows {@code base}, such as {@code -shacl}
+     * @param extension the extension with its dot, such as {@code .ttl}
+     * @param takenNames the names already in use
+     * @return a valid name not in {@code takenNames}
+     */
+    public static String uniqueFileName(
+            String base, String suffix, String extension, Collection<String> takenNames) {
+        var counter = 1;
+        while (true) {
+            var end = suffix + (counter == 1 ? "" : "-" + counter) + extension;
+            var candidate = truncated(base, MAX_LENGTH - end.length()) + end;
+            if (!takenNames.contains(candidate)) {
+                return validate(candidate);
+            }
+            counter++;
+        }
     }
 
     /**
