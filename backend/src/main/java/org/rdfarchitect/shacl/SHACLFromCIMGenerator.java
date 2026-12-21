@@ -24,8 +24,6 @@ import org.apache.jena.riot.system.PrefixEntry;
 import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.models.cim.rdf.resources.CIMS;
-import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.shacl.property.PropertyGroupFactory;
@@ -157,7 +155,7 @@ public class SHACLFromCIMGenerator {
     private static boolean hasNodeShape(Resource classResource) {
         return CIMClassUtils.isInstantiableClass(classResource)
                 || (CIMClassUtils.isCompoundClass(classResource)
-                        && !classResource.hasProperty(CIMS.stereotype, CIMStereotypes.rdf));
+                        && !CIMClassUtils.isStatementsClass(classResource));
     }
 
     /**

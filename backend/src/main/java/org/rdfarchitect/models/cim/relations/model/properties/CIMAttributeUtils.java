@@ -29,6 +29,7 @@ import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.shacl.XSDDatatypeMapper;
 
 import java.util.List;
@@ -79,15 +80,20 @@ public class CIMAttributeUtils {
      * @return true if the datatype is a compound class, false if not
      */
     public boolean hasCompoundDatatype(Resource attribute) {
-        return hasDatatypeWithStereotype(attribute, CIMStereotypes.compound);
+        return CIMClassUtils.isCompoundClass(datatypeOf(attribute));
     }
 
     private boolean hasDatatypeWithStereotype(Resource attribute, Literal stereotype) {
+        var datatype = datatypeOf(attribute);
+        return datatype != null && datatype.hasProperty(CIMS.stereotype, stereotype);
+    }
+
+    /** Returns the {@code cims:dataType} of an attribute, or null for other properties. */
+    private Resource datatypeOf(Resource attribute) {
         if (!CIMPropertyUtils.isAttribute(attribute) || !attribute.hasProperty(CIMS.datatype)) {
-            return false;
+            return null;
         }
-        var datatype = attribute.getProperty(CIMS.datatype).getResource();
-        return datatype.hasProperty(CIMS.stereotype, stereotype);
+        return attribute.getProperty(CIMS.datatype).getResource();
     }
 
     /**
@@ -127,7 +133,7 @@ public class CIMAttributeUtils {
      * @return true if the datatype has the stereotype {@code rdf}, false if not
      */
     public boolean isStatementAttribute(Resource attribute) {
-        return hasDatatypeWithStereotype(attribute, CIMStereotypes.rdf);
+        return CIMClassUtils.isStatementsClass(datatypeOf(attribute));
     }
 
     /**

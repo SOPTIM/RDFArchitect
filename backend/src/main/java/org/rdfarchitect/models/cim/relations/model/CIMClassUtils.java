@@ -166,4 +166,17 @@ public class CIMClassUtils {
                 && classResource.hasProperty(RDF.type, RDFS.Class)
                 && classResource.hasProperty(CIMS.stereotype, CIMStereotypes.compound);
     }
+
+    /**
+     * Checks whether a class has the stereotype {@code rdf}, such as the {@code Statements} of a
+     * difference model header. RDF/XML parsers read its values, written with {@code
+     * rdf:parseType="Statements"}, as {@code rdf:XMLLiteral}.
+     *
+     * @param classResource the class resource to check
+     * @return true if the class has the stereotype {@code rdf}, false otherwise
+     */
+    public boolean isStatementsClass(Resource classResource) {
+        return classResource != null
+                && classResource.hasProperty(CIMS.stereotype, CIMStereotypes.rdf);
+    }
 }

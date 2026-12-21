@@ -515,6 +515,20 @@ class SHACLFromCIMGeneratorTest {
         }
 
         @Test
+        void generate_compoundClassWithRdfStereotype_createsNoNodeShape() {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var statementsClass = ontology.getResource("http://iec.ch/TC57/CIM100#Statements");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true).generate();
+
+            // Assert
+            assertThat(shacl.listSubjectsWithProperty(SHACLM.targetClass, statementsClass).toList())
+                    .isEmpty();
+        }
+
+        @Test
         void generateForClassOnly_compoundClass_createsNodeShapeWithItsPropertyShapes() {
             // Arrange
             var ontology = readFile("ontology.ttl");
