@@ -22,11 +22,21 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /**
  * What to import a workspace from.
  *
- * @param repositoryUrl the https or http clone URL of the repository
- * @param branch the branch to import
+ * @param repositoryUrl the https or http clone URL of the repository, without credentials
+ * @param branch the branch to import, empty for the default branch of the repository
  * @param path the folder in the repository, empty for the repository root
+ * @param token the access token for a private repository, empty for a public one
  */
 public record GitImportRequestDTO(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String repositoryUrl,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String branch,
-        String path) {}
+        String branch,
+        String path,
+        @Schema(format = "password") String token) {
+
+    /** Leaves the token out, so that the request cannot end up in a log with it. */
+    @Override
+    public String toString() {
+        return "GitImportRequestDTO[repositoryUrl=%s, branch=%s, path=%s, token=%s]"
+                .formatted(repositoryUrl, branch, path, token == null ? null : "***");
+    }
+}

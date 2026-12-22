@@ -1,0 +1,10 @@
+git:
+  import:
+    # false: the import of workspaces from Git is switched off and its endpoint is not registered
+    enabled: true
+    # How long reading a repository may take
+    timeout: 45s
+    # How much a fetch may download
+    max-size: 500MB
+    # The Git hosts the import may connect to, also through redirects; empty: every host
+    allowed-hosts: []

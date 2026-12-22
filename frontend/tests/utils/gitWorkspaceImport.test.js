@@ -15,36 +15,113 @@
  *
  */
 
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
+import { FileState, JobState } from "$lib/utils/importProgress.svelte.js";
 
-vi.mock("$lib/stores/graphStore.ts", () => ({ graphStore: {} }));
+const URL = "https://github.com/entsoe/CGMES-AP.git";
+
+vi.mock("$lib/stores/graphStore.ts", () => ({
+    graphStore: {
+        getImportStatus: vi.fn(),
+        cancelImport: vi.fn(),
+        resolvePrefixConflicts: vi.fn(),
+    },
+}));
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
-    workspaceStore: { startGitImport: vi.fn() },
+    workspaceStore: {
+        startGitImport: vi.fn(),
+        getWorkspaces: vi.fn(),
+    },
 }));
 vi.mock("$lib/stores/versionControlStore.ts", () => ({
-    versionControlStore: {},
+    versionControlStore: { invalidateWorkspace: vi.fn() },
 }));
 
 describe("GitWorkspaceImport", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.mocked(graphStore.getImportStatus).mockReset();
+        vi.mocked(graphStore.cancelImport).mockReset();
+        vi.mocked(workspaceStore.startGitImport).mockReset();
+        vi.mocked(workspaceStore.getWorkspaces).mockReset();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     test("start_backendRefuses_keepsFormWithError", async () => {
         vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
-            error: new Error(
-                "The repository could not be read. Check URL, branch and path.",
-            ),
+            error: new Error('The branch "release" does not exist.'),
         });
         const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
         gitImport.name = "Profiles";
-        gitImport.repositoryUrl = "https://github.com/entsoe/CGMES-AP.git";
         gitImport.branch = "release";
 
         await gitImport.start();
 
-        expect(gitImport.error).toBe(
-            "The repository could not be read. Check URL, branch and path.",
-        );
+        expect(gitImport.error).toBe('The branch "release" does not exist.');
         expect(gitImport.job.progress).toBeNull();
+    });
+
+    test("start_jobFailsWhileReadingTheRepository_returnsToFormWithError", async () => {
+        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+            error: null,
+            data: { jobId: "job-1" },
+        });
+        vi.mocked(graphStore.getImportStatus)
+            .mockResolvedValueOnce({
+                data: { state: JobState.READING_SOURCE, files: [] },
+            })
+            .mockResolvedValue({
+                data: {
+                    state: JobState.FAILED,
+                    files: [],
+                    errorMessage: 'The branch "release" does not exist.',
+                },
+            });
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "Profiles";
+        gitImport.branch = "release";
+
+        await gitImport.start();
+        await vi.runAllTimersAsync();
+
+        expect(gitImport.error).toBe('The branch "release" does not exist.');
+        expect(gitImport.job.progress).toBeNull();
+        expect(gitImport.branch).toBe("release");
+    });
+
+    test("dismiss_cancelledWhileRunning_doesNotOpenWorkspace", async () => {
+        const importedFile = { state: FileState.IMPORTED, schemaName: "EQ" };
+        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+            error: null,
+            data: { jobId: "job-1" },
+        });
+        vi.mocked(graphStore.getImportStatus)
+            .mockResolvedValueOnce({
+                data: { state: JobState.RUNNING, files: [importedFile] },
+            })
+            .mockResolvedValue({
+                data: { state: JobState.CANCELLED, files: [importedFile] },
+            });
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "CGMES-AP";
+        await gitImport.start();
+
+        await gitImport.dismiss();
+
+        expect(graphStore.cancelImport).toHaveBeenCalledWith(
+            "CGMES-AP",
+            "job-1",
+        );
+        expect(workspaceStore.getWorkspaces).not.toHaveBeenCalled();
     });
 });

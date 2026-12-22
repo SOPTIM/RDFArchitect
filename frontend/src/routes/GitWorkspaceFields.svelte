@@ -28,6 +28,7 @@
         repositoryUrl: `gitRepositoryUrl-${id}`,
         branch: `gitBranch-${id}`,
         path: `gitPath-${id}`,
+        token: `gitToken-${id}`,
     };
 </script>
 
@@ -39,7 +40,7 @@
         id={fieldIds.name}
         placeholder="Workspace name"
         autocomplete="off"
-        disabled={gitImport.fetching}
+        disabled={gitImport.starting}
         bind:value={gitImport.name}
     />
     {#if gitImport.nameError && gitImport.name !== ""}
@@ -54,7 +55,7 @@
         placeholder="https://github.com/owner/repository.git"
         autocomplete="off"
         spellcheck="false"
-        disabled={gitImport.fetching}
+        disabled={gitImport.starting}
         bind:value={gitImport.repositoryUrl}
     />
     {#if gitImport.repositoryUrlError}
@@ -66,10 +67,10 @@
         class={inputClasses}
         type="text"
         id={fieldIds.branch}
-        placeholder="e.g. main"
+        placeholder="Default branch of the repository"
         autocomplete="off"
         spellcheck="false"
-        disabled={gitImport.fetching}
+        disabled={gitImport.starting}
         bind:value={gitImport.branch}
     />
 
@@ -81,13 +82,33 @@
         placeholder="Folder in the repository, e.g. CGMES/RDFS. Empty: repository root"
         autocomplete="off"
         spellcheck="false"
-        disabled={gitImport.fetching}
+        disabled={gitImport.starting}
         bind:value={gitImport.path}
     />
 
-    {#if gitImport.fetching}
-        <div class="mt-2 text-sm" role="status">Reading the repository...</div>
+    <label for={fieldIds.token} class="mt-2">Token</label>
+    <input
+        class={inputClasses}
+        type="password"
+        id={fieldIds.token}
+        placeholder="Access token, only for private repositories"
+        autocomplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        data-bwignore
+        disabled={gitImport.starting}
+        bind:value={gitImport.token}
+    />
+    {#if gitImport.sendsTokenUnencrypted}
+        <div class="text-orange text-sm">
+            The URL starts with http://, so the token is sent unencrypted to the
+            Git host.
+        </div>
     {/if}
+    <div class="text-nav-secondary-text text-sm">
+        The token is used for this import only and is not stored.
+    </div>
+
     {#if gitImport.error}
         <div class="text-red mt-2 text-sm" role="alert">{gitImport.error}</div>
     {/if}

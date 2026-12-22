@@ -19,6 +19,7 @@
     import { v4 as uuidv4 } from "uuid";
 
     import ImportJobPanel from "$lib/components/ImportJobPanel.svelte";
+    import { PUBLIC_GIT_IMPORT_ENABLED } from "$lib/config/runtime";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -57,7 +58,9 @@
     const gitResolvingPrefixes = $derived(
         gitProgress?.awaitingPrefixResolution ?? false,
     );
-    const showsGitTab = $derived(activeTab === Tab.GIT);
+    const showsGitTab = $derived(
+        PUBLIC_GIT_IMPORT_ENABLED && activeTab === Tab.GIT,
+    );
 
     const dialogProps = $derived(
         showsGitTab ? gitDialogProps() : emptyDialogProps(),
@@ -88,8 +91,8 @@
             };
         }
         return {
-            primaryLabel: gitImport.fetching
-                ? "Reading..."
+            primaryLabel: gitImport.starting
+                ? "Starting..."
                 : "Create Workspace",
             onPrimary: () => gitImport.start(),
             disablePrimary: !gitImport.canStart,
@@ -144,7 +147,7 @@
     {...dialogProps}
     title="New Workspace"
 >
-    {#if gitProgress === null}
+    {#if PUBLIC_GIT_IMPORT_ENABLED && gitProgress === null}
         <div
             class="border-border mx-2 mb-3 flex gap-1 border-b"
             role="tablist"
@@ -156,7 +159,7 @@
                     role="tab"
                     aria-selected={activeTab === tab}
                     class={`-mb-px cursor-pointer border-b-2 px-3 py-1 ${activeTab === tab ? "border-blue text-default-text font-medium" : "text-nav-secondary-text hover:text-default-text border-transparent"}`}
-                    disabled={gitImport.fetching}
+                    disabled={gitImport.starting}
                     onclick={() => (activeTab = tab)}
                 >
                     {label}

@@ -19,6 +19,7 @@ package org.rdfarchitect.git;
 
 import org.rdfarchitect.exception.git.GitImportException;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /** The way to Git repositories. */
@@ -27,10 +28,20 @@ public interface GitRepositoryPort {
     /**
      * Reads the files directly in a folder of a branch, without the files in its subfolders.
      *
-     * @param source the repository, branch and folder
+     * @param source the repository, branch and folder; an empty branch stands for the default
+     *     branch of the repository
+     * @param credentials the credentials for a private repository
      * @param fileNameFilter which files to read, by file name
+     * @param cancelled tells whether the caller no longer wants the files; reading stops then
      * @return the files with the branch and commit they were read from
-     * @throws GitImportException if the repository, the branch or the folder cannot be read
+     * @throws GitImportException if the repository, the branch or the folder cannot be read, or
+     *     reading takes longer or downloads more than the adapter allows
+     * @throws java.util.concurrent.CancellationException if reading stopped because {@code
+     *     cancelled} said so
      */
-    GitFolder readFolder(GitSource source, Predicate<String> fileNameFilter);
+    GitFolder readFolder(
+            GitSource source,
+            GitCredentials credentials,
+            Predicate<String> fileNameFilter,
+            BooleanSupplier cancelled);
 }
