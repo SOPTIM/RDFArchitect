@@ -30,7 +30,7 @@ public class RDFA {
 
     public final Property uuid = ResourceFactory.createProperty("http://example.org#uuid");
 
-    /** Marks a property whose {@code rdfs:domain} is derived and not part of the schema. */
+    /** Marks the {@code rdfs:domain} of a property as derived by naming the same class. */
     public final Property derivedDomain = ResourceFactory.createProperty(URI + "derivedDomain");
 
     public final String NS_PREFIX = "rdfa";

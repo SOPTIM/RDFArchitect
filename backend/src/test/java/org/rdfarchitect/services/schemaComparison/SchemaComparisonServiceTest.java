@@ -36,12 +36,15 @@ import org.rdfarchitect.models.changes.triplechanges.TriplePackageChange;
 import org.rdfarchitect.models.changes.triplechanges.TriplePropertyChange;
 import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.compare.SchemaComparisonService;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import utils.TestWorkspaces;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 class SchemaComparisonServiceTest {
@@ -480,5 +483,36 @@ class SchemaComparisonServiceTest {
         TestWorkspaces.createGraph(databasePort, GRAPH_IDENTIFIER, graphSource.graph());
 
         assertThat(service.compareSchemas(GRAPH_IDENTIFIER, file)).isEmpty();
+    }
+
+    @Test
+    void compareSchemas_addedPropertyWithDomainIncludes_showsNoDerivedDomain() {
+        var classes =
+                """
+                @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#> .
+                @prefix ex:   <http://example.org#> .
+                ex:Box a rdfs:Class .
+                """;
+        var property =
+                """
+                ex:size a rdf:Property ; cims:dataType ex:T ;
+                    cims:stereotype <http://iec.ch/TC57/NonStandard/UML#attribute> ;
+                    <https://schema.org/domainIncludes> ex:Box .
+                """;
+
+        var result = service.compareSchemas(turtleFile(classes), turtleFile(classes + property));
+
+        var attribute = result.getFirst().getClasses().getFirst().getAttributes().getFirst();
+        assertThat(attribute.getChanges())
+                .extracting(TriplePropertyChange::getPredicate)
+                .contains("https://schema.org/domainIncludes")
+                .doesNotContain(RDFS.domain.getURI(), RDFA.derivedDomain.getURI());
+    }
+
+    private static MultipartFile turtleFile(String content) {
+        return new MockMultipartFile(
+                "file", "schema.ttl", "text/turtle", content.getBytes(StandardCharsets.UTF_8));
     }
 }

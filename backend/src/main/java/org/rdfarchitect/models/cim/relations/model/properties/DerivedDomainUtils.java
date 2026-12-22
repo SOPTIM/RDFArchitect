@@ -21,7 +21,6 @@ import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
-import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
@@ -63,11 +62,7 @@ public class DerivedDomainUtils {
                         property ->
                                 listIncludedClasses(property).stream()
                                         .findFirst()
-                                        .ifPresent(
-                                                domain ->
-                                                        property.addProperty(RDFS.domain, domain)
-                                                                .addLiteral(
-                                                                        RDFA.derivedDomain, true)));
+                                        .ifPresent(domain -> setDerivedDomain(property, domain)));
     }
 
     /**
@@ -80,6 +75,32 @@ public class DerivedDomainUtils {
                 .listSubjectsWithProperty(RDFA.derivedDomain)
                 .toList()
                 .forEach(property -> property.removeAll(RDFS.domain).removeAll(RDFA.derivedDomain));
+    }
+
+    /**
+     * Turns every derived {@code rdfs:domain} into a stated one by removing its marker.
+     *
+     * @param graph the schema to change
+     */
+    public void removeMarkers(Graph graph) {
+        ModelFactory.createModelForGraph(graph).removeAll(null, RDFA.derivedDomain, null);
+    }
+
+    /**
+     * Checks whether a triple is only used internally and not part of the schema: a UUID, a derived
+     * {@code rdfs:domain} or its marker.
+     *
+     * @param triple the triple to check
+     * @param graph the graph that contains the triple
+     * @return true if it is internal, otherwise false
+     */
+    public boolean isInternal(Triple triple, Graph graph) {
+        return RDFA.isInternal(triple.getPredicate())
+                || (triple.getPredicate().equals(RDFS.domain.asNode())
+                        && graph.contains(
+                                triple.getSubject(),
+                                RDFA.derivedDomain.asNode(),
+                                triple.getObject()));
     }
 
     /**
@@ -100,10 +121,7 @@ public class DerivedDomainUtils {
                                 listIncludedClasses(property).stream()
                                         .filter(other -> !other.equals(classResource))
                                         .findFirst()
-                                        .ifPresent(
-                                                other ->
-                                                        property.removeAll(RDFS.domain)
-                                                                .addProperty(RDFS.domain, other)));
+                                        .ifPresent(other -> setDerivedDomain(property, other)));
     }
 
     /**
@@ -144,9 +162,7 @@ public class DerivedDomainUtils {
                             if (isDerived) {
                                 statements.add(
                                         Triple.create(
-                                                newUri,
-                                                RDFA.derivedDomain.asNode(),
-                                                NodeFactory.createLiteralByValue(true)));
+                                                newUri, RDFA.derivedDomain.asNode(), newDomain));
                             }
                         });
         return statements;
@@ -196,6 +212,13 @@ public class DerivedDomainUtils {
      */
     public boolean hasDerivedDomain(Resource property) {
         return property.hasProperty(RDFA.derivedDomain);
+    }
+
+    private void setDerivedDomain(Resource property, Resource domain) {
+        property.removeAll(RDFS.domain)
+                .removeAll(RDFA.derivedDomain)
+                .addProperty(RDFS.domain, domain)
+                .addProperty(RDFA.derivedDomain, domain);
     }
 
     private boolean hasDatatypeOrTarget(Resource property) {

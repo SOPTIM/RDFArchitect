@@ -30,6 +30,7 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -121,7 +122,11 @@ abstract class CIMResource implements ICIMResource {
 
     @Override
     public RDFSComment getComment() {
-        var node = getUniqueJenaPropertyNode(RDFS.comment);
+        // Of several comments, the editor shows the first in alphabetical order.
+        var node =
+                getJenaPropertyNodes(RDFS.comment).stream()
+                        .min(Comparator.comparing(RDFNode::toString))
+                        .orElse(null);
         if (node == null) {
             return null;
         }

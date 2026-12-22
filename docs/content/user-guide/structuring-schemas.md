@@ -49,6 +49,7 @@ A workspace starts read-only when it is:
 - **Paste** has four variants: with everything, without attributes and enum entries, without associations, or the class alone as an abstract class (**Paste Bare**). The package or diagram you paste into is the target.
 - If the target schema lacks data types, association targets or superclasses that the copied classes need, a dialog offers to copy them along.
 - A pasted class gets the suffix `-Copy` if its label is taken.
+- Attributes and associations of a pasted class are new properties with an `rdfs:domain`, also if the original names its class through [`schema:domainIncludes`](/user-guide/importing#domain-includes).
 - Copy and paste are not available in the merged view and in workspace diagrams.
 
 ## Delete dialog {#delete-classes-and-packages}

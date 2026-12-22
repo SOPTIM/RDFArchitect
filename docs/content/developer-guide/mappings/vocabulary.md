@@ -59,8 +59,10 @@ Editing the header: [Profile Header](/user-guide/profile-header).
 The class view, diagrams, search, comparison, migration and SHACL generation find the class of a property through a single `rdfs:domain`. For a property that has only `schema:domainIncludes`, `DerivedDomainUtils` adds one when a file is read:
 
 - Several `rdfs:domain` mean that an instance belongs to all of the classes, several `schema:domainIncludes` that it belongs to one of them. Only one class is therefore taken over: the first by IRI that is an `rdfs:Class` in the schema.
-- `https://rdf-architect.soptim.de#derivedDomain` marks the property. `RDFA.isInternal` identifies this marker and the UUIDs, which comparison, changelog and namespace lists skip.
-- The schema export removes the derived `rdfs:domain` and the marker.
+- `https://rdf-architect.soptim.de#derivedDomain` names the same class and marks the `rdfs:domain` as derived.
+- Schema and workspace content exports and `writeToDatabase` leave out both. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
+- Workspace files and snapshots keep both. Schemas that a session loads from Fuseki get the derived domain on loading.
+- The migration treats a derived domain like a stated one.
 - `CIMUpdates` writes `schema:domainIncludes` and the marker again when it rewrites a property.
 
 ## Triples per element

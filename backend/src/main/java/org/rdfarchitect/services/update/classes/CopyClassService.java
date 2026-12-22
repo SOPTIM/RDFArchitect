@@ -487,7 +487,7 @@ public class CopyClassService implements CopyClassUseCase {
                 cimClass.getUri().getPrefix()
                         + cimClass.getUri().getSuffix()
                         + "."
-                        + memberLabel.getValue());
+                        + memberLabel.getValue().strip());
     }
 
     private RDFSDomain ownDomain(CIMClass cimClass) {

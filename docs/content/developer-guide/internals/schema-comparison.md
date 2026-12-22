@@ -29,7 +29,7 @@ Schemas from different workspaces are deep-copied first: a thread may hold a tra
 - Attributes and associations belong to the class that is their `rdfs:domain` in either schema. Attributes need the `attribute` stereotype, associations `cims:AssociationUsed`, enum entries the class as `rdf:type`. Other properties are skipped. A property with only `schema:domainIncludes` belongs to its [derived domain](/developer-guide/mappings/vocabulary#derived-domain), in files and in stored schemas.
 - Associations are compared in one direction; the inverse end at its own class.
 - Labels are IRI local names. Attributes and enum entries drop the `Class.` part. IRIs of enum entries must contain a `.`. Associations keep the part.
-- Internal predicates (`RDFA.isInternal`) are ignored.
+- UUIDs and derived domains (`DerivedDomainUtils.isInternal`) are ignored.
 - `rdfs:comment` is compared after trimming, with language and datatype.
 - `cims:stereotype` and `schema:domainIncludes` are compared as sets. For every other predicate only one value per resource is compared, the first in alphabetical order.
 

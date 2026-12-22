@@ -46,6 +46,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.update.classes.CopyClassReferenceResolver;
 import org.rdfarchitect.services.update.classes.CopyClassService;
@@ -918,5 +919,53 @@ class CopyClassServiceTest {
     private boolean containsClass(Graph graph, String classUri) {
         return graph.contains(
                 NodeFactory.createURI(classUri), RDF.type.asNode(), RDFS.Class.asNode());
+    }
+
+    @Test
+    void copyClasses_propertiesWithDomainIncludesOnly_copiesThemWithStatedDomain() {
+        var datasetUri = "http://www.w3.org/ns/dcat#Dataset";
+        var file =
+                readMultipartFileFromFile(
+                        "../external/entsoe/NC-AP/NCP/RDFS/",
+                        "DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(file)
+                        .setGraphName(graphIdentifier.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, graphIdentifier, graphSource.graph());
+        TestWorkspaces.createGraph(
+                databasePort, targetGraphIdentifier, GraphFactory.createDefaultGraph());
+        String datasetUuid;
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            datasetUuid =
+                    CIMResourceUtils.findUuidForResource(
+                                    CIMResourceUtils.findResourceForUri(graph, datasetUri))
+                            .toString();
+        }
+        var request = new PasteClassesRequestDTO();
+        request.setCopyAttributes(true);
+        request.setCopyAssociations(true);
+        request.setSources(List.of(defaultGraphSource(datasetUuid)));
+
+        copyClassService.copyClasses(request, targetGraphIdentifier);
+
+        try (var transaction =
+                databasePort.beginTransaction(
+                        targetGraphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var graph = transaction.graph(targetGraphIdentifier.schemaName()).getRdfGraph();
+            for (var property : List.of("title", "rightsHolder", "references")) {
+                assertThat(
+                                graph.contains(
+                                        NodeFactory.createURI(datasetUri + "." + property),
+                                        RDFS.domain.asNode(),
+                                        NodeFactory.createURI(datasetUri)))
+                        .as(property)
+                        .isTrue();
+            }
+            assertThat(graph.contains(Node.ANY, RDFA.derivedDomain.asNode(), Node.ANY)).isFalse();
+        }
     }
 }

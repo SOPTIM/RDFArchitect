@@ -18,23 +18,32 @@
 package org.rdfarchitect.database.inmemory;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.sparql.graph.PrefixMappingMem;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.rdfarchitect.database.DatabaseConnection;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.TestRDFUtils;
+import org.rdfarchitect.rdf.graph.source.GraphSource;
 
 import utils.TestWorkspaces;
 
@@ -549,5 +558,23 @@ class SessionDataStoreImplTest {
             transaction.renameGraph(id.schemaName(), newSchemaName);
             transaction.commit("renamed graph %s".formatted(id.schemaName()));
         }
+    }
+
+    @Test
+    void writeToDatabase_propertyWithDerivedDomain_writesSchemaWithoutIt() {
+        var property = NodeFactory.createURI("http://example.org#p");
+        var domain = NodeFactory.createURI("http://example.org#C");
+        var graph = createExampleGraph();
+        graph.add(property, RDFS.domain.asNode(), domain);
+        graph.add(property, RDFA.derivedDomain.asNode(), domain);
+        exampleGraphs = List.of(graph);
+        TestWorkspaces.createGraph(inMemoryDatabase, GRAPH_IDENTIFIER, graph);
+        var connection = mock(DatabaseConnection.class);
+
+        inMemoryDatabase.writeToDatabase(connection, GRAPH_IDENTIFIER);
+
+        var written = ArgumentCaptor.forClass(GraphSource.class);
+        verify(connection).insertGraph(written.capture(), eq(NAME));
+        assertThat(written.getValue().graph().isIsomorphicWith(createExampleGraph())).isTrue();
     }
 }

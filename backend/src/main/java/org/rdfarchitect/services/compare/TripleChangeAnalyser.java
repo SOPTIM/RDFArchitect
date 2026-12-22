@@ -33,8 +33,8 @@ import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
-import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -207,8 +207,8 @@ public class TripleChangeAnalyser {
 
     /**
      * Compares the properties of a resource in the original graph with the properties of the same
-     * resource in the updated graph. Triples with an internal predicate, see {@link
-     * RDFA#isInternal}, are ignored.
+     * resource in the updated graph. Internal triples, see {@link DerivedDomainUtils#isInternal},
+     * are ignored.
      *
      * @param originalGraph The original version to compare to.
      * @param updatedGraph The Graph which is compared to the original graph.
@@ -218,10 +218,8 @@ public class TripleChangeAnalyser {
      */
     private List<TriplePropertyChange> compareResource(
             Graph originalGraph, Graph updatedGraph, String uri) {
-        var originalTriples =
-                originalGraph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY).toList();
-        var updatedTriples =
-                updatedGraph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY).toList();
+        var originalTriples = schemaTriplesOf(uri, originalGraph);
+        var updatedTriples = schemaTriplesOf(uri, updatedGraph);
         var propertyChanges = new ArrayList<TriplePropertyChange>();
 
         propertyChanges.addAll(compareSimplePredicates(originalTriples, updatedTriples));
@@ -230,6 +228,12 @@ public class TripleChangeAnalyser {
         }
 
         return propertyChanges;
+    }
+
+    private List<Triple> schemaTriplesOf(String uri, Graph graph) {
+        return graph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY)
+                .filterDrop(triple -> DerivedDomainUtils.isInternal(triple, graph))
+                .toList();
     }
 
     /** Compares a predicate that can have several values per resource. */
@@ -309,10 +313,6 @@ public class TripleChangeAnalyser {
 
     private static TriplePropertyChange comparePredicate(
             Node predicate, Map<Node, Node> originalValues, Map<Node, Node> updatedValues) {
-        if (RDFA.isInternal(predicate)) {
-            return null;
-        }
-
         var from = originalValues.get(predicate);
         var to = updatedValues.get(predicate);
         var valuesDiffer = !Objects.equals(from, to);
