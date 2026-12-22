@@ -76,8 +76,7 @@ class XmiGraphReproducesReleaseIT {
             Path.of("../external/cgmes-xmi/cgmes-2.4.15-fullmodel-xmi2.5.1.xml");
 
     private static final Path RELEASED =
-            Path.of(
-                    "../external/entsoe-application-profiles-library/CGMES/PastReleases/v2-4/Original/RDFS");
+            Path.of("../external/entsoe/cgmes-v2-4/CGMES/Original/RDFS");
 
     /** What the release writes relative to the file, which is the model namespace of CGMES 16. */
     private static final String MODEL_NAMESPACE = "http://iec.ch/TC57/2013/CIM-schema-cim16#";
