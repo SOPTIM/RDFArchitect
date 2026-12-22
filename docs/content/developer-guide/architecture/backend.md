@@ -85,6 +85,10 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 - Parameterised queries live in `src/main/resources/sparql-templates/` and are loaded with `SparqlTemplateLoader`. No queries built by string concatenation in Java.
 - A new `.sparql` file starts with a `#` comment that says what it does and which parameters it expects.
+- Queries over a whole schema should not contain a hash join. For a hash join, Jena reads all matches of one operand in the schema, in the worst case again for every result row.
+  - `Algebra.optimize(Algebra.compile(query))` shows the plan. Hash joins appear as `join` and `leftjoin`; `sequence` and `conditional` look up each row instead.
+  - A typical cause is an `OPTIONAL` nested in another one that binds a variable which can already be bound. A `UNION` in a nested group can cause one too.
+  - `SearchServiceTest` checks the plans of the search queries.
 - The migration templates in `sparql-templates/migration/`: [Migration](/developer-guide/internals/migration).
 
 ## Apache Jena
