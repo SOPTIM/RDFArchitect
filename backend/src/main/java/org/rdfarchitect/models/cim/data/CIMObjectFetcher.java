@@ -35,11 +35,14 @@ import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
 import org.rdfarchitect.models.cim.queries.select.CIMQueries;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 
 public class CIMObjectFetcher {
@@ -149,9 +152,31 @@ public class CIMObjectFetcher {
      * @return List of {@link CIMAttribute CIMAttributes}.
      */
     public List<CIMAttribute> fetchCIMAttributeList(Query query) {
-        var attributes = executeQueryForList(query, CIMObjectFactory::createCIMAttributeList);
+        var attributes =
+                withFirstComment(
+                        executeQueryForList(query, CIMObjectFactory::createCIMAttributeList));
         return resolveStereotypesForList(
                 attributes, CIMAttribute::getUuid, CIMAttribute::setStereotypes);
+    }
+
+    /**
+     * Returns every attribute once. An attribute with several comments spans several rows of the
+     * query; the one with the first comment in alphabetical order is kept.
+     */
+    private static List<CIMAttribute> withFirstComment(List<CIMAttribute> attributes) {
+        var attributesByUuid = new LinkedHashMap<UUID, CIMAttribute>();
+        for (var attribute : attributes) {
+            attributesByUuid.merge(
+                    attribute.getUuid(),
+                    attribute,
+                    BinaryOperator.minBy(
+                            Comparator.comparing(
+                                    row ->
+                                            row.getComment() == null
+                                                    ? ""
+                                                    : row.getComment().getValue())));
+        }
+        return new ArrayList<>(attributesByUuid.values());
     }
 
     /**

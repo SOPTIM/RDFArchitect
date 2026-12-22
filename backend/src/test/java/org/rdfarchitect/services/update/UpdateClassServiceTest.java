@@ -26,17 +26,23 @@ import static org.mockito.Mockito.verify;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
+import org.apache.jena.rdf.model.ResourceFactory;
+import org.apache.jena.rdf.model.Statement;
+import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedDTO;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
+import org.rdfarchitect.api.dto.attributes.AttributeDTO;
 import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.config.SchemaConfig;
@@ -49,17 +55,27 @@ import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
+import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
+import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.diagrams.CustomDiagramService;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.rdfarchitect.services.dl.update.classlayout.UpdateClassLayoutService;
+import org.rdfarchitect.services.select.QueryGraphService;
 import org.rdfarchitect.services.update.classes.UpdateClassService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.web.multipart.MultipartFile;
 
 import utils.TestWorkspaces;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @SpringBootTest
 class UpdateClassServiceTest {
@@ -343,5 +359,125 @@ class UpdateClassServiceTest {
                                     .hasNext())
                     .isFalse();
         }
+    }
+
+    private static final String DATASET = "http://www.w3.org/ns/dcat#Dataset";
+    private static final String STATEMENTS = "https://cim4.eu/ns/dcatcim#Statements";
+    private static final String DCTERMS = "http://purl.org/dc/terms/";
+
+    /** Loads the DatasetMetadata vocabulary, which uses {@code schema:domainIncludes}. */
+    private MultipartFile importDatasetMetadata() {
+        var file =
+                readMultipartFileFromFile(
+                        "../external/entsoe/NC-AP/NCP/RDFS/",
+                        "DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        TestWorkspaces.createGraph(databasePort, graphIdentifier, parse(file));
+        return file;
+    }
+
+    private Graph parse(MultipartFile file) {
+        return new GraphFileSourceBuilderImpl()
+                .setFile(file)
+                .setGraphName(graphIdentifier.schemaName())
+                .build()
+                .graph();
+    }
+
+    private ClassUMLAdaptedDTO readClass(String uri) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            var uuid =
+                    CIMResourceUtils.findUuidForResource(
+                            CIMResourceUtils.findResourceForUri(graph, uri));
+            return classMapper.toDTO(
+                    CIMUMLObjectFactory.createCIMClassUMLAdapted(
+                            graph,
+                            graphIdentifier.schemaName(),
+                            databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                            uuid.toString()));
+        }
+    }
+
+    private Model export() {
+        var exported =
+                new QueryGraphService(databasePort, classMapper, packageMapper, new SchemaConfig())
+                        .getSchema(graphIdentifier, RDFFormat.NTRIPLES);
+        return ModelFactory.createDefaultModel()
+                .read(new ByteArrayInputStream(exported.toByteArray()), null, "N-TRIPLES");
+    }
+
+    private static Set<Statement> classStatements(Model model) {
+        return Stream.concat(Stream.of(RDFS.domain), SchemaOrg.domainIncludes.stream())
+                .flatMap(
+                        predicate ->
+                                model
+                                        .listStatements(null, predicate, (RDFNode) null)
+                                        .toList()
+                                        .stream())
+                .collect(Collectors.toSet());
+    }
+
+    @Test
+    void replaceClass_propertiesWithDomainIncludesOnly_keepsIrisAndDomainIncludes()
+            throws IOException {
+        var file = importDatasetMetadata();
+        var original = ModelFactory.createDefaultModel().read(file.getInputStream(), null);
+        var dataset = readClass(DATASET);
+        assertThat(dataset.getAttributes())
+                .extracting(AttributeDTO::getLabel)
+                .contains("title")
+                .doesNotHaveDuplicates();
+        assertThat(classStatements(export())).isEqualTo(classStatements(original));
+
+        // the editor accepts no labels with whitespace
+        dataset.getAttributes()
+                .forEach(attribute -> attribute.setLabel(attribute.getLabel().strip()));
+        updateClassService.replaceClass(graphIdentifier, dataset);
+
+        assertThat(classStatements(export())).isEqualTo(classStatements(original));
+        // dcterms:title has two comments, the editor shows one
+        assertThat(export().getResource(DCTERMS + "title").listProperties(RDFS.comment).toList())
+                .hasSize(2);
+        assertThat(readClass(DATASET).getAssociationPairs())
+                .hasSameSizeAs(dataset.getAssociationPairs());
+    }
+
+    @Test
+    void replaceClass_renamedClass_renamesItInDomainIncludes() {
+        importDatasetMetadata();
+        var dataset = readClass(DATASET);
+        dataset.setLabel("Renamed");
+        dataset.getAttributes()
+                .forEach(
+                        attribute -> {
+                            attribute.setLabel(attribute.getLabel().strip());
+                            attribute.setDomain("http://www.w3.org/ns/dcat#Renamed");
+                        });
+
+        updateClassService.replaceClass(graphIdentifier, dataset);
+
+        var exported = export();
+        assertThat(
+                        exported.listObjectsOfProperty(
+                                        exported.getResource(DCTERMS + "title"),
+                                        SchemaOrg.domainIncludes.getFirst())
+                                .mapWith(RDFNode::toString)
+                                .toList())
+                .containsExactlyInAnyOrder("http://www.w3.org/ns/dcat#Renamed", STATEMENTS);
+        assertThat(exported.getResource(DCTERMS + "title").hasProperty(RDFS.domain)).isFalse();
+    }
+
+    @Test
+    void deleteClass_propertyIncludesAnotherClass_movesPropertyToThatClass() {
+        importDatasetMetadata();
+
+        updateClassService.deleteClass(graphIdentifier, readClass(DATASET).getUuid());
+
+        assertThat(readClass(STATEMENTS).getAttributes())
+                .extracting(AttributeDTO::getLabel)
+                .contains("title", "identifier");
+        assertThat(export().contains(ResourceFactory.createResource(DCTERMS + "license"), null))
+                .isFalse();
     }
 }

@@ -28,7 +28,19 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 - Closing the dialog while the import runs works like **Cancel**.
 - If the files declare a prefix differently from the workspace, the dialog asks how to resolve it: [Prefix conflicts](/user-guide/namespaces#prefix-conflicts).
 - At the end the dialog lists files that could not be read, and properties that were imported but are not shown in the editor (properties without the CIM attribute stereotype or association data).
+- Properties that name their class only through `schema:domainIncludes`: [below](#domain-includes).
 - A read-only workspace takes no imports ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
+
+### Properties with schema:domainIncludes {#domain-includes}
+
+Some vocabularies, such as DatasetMetadata, name the class of a property through `schema:domainIncludes` instead of `rdfs:domain`. The namespaces `https://schema.org/` and `http://schema.org/` are both read.
+
+- The editor shows such a property in the class it names.
+- With several classes, the property is shown in only one of them: the first by IRI that the schema defines. The import lists these properties as warnings.
+- If the schema defines none of the classes, or the property has neither `cims:dataType` nor `rdfs:range`, the property is kept but not shown. The import lists it as a warning. `schema:rangeIncludes` is kept but not used as a type.
+- If a property has both predicates, `rdfs:domain` decides.
+- Deleting the class moves the property to the next class it names. It is deleted if there is none.
+- Exports contain `schema:domainIncludes` as imported and no added `rdfs:domain`, also after the property was edited. Renaming a class renames it there too.
 
 ## Import a workspace from Git {#git-import}
 

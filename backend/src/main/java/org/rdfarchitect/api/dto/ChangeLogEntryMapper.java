@@ -184,7 +184,7 @@ public interface ChangeLogEntryMapper {
             return null;
         }
         return graph.stream()
-                .filter(triple -> !triple.getPredicate().equals(RDFA.uuid.asNode()))
+                .filter(triple -> !RDFA.isInternal(triple.getPredicate()))
                 .map(this::mapTriple)
                 .toList();
     }

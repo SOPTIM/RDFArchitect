@@ -17,6 +17,7 @@ Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writ
 | `dct` | `http://purl.org/dc/terms/` |
 | `dcat` | `http://www.w3.org/ns/dcat#` |
 | `owl` | `http://www.w3.org/2002/07/owl#` |
+| `schema` | `https://schema.org/`, also `http://schema.org/` |
 
 ## RDF and RDFS terms
 
@@ -25,9 +26,10 @@ Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writ
 - `rdf:Property`: marks an attribute or association.
 - `rdfs:subClassOf`: the super class of a class.
 - `rdfs:domain`: the class an attribute or association belongs to.
+- `schema:domainIncludes`: read if a property has no `rdfs:domain`, see [Derived domain](#derived-domain).
 - `rdfs:range`: the enum class of an enum-typed attribute, or the target class of an association.
 - `rdfs:label`: the name of a resource.
-- `rdfs:comment`: the comment of a resource. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
+- `rdfs:comment`: the comment of a resource. If an attribute has several, the editor shows the first in alphabetical order and keeps the others. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
 - `rdfs:Literal`: wraps fixed and default values written as blank nodes.
 
 ## CIMS terms
@@ -51,6 +53,15 @@ Properties of the profile header that RDFArchitect knows (`KnownOntologyFields`)
 - `dcat:keyword`, `dcat:landingPage`, `dcat:theme`
 
 Editing the header: [Profile Header](/user-guide/profile-header).
+
+## Derived domain {#derived-domain}
+
+The class view, diagrams, search, comparison, migration and SHACL generation find the class of a property through a single `rdfs:domain`. For a property that has only `schema:domainIncludes`, `DerivedDomainUtils` adds one when a file is read:
+
+- Several `rdfs:domain` mean that an instance belongs to all of the classes, several `schema:domainIncludes` that it belongs to one of them. Only one class is therefore taken over: the first by IRI that is an `rdfs:Class` in the schema.
+- `https://rdf-architect.soptim.de#derivedDomain` marks the property. `RDFA.isInternal` identifies this marker and the UUIDs, which comparison, changelog and namespace lists skip.
+- The schema export removes the derived `rdfs:domain` and the marker.
+- `CIMUpdates` writes `schema:domainIncludes` and the marker again when it rewrites a property.
 
 ## Triples per element
 
@@ -100,6 +111,7 @@ pre:{classLabel}.{attributeName}  rdf:type           rdf:Property ;             
 
 - An attribute has either `rdfs:range` (enum-typed) or `cims:dataType`, not both.
 - The prefix of an attribute can differ from the prefix of its class.
+- An existing attribute or association whose IRI has no `{classLabel}.` part, such as `dcterms:title`, keeps its IRI until its prefix or label changes.
 - The multiplicity is usually `M:0..1` (optional) or `M:1..1` (required).
 - Whether new fixed and default values are written as blank nodes: `attributes.newValuesBlankNode` in [Configuration](/admin-guide/configuration).
 

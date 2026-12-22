@@ -381,6 +381,11 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                         continue;
                     }
                     var inverse = association.getInverseAssociation();
+                    // An end belongs to one edge only, even if several associations name it as
+                    // their inverse. The labels of a diagram are identified by their end.
+                    if (handledAssociationUris.contains(inverse.getUri().toString())) {
+                        continue;
+                    }
                     handledAssociationUris.add(association.getUri().toString());
                     handledAssociationUris.add(inverse.getUri().toString());
                     var labels =
@@ -728,6 +733,9 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                     continue;
                 }
                 var to = from.getInverseAssociation();
+                if (handledAssociationUris.contains(to.getUri().toString())) {
+                    continue;
+                }
 
                 associationEdgeDTOList.add(
                         assembleAssociationEdgeDTO(renderContext, cimClass, from, to));

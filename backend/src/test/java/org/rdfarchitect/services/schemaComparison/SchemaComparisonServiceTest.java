@@ -465,4 +465,20 @@ class SchemaComparisonServiceTest {
         // assert
         assertThat(result).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
     }
+
+    @Test
+    void compareSchemas_importedSchemaWithDomainIncludes_equalsItsFile() {
+        var file =
+                readMultipartFileFromFile(
+                        "../external/entsoe/NC-AP/NCP/RDFS/",
+                        "DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(file)
+                        .setGraphName(GRAPH_IDENTIFIER.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, GRAPH_IDENTIFIER, graphSource.graph());
+
+        assertThat(service.compareSchemas(GRAPH_IDENTIFIER, file)).isEmpty();
+    }
 }

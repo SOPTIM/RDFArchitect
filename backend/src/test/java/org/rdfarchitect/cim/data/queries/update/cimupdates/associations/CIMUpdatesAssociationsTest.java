@@ -137,13 +137,16 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceAssociation(
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    new CIMAssociationPair(
-                                            associationRequired, associationInverseRequired))
-                            .build());
+            executeUpdateBuiltAgainstTestGraph(
+                    graph ->
+                            CIMUpdates.replaceAssociation(
+                                            graph,
+                                            databasePort.getPrefixMapping(DATASET_NAME),
+                                            GRAPH_URI,
+                                            new CIMAssociationPair(
+                                                    associationRequired,
+                                                    associationInverseRequired))
+                                    .buildRequest());
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {
                 var ctx = transaction.graph(GRAPH_URI);
@@ -280,16 +283,18 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceAssociations(
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    MY_UUID,
-                                    List.of(
-                                            new CIMAssociationPair(
-                                                    associationRequired,
-                                                    associationInverseRequired)))
-                            .build());
+            executeUpdateBuiltAgainstTestGraph(
+                    graph ->
+                            CIMUpdates.replaceAssociations(
+                                            graph,
+                                            databasePort.getPrefixMapping(DATASET_NAME),
+                                            GRAPH_URI,
+                                            MY_UUID,
+                                            List.of(
+                                                    new CIMAssociationPair(
+                                                            associationRequired,
+                                                            associationInverseRequired)))
+                                    .buildRequest());
 
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {

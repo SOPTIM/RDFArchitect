@@ -44,8 +44,11 @@ import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.CIMEnumEntry;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
 import org.rdfarchitect.models.cim.data.dto.relations.AttributeValueNode;
+import org.rdfarchitect.models.cim.data.dto.relations.CIMSInverseRoleName;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
+import org.rdfarchitect.models.cim.data.dto.relations.RDFSDomain;
+import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.CIMSDataType;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
@@ -53,9 +56,11 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 import org.rdfarchitect.rdf.RDFUtils;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
@@ -102,7 +107,11 @@ public class CIMUpdates {
         // replace associations in database
         var updateAssociations =
                 replaceAssociations(
-                        prefixMapping, null, newClass.getUuid(), newClass.getAssociationPairs());
+                        graph,
+                        prefixMapping,
+                        null,
+                        newClass.getUuid(),
+                        newClass.getAssociationPairs());
         UpdateExecutionFactory.create(updateAssociations.build(), dataset).execute();
         // replace enum entries in database
         var updateEnumEntries =
@@ -226,6 +235,8 @@ public class CIMUpdates {
     }
 
     public void deleteClass(Graph graph, PrefixMapping prefixMapping, UUID classUUID) {
+        DerivedDomainUtils.moveToOtherIncludedClass(
+                CIMResourceUtils.findResourceForUuid(graph, classUUID));
         var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
         UpdateExecutionFactory.create(deleteAttributes(prefixMapping, null, classUUID), dataset)
                 .execute();
@@ -261,7 +272,9 @@ public class CIMUpdates {
     /**
      * Builds the SPARQL update that inserts {@code attribute}. {@link
      * AttributeFixedDefaultResolver} is consulted on the open graph transaction to fix the
-     * fixed/default value shape and XSD datatype before the INSERT triples are assembled.
+     * fixed/default value shape and XSD datatype before the INSERT triples are assembled. An
+     * attribute that is already in the graph keeps an IRI without a class part and its {@code
+     * schema:domainIncludes}.
      *
      * @param graph The graph the update will be executed against (used for the existing-shape
      *     lookup; the caller must already hold an open transaction).
@@ -275,6 +288,9 @@ public class CIMUpdates {
             CIMAttribute attribute,
             boolean newValuesAsBlankNode) {
         AttributeFixedDefaultResolver.resolve(graph, attribute, newValuesAsBlankNode);
+        attribute.setUri(
+                keepUriWithoutClass(
+                        graph, attribute.getUuid(), attribute.getUri(), attribute.getLabel()));
         var baseUpdate =
                 new CIMBaseUpdateBuilder()
                         .addPrefixes(prefixMapping)
@@ -284,8 +300,31 @@ public class CIMUpdates {
                         // would fire for every triple in the graph and duplicate any blank-node
                         // value wrappers (which produce a fresh blank-node id per match).
                         .addBind("1", "?__insertAttribute");
+        appendStatementsToKeep(
+                baseUpdate, graph, attribute.getUuid(), attribute.getUri(), attribute.getDomain());
+        appendFurtherComments(baseUpdate, graph, attribute);
 
         return appendInsertAttribute(baseUpdate, attribute);
+    }
+
+    /**
+     * Writes the comments again that the editor does not show. It shows the first one in
+     * alphabetical order.
+     */
+    private void appendFurtherComments(
+            UpdateBuilder baseUpdate, Graph graph, CIMAttribute attribute) {
+        ModelFactory.createModelForGraph(graph)
+                .listSubjectsWithProperty(RDFA.uuid, attribute.getUuid().toString())
+                .toList()
+                .stream()
+                .flatMap(existing -> existing.listProperties(RDFS.comment).toList().stream())
+                .map(Statement::getLiteral)
+                .sorted(Comparator.comparing(Literal::getLexicalForm))
+                .skip(1)
+                .forEach(
+                        comment ->
+                                baseUpdate.addInsert(
+                                        attribute.getUri().toNode(), RDFS.comment, comment));
     }
 
     /**
@@ -511,12 +550,66 @@ public class CIMUpdates {
         return appendInsertAssociationPair(baseUpdate, associationPair);
     }
 
+    /**
+     * Builds the SPARQL update that replaces both ends of an association. The ends keep IRIs
+     * without a class part and their {@code schema:domainIncludes}.
+     *
+     * @param graph The graph the update will be executed against; the caller must already hold an
+     *     open transaction.
+     */
     public UpdateBuilder replaceAssociation(
-            PrefixMapping prefixMapping, String schemaName, CIMAssociationPair associationPair) {
+            Graph graph,
+            PrefixMapping prefixMapping,
+            String schemaName,
+            CIMAssociationPair associationPair) {
         var baseUpdate =
                 deleteAssociation(prefixMapping, schemaName, associationPair.getFrom().getUuid());
+        keepUrisWithoutClass(graph, associationPair);
+        appendReplacedAssociation(baseUpdate, graph, associationPair.getFrom());
+        appendReplacedAssociation(baseUpdate, graph, associationPair.getTo());
+        return baseUpdate;
+    }
 
-        return appendInsertAssociationPair(baseUpdate, associationPair);
+    private void appendReplacedAssociation(
+            UpdateBuilder baseUpdate, Graph graph, CIMAssociation association) {
+        appendInsertAssociation(baseUpdate, association);
+        appendStatementsToKeep(
+                baseUpdate,
+                graph,
+                association.getUuid(),
+                association.getUri(),
+                association.getDomain());
+    }
+
+    private void appendStatementsToKeep(
+            UpdateBuilder baseUpdate, Graph graph, UUID uuid, URI newUri, RDFSDomain newDomain) {
+        DerivedDomainUtils.listStatementsToKeep(
+                        graph, uuid, newUri.toNode(), newDomain.getUri().toNode())
+                .forEach(baseUpdate::addInsert);
+    }
+
+    private void keepUrisWithoutClass(Graph graph, CIMAssociationPair pair) {
+        var from = pair.getFrom();
+        var to = pair.getTo();
+        from.setUri(keepUriWithoutClass(graph, from.getUuid(), from.getUri(), from.getLabel()));
+        to.setUri(keepUriWithoutClass(graph, to.getUuid(), to.getUri(), to.getLabel()));
+        from.setInverseRoleName(new CIMSInverseRoleName(to.getUri()));
+        to.setInverseRoleName(new CIMSInverseRoleName(from.getUri()));
+    }
+
+    /**
+     * Returns the IRI a property is written under. The editor builds IRIs as {@code Class.label}. A
+     * property such as {@code dcterms:title}, whose IRI is only prefix and label, keeps it as long
+     * as both stay the same.
+     */
+    private URI keepUriWithoutClass(Graph graph, UUID uuid, URI builtUri, RDFSLabel label) {
+        var uriWithoutClass = new URI(builtUri.getPrefix() + label.getValue());
+        var isCurrentUri =
+                graph.contains(
+                        uriWithoutClass.toNode(),
+                        RDFA.uuid.asNode(),
+                        NodeFactory.createLiteralString(uuid.toString()));
+        return isCurrentUri ? uriWithoutClass : builtUri;
     }
 
     private UpdateBuilder appendInsertAssociationPair(
@@ -586,17 +679,27 @@ public class CIMUpdates {
                 .addWhere(CIMQueryVars.Inverse.URI, ANY_3, ANY_4);
     }
 
+    /**
+     * Builds the SPARQL update that replaces all associations of a class, see {@link
+     * #replaceAssociation}. Each end is written once, also if its inverse names another inverse.
+     *
+     * @param graph The graph the update will be executed against; the caller must already hold an
+     *     open transaction.
+     */
     public UpdateBuilder replaceAssociations(
+            Graph graph,
             PrefixMapping prefixMapping,
             String schemaName,
             UUID classUUID,
             List<CIMAssociationPair> associationPairs) {
         var baseUpdate = CIMUpdates.deleteAssociations(prefixMapping, schemaName, classUUID);
-        var seenFromUUIDs = new HashSet<UUID>();
+        var writtenUUIDs = new HashSet<UUID>();
         for (CIMAssociationPair associationPair : associationPairs) {
-            seenFromUUIDs.add(associationPair.getFrom().getUuid());
-            if (!seenFromUUIDs.contains(associationPair.getTo().getUuid())) {
-                appendInsertAssociationPair(baseUpdate, associationPair);
+            keepUrisWithoutClass(graph, associationPair);
+            for (var end : List.of(associationPair.getFrom(), associationPair.getTo())) {
+                if (writtenUUIDs.add(end.getUuid())) {
+                    appendReplacedAssociation(baseUpdate, graph, end);
+                }
             }
         }
         return baseUpdate;

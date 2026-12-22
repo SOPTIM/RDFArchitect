@@ -35,6 +35,7 @@ import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUti
 import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUtils.CimResourceType;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMPropertyUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -248,6 +249,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
             resource.listProperties(CIMS.belongsToCategory).forEach(model::remove);
             return;
         }
+
+        DerivedDomainUtils.moveToOtherIncludedClass(resource);
 
         // Delete attributes
         model.listSubjectsWithProperty(RDFS.domain, resource)

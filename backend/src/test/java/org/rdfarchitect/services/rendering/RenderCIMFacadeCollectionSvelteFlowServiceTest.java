@@ -1561,4 +1561,26 @@ class RenderCIMFacadeCollectionSvelteFlowServiceTest {
                                 OTHER_GRAPH_URI,
                                 uuidIn(otherModel, "Child.OtherTerminals")));
     }
+
+    @Test
+    void renderUML_inverseNamesAnotherInverse_drawsEachEndOnce() {
+        var child = model.getResource(NS + "Child");
+        addAssociation(child, child, "a", "a", "M:0..n", "Yes");
+        addAssociation(child, child, "b", "b", "M:0..n", "No");
+        addAssociation(child, child, "c", "c", "M:0..n", "No");
+        model.getResource(NS + "a").addProperty(CIMS.inverseRoleName, model.getResource(NS + "b"));
+        model.getResource(NS + "b").addProperty(CIMS.inverseRoleName, model.getResource(NS + "a"));
+        model.getResource(NS + "c").addProperty(CIMS.inverseRoleName, model.getResource(NS + "a"));
+
+        var result =
+                (SvelteFlowDTO)
+                        renderer.renderUML(facade, coreFilter(), null, List.of(), null, null);
+
+        assertThat(result.getEdges())
+                .filteredOn(edge -> edge.getType().equals("association"))
+                .flatExtracting(
+                        edge -> edge.getData().getSourceObject(),
+                        edge -> edge.getData().getTargetObject())
+                .doesNotHaveDuplicates();
+    }
 }
