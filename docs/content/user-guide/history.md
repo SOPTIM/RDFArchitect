@@ -38,8 +38,8 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 
 **Show changes** shows the text of the file before (left) and after (right) the change. It is read-only and also available for undone changes and in read-only workspaces.
 
-- Above the texts stands how many lines were added and removed. A created file counts all lines as added, a deleted file all lines as removed.
-- Unchanged parts are collapsed. Click a collapsed part to show it.
+- The numbers of added and removed lines are shown above the texts. A created file counts all lines as added, a deleted file all lines as removed.
+- Unchanged parts are collapsed. The button to the left of **hidden lines** shows them.
 - The arrows go to the previous and next change. **Inline** shows both texts in one column, for changes that removed up to 2,000 lines.
 - A file that was only renamed has no line diff.
 - If no line changed, the dialog says that only line endings, the byte order mark or the final line break differ.

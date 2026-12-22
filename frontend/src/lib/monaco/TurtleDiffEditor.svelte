@@ -31,7 +31,7 @@
         onResult = () => {},
     } = $props();
 
-    /** Monaco draws all removed lines of an inline diff at once, which blocks the page for longer. */
+    /** Monaco draws all removed lines of an inline diff at once; more lines than this block the page. */
     const MAX_INLINE_REMOVED_LINES = 2000;
 
     let container = $state();
