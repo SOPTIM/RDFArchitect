@@ -17,22 +17,26 @@
 
 package org.rdfarchitect.exception.database;
 
-import lombok.Getter;
-
 import org.rdfarchitect.api.dto.shacl.RefusedUploadDTO;
 import org.springframework.http.HttpStatus;
 
 import java.util.List;
 
 /** Thrown when files of an upload cannot be imported as constraints files. */
-@Getter
 public class ConstraintsFilesRefusedException extends DatabaseException {
 
-    /** Every file that cannot be imported. */
-    private final transient List<RefusedUploadDTO> refused;
+    /** Holds the list, because an exception is serializable and the DTOs are not. */
+    private record Refused(List<RefusedUploadDTO> uploads) {}
+
+    private final transient Refused refused;
 
     public ConstraintsFilesRefusedException(List<RefusedUploadDTO> refused) {
         super(HttpStatus.UNPROCESSABLE_CONTENT, "Files that cannot be imported: " + refused);
-        this.refused = List.copyOf(refused);
+        this.refused = new Refused(List.copyOf(refused));
+    }
+
+    /** Returns every file that cannot be imported. */
+    public List<RefusedUploadDTO> getRefused() {
+        return refused.uploads();
     }
 }

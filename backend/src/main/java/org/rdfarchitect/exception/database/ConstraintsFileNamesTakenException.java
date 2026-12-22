@@ -17,21 +17,25 @@
 
 package org.rdfarchitect.exception.database;
 
-import lombok.Getter;
-
 import org.rdfarchitect.database.ConstraintsFile;
 
 import java.util.Map;
 
 /** Thrown when files of an upload would get names other constraints files hold. */
-@Getter
 public class ConstraintsFileNamesTakenException extends ResourceConflictException {
 
-    /** The files that hold the names, by the file name of the upload. */
-    private final transient Map<String, ConstraintsFile> holders;
+    /** Holds the map, because an exception is serializable and the files are not. */
+    private record Holders(Map<String, ConstraintsFile> byUpload) {}
+
+    private final transient Holders holders;
 
     public ConstraintsFileNamesTakenException(Map<String, ConstraintsFile> holders) {
         super("Names that are taken: " + holders.keySet());
-        this.holders = holders;
+        this.holders = new Holders(holders);
+    }
+
+    /** Returns the files that hold the names, by the file name of the upload. */
+    public Map<String, ConstraintsFile> getHolders() {
+        return holders.byUpload();
     }
 }
