@@ -172,14 +172,18 @@
                 // Keep any model-selection params so a snapshot link can deep-link into a
                 // workspace/schema/package or class (e.g. /?snapshot=...&class=<iri>).
                 // Without a workspace the editor would open the session's first one, which
-                // need not be the snapshot.
-                const forwarded = new URLSearchParams();
+                // need not be the snapshot, so the link opens nothing in that case.
                 const workspace =
                     page.url.searchParams.get("workspace") ||
                     (await findSnapshotWorkspace(base64Param));
-                if (workspace) {
-                    forwarded.set("workspace", workspace);
+                if (!workspace) {
+                    toastStore.error(
+                        "Could not open snapshot",
+                        "The snapshot was loaded, but its workspace could not be found. Open the link again.",
+                    );
+                    return;
                 }
+                const forwarded = new URLSearchParams({ workspace });
                 for (const key of ["schema", "package", "class"]) {
                     const value = page.url.searchParams.get(key);
                     if (value) {
@@ -201,7 +205,10 @@
         }
     }
 
-    /** The workspace a snapshot was loaded into: `SNAPSHOT_<workspace>_<token>`. */
+    /**
+     * The workspace a snapshot was loaded into: `SNAPSHOT_<workspace>_<token>`. `null` when the
+     * workspaces cannot be listed or none matches the token.
+     */
     async function findSnapshotWorkspace(base64Token) {
         const workspaces = (await workspaceStore.getWorkspaces(true)) ?? [];
         return (

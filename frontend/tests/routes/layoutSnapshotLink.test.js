@@ -17,6 +17,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
 import Layout from "../../src/routes/+layout.svelte";
@@ -103,7 +104,7 @@ afterEach(() => {
     if (mounted) unmount(mounted);
     mounted = null;
     target?.remove();
-    vi.mocked(goto).mockClear();
+    vi.clearAllMocks();
 });
 
 test("loadSnapshot_sessionHasOtherWorkspaces_opensTheSnapshotWorkspace", async () => {
@@ -120,4 +121,29 @@ test("loadSnapshot_sessionHasOtherWorkspaces_opensTheSnapshotWorkspace", async (
     expect(goto).toHaveBeenCalledExactlyOnceWith(
         `/mainpage?${new URLSearchParams({ workspace: SNAPSHOT_WORKSPACE, class: "urn:class:ACLineSegment" })}`,
     );
+});
+
+test.each([
+    { name: "workspaceListFails_staysAndShowsAnError", workspaces: null },
+    {
+        name: "noSnapshotWorkspace_staysAndShowsAnError",
+        workspaces: [{ label: "team-model" }],
+    },
+])("loadSnapshot_$name", async ({ workspaces }) => {
+    vi.mocked(workspaceStore.getWorkspaces).mockResolvedValue(workspaces);
+
+    await openLink(`http://localhost/?snapshot=${TOKEN}`);
+
+    expect(goto).not.toHaveBeenCalled();
+    expect(toastStore.success).not.toHaveBeenCalled();
+    expect(toastStore.error).toHaveBeenCalledTimes(1);
+});
+
+test("loadSnapshot_linkNamesWorkspace_opensItWithoutLookingUpTheSnapshot", async () => {
+    vi.mocked(workspaceStore.getWorkspaces).mockResolvedValue(null);
+
+    await openLink(`http://localhost/?snapshot=${TOKEN}&workspace=Grid`);
+
+    expect(goto).toHaveBeenCalledExactlyOnceWith("/mainpage?workspace=Grid");
+    expect(toastStore.error).not.toHaveBeenCalled();
 });
