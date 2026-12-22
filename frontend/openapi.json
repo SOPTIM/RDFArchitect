@@ -2134,6 +2134,17 @@
         },
         "type" : "object"
       },
+      "RefusedUploadDTO" : {
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "RenameConstraintsFileRequestDTO" : {
         "properties" : {
           "name" : {
@@ -2149,6 +2160,18 @@
               "MERMAID",
               "SVELTEFLOW"
             ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReplacedRevisionDTO" : {
+        "properties" : {
+          "fileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "revision" : {
             "type" : "string"
           }
         },
@@ -2923,6 +2946,17 @@
               "type" : "string"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "TakenNameDTO" : {
+        "properties" : {
+          "fileName" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "$ref" : "#/components/schemas/ConstraintsFileDTO"
           }
         },
         "type" : "object"
@@ -10823,8 +10857,8 @@
     },
     "/api/workspaces/{workspaceName}/shacl/files/import" : {
       "post" : {
-        "description" : "Imports a Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) or N-Triples (.nt) file. Turtle is stored as written without a byte order mark; the other formats are stored as Turtle under the base name with .ttl. With replaceFileId and replaceRevision, the upload replaces the text of that file, which needs the same name. Turtle that does not parse is stored; its parse error is part of the response.",
-        "operationId" : "importConstraintsFile",
+        "description" : "Imports Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) and N-Triples (.nt) files in one change, all of them or none. Turtle is stored as written without a byte order mark; the other formats are stored as Turtle under the base name with .ttl. An upload replaces the text of the file that holds its name if replace names that file with its current revision. Turtle that does not parse is stored; its parse error is part of the response.",
+        "operationId" : "importConstraintsFiles",
         "parameters" : [
           {
             "description" : "The name/url of the inquirer.",
@@ -10852,17 +10886,19 @@
               "schema" : {
                 "properties" : {
                   "file" : {
-                    "description" : "The file to import.",
-                    "format" : "binary",
-                    "type" : "string"
+                    "description" : "The files to import.",
+                    "items" : {
+                      "format" : "binary",
+                      "type" : "string"
+                    },
+                    "type" : "array"
                   },
-                  "replaceFileId" : {
-                    "description" : "The id of the file whose text the upload replaces.",
-                    "type" : "string"
-                  },
-                  "replaceRevision" : {
-                    "description" : "The revision the file to replace has to have.",
-                    "type" : "string"
+                  "replace" : {
+                    "description" : "The files whose text an upload may replace.",
+                    "items" : {
+                      "$ref" : "#/components/schemas/ReplacedRevisionDTO"
+                    },
+                    "type" : "array"
                   }
                 },
                 "required" : [
@@ -10878,92 +10914,56 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  },
+                  "type" : "array"
                 }
               }
             },
-            "description" : "Replaced the text of a file.",
-            "headers" : {
-              "ETag" : {
-                "description" : "The file's revision as a strong entity tag.",
-                "schema" : {
-                  "type" : "string"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "201" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
-                }
-              }
-            },
-            "description" : "Created a file.",
-            "headers" : {
-              "ETag" : {
-                "description" : "The file's revision as a strong entity tag.",
-                "schema" : {
-                  "type" : "string"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "400" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
-                }
-              }
-            },
-            "description" : "The upload is RDF/XML or N-Triples that does not parse, is Turtle but not UTF-8, its name is invalid, or only one of replaceFileId and replaceRevision is given."
-          },
-          "404" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
-                }
-              }
-            },
-            "description" : "The file to replace is unknown."
+            "description" : "The created and replaced files, in the order of the uploads."
           },
           "409" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  "items" : {
+                    "$ref" : "#/components/schemas/TakenNameDTO"
+                  },
+                  "type" : "array"
                 }
               }
             },
-            "description" : "Another file holds the name, or the file to replace has another name; the body describes that file."
+            "description" : "Files that replace does not name hold names of uploads; the body lists all of them."
           },
           "412" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  },
+                  "type" : "array"
                 }
               }
             },
-            "description" : "The file to replace has another revision."
+            "description" : "A file to replace has another revision."
           },
-          "415" : {
+          "422" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  "items" : {
+                    "$ref" : "#/components/schemas/RefusedUploadDTO"
+                  },
+                  "type" : "array"
                 }
               }
             },
-            "description" : "The extension is not supported."
+            "description" : "Uploads cannot be imported: the extension is not supported, the name is invalid or that of another upload, RDF/XML or N-Triples does not parse, or Turtle is not UTF-8. The body lists all of them."
           }
         },
-        "summary" : "Import a constraints file",
+        "summary" : "Import constraints files",
         "tags" : [
           "shacl"
         ]

@@ -27,9 +27,9 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - Selecting a file opens it in the [Turtle editor](#turtle-editor).
 - **Save** stores the text; on a server, so does Ctrl+S. **Discard** goes back to the saved text.
 - A link to a file, such as **line &lt;n&gt;** in the class view, opens it at that line. The address then shows the page without the file again, so reloading the page does not open it once more.
-- **New** creates an empty file, **Import** adds a file ([Import](#import)).
+- **New** creates an empty file, **Import** adds files ([Import](#import)).
 - The buttons next to the file name rename, download and delete the open file.
-- Undo and redo in the **Edit** menu cover creating, changing, renaming and deleting files. Ctrl+Z inside the editor undoes typing only.
+- Undo and redo in the **Edit** menu cover importing, creating, changing, renaming and deleting files. Ctrl+Z inside the editor undoes typing only.
 - In a [read-only workspace](/user-guide/structuring-schemas#read-only) the files can be read and downloaded, not changed.
 
 ![The constraints page with the official Equipment SHACL file opened at the shape ACLineSegment.r-datatype](/img/screenshots/constraints-files.png)
@@ -52,14 +52,21 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ## Import {#import}
 
-**File > Import > Constraints File (SHACL)** (Ctrl+Shift+I), **Import** on the constraints page, or **Constraints (SHACL) > Import File into Workspace** in the context menu of a schema adds a file to the workspace.
+**File > Import > Constraints Files (SHACL)** (Ctrl+Shift+I), **Import** on the constraints page, or **Constraints (SHACL) > Import Files into Workspace** in the context menu of a schema adds one or more files to the workspace.
 
+- Select files or drop them onto the dialog. Further selections add to the list, so files from several folders go into one import. Folders and `.zip` archives cannot be imported.
+- All files are imported in one change: one entry in the change log and one undo step.
+- If a file cannot be imported, none is. The dialog names each such file with the reason; **Remove from the list** takes them out, so that the others can be imported.
 - Accepted formats: Turtle (`.ttl`), RDF/XML (`.rdf`, `.xml`, `.owl`) and N-Triples (`.nt`). The file extension decides the format.
 - Turtle is kept as written. It must be UTF-8.
 - RDF/XML and N-Triples are converted to Turtle once and stored as `<name>.ttl`.
-- Turtle that does not parse, for example because it uses a prefix it does not declare, is imported anyway, also when it replaces a file. The constraints page opens it and shows the error, as after [saving](#saving) such a text.
-- RDF/XML and N-Triples that do not parse are not imported.
-- If the workspace already has a file with this name, RDFArchitect asks whether to replace it. Replacing changes its text; undo brings the old text back.
+- Turtle that does not parse, for example because it uses a prefix it does not declare, is imported anyway, also when it replaces a file. After the import of a single such file, the constraints page opens it and shows the error, as after [saving](#saving) such a text. After the import of several files, the message counts them and the list on the constraints page shows them in red.
+- RDF/XML and N-Triples that do not parse cannot be imported.
+- Two files that would be stored under the same name, such as `EQ.rdf` and `EQ.ttl`, cannot be imported together.
+- If the workspace already has files with these names, RDFArchitect asks once for all of them. If one of them is changed elsewhere before the answer, nothing is imported.
+  - **Replace** changes their text; undo brings the old text back.
+  - **Skip** imports the other files only.
+  - **Cancel** goes back to the list of files.
 
 Workspace files of earlier versions hold custom SHACL per schema. Opening such a file turns each schema's custom SHACL into a constraints file named `<schema name>-shacl.ttl` ([Workspace files](/user-guide/saving-workspaces#workspace-files)).
 

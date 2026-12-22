@@ -40,7 +40,7 @@ const files = vi.hoisted(() => ({
     createFile: vi.fn(),
     renameFile: vi.fn(),
     deleteFile: vi.fn(),
-    importFile: vi.fn(),
+    importFiles: vi.fn(),
     showFileOnPage: vi.fn(),
 }));
 
@@ -98,6 +98,25 @@ async function submitName(opener, name, submit) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
     await click(submit);
+}
+
+/** Selects files in the import dialog, as one round of the file picker does. */
+async function selectFiles(...names) {
+    const input = document.querySelector("[role=dialog] input[type=file]");
+    Object.defineProperty(input, "files", {
+        value: names.map(name => new File(["text"], name)),
+        configurable: true,
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+}
+
+/** The names of the files each import sent, with the files it could replace. */
+function sentImports() {
+    return files.importFiles.mock.calls.map(([, sent, replaced]) => [
+        sent.map(file => file.name),
+        replaced,
+    ]);
 }
 
 /** Opens the page at an address, as a link or a reload does. */
@@ -361,18 +380,13 @@ test("import_turtleThatDoesNotParse_opensTheFileWithItsError", async () => {
         ...C,
         parseError: { line: 3, column: 5, message: "Undefined prefix: dct" },
     };
-    files.importFile.mockResolvedValue({ file: broken });
+    files.importFiles.mockResolvedValue({ files: [broken] });
     files.showFileOnPage.mockImplementation((_workspace, id) =>
         navigateTo(`/shacl?file=${id}`),
     );
     await click("Import");
     files.listFiles.mockResolvedValue([A, B, broken]);
-    const input = document.querySelector("[role=dialog] input[type=file]");
-    Object.defineProperty(input, "files", {
-        value: [new File(["dct:x"], "C.ttl")],
-    });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
+    await selectFiles("C.ttl");
 
     await click("Import");
     await settle();
@@ -383,6 +397,62 @@ test("import_turtleThatDoesNotParse_opensTheFileWithItsError", async () => {
     );
     expect(error).not.toHaveBeenCalled();
     expect(success).not.toHaveBeenCalled();
+});
+
+test.each([
+    {
+        name: "import_takenNamesReplaced_sendsAllFilesWithTheHolders",
+        answer: "Replace",
+        sent: [
+            ["A.ttl", "B.ttl", "C.ttl"],
+            [A, B],
+        ],
+    },
+    {
+        name: "import_takenNamesSkipped_sendsTheOtherFiles",
+        answer: "Skip",
+        sent: [["C.ttl"], []],
+    },
+])("$name", async ({ answer, sent }) => {
+    files.importFiles.mockResolvedValueOnce({
+        taken: [
+            { fileName: "A.ttl", holder: A },
+            { fileName: "B.ttl", holder: B },
+        ],
+    });
+    files.importFiles.mockResolvedValueOnce({ files: [C] });
+    await click("Import");
+    await selectFiles("A.ttl", "B.ttl");
+    await selectFiles("B.ttl", "C.ttl");
+    expect(dialogTitles()).toContain("B.ttl (already in the list)");
+    await click("Import");
+    expect(dialogTitles()).toContain("Replace 2 files?");
+
+    await click(answer);
+
+    expect(sentImports()).toEqual([[["A.ttl", "B.ttl", "C.ttl"], []], sent]);
+    await vi.waitFor(() =>
+        expect(document.querySelector("[role=dialog]")).toBeNull(),
+    );
+});
+
+test("import_someFilesRefused_namesThemAndImportsTheRest", async () => {
+    files.importFiles.mockResolvedValueOnce({
+        refused: [{ fileName: "B.rdf", reason: "Line 3: bad token" }],
+    });
+    files.importFiles.mockResolvedValueOnce({ files: [C] });
+    await click("Import");
+    await selectFiles("B.rdf", "C.ttl");
+    await click("Import");
+    expect(dialogTitles()).toContain("B.rdf: Line 3: bad token");
+
+    await click("Remove from the list");
+    await click("Import");
+
+    expect(sentImports().at(-1)).toEqual([["C.ttl"], []]);
+    await vi.waitFor(() =>
+        expect(document.querySelector("[role=dialog]")).toBeNull(),
+    );
 });
 
 test("saveWorkspace_unsavedEditsOnThePage_savesTheFileBeforeTheWorkspace", async () => {

@@ -64,8 +64,11 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 | `spring.servlet.multipart.max-file-size` | `256MB` |
 | `spring.servlet.multipart.max-request-size` | `256MB` |
 | `server.tomcat.max-swallow-size` | `256MB` |
+| `server.tomcat.max-part-count` | `500` |
 
-To allow larger files, raise all three and the limit of every proxy in front of the backend ([Installation](/admin-guide/installation#file-upload-size)).
+`max-part-count` limits how many files one import can hold.
+
+To allow larger files, raise the three sizes and the limit of every proxy in front of the backend ([Installation](/admin-guide/installation#file-upload-size)).
 
 ## Frontend runtime config {#frontend}
 

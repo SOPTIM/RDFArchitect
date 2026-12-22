@@ -50,7 +50,8 @@ export async function importConstraintsFile(request, workspace, file) {
     request.post(`${workspaceUrl(workspace)}/shacl/files/import`, { multipart: form }),
     'Constraints file not imported',
   );
-  return response.json();
+  const [stored] = await response.json();
+  return stored;
 }
 
 /**

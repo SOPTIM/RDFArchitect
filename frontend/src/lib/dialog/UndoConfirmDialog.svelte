@@ -55,7 +55,9 @@
                     Undoing &ldquo;{request.message}&rdquo; removes the
                     following from the workspace:
                 </p>
-                <ul class="list-disc space-y-0.5 pl-5 text-sm">
+                <ul
+                    class="max-h-60 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm"
+                >
                     {#each request.removed as removed}
                         <li class="break-all">{removed}</li>
                     {/each}
