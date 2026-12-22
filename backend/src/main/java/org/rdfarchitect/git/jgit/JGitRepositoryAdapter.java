@@ -1,0 +1,170 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.git.jgit;
+
+import lombok.extern.slf4j.Slf4j;
+
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.api.errors.JGitInternalException;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.transport.RefSpec;
+import org.eclipse.jgit.transport.TagOpt;
+import org.eclipse.jgit.util.FileUtils;
+import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.git.GitCredentials;
+import org.rdfarchitect.git.GitFolder;
+import org.rdfarchitect.git.GitRepositoryPort;
+import org.rdfarchitect.git.GitSource;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+
+/**
+ * Reads from Git repositories with JGit. Fetches only the newest commit of one branch into a
+ * temporary bare repository, which is deleted again before returning. The token is only sent to the
+ * host of the repository URL ({@link HostBoundCredentialsProvider}).
+ */
+@Component
+@Slf4j
+public class JGitRepositoryAdapter implements GitRepositoryPort {
+
+    // Git hosts take any user name together with a token as password. GitLab needs one that is
+    // not empty.
+    private static final String TOKEN_USER_NAME = "oauth2";
+
+    private final GitImportProperties properties;
+
+    public JGitRepositoryAdapter(GitImportProperties properties) {
+        this.properties = properties;
+    }
+
+    @Override
+    public GitFolder readFolder(
+            GitSource source,
+            GitCredentials credentials,
+            Predicate<String> fileNameFilter,
+            BooleanSupplier cancelled) {
+        var repositoryUrl = source.repositoryUrl();
+        var remote = remoteOf(repositoryUrl);
+        var path = folderPath(source.path());
+        var credentialsProvider =
+                credentials.hasToken()
+                        ? new HostBoundCredentialsProvider(
+                                repositoryUrl.getHost(), TOKEN_USER_NAME, credentials.token())
+                        : null;
+        var allowlist = new HostAllowlist(properties);
+        allowlist.check(repositoryUrl);
+
+        var directory = createTempDirectory();
+        // Created before ls-remote, so that the time limit covers the whole read.
+        var monitor = new LimitingProgressMonitor(properties, directory, cancelled);
+        try (var git = Git.init().setBare(true).setDirectory(directory.toFile()).call()) {
+            var branch =
+                    GitBranchResolver.resolve(
+                            repositoryUrl,
+                            remote,
+                            source.branch(),
+                            credentialsProvider,
+                            allowlist.transportConfig(),
+                            properties);
+            monitor.stopIfCancelled();
+            var ref = Constants.R_HEADS + branch;
+            git.fetch()
+                    .setRemote(remote)
+                    .setRefSpecs(new RefSpec("+" + ref + ":" + ref))
+                    .setDepth(1)
+                    .setTagOpt(TagOpt.NO_TAGS)
+                    .setCredentialsProvider(credentialsProvider)
+                    .setTransportConfigCallback(allowlist.transportConfig())
+                    .setTimeout(timeoutSeconds(properties))
+                    .setProgressMonitor(monitor)
+                    .call();
+            monitor.stopIfCancelled();
+            if (monitor.exceededLimit() != null) {
+                throw monitor.exceededLimit();
+            }
+            var repository = git.getRepository();
+            var commitId = repository.resolve(ref);
+            if (commitId == null) {
+                throw GitImportProblems.branchNotFound(branch);
+            }
+            var files =
+                    GitTreeReader.readFiles(repository, commitId, path, fileNameFilter, properties);
+            log.info(
+                    "Read {} file(s) from {}, branch {}, folder \"{}\", commit {}.",
+                    files.size(),
+                    repositoryUrl,
+                    branch,
+                    path,
+                    commitId.name());
+            return new GitFolder(branch, path, commitId.name(), files);
+        } catch (GitAPIException | JGitInternalException | IOException e) {
+            monitor.stopIfCancelled();
+            throw monitor.exceededLimit() != null
+                    ? monitor.exceededLimit()
+                    : GitImportProblems.translate(e, repositoryUrl, properties);
+        } finally {
+            deleteQuietly(directory);
+        }
+    }
+
+    /** Returns the timeout as JGit takes it for a single read from the Git host: whole seconds. */
+    static int timeoutSeconds(GitImportProperties properties) {
+        return (int) Math.clamp(properties.getTimeout().toSeconds(), 1, Integer.MAX_VALUE);
+    }
+
+    /** Returns the URL with a lower case scheme, which JGit needs to pick its transport. */
+    private static String remoteOf(URI repositoryUrl) {
+        var url = repositoryUrl.toString();
+        var scheme = repositoryUrl.getScheme();
+        return scheme == null
+                ? url
+                : scheme.toLowerCase(Locale.ROOT) + url.substring(scheme.length());
+    }
+
+    /** Returns the folder as JGit expects it: without surrounding white space and slashes. */
+    private static String folderPath(String path) {
+        return path == null ? "" : path.strip().replaceAll("^/+|/+$", "");
+    }
+
+    private static Path createTempDirectory() {
+        try {
+            return Files.createTempDirectory("rdfa-git-import-");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void deleteQuietly(Path directory) {
+        try {
+            FileUtils.delete(
+                    directory.toFile(),
+                    FileUtils.RECURSIVE | FileUtils.RETRY | FileUtils.SKIP_MISSING);
+        } catch (IOException e) {
+            log.warn("Could not delete the temporary repository {}.", directory, e);
+        }
+    }
+}

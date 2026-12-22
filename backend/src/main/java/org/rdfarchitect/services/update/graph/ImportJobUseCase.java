@@ -39,6 +39,11 @@ public interface ImportJobUseCase {
     /** State of the job as a whole. */
     enum JobState {
         RUNNING,
+        /**
+         * Reading the files to import from where they come from, e.g. a Git repository. Nothing has
+         * been imported at this point.
+         */
+        READING_SOURCE,
         /** Reading the namespace prefixes of the files to find out whether any of them collide. */
         SCANNING_PREFIXES,
         /**

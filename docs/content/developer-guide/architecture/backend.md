@@ -20,21 +20,27 @@ flowchart TD
     svc["services/: service implementations"]
     dbp["database/DatabasePort"]
     snp["database/SnapshotPort"]
+    gitp["git/GitRepositoryPort"]
     mem["database/inmemory/: InMemoryDatabaseAdapter"]
     fb["database/snapshots/: FallbackSnapshotAdapter"]
     http["database/implementations/http/: HttpConnectionImpl"]
+    jgit["git/jgit/: JGitRepositoryAdapter"]
     fuseki[("Apache Jena Fuseki")]
+    githost[("Git hosts")]
 
     ctl --> uc
     ctl --> dto
     svc -. implements .-> uc
     svc --> dbp
     svc --> snp
+    svc --> gitp
     mem -. implements .-> dbp
     fb -. implements .-> snp
     mem --> http
     fb --> http
     http --> fuseki
+    jgit -. implements .-> gitp
+    jgit --> githost
 ```
 
 Naming in the code is older than the terms in the app: a workspace is often called *dataset* (`WorkspaceRESTController`, `ListDatasetsUseCase`) and a schema *graph* (`GraphIdentifier`, `ListGraphsUseCase`).
@@ -57,6 +63,10 @@ Services live in `services/<feature>/`. One service implements several use cases
 - `database/implementations/http/` talks to Fuseki over the SPARQL 1.1 protocol and the Graph Store Protocol (`HttpConnectionImpl`).
 - With `fuseki.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
 - Snapshots go through `SnapshotPort`: Fuseki first, in memory as fallback. Details: [Snapshots](/developer-guide/internals/snapshots).
+
+## The Git port {#git-port}
+
+`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Details: [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
@@ -97,12 +107,13 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 ## Import jobs {#import-jobs}
 
-Schema files (`GraphBulkContentRESTController`), Enterprise Architect XMI (`XmiImportRESTController`) and workspace files (`WorkspaceFileRESTController`) are imported as jobs (`ImportJobUseCase`, `ImportJob`):
+Schema files (`GraphBulkContentRESTController`, and `GitImportRESTController` for files read from Git), Enterprise Architect XMI (`XmiImportRESTController`) and workspace files (`WorkspaceFileRESTController`) are imported as jobs (`ImportJobUseCase`, `ImportJob`):
 
 - The upload returns a job id at once; the work runs in the background.
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
+- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or imports no schema.
 
 ```mermaid
 stateDiagram-v2
