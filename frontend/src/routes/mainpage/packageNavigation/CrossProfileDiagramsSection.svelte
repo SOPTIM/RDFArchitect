@@ -42,13 +42,15 @@
                 DiagramType.CROSS_PROFILE,
     );
 
-    $effect(() => async () => {
+    $effect(() => {
         forceReloadTrigger.subscribe();
-        const diagram = await crossProfileStore.getDiagram(
-            workspaceNavEntry.label,
-        );
-        classes = diagram?.classes ?? [];
+        loadClasses(workspaceNavEntry.label);
     });
+
+    async function loadClasses(workspaceName) {
+        const diagram = await crossProfileStore.getDiagram(workspaceName);
+        classes = diagram?.classes ?? [];
+    }
 
     function selectMergedView() {
         // Always overwritten, so that a schema the user left long ago does not

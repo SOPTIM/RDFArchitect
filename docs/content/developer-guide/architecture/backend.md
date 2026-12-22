@@ -90,6 +90,7 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 - Domain exceptions live in `exception/<area>/`.
 - An exception that needs a status other than 500 extends `ResponseStatusException` and sets its status.
 - `exception/handlers/GenericExceptionHandler` turns unexpected exceptions into a 500.
+- Servlet filters run outside of it: a filter that rejects a request calls `sendError` with the status instead of throwing.
 
 ## SPARQL templates
 
