@@ -63,8 +63,7 @@ class GraphToCIMCollectionConverterServiceNoFilterTest {
     private static final String PATH =
             "src/test/java/org/rdfarchitect/cim/data/CIMCollectionConverter/";
 
-    private static final String ENTSOE_RDFS_PATH =
-            "../external/entsoe-application-profiles-library/CGMES/CurrentRelease/RDFS/";
+    private static final String ENTSOE_RDFS_PATH = "../external/entsoe/CGMES-AP/CGMES/RDFS/";
 
     private final Map<String, String> prefixMapping =
             Map.of(

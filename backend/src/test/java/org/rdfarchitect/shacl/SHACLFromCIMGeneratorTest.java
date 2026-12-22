@@ -48,8 +48,7 @@ class SHACLFromCIMGeneratorTest {
 
     private static final String TEST_DATA_DIR = "src/test/java/org/rdfarchitect/shacl/testdata/";
 
-    private static final String ENTSOE_CURRENT_RELEASE =
-            "../external/entsoe-application-profiles-library/CGMES/CurrentRelease/";
+    private static final String ENTSOE_CURRENT_RELEASE = "../external/entsoe/CGMES-AP/CGMES/";
     private static final String EQUIPMENT_RDFS = "61970-600-2_Equipment-AP-Voc-RDFS2020.rdf";
     private static final String EQUIPMENT_SHACL = "61970-600-2_Equipment-AP-Con-Simple-SHACL.ttl";
     private static final String SEASON_START_DATE = "http://iec.ch/TC57/CIM100#Season.startDate";
@@ -84,7 +83,7 @@ class SHACLFromCIMGeneratorTest {
             RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "RDFS/" + EQUIPMENT_RDFS))
                     .parse(ontology);
             var official = ModelFactory.createDefaultModel();
-            RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "SHACL/TTL/" + EQUIPMENT_SHACL))
+            RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "SHACL/" + EQUIPMENT_SHACL))
                     .parse(official);
 
             // when
