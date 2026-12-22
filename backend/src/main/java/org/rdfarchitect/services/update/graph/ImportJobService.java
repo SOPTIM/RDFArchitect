@@ -26,6 +26,7 @@ import org.apache.jena.irix.IRIx;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.context.UserSettings;
 import org.rdfarchitect.context.UserSettingsContext;
+import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.exception.database.DataAccessException;
 import org.rdfarchitect.exception.database.ResourceConflictException;
@@ -33,6 +34,7 @@ import org.rdfarchitect.exception.graph.InvalidNamespaceException;
 import org.rdfarchitect.exception.graph.InvalidSelectionException;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
 import org.rdfarchitect.services.archive.importing.InvalidWorkspaceArchiveException;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.FileSource;
 import org.rdfarchitect.services.update.graph.ImportOutcome.GraphsImported;
 import org.rdfarchitect.services.update.graph.ImportOutcome.PackagesScanned;
 import org.rdfarchitect.services.update.graph.ImportOutcome.WorkspaceImported;
@@ -40,6 +42,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -51,6 +54,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,7 +63,7 @@ import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
-public class ImportJobService implements ImportJobUseCase {
+public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspaceUseCase {
 
     private static final Logger logger = LoggerFactory.getLogger(ImportJobService.class);
 
@@ -75,6 +79,7 @@ public class ImportJobService implements ImportJobUseCase {
     private final ImportGraphsUseCase importGraphsUseCase;
     private final ImportXmiUseCase importXmiUseCase;
     private final ImportWorkspaceUseCase importWorkspaceUseCase;
+    private final DatabasePort databasePort;
     private final Map<UUID, ImportJob> jobs = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
@@ -87,6 +92,16 @@ public class ImportJobService implements ImportJobUseCase {
                 true,
                 ImportKind.GRAPH_IMPORT,
                 (job, owned) -> importGraphs(job, owned, schemaNames));
+    }
+
+    @Override
+    public UUID startImportIntoNewWorkspace(String workspaceName, FileSource source) {
+        return start(
+                workspaceName,
+                List.of(),
+                false,
+                ImportKind.GRAPH_IMPORT,
+                (job, noUpload) -> importIntoNewWorkspace(job, source));
     }
 
     @Override
@@ -289,6 +304,15 @@ public class ImportJobService implements ImportJobUseCase {
             logger.info(
                     "Import job {} rejected the workspace file: {}", job.getId(), e.getProblems());
             job.reject(e.getProblems());
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().is4xxClientError()) {
+                logger.info(
+                        "Import job {} could not read its files: {}", job.getId(), e.getReason());
+                job.fail(e.getReason());
+            } else {
+                logger.error("Import job {} failed.", job.getId(), e);
+                job.fail(e.getMessage());
+            }
         } catch (Throwable throwable) {
             logger.error("Import job {} failed.", job.getId(), throwable);
             job.fail(throwable.getMessage());
@@ -318,6 +342,59 @@ public class ImportJobService implements ImportJobUseCase {
                 importGraphsUseCase.importGraphs(job.getWorkspaceName(), files, schemaNames, job);
         return new GraphsImported(
                 result.importedSchemaNames(), result.failedFileNames(), result.warnings());
+    }
+
+    /**
+     * Deletes the workspace again unless the import stored a schema and was not cancelled, but only
+     * if this job created it. Runs on the job's thread, so nothing writes to the workspace after it
+     * is deleted.
+     */
+    private GraphsImported importIntoNewWorkspace(ImportJob job, FileSource source) {
+        job.readingSource();
+        List<MultipartFile> files;
+        try {
+            files = source.read(job::isCancelled);
+        } catch (CancellationException _) {
+            return new GraphsImported(List.of(), List.of(), List.of());
+        }
+        if (job.isCancelled()) {
+            return new GraphsImported(List.of(), List.of(), List.of());
+        }
+        job.sourceRead();
+        return importGraphsIntoNewWorkspace(job, files);
+    }
+
+    private GraphsImported importGraphsIntoNewWorkspace(ImportJob job, List<MultipartFile> files) {
+        var workspaceName = job.getWorkspaceName();
+        var existedBefore = databasePort.listDatasets().contains(workspaceName);
+        var kept = false;
+        try {
+            var outcome = importGraphs(job, files, null);
+            kept = !job.isCancelled() && !outcome.schemaNames().isEmpty();
+            return kept
+                    ? outcome
+                    : new GraphsImported(List.of(), outcome.failedFileNames(), outcome.warnings());
+        } finally {
+            if (!kept && !existedBefore) {
+                deleteWorkspaceIfPresent(workspaceName);
+            }
+        }
+    }
+
+    private void deleteWorkspaceIfPresent(String workspaceName) {
+        try {
+            if (!databasePort.listDatasets().contains(workspaceName)) {
+                return;
+            }
+            databasePort.deleteDataset(workspaceName);
+            logger.info(
+                    "Deleted the workspace \"{}\" of an import that kept nothing.", workspaceName);
+        } catch (RuntimeException exception) {
+            logger.warn(
+                    "Unable to delete the workspace \"{}\": {}",
+                    workspaceName,
+                    exception.getMessage());
+        }
     }
 
     /** Builds the chosen packages out of the exports the read that found them kept. */
