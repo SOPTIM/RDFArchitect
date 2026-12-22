@@ -84,6 +84,16 @@ class ImportJob implements GraphImportListener {
         }
     }
 
+    /** Records that the files to import are being read from their source. */
+    synchronized void readingSource() {
+        state = JobState.READING_SOURCE;
+    }
+
+    /** Records that the files have been read from their source and the import begins. */
+    synchronized void sourceRead() {
+        state = JobState.RUNNING;
+    }
+
     @Override
     public synchronized void scanningPrefixes() {
         state = JobState.SCANNING_PREFIXES;
