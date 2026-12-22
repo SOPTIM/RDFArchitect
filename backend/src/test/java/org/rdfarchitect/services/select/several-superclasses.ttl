@@ -1,0 +1,34 @@
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX ex:   <http://example.org#>
+
+ex:Child
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "Child"@en ;
+    rdfs:subClassOf           ex:Zone , ex:Switch , ex:Bay , ex:Terminal , ex:Line ;
+    <http://example.org#uuid> "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e31" .
+
+ex:Zone
+    rdf:type        rdfs:Class ;
+    rdfs:label      "Zone"@en .
+
+ex:Switch
+    rdf:type        rdfs:Class ;
+    rdfs:label      "Switch"@en .
+
+ex:Bay
+    rdf:type        rdfs:Class ;
+    rdfs:subClassOf ex:Area ;
+    rdfs:label      "Bay"@en .
+
+ex:Terminal
+    rdf:type        rdfs:Class ;
+    rdfs:label      "Terminal"@en .
+
+ex:Line
+    rdf:type        rdfs:Class ;
+    rdfs:label      "Line"@en .
+
+ex:Area
+    rdf:type        rdfs:Class ;
+    rdfs:label      "Area"@en .
