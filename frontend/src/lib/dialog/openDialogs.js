@@ -16,12 +16,15 @@
  */
 
 /**
- * Whether a dialog is open.
+ * Whether a dialog is open. Monaco's find widget is part of its editor and does not count, although
+ * it has the role of a dialog and stays in the page after it was closed.
  *
  * @returns {boolean} true while at least one dialog is on screen
  */
 export function isDialogOpen() {
-    return !!globalThis.document?.querySelector(
-        '[role="dialog"], [role="alertdialog"]',
-    );
+    const dialogs =
+        globalThis.document?.querySelectorAll(
+            '[role="dialog"], [role="alertdialog"]',
+        ) ?? [];
+    return [...dialogs].some(dialog => !dialog.closest(".monaco-editor"));
 }
