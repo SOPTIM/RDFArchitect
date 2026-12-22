@@ -21,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.dircache.DirCacheEntry;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.transport.Transport;
 import org.eclipse.jgit.transport.TransportHttp;
 import org.eclipse.jgit.transport.URIish;
@@ -33,6 +36,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitBrowsePort.GitPreview;
+import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
@@ -112,6 +117,96 @@ class JGitRepositoryAdapterTest {
         assertThat(result.defaultBranch()).isEqualTo("main");
     }
 
+    @Test
+    void preview_branchAdvances_readsIndexedRevisionAndReleasesRepository(@TempDir Path temp)
+            throws Exception {
+        var adapter = isolatedAdapter(temp);
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            var revision =
+                    commit(git, Map.of("Profiles.ZIP", "not a valid archive", "rdfs/z.zip", ""));
+            try (var snapshot = preview(adapter)) {
+                assertThat(snapshot.index().folders())
+                        .containsExactly(
+                                new GitPreview.Folder("", List.of("Profiles.ZIP"), 1),
+                                new GitPreview.Folder("docs", List.of(), 0),
+                                new GitPreview.Folder(
+                                        "rdfs",
+                                        List.of("Equipment.rdf", "Topology.ttl", "z.zip"),
+                                        1),
+                                new GitPreview.Folder("rdfs/old", List.of("Equipment.rdf"), 0));
+                commit(git, Map.of("rdfs/Later.rdf", SCHEMA));
+                var folder = snapshot.readFolder("rdfs");
+                assertThat(folder.commitId()).isEqualTo(revision);
+                assertThat(folder.files())
+                        .extracting(GitFile::name)
+                        .containsExactly("Equipment.rdf", "Topology.ttl", "z.zip");
+            }
+        }
+        assertThat(temp).doesNotExist();
+    }
+
+    @Test
+    void preview_folderWithLeadingSpace_readsExactPath() throws Exception {
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            commit(git, Map.of(" rdfs/Other.ttl", SCHEMA));
+        }
+        try (var snapshot = preview(new JGitRepositoryAdapter(new GitImportProperties()))) {
+            snapshot.index();
+            assertThat(snapshot.readFolder(" rdfs").files())
+                    .extracting(GitFile::name)
+                    .containsExactly("Other.ttl");
+        }
+    }
+
+    @Test
+    void preview_mixedFileNameEncodings_readsTheIndexedTree() throws Exception {
+        commitPaths(
+                "ä/ä.ttl".getBytes(StandardCharsets.ISO_8859_1),
+                "ä/sub/file.ttl".getBytes(StandardCharsets.ISO_8859_1),
+                new byte[] {(byte) 0xc3, (byte) 0xb6, '/', (byte) 0xe4, '.', 't', 't', 'l'});
+        try (var snapshot = preview(new JGitRepositoryAdapter(new GitImportProperties()))) {
+            assertThat(snapshot.index().folders())
+                    .contains(
+                            new GitPreview.Folder("ä", List.of("ä.ttl"), 0),
+                            new GitPreview.Folder("ö", List.of("ä.ttl"), 0));
+            assertThat(snapshot.readFolder("ä").files())
+                    .extracting(GitFile::name)
+                    .containsExactly("ä.ttl");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ä/file.ttl", "ä.ttl"})
+    void preview_ambiguousNames_rejectsIndex(String path) throws Exception {
+        commitPaths(
+                path.getBytes(StandardCharsets.UTF_8), path.getBytes(StandardCharsets.ISO_8859_1));
+        try (var snapshot = preview(new JGitRepositoryAdapter(new GitImportProperties()))) {
+            assertProblem(snapshot::index, Problem.AMBIGUOUS_NAME);
+        }
+    }
+
+    private void commitPaths(byte[]... paths) throws Exception {
+        try (var git = Git.open(repositoryDirectory.toFile());
+                var inserter = git.getRepository().newObjectInserter()) {
+            var blob = inserter.insert(Constants.OBJ_BLOB, SCHEMA.getBytes(StandardCharsets.UTF_8));
+            inserter.flush();
+            var builder = git.getRepository().lockDirCache().builder();
+            for (var path : paths) {
+                var entry = new DirCacheEntry(path);
+                entry.setFileMode(FileMode.REGULAR_FILE);
+                entry.setObjectId(blob);
+                builder.add(entry);
+            }
+            builder.commit();
+            git.commit()
+                    .setMessage("Mixed encodings")
+                    .setAuthor("Test", "test@example.com")
+                    .setCommitter("Test", "test@example.com")
+                    .setSign(false)
+                    .call();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"rdfs", " /rdfs/ "})
     void read_folderOfDefaultBranch_returnsImportableFilesDirectlyInIt(String path) {
@@ -177,18 +272,30 @@ class JGitRepositoryAdapterTest {
             assertProblem(
                     () -> {
                         try {
-                            GitTreeReader.readFiles(
-                                    repository,
-                                    repository.resolve(mainCommit),
-                                    "rdfs",
-                                    name -> name.endsWith(".rdf"),
-                                    properties);
+                            new GitTreeReader()
+                                    .readFiles(
+                                            repository,
+                                            repository.resolve(mainCommit),
+                                            "rdfs",
+                                            name -> name.endsWith(".rdf"),
+                                            properties);
                         } catch (IOException e) {
                             throw new UncheckedIOException(e);
                         }
                     },
                     Problem.SIZE_LIMIT_EXCEEDED);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100000, 1", "4096, 1024"})
+    void checkPreviewEntry_exceedsEntryOrPathLimit_rejectsPreview(
+            int entries, int pathBytes, @TempDir Path temp) {
+        var monitor = new LimitingProgressMonitor(new GitImportProperties(), temp, () -> false);
+        for (int i = 0; i < entries; i++) {
+            monitor.checkPreviewEntry(pathBytes);
+        }
+        assertProblem(() -> monitor.checkPreviewEntry(1), Problem.PREVIEW_TOO_LARGE);
     }
 
     @Test
@@ -258,15 +365,37 @@ class JGitRepositoryAdapterTest {
         }
     }
 
-    @Test
-    void read_anyOutcome_deletesTheTemporaryRepository() throws IOException {
-        var temporaryDirectory = Path.of(System.getProperty("java.io.tmpdir"));
-        var before = temporaryRepositories(temporaryDirectory);
+    @ParameterizedTest
+    @ValueSource(strings = {"rdfs", "shacl"})
+    void read_anyOutcome_deletesTheTemporaryRepository(String path, @TempDir Path temp) {
+        var adapter = isolatedAdapter(temp);
+        Runnable read =
+                () ->
+                        adapter.readFolder(
+                                new GitSource(repositoryUrl, "main", path),
+                                new GitCredentials(null),
+                                GitFile::isImportable,
+                                () -> false);
+        if (path.equals("rdfs")) {
+            read.run();
+        } else {
+            assertProblem(read, Problem.PATH_NOT_FOUND);
+        }
+        assertThat(temp).doesNotExist();
+    }
 
-        read(repositoryUrl, "main", "rdfs");
-        assertProblem(() -> read(repositoryUrl, "main", "shacl"), Problem.PATH_NOT_FOUND);
+    private GitSnapshot preview(JGitRepositoryAdapter adapter) {
+        return adapter.preview(
+                new GitSource(repositoryUrl, "main", ""), new GitCredentials(null), () -> false);
+    }
 
-        assertThat(temporaryRepositories(temporaryDirectory)).isEqualTo(before);
+    private static JGitRepositoryAdapter isolatedAdapter(Path temp) {
+        return new JGitRepositoryAdapter(new GitImportProperties()) {
+            @Override
+            Path createTempDirectory() {
+                return temp;
+            }
+        };
     }
 
     private static GitFolder read(URI repositoryUrl, String branch, String path) {
@@ -297,14 +426,6 @@ class JGitRepositoryAdapterTest {
                         new GitCredentials(null),
                         name -> name.endsWith(".rdf") || name.endsWith(".ttl"),
                         cancelled);
-    }
-
-    private static long temporaryRepositories(Path temporaryDirectory) throws IOException {
-        try (var paths = Files.list(temporaryDirectory)) {
-            return paths.filter(
-                            path -> path.getFileName().toString().startsWith("rdfa-git-import-"))
-                    .count();
-        }
     }
 
     private static void assertProblem(Runnable read, Problem problem) {

@@ -139,6 +139,8 @@ The session id is the value of the session cookie. Whoever has it can read and c
 The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
 
 - **Limits:** an import fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Preview storage** — Allow temporary disk space for one fetched branch per browsing session. The server releases the preview after reading the selected files, cancellation, replacement or ten minutes. Preview requests wait for the fetch, so allow enough time in the reverse proxy for `git.import.timeout`.
+- **Tree limits** — The preview accepts up to 100,000 tree entries and 4 MiB of combined path names. Large repositories can still be imported directly through the import API without a preview.
 - **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:

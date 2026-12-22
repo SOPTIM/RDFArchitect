@@ -1049,6 +1049,24 @@
         },
         "type" : "object"
       },
+      "Folder" : {
+        "properties" : {
+          "files" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "zipCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "GitBranches" : {
         "properties" : {
           "branches" : {
@@ -1092,6 +1110,10 @@
           "path" : {
             "type" : "string"
           },
+          "previewId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "repositoryUrl" : {
             "type" : "string"
           },
@@ -1124,6 +1146,39 @@
           "branch",
           "commitId",
           "path",
+          "repositoryUrl"
+        ],
+        "type" : "object"
+      },
+      "GitPreview" : {
+        "properties" : {
+          "commitId" : {
+            "type" : "string"
+          },
+          "folders" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Folder"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "GitPreviewRequestDTO" : {
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "repositoryUrl" : {
+            "type" : "string"
+          },
+          "token" : {
+            "format" : "password",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "branch",
           "repositoryUrl"
         ],
         "type" : "object"
@@ -3744,6 +3799,72 @@
         ]
       }
     },
+    "/api/git/previews/{previewId}" : {
+      "delete" : {
+        "operationId" : "discardGitPreview",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "previewId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cancel or release a Git preview",
+        "tags" : [
+          "dataset"
+        ]
+      },
+      "post" : {
+        "description" : "Fetches a branch and lists its folders and candidate filenames. Supply a fresh UUID. The preview replaces this session's previous preview and expires after ten minutes.",
+        "operationId" : "previewGitBranch",
+        "parameters" : [
+          {
+            "in" : "path",
+            "name" : "previewId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GitPreviewRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitPreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Preview a Git branch for import",
+        "tags" : [
+          "dataset"
+        ]
+      }
+    },
     "/api/migrations/changes" : {
       "get" : {
         "description" : "returns final changes in migration to be displayed for review",
@@ -5711,7 +5832,7 @@
     },
     "/api/workspaces/{workspaceName}/git-imports" : {
       "post" : {
-        "description" : "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. The token is used for this import only and is not stored.",
+        "description" : "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. Pass previewId to read the selected revision from a session preview without fetching again. Otherwise the optional token is used for this import only and is not stored.",
         "operationId" : "importWorkspaceFromGit",
         "parameters" : [
           {

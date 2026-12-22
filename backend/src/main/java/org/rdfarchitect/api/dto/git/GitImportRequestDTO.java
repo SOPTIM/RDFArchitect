@@ -19,19 +19,23 @@ package org.rdfarchitect.api.dto.git;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.util.UUID;
+
 /**
  * What to import a workspace from.
  *
  * @param repositoryUrl the https or http clone URL of the repository, without credentials
  * @param branch the branch to import, empty for the default branch of the repository
  * @param path the folder in the repository, empty for the repository root
+ * @param previewId optional session preview to import instead of fetching the branch
  * @param token the access token for a private repository, empty for a public one
  */
 public record GitImportRequestDTO(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String repositoryUrl,
         String branch,
         String path,
-        @Schema(format = "password") String token) {
+        @Schema(format = "password") String token,
+        UUID previewId) {
 
     /** Leaves the token out, so that the request cannot end up in a log with it. */
     @Override

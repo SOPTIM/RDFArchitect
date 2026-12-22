@@ -20,7 +20,7 @@ flowchart TD
     svc["services/: service implementations"]
     dbp["database/DatabasePort"]
     snp["database/SnapshotPort"]
-    gitp["git/GitRepositoryPort"]
+    gitp["git/GitRepositoryPort and git/GitBrowsePort"]
     mem["database/inmemory/: InMemoryDatabaseAdapter"]
     fb["database/snapshots/: FallbackSnapshotAdapter"]
     http["database/implementations/http/: HttpConnectionImpl"]
@@ -64,9 +64,11 @@ Services live in `services/<feature>/`. One service implements several use cases
 - With `fuseki.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
 - Snapshots go through `SnapshotPort`: Fuseki first, in memory as fallback. Details: [Snapshots](/developer-guide/internals/snapshots).
 
-## The Git port {#git-port}
+## Git ports {#git-port}
 
-`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Where a workspace came from is stored as `models/git/GitLink` through `DatabasePort`, so that the database side does not depend on the Git port. Details: [Git Import](/developer-guide/internals/git-import).
+`git/GitRepositoryPort` reads a folder directly. `git/GitBrowsePort` lists branches and opens temporary snapshots for previews. `git/jgit/JGitRepositoryAdapter` implements both ports. Only code in `git/jgit/` uses JGit.
+
+`GitBrowseService` and `ImportWorkspaceFromGitService` share a `GitPreviewStore` in `services/git/importing/`. It manages one pending fetch or snapshot per session. The import job reads the selected folder from that snapshot and stores the workspace source as `models/git/GitLink` through `DatabasePort`. See [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 

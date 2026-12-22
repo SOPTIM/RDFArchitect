@@ -25,19 +25,16 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
-import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitRepositoryPort;
 import org.rdfarchitect.git.GitSource;
 import org.rdfarchitect.models.git.GitLink;
-import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceFiles;
 import org.rdfarchitect.services.update.graph.InMemoryMultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Locale;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -45,8 +42,7 @@ import java.util.function.BooleanSupplier;
 @RequiredArgsConstructor
 public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseCase {
 
-    private static final String ZIP_EXTENSION = ".zip";
-
+    private final GitPreviewStore previews;
     private final GitRepositoryPort gitRepositoryPort;
     private final DatabasePort databasePort;
     private final ImportIntoNewWorkspaceUseCase importIntoNewWorkspaceUseCase;
@@ -62,7 +58,7 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                         request.path());
         assertWorkspaceIsNew(workspaceName);
         return importIntoNewWorkspaceUseCase.startImportIntoNewWorkspace(
-                workspaceName, cancelled -> readFiles(source, request.credentials(), cancelled));
+                workspaceName, cancelled -> readFiles(source, request, cancelled));
     }
 
     /**
@@ -70,13 +66,12 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
      * Runs on the thread of the import job.
      */
     private SourceFiles readFiles(
-            GitSource source, GitCredentials credentials, BooleanSupplier cancelled) {
+            GitSource source, GitImportRequest request, BooleanSupplier cancelled) {
         var folder =
-                gitRepositoryPort.readFolder(
-                        source,
-                        credentials,
-                        ImportWorkspaceFromGitService::isImportable,
-                        cancelled);
+                request.previewId() != null
+                        ? previews.consume(request.previewId(), source)
+                        : gitRepositoryPort.readFolder(
+                                source, request.credentials(), GitFile::isImportable, cancelled);
         if (folder.files().isEmpty()) {
             throw new GitImportException(
                     Problem.NO_IMPORTABLE_FILES,
@@ -103,12 +98,6 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
             throw new ResourceConflictException(
                     "A workspace named \"" + workspaceName + "\" already exists.");
         }
-    }
-
-    /** Whether the schema import accepts the file: an RDFS file or a zip archive. */
-    private static boolean isImportable(String fileName) {
-        return RDFFileLanguages.of(fileName) != null
-                || fileName.toLowerCase(Locale.ROOT).endsWith(ZIP_EXTENSION);
     }
 
     private static MultipartFile toMultipartFile(GitFile file) {

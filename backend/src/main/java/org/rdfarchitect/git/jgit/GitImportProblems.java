@@ -100,6 +100,12 @@ class GitImportProblems {
                 "The repository does not name a default branch. Enter the branch.");
     }
 
+    GitImportException ambiguousName() {
+        return new GitImportException(
+                Problem.AMBIGUOUS_NAME,
+                "Two Git folders or files have the same decoded name. Rename one of them before importing.");
+    }
+
     GitImportException pathNotFound(String path) {
         return new GitImportException(
                 Problem.PATH_NOT_FOUND,

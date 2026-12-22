@@ -19,13 +19,20 @@ package org.rdfarchitect.services.git.importing;
 
 import org.rdfarchitect.git.GitCredentials;
 
+import java.util.UUID;
+
 /**
  * What to import a workspace from, as the user entered it.
  *
  * @param repositoryUrl the https or http clone URL of the repository, not yet checked
  * @param branch the branch to import, empty or {@code null} for the default branch
  * @param path the folder in the repository, empty or {@code null} for the repository root
+ * @param previewId optional session preview to import
  * @param credentials the access token for a private repository
  */
 public record GitImportRequest(
-        String repositoryUrl, String branch, String path, GitCredentials credentials) {}
+        String repositoryUrl,
+        String branch,
+        String path,
+        GitCredentials credentials,
+        UUID previewId) {}

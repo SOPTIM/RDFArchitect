@@ -20,6 +20,9 @@ package org.rdfarchitect.services.git.importing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,21 +30,27 @@ import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.api.dto.git.GitImportRequestMapper;
+import org.rdfarchitect.api.dto.git.GitPreviewRequestDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.git.GitBrowsePort;
+import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitRepositoryPort;
+import org.rdfarchitect.git.GitSource;
 import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.update.graph.ImportGraphsService;
 import org.rdfarchitect.services.update.graph.ImportJobService;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.ImportJobStatus;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.JobState;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -55,7 +64,7 @@ class ImportWorkspaceFromGitServiceTest {
     private static final String WORKSPACE = "ws";
 
     private static final GitImportRequestDTO REQUEST =
-            new GitImportRequestDTO("https://example.com/profiles.git", "main", "RDFS", null);
+            new GitImportRequestDTO("https://example.com/profiles.git", "main", "RDFS", null, null);
 
     private static final String CIM16_SCHEMA =
             """
@@ -68,6 +77,9 @@ class ImportWorkspaceFromGitServiceTest {
     private static final Set<JobState> RUNNING_STATES =
             EnumSet.of(JobState.READING_SOURCE, JobState.RUNNING, JobState.SCANNING_PREFIXES);
 
+    private final GitBrowsePort git = mock(GitBrowsePort.class);
+    private final GitPreviewStore previews = new GitPreviewStore();
+    private final GitBrowseService browse = new GitBrowseService(git, previews);
     private DatabasePort database;
     private ImportJobService jobService;
 
@@ -82,7 +94,35 @@ class ImportWorkspaceFromGitServiceTest {
 
     @AfterEach
     void tearDown() {
+        previews.shutdown();
         SessionContext.clear();
+    }
+
+    @Test
+    void importWorkspaceFromGit_previewBelongsToSession_importsOnlyOnceFromThatSession() {
+        var id = UUID.randomUUID();
+        var source = new GitSource(URI.create(REQUEST.repositoryUrl()), "main", "RDFS");
+        var snapshot = mock(GitSnapshot.class);
+        when(git.preview(any(), any(), any())).thenReturn(snapshot);
+        var file = new GitFile("Profile.ttl", CIM16_SCHEMA.getBytes(StandardCharsets.UTF_8));
+        when(snapshot.readFolder("RDFS"))
+                .thenReturn(new GitFolder("main", "RDFS", "1".repeat(40), List.of(file)));
+        browse.previewGitBranch(
+                id, new GitPreviewRequestDTO(REQUEST.repositoryUrl(), " main ", null));
+
+        SessionContext.setSessionId("session-b");
+        browse.discardGitPreview(id);
+        assertThatThrownBy(() -> previews.consume(id, source))
+                .isInstanceOf(GitImportException.class);
+        SessionContext.setSessionId("session-a");
+        var request = new GitImportRequestDTO(REQUEST.repositoryUrl(), " main ", "RDFS", null, id);
+        var jobId =
+                service(folderWith("Unused.ttl", "invalid"))
+                        .importWorkspaceFromGit(WORKSPACE, request);
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.getGitLink(WORKSPACE).commitId()).isEqualTo("1".repeat(40));
+        assertThatThrownBy(() -> previews.consume(id, source))
+                .isInstanceOf(GitImportException.class);
     }
 
     @Test
@@ -149,6 +189,7 @@ class ImportWorkspaceFromGitServiceTest {
 
     private ImportWorkspaceFromGitService service(GitRepositoryPort gitRepositoryPort) {
         return new ImportWorkspaceFromGitService(
+                previews,
                 gitRepositoryPort,
                 database,
                 jobService,

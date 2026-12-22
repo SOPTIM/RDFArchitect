@@ -31,12 +31,14 @@ import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Stops a fetch that the caller cancels, that runs out of time or that downloads more than allowed,
- * and keeps the problem to report. JGit asks it between the objects it receives; the size of the
- * repository directory is checked at most every few hundred milliseconds.
+ * Checks cancellation and limits during a fetch and the subsequent preview walk. JGit checks
+ * between received objects. Directory size checks are throttled until the fetch finishes.
  */
 final class LimitingProgressMonitor extends EmptyProgressMonitor {
 
+    // A small pack can reference the same tree many times.
+    private static final int MAX_PREVIEW_ENTRIES = 100_000;
+    private static final int MAX_PREVIEW_PATH_BYTES = 4 * 1024 * 1024;
     private static final Duration SIZE_CHECK_INTERVAL = Duration.ofMillis(250);
 
     private final GitImportProperties properties;
@@ -45,6 +47,8 @@ final class LimitingProgressMonitor extends EmptyProgressMonitor {
     private final Instant end;
     private Instant nextSizeCheck = Instant.now();
     private GitImportException exceededLimit;
+    private int previewEntries;
+    private long previewPathBytes;
 
     LimitingProgressMonitor(
             GitImportProperties properties, Path directory, BooleanSupplier cancelled) {
@@ -72,9 +76,33 @@ final class LimitingProgressMonitor extends EmptyProgressMonitor {
         }
     }
 
+    /** Final check even when a short fetch finishes between two progress callbacks. */
+    void checkAfterFetch() {
+        nextSizeCheck = Instant.MIN;
+        checkLimits();
+    }
+
+    void checkPreviewEntry(int pathBytes) {
+        checkLimits();
+        previewEntries++;
+        previewPathBytes += pathBytes;
+        if (previewEntries > MAX_PREVIEW_ENTRIES || previewPathBytes > MAX_PREVIEW_PATH_BYTES) {
+            throw new GitImportException(
+                    GitImportException.Problem.PREVIEW_TOO_LARGE,
+                    "The branch contains too many paths to preview. Choose a smaller branch.");
+        }
+    }
+
+    private void checkLimits() {
+        if (isCancelled()) {
+            stopIfCancelled();
+            throw exceededLimit;
+        }
+    }
+
     @Override
     public boolean isCancelled() {
-        if (cancelled.getAsBoolean()) {
+        if (exceededLimit != null || cancelled.getAsBoolean()) {
             return true;
         }
         var now = Instant.now();
