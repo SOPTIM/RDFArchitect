@@ -509,6 +509,26 @@
     });
 </script>
 
+<!--
+  The files of a schema differ mostly at the end of their names, so their names wrap, with the badge
+  behind the last word. Without a schema, each file takes one line.
+-->
+{#snippet fileLabel(name, note)}
+    {#if schemaName}
+        <span class="block min-w-0 leading-5 wrap-anywhere">
+            {name}
+            {#if note}
+                <Badge text={note} variant="muted" />
+            {/if}
+        </span>
+    {:else}
+        <span class="min-w-0 truncate">{name}</span>
+        {#if note}
+            <Badge text={note} variant="muted" />
+        {/if}
+    {/if}
+{/snippet}
+
 <Splitpanes theme="opencgmes-theme" class="flex h-full">
     <Pane size={25} maxSize={40} class="bg-window-background">
         <div class="flex h-full flex-col gap-2 p-2">
@@ -559,7 +579,6 @@
                 aria-label="Files"
             >
                 {#each shownFiles as file (file.id)}
-                    {@const note = noteOf(file)}
                     <li>
                         <button
                             class="hover:bg-button-hover-background w-full cursor-pointer justify-start rounded px-2 py-1 text-left {file.id ===
@@ -573,10 +592,7 @@
                                 file.id !== openFile?.id &&
                                 whenSaved(() => open(file.id))}
                         >
-                            <span class="min-w-0 truncate">{file.name}</span>
-                            {#if note}
-                                <Badge text={note} variant="muted" />
-                            {/if}
+                            {@render fileLabel(file.name, noteOf(file))}
                         </button>
                     </li>
                 {:else}
@@ -590,11 +606,10 @@
                 {/each}
                 {#each shownMissing as name (name)}
                     <li
-                        class="text-text-subtle flex items-center gap-2 px-2 py-1"
+                        class="text-text-subtle max-h-36 overflow-hidden px-2 py-1"
                         title={`${name}: named by a profile, not in the workspace`}
                     >
-                        <span class="min-w-0 truncate">{name}</span>
-                        <Badge text="missing" variant="muted" />
+                        {@render fileLabel(name, "missing")}
                     </li>
                 {/each}
             </ul>
