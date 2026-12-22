@@ -324,13 +324,14 @@ class ConstraintsFilesRESTControllerTest {
         var tp = body(create("TP.ttl", ""));
         var untouched = body(create("SV.ttl", ""));
 
+        var before = databasePort.listChanges("ws").size();
         importFiles("EQ.ttl", "TP.nt", "SSH.ttl")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$[*].fileName", contains("EQ.ttl", "TP.nt")))
                 .andExpect(jsonPath("$[*].holder.name", contains("EQ.ttl", "TP.ttl")));
         assertThat(texts()).containsOnlyKeys("EQ.ttl", "TP.ttl", "SV.ttl").containsValue("");
+        assertThat(databasePort.listChanges("ws")).hasSize(before);
 
-        var before = databasePort.listChanges("ws").size();
         importFiles(List.of(eq, tp, untouched), "EQ.ttl", "TP.nt", "SSH.ttl")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains("EQ.ttl", "TP.ttl", "SSH.ttl")))
@@ -355,11 +356,13 @@ class ConstraintsFilesRESTControllerTest {
                                 .contentType("text/turtle")
                                 .content("# theirs\n"))
                 .andExpect(status().isOk());
+        var before = databasePort.listChanges("ws").size();
 
         importFiles(List.of(eq, tp), "EQ.ttl", "TP.ttl", "SSH.ttl")
                 .andExpect(status().isPreconditionFailed());
 
         assertThat(texts()).isEqualTo(Map.of("EQ.ttl", "# theirs\n", "TP.ttl", ""));
+        assertThat(databasePort.listChanges("ws")).hasSize(before);
     }
 
     @Test

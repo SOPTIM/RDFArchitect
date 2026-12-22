@@ -268,6 +268,11 @@ public class ConstraintsFileService
                         taken.put(uploadName, holder);
                     }
                 });
+        if (!changed.isEmpty() || !taken.isEmpty()) {
+            // Nothing is changed yet, but a write transaction that has handed out the files logs a
+            // warning if it is closed without a commit or an abort.
+            transaction.abort();
+        }
         if (!changed.isEmpty()) {
             throw new RevisionMismatchException(
                     "Changed since the given revision: " + String.join(", ", changed));
