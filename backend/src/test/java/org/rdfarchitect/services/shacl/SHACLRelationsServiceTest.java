@@ -65,8 +65,7 @@ import java.util.stream.Stream;
 
 class SHACLRelationsServiceTest {
 
-    private static final Path CGMES =
-            Path.of("../external/entsoe-application-profiles-library/CGMES/CurrentRelease");
+    private static final Path CGMES = Path.of("../external/entsoe/CGMES-AP/CGMES");
     private static final String SHAPES = "Topology-SHACL.ttl";
 
     private DatabasePort databasePort;
@@ -94,7 +93,7 @@ class SHACLRelationsServiceTest {
         schema = new GraphIdentifier("ws", schemaName);
         shapesText =
                 Files.readString(
-                        CGMES.resolve("SHACL/TTL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl"),
+                        CGMES.resolve("SHACL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl"),
                         StandardCharsets.UTF_8);
         addFile(SHAPES, shapesText);
         addFile("broken.ttl", "<urn:a> <urn:b>");
