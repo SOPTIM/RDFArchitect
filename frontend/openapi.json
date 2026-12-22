@@ -1049,6 +1049,24 @@
         },
         "type" : "object"
       },
+      "GitImportRequestDTO" : {
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "repositoryUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "branch",
+          "repositoryUrl"
+        ],
+        "type" : "object"
+      },
       "GraphDTO" : {
         "properties" : {
           "description" : {
@@ -5532,6 +5550,79 @@
           }
         },
         "summary" : "export workspace",
+        "tags" : [
+          "dataset"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/git-imports" : {
+      "post" : {
+        "description" : "Reads the RDFS files and zip archives directly in a folder of a branch of a Git repository, and starts importing the files into a new workspace. The workspace is created when the first schema is stored. Returns the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}.",
+        "operationId" : "importWorkspaceFromGit",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the new workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GitImportRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportJobCreatedResponse"
+                }
+              }
+            },
+            "description" : "Import started"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportJobCreatedResponse"
+                }
+              }
+            },
+            "description" : "The workspace exists or an import is already running for this session"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportJobCreatedResponse"
+                }
+              }
+            },
+            "description" : "The repository, branch or folder could not be read"
+          }
+        },
+        "summary" : "Import a workspace from Git",
         "tags" : [
           "dataset"
         ]
