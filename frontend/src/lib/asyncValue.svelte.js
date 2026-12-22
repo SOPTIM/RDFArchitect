@@ -21,24 +21,25 @@ import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
 
 /**
  * Loads a value for the key returned by `getKey` and reloads it whenever the
- * key changes or a global reload is triggered. `current` stays null until the
- * loaded value belongs to the current key, so a value of a previous key is
- * never shown.
+ * key changes or `reloadTrigger` fires, by default on every global reload.
+ * `current` stays null until the loaded value belongs to the current key, so a
+ * value of a previous key is never shown.
  *
  * Must be called while a component initialises, since it installs an effect.
  *
  * @template K, V
  * @param {() => K} getKey key to load for; null or undefined loads nothing
  * @param {(key: K) => Promise<V>} load
+ * @param {{ subscribe: () => unknown }} [reloadTrigger] reloads the value when it fires
  * @returns {{ current: V | null }}
  */
-export function asyncValue(getKey, load) {
+export function asyncValue(getKey, load, reloadTrigger = forceReloadTrigger) {
     let value = $state(null);
     let valueKey = $state(null);
     let latestRequest = 0;
 
     $effect(() => {
-        forceReloadTrigger.subscribe();
+        reloadTrigger.subscribe();
         const key = getKey();
         const request = ++latestRequest;
         if (key === null || key === undefined) {

@@ -44,6 +44,8 @@ const files = vi.hoisted(() => ({
     showFileOnPage: vi.fn(),
 }));
 
+const loadLanguageContext = vi.hoisted(() => vi.fn(async () => null));
+
 const A = { id: "a", name: "A.ttl", revision: "ra", parseError: null };
 const B = { id: "b", name: "B.ttl", revision: "rb", parseError: null };
 const C = { id: "c", name: "C.ttl", revision: "rc", parseError: null };
@@ -132,7 +134,7 @@ function pressCtrlS() {
 
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
 vi.mock("../../src/routes/shacl/languageContext.js", () => ({
-    loadLanguageContext: async () => null,
+    loadLanguageContext,
 }));
 vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
@@ -566,4 +568,33 @@ test("leave_unsavedEdits_asksFirst", async () => {
     expect(toOtherFile.cancel).not.toHaveBeenCalled();
     await click("Discard");
     expect(goto).toHaveBeenCalledWith(new URL("/mainpage", "http://localhost"));
+});
+
+test("save_succeeds_reloadsPageButNotLanguageContext", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+    const listed = files.listFiles.mock.calls.length;
+    const loaded = loadLanguageContext.mock.calls.length;
+
+    await click("Save");
+
+    expect(files.listFiles.mock.calls.length).toBeGreaterThan(listed);
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded);
+});
+
+test.each([
+    { name: "reload_afterAnyChange_loadsLanguageContext", others: [] },
+    {
+        name: "reload_togetherWithASave_loadsLanguageContext",
+        others: [{ schemasUnchanged: true }],
+    },
+])("$name", async ({ others }) => {
+    const loaded = loadLanguageContext.mock.calls.length;
+
+    others.forEach(options => forceReloadTrigger.trigger(options));
+    forceReloadTrigger.trigger();
+    await settle();
+
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded + 1);
+    expect(loadLanguageContext).toHaveBeenLastCalledWith("ws1");
 });

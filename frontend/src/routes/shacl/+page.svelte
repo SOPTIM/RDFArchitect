@@ -41,6 +41,7 @@
     import {
         editorState,
         forceReloadTrigger,
+        schemaReloadTrigger,
     } from "$lib/sharedState.svelte.js";
     import { versionControlStore } from "$lib/stores/versionControlStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -62,7 +63,11 @@
     import { beforeNavigate, goto } from "$app/navigation";
     import { page } from "$app/state";
 
-    const languageContext = asyncValue(() => workspace, loadLanguageContext);
+    const languageContext = asyncValue(
+        () => workspace,
+        loadLanguageContext,
+        schemaReloadTrigger,
+    );
 
     /** The workspace whose files are listed. */
     let workspace = $state(null);
@@ -369,7 +374,7 @@
             replaceInList(outcome.file);
         }
         if (refresh) {
-            forceReloadTrigger.trigger();
+            forceReloadTrigger.trigger({ schemasUnchanged: true });
         }
         if (!outcome.file.parseError) {
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);

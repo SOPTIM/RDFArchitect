@@ -61,7 +61,8 @@ The mapping between DTOs and wrappers lives in `lib/models/reactive/mapper/`. A 
 `lib/sharedState.svelte.js` holds cross-component state. Read global selections from there instead of passing them down as props:
 
 - `editorState`: the selected workspace, schema (`selectedGraph`), diagram, class and more
-- `forceReloadTrigger`: makes every component reload, used after destructive actions
+- `forceReloadTrigger`: makes every component reload, used after destructive actions. `trigger({ schemasUnchanged: true })` is for changes that cannot affect a schema or namespace, such as saving a constraints file.
+- `schemaReloadTrigger`: fires with every `forceReloadTrigger` except those. For data that is costly to load and depends on schemas and namespaces only.
 - `compareState`, `migrationState`: wizard state across pages
 
 ## Keyboard shortcuts
@@ -97,7 +98,7 @@ How the layout is stored: [Diagram Layout](/developer-guide/mappings/diagram-lay
 - `TurtleEditor.svelte` is a Monaco editor bound to `value`. It fills its parent, or, with `autoGrow`, is as tall as its text and leaves vertical scrolling to the page. A new `documentKey` opens `value` as another document, with an undo history of its own.
 - `monaco.js` loads Monaco once, on first use, with the Turtle language, the editor contributions and the theme. Monaco cannot run during server-side rendering.
 - `turtleLanguageFeatures.js` registers completion and hover. They answer from the `languageContext` given to `TurtleEditor`; an editor without one has no hover and only word completion. They run in the page, without requests while typing.
-  - The constraints page loads the context for its workspace (`routes/shacl/languageContext.js`) when it opens and whenever `forceReloadTrigger` fires.
+  - The constraints page loads the context for its workspace (`routes/shacl/languageContext.js`) when it opens, for another workspace, and whenever `schemaReloadTrigger` fires.
   - Labels, comments and schema names come from imported files: the module strips HTML and escapes Markdown before Monaco renders them.
 - `textmate.js` and `syntaxes/` highlight Turtle, and the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
 - `theme.js` holds the editor colours, copied from the palette in `src/app.css`.
