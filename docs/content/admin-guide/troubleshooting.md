@@ -16,13 +16,16 @@ Find the logs and fix common problems of a server or the desktop app. Problems w
 
 `logs/rdfarchitect.log` in the data directory ([Configuration](/admin-guide/configuration#desktop-data-directory)). If the app cannot start, it shows a message naming the log folder.
 
+More detail: start the app with `--logging.level.org.rdfarchitect=DEBUG` ([Logging](/admin-guide/configuration#logging)).
+
 </TabItem>
 <TabItem value="server" label="Server">
 
 **Backend** (Log4j 2):
 
-- INFO and above on stdout: `docker compose logs backend`.
-- Files in `logs/` in the working directory (`/app/logs` in the image): `info-all.log`, `debug-all.log`, and `info-rdfa.log`, `debug-rdfa.log` for RDFArchitect's own classes. Rolled over at each start and by size; the last five old files are kept. Mount a volume on `/app/logs` to keep them when the container is recreated.
+- On stdout: `docker compose logs backend`.
+- Files in `logs/` in the working directory (`/app/logs` in the image): `info-all.log`, and `info-rdfa.log` for RDFArchitect's own classes. Rolled over at each start and at 10 MB; the last five old files of each are kept. Mount a volume on `/app/logs` to keep them when the container is recreated.
+- INFO and above are logged. More detail: `LOGGING_LEVEL_ORG_RDFARCHITECT=DEBUG` ([Logging](/admin-guide/configuration#logging)).
 - Every REST call is logged at INFO with its path and the calling origin.
 
 **Frontend:** errors appear in the browser's developer console. The nginx access log of the frontend container is on stdout (`docker compose logs frontend`).
