@@ -28,6 +28,7 @@
     import { onMount, tick, untrack } from "svelte";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
+    import { asyncValue } from "$lib/asyncValue.svelte.js";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import { PUBLIC_DESKTOP } from "$lib/config/runtime";
     import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
@@ -55,10 +56,13 @@
         renameFile,
         saveText,
     } from "./constraintsFiles.js";
+    import { loadLanguageContext } from "./languageContext.js";
     import SHACLUploadDialog from "./SHACLUploadDialog.svelte";
 
     import { beforeNavigate, goto } from "$app/navigation";
     import { page } from "$app/state";
+
+    const languageContext = asyncValue(() => workspace, loadLanguageContext);
 
     /** The workspace whose files are listed. */
     let workspace = $state(null);
@@ -605,6 +609,7 @@
                         bind:value={text}
                         documentKey={openFile.id}
                         {readOnly}
+                        languageContext={languageContext.current}
                     />
                 </div>
             </div>

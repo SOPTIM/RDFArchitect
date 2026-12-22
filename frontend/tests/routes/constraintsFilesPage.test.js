@@ -131,6 +131,9 @@ function pressCtrlS() {
 }
 
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
+vi.mock("../../src/routes/shacl/languageContext.js", () => ({
+    loadLanguageContext: async () => null,
+}));
 vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
     () => import("./TurtleEditorStub.svelte"),

@@ -20,6 +20,7 @@
 
     import { holdsText, openText, pushExternalText } from "./externalText.js";
     import { loadMonaco, TURTLE_LANGUAGE_ID } from "./monaco.js";
+    import { setLanguageContext } from "./turtleLanguageFeatures.js";
 
     import { browser } from "$app/environment";
 
@@ -35,6 +36,8 @@
          * as nothing was typed in between.
          */
         documentKey = undefined,
+        /** What completion and hover offer, see `LanguageContext`; without one, they offer nothing. */
+        languageContext = undefined,
     } = $props();
 
     // $state, so that the effects below run again once the container and the editor exist.
@@ -113,6 +116,8 @@
                     // fixed positioning they would be off by the dialog's offset, because the
                     // dialogs are centred with a CSS translate.
                     fixedOverflowWidgets: false,
+                    // Enter after a name typed in full starts a new line.
+                    acceptSuggestionOnEnter: "smart",
                 });
                 givenText = {
                     version: created.getModel().getAlternativeVersionId(),
@@ -203,6 +208,12 @@
 
     $effect(() => {
         editor?.updateOptions({ readOnly });
+    });
+
+    $effect(() => {
+        if (editor) {
+            setLanguageContext(editor.getModel(), languageContext);
+        }
     });
 
     function showLine(target, line) {

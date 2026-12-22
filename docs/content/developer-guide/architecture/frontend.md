@@ -96,6 +96,9 @@ How the layout is stored: [Diagram Layout](/developer-guide/mappings/diagram-lay
 
 - `TurtleEditor.svelte` is a Monaco editor bound to `value`. It fills its parent, or, with `autoGrow`, is as tall as its text and leaves vertical scrolling to the page. A new `documentKey` opens `value` as another document, with an undo history of its own.
 - `monaco.js` loads Monaco once, on first use, with the Turtle language, the editor contributions and the theme. Monaco cannot run during server-side rendering.
+- `turtleLanguageFeatures.js` registers completion and hover. They answer from the `languageContext` given to `TurtleEditor`; an editor without one has no hover and only word completion. They run in the page, without requests while typing.
+  - The constraints page loads the context for its workspace (`routes/shacl/languageContext.js`) when it opens and whenever `forceReloadTrigger` fires.
+  - Labels, comments and schema names come from imported files: the module strips HTML and escapes Markdown before Monaco renders them.
 - `textmate.js` and `syntaxes/` highlight Turtle, and the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
 - `theme.js` holds the editor colours, copied from the palette in `src/app.css`.
 - Monaco does not load in jsdom. Tests mock `$lib/monaco/monaco.js` with the fake in `tests/monaco/fakeMonaco.js`.
