@@ -40,7 +40,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileMapper;
+import org.rdfarchitect.config.FrontendConfig;
 import org.rdfarchitect.config.SchemaConfig;
+import org.rdfarchitect.config.WebConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
@@ -57,14 +59,23 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 class ConstraintsFilesRESTControllerTest {
 
     private static final String FILES = "/api/workspaces/ws/shacl/files";
     private static final String TEXT = "<urn:s> <urn:p> <urn:o> .\r\n";
+
+    /** A frontend on another origin than the API, as in development. */
+    private static final String FRONTEND_URL = "http://localhost:1407";
 
     /** "# é" in ISO-8859-1, which is no valid UTF-8. */
     private static final byte[] NOT_UTF8 = {'#', ' ', (byte) 0xE9, '\n'};
@@ -98,6 +109,7 @@ class ConstraintsFilesRESTControllerTest {
                                         service,
                                         Mappers.getMapper(ConstraintsFileMapper.class)))
                         .setControllerAdvice(new GenericExceptionHandler())
+                        .addFilters(corsOfWebConfig())
                         .build();
     }
 
@@ -150,6 +162,28 @@ class ConstraintsFilesRESTControllerTest {
                         "Renamed a.ttl to b.ttl",
                         "Changed a.ttl",
                         "Created a.ttl");
+    }
+
+    @Test
+    void getText_requestFromAnotherOrigin_exposesTheRevision() throws Exception {
+        var id = body(create("a.ttl", TEXT)).get("id").asText();
+
+        var response =
+                mockMvc.perform(get(FILES + "/" + id).header(HttpHeaders.ORIGIN, FRONTEND_URL))
+                        .andExpect(status().isOk())
+                        .andExpect(
+                                header().string(
+                                                HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
+                                                FRONTEND_URL))
+                        .andReturn()
+                        .getResponse();
+
+        assertThat(response.getHeaders(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
+                .flatMap(value -> List.of(value.split(",\\s*")))
+                .contains(
+                        ConstraintsFilesRESTController.REVISION_HEADER,
+                        HttpHeaders.ETAG,
+                        HttpHeaders.CONTENT_DISPOSITION);
     }
 
     @Test
@@ -317,6 +351,23 @@ class ConstraintsFilesRESTControllerTest {
 
         assertThat(file(UUID.fromString(existing.get("id").asText())).text())
                 .isEqualTo(expected == 200 ? TEXT : "");
+    }
+
+    /** Applies the CORS rules of {@link WebConfig} for a frontend at {@link #FRONTEND_URL}. */
+    private static CorsFilter corsOfWebConfig() {
+        var frontend = new FrontendConfig();
+        frontend.setUrl(FRONTEND_URL);
+        frontend.setAccessRoute("/api");
+        var registry =
+                new CorsRegistry() {
+                    Map<String, CorsConfiguration> configurations() {
+                        return getCorsConfigurations();
+                    }
+                };
+        new WebConfig(frontend).addCorsMappings(registry);
+        var source = new UrlBasedCorsConfigurationSource();
+        source.setCorsConfigurations(registry.configurations());
+        return new CorsFilter(source);
     }
 
     private static void part(

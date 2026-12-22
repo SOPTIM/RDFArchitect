@@ -287,13 +287,17 @@ public class ConstraintsFilesRESTController {
                 fileId,
                 originURL);
         var file = getConstraintsFileTextUseCase.getConstraintsFile(workspaceName, fileId);
+        var headers = DownloadHeaders.attachment(file.getName());
+        // This list replaces the one of WebConfig, so it names every header the page reads.
+        headers.setAccessControlExposeHeaders(
+                List.of(HttpHeaders.CONTENT_DISPOSITION, HttpHeaders.ETAG, REVISION_HEADER));
         logger.info(
                 "Sending response to GET request: \"" + FILES_PATH + "/{{}}\" to \"{}\".",
                 workspaceName,
                 fileId,
                 originURL);
         return ResponseEntity.ok()
-                .headers(DownloadHeaders.attachment(file.getName()))
+                .headers(headers)
                 .eTag(file.getRevision())
                 .header(REVISION_HEADER, file.getRevision())
                 .contentType(TURTLE_UTF8)
