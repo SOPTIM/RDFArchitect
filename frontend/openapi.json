@@ -1064,6 +1064,27 @@
         },
         "type" : "object"
       },
+      "FileChangeDTO" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "nameAfter" : {
+            "type" : "string"
+          },
+          "nameBefore" : {
+            "type" : "string"
+          },
+          "revisionAfter" : {
+            "type" : "string"
+          },
+          "revisionBefore" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "FileClassRelationsDTO" : {
         "properties" : {
           "derivedPropertyShapes" : {
@@ -3115,6 +3136,9 @@
           },
           "before" : {
             "type" : "string"
+          },
+          "file" : {
+            "$ref" : "#/components/schemas/FileChangeDTO"
           },
           "key" : {
             "type" : "string"
@@ -11303,6 +11327,87 @@
           }
         },
         "summary" : "Replace the text of a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/files/{fileId}/revisions/{revision}" : {
+      "get" : {
+        "description" : "Returns the text of a revision that the changelog names, also of a deleted file or an undone change.",
+        "operationId" : "getConstraintsFileRevision",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The id of the file.",
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The revision of the text.",
+            "in" : "path",
+            "name" : "revision",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/turtle" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The file's revision as a strong entity tag.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "text/turtle" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The history does not hold this revision of the file."
+          }
+        },
+        "summary" : "Get an earlier text of a constraints file",
         "tags" : [
           "shacl"
         ]

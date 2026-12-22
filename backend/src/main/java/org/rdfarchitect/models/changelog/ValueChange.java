@@ -32,8 +32,38 @@ import java.util.stream.Stream;
  * @param key what the value is called — the prefix, the schema the colour belongs to
  * @param before what it was, or {@code null} if the commit brought it into existence
  * @param after what it became, or {@code null} if the commit removed it
+ * @param file the versions of the file the value stands for, or {@code null} if it is not a file
  */
-public record ValueChange(String key, String before, String after) {
+public record ValueChange(String key, String before, String after, FileChange file) {
+
+    /** Creates the change of a value that is not a file. */
+    public ValueChange(String key, String before, String after) {
+        this(key, before, after, null);
+    }
+
+    /** Returns what tells the value apart from others: a file keeps its id under another name. */
+    public Object identity() {
+        return file == null ? key : file.id();
+    }
+
+    /**
+     * Joins this change with a later one of the same value.
+     *
+     * @param later the later change
+     * @return the change from what this one found to what the later one left
+     */
+    public ValueChange followedBy(ValueChange later) {
+        var joinedFile =
+                file == null
+                        ? null
+                        : new FileChange(
+                                file.id(),
+                                file.nameBefore(),
+                                file.revisionBefore(),
+                                later.file.nameAfter(),
+                                later.file.revisionAfter());
+        return new ValueChange(later.key, before, later.after, joinedFile);
+    }
 
     /**
      * Returns what changed between two sets of named values, in a stable order.

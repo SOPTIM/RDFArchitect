@@ -19,6 +19,7 @@ package org.rdfarchitect.database.inmemory;
 
 import org.apache.jena.graph.Graph;
 import org.rdfarchitect.database.ConstraintsFile;
+import org.rdfarchitect.models.changelog.FileChange;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.rdf.graph.wrapper.SnapshotParticipant;
 import org.rdfarchitect.rdf.graph.wrapper.WorkspaceTransactionContext;
@@ -77,6 +78,18 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
                 : graphsByRevision.computeIfAbsent(file.getRevision(), _ -> file.parseGraph());
     }
 
+    /**
+     * Returns a file as the history holds it, {@code null} if no version has the file with this
+     * revision.
+     */
+    ConstraintsFile retained(UUID fileId, String revision) {
+        return retainedStates()
+                .map(state -> state.get(fileId))
+                .filter(file -> file != null && file.getRevision().equals(revision))
+                .findFirst()
+                .orElse(null);
+    }
+
     @Override
     protected Map<UUID, ConstraintsFile> snapshot() {
         return Map.copyOf(files);
@@ -114,7 +127,14 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
 
     private static ValueChange describe(ConstraintsFile before, ConstraintsFile after) {
         var key = after != null ? after.getName() : before.getName();
-        return new ValueChange(key, describe(before), describe(after));
+        var file =
+                new FileChange(
+                        (after != null ? after : before).getId(),
+                        before == null ? null : before.getName(),
+                        before == null ? null : before.getRevision(),
+                        after == null ? null : after.getName(),
+                        after == null ? null : after.getRevision());
+        return new ValueChange(key, describe(before), describe(after), file);
     }
 
     private static String describe(ConstraintsFile file) {

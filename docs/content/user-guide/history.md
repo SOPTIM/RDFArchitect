@@ -28,11 +28,25 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 
 - **View > Changelog** opens it for the current schema, and on the [constraints page](/user-guide/shacl#page) for the whole workspace. **Workspace Changelog** in the context menu of a workspace opens it for the whole workspace. The tree on the left switches between the workspace and its schemas.
 - Each change expands to its added and deleted triples, labelled with their schema.
-- A change to a [constraints file](/user-guide/shacl) is listed under the workspace, for example "Changed EQ.ttl" or "Renamed a.ttl to b.ttl". It shows the file name and the start of its revision, not the text.
+- A change to a [constraints file](/user-guide/shacl) is listed under the workspace, for example "Changed EQ.ttl" or "Renamed a.ttl to b.ttl". It names each file it touched and what happened to it. **Show changes** opens the [line diff](#line-diff).
 - **Show** filters by kind of change, e.g. schema content, SHACL, layout or namespaces.
 - The change the workspace stands on is marked **Current version**.
 
 ![Changelog of a workspace with CGMES 3.0 Equipment, with the changed comment of the class Substation expanded to its added and deleted triples](/img/screenshots/changelog.png)
+
+### Line diff of a constraints file {#line-diff}
+
+**Show changes** shows the text of the file before (left) and after (right) the change. It is read-only and also available for undone changes and in read-only workspaces.
+
+- Above the texts stands how many lines were added and removed. A created file counts all lines as added, a deleted file all lines as removed.
+- Unchanged parts are collapsed. Click a collapsed part to show it.
+- The arrows go to the previous and next change. **Inline** shows both texts in one column, for changes that removed up to 2,000 lines.
+- A file that was only renamed has no line diff.
+- If no line changed, the dialog says that only line endings, the byte order mark or the final line break differ.
+- The comparison stops after 10 seconds, for example when a large file was replaced by an unrelated one. The dialog then says that the result is incomplete: lines shown as changed may be the same in both texts.
+- If a change is no longer in the history, for example because a new change replaced an undone one in another browser tab, the dialog says so. Reload the changelog.
+
+![Line diff of a constraints file, with one changed line](/img/screenshots/constraints-line-diff.png)
 
 ## Restore an earlier version {#restore}
 

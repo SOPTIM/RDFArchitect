@@ -32,4 +32,7 @@ public class ValueChangeDTO {
 
     /** What it became, or {@code null} if the change removed it. */
     private String after;
+
+    /** The versions of the constraints file the value stands for, {@code null} for other values. */
+    private FileChangeDTO file;
 }

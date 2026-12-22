@@ -23,6 +23,7 @@
 
     import { labelOf } from "./changeKinds.js";
     import { visibleDeltas as deltasToShow } from "./changelogFilter.js";
+    import FileChangeTable from "./FileChangeTable.svelte";
     import TripleTable from "./TripleTable.svelte";
     import ValueTable from "./ValueTable.svelte";
 
@@ -35,6 +36,7 @@
         current = false,
         readonly,
         onRestore,
+        onShowFileChanges,
     } = $props();
 
     const rowKey = $derived(`${change.changeId}::row`);
@@ -173,7 +175,14 @@
                                     {setExpanded}
                                 />
                             {/if}
-                            {#if context.values?.length}
+                            {#if context.values?.some(value => value.file)}
+                                <FileChangeTable
+                                    files={context.values.map(
+                                        value => value.file,
+                                    )}
+                                    onShowChanges={onShowFileChanges}
+                                />
+                            {:else if context.values?.length}
                                 <ValueTable
                                     values={context.values}
                                     title={counted(
