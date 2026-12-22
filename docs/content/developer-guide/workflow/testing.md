@@ -23,7 +23,7 @@ mvn -B test -Dtest=ClassName#methodName  # one test method
 
 ### Test data {#test-data}
 
-- Realistic input comes from the public ENTSO-E profiles in the submodule `external/entsoe-application-profiles-library/`. Without the submodule, tests that read it fail. Cloning: [Setup](/developer-guide/setup).
+- Realistic input comes from the public ENTSO-E profiles in the submodules under `external/entsoe/`. Without the submodules, tests that read them fail. Cloning: [Setup](/developer-guide/setup).
 - Otherwise use small synthetic fixtures.
 - Never use internal or customer data, even as a starting point.
 - The XMI reproduction tests (`XmiReproducesReleaseIT`, `XmiGraphReproducesReleaseIT`) also need Enterprise Architect exports in `external/cgmes-xmi/`, which are not in the repository. Without them they are skipped.

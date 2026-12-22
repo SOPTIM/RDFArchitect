@@ -14,7 +14,7 @@ The Diagram Layout profile (DL, IEC 61970-453) is the CGMES profile for exchangi
 
 - RDFArchitect follows the Diagram Layout profile of CGMES 3.0.
 - Namespace of its classes and properties: `http://iec.ch/TC57/CIM100#`.
-- Vocabulary: `external/entsoe-application-profiles-library/CGMES/CurrentRelease/RDFS/61970-600-2_DiagramLayout-AP-Voc-RDFS2020.rdf`.
+- Vocabulary: `external/entsoe/CGMES-AP/CGMES/RDFS/61970-600-2_DiagramLayout-AP-Voc-RDFS2020.rdf`.
 
 ![The Diagram Layout profile of CGMES 3.0, drawn with RDFArchitect](/img/screenshots/diagram-layout-profile.png)
 
@@ -283,4 +283,4 @@ Package paths are relative to `backend/src/main/java/org/rdfarchitect/`. The fro
 ## Test data and constraints {#further-reading}
 
 - `backend/src/test/java/org/rdfarchitect/dl/testdata/diagramLayout.ttl` is a complete layout used by the tests. Jena cannot read relative IRIs from Turtle, so its resources are written as `urn:mrid:<uuid>` and renamed on load.
-- The official SHACL constraints of the profile are in `external/entsoe-application-profiles-library/CGMES/CurrentRelease/SHACL/RDF/`, in the files `*DiagramLayout-AP-Con-*`, mainly `61970-600-2_DiagramLayout-AP-Con-Simple-SHACL.rdf` and `61970-301_DiagramLayout-AP-Con-Complex-SHACL.rdf`.
+- The official SHACL constraints of the profile are in `external/entsoe/CGMES-AP/CGMES/SHACL/`, in the files `*DiagramLayout-AP-Con-*`, mainly `61970-600-2_DiagramLayout-AP-Con-Simple-SHACL.ttl` and `61970-301_DiagramLayout-AP-Con-Complex-SHACL.ttl`.
