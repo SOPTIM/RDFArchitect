@@ -28,6 +28,7 @@
     import { onMount, tick, untrack } from "svelte";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
+    import Badge from "$lib/components/Badge.svelte";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import { PUBLIC_DESKTOP } from "$lib/config/runtime";
     import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
@@ -55,6 +56,13 @@
         renameFile,
         saveText,
     } from "./constraintsFiles.js";
+    import {
+        filesOfSchema,
+        filesWithoutProfile,
+        profiledSchemas,
+        readProfiles,
+    } from "./profiles.js";
+    import SchemaFilter from "./SchemaFilter.svelte";
     import SHACLUploadDialog from "./SHACLUploadDialog.svelte";
 
     import { beforeNavigate, goto } from "$app/navigation";
@@ -65,6 +73,12 @@
     let files = $state([]);
     let readOnly = $state(false);
     let filter = $state("");
+
+    /** The profiles that the PROF files among the files describe. */
+    let profiles = $state([]);
+    /** The schema whose files are listed, `null` for all files. */
+    let appliesTo = $state(null);
+    let showUnnamed = $state(false);
 
     /** The `ConstraintsFileDTO` of the file in the editor. */
     let openFile = $state(null);
@@ -104,11 +118,22 @@
     let handledAddress = page.url.search;
 
     const dirty = $derived(openFile !== null && text !== loaded.text);
-    const shownFiles = $derived(
-        files.filter(file =>
-            file.name.toLowerCase().includes(filter.trim().toLowerCase()),
-        ),
+    const schemas = $derived(profiledSchemas(profiles));
+    // A schema that was renamed, deleted or lost its profile shows all files again.
+    const schemaName = $derived(
+        schemas.some(({ name }) => name === appliesTo) ? appliesTo : null,
     );
+    const ofSchema = $derived(filesOfSchema(profiles, schemaName, files));
+    const unnamedFiles = $derived(filesWithoutProfile(profiles, files));
+    const listedFiles = $derived(
+        schemaName
+            ? [...ofSchema.applying, ...(showUnnamed ? unnamedFiles : [])]
+            : files,
+    );
+    const shownFiles = $derived(
+        listedFiles.filter(file => matchesFilter(file.name)),
+    );
+    const shownMissing = $derived(ofSchema.missing.filter(matchesFilter));
 
     // Another workspace selected while the open file has unsaved edits asks first; the file stays
     // until they are saved or discarded.
@@ -212,11 +237,28 @@
         };
     });
 
+    function matchesFilter(name) {
+        return name.toLowerCase().includes(filter.trim().toLowerCase());
+    }
+
+    /** What the list says next to a file: its roles for the schema, or that it is a PROF file. */
+    function noteOf(file) {
+        if (schemaName) {
+            return ofSchema.notes.get(file.id) ?? "no profile";
+        }
+        return profiles.some(profile => profile.profFileId === file.id)
+            ? "PROF"
+            : null;
+    }
+
     async function load(target) {
         const run = ++latestLoad;
         if (target !== workspace) {
             workspace = target;
             files = [];
+            profiles = [];
+            appliesTo = null;
+            showUnnamed = false;
             close();
         }
         if (!target) {
@@ -224,9 +266,10 @@
             await workspaceState.load();
             return;
         }
-        const [list, isReadOnly] = await Promise.all([
+        const [list, isReadOnly, described] = await Promise.all([
             listFiles(target),
             workspaceStore.isReadOnly(target),
+            readProfiles(target),
         ]);
         if (run !== latestLoad) {
             return;
@@ -235,7 +278,11 @@
             toastStore.error("Could not list the constraints files");
             return;
         }
+        if (!described) {
+            toastStore.error("Could not read the profiles");
+        }
         files = list;
+        profiles = described ?? [];
         readOnly = !!isReadOnly;
         if (requested) {
             const { fileId, line } = requested;
@@ -495,11 +542,24 @@
                 aria-label="Filter files"
                 bind:value={filter}
             />
+            {#if profiles.length}
+                <SchemaFilter
+                    {schemas}
+                    {schemaName}
+                    bind:showUnnamed
+                    applyingCount={ofSchema.applying.length}
+                    missingCount={ofSchema.missing.length}
+                    unnamedCount={unnamedFiles.length}
+                    fileCount={files.length}
+                    onchange={name => (appliesTo = name)}
+                />
+            {/if}
             <ul
                 class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
                 aria-label="Files"
             >
                 {#each shownFiles as file (file.id)}
+                    {@const note = noteOf(file)}
                     <li>
                         <button
                             class="hover:bg-button-hover-background w-full cursor-pointer justify-start rounded px-2 py-1 text-left {file.id ===
@@ -514,13 +574,27 @@
                                 whenSaved(() => open(file.id))}
                         >
                             <span class="min-w-0 truncate">{file.name}</span>
+                            {#if note}
+                                <Badge text={note} variant="muted" />
+                            {/if}
                         </button>
                     </li>
                 {:else}
-                    <li class="text-text-subtle px-2 text-sm">
-                        {workspace
-                            ? "No constraints files."
-                            : "Select a workspace in the editor first."}
+                    {#if !shownMissing.length}
+                        <li class="text-text-subtle px-2 text-sm">
+                            {workspace
+                                ? "No constraints files."
+                                : "Select a workspace in the editor first."}
+                        </li>
+                    {/if}
+                {/each}
+                {#each shownMissing as name (name)}
+                    <li
+                        class="text-text-subtle flex items-center gap-2 px-2 py-1"
+                        title={`${name}: named by a profile, not in the workspace`}
+                    >
+                        <span class="min-w-0 truncate">{name}</span>
+                        <Badge text="missing" variant="muted" />
                     </li>
                 {/each}
             </ul>

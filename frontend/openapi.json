@@ -1066,6 +1066,12 @@
       },
       "FileClassRelationsDTO" : {
         "properties" : {
+          "appliesVia" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "derivedPropertyShapes" : {
             "items" : {
               "$ref" : "#/components/schemas/PropertyShapesWrapper"
@@ -1099,6 +1105,12 @@
       },
       "FilePropertyShapesDTO" : {
         "properties" : {
+          "appliesVia" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "fileId" : {
             "format" : "uuid",
             "type" : "string"
@@ -1554,6 +1566,24 @@
         },
         "type" : "object"
       },
+      "NamedFileDTO" : {
+        "properties" : {
+          "fileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "NamespaceDTO" : {
         "properties" : {
           "prefix" : {
@@ -1881,6 +1911,30 @@
             "type" : "string"
           },
           "prefix" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ProfileDTO" : {
+        "properties" : {
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NamedFileDTO"
+            },
+            "type" : "array"
+          },
+          "profFileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "schemaNames" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "token" : {
             "type" : "string"
           }
         },
@@ -11303,6 +11357,52 @@
           }
         },
         "summary" : "Replace the text of a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/profiles" : {
+      "get" : {
+        "description" : "Lists the profiles that the PROF files among the constraints files describe, ordered by token, each with the schemas that have its version IRI and the constraints files it names. A file the workspace lacks has no fileId.",
+        "operationId" : "listProfiles",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProfileDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List profiles",
         "tags" : [
           "shacl"
         ]

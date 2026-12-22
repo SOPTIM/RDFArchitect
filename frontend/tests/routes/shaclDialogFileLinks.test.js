@@ -205,3 +205,38 @@ test.each([
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(hrefs.at(-1)));
     expect(activate).toHaveBeenCalledWith("ws");
 });
+
+test.each([
+    {
+        name: "classDialog_profileNamesAFile_marksOnlyThatFile",
+        component: SHACLClassSpecificPopUp,
+        props: { workspaceName: "ws", schemaName: "eq", reactiveClass: NAMED },
+        sdk: "getShaclRelatedToClass",
+    },
+    {
+        name: "propertyDialog_profileNamesAFile_marksOnlyThatFile",
+        component: SHACLPropertySpecificDialog,
+        props: { property: NAMED, classUuidOverride: "c1" },
+        sdk: "getAssociationShacl",
+    },
+])("$name", async ({ component, props, sdk }) => {
+    editorState.selectedWorkspace.updateValue("ws");
+    editorState.selectedGraph.updateValue("eq");
+    const data = MENTIONED_BY[sdk]("applies.ttl");
+    const [group] = data.custom;
+    data.custom = [
+        { ...group, appliesVia: ["EQ", "SC"] },
+        { ...group, fileId: "f2", fileName: "mentions.ttl", appliesVia: [] },
+    ];
+    api[sdk].mockResolvedValue({ data });
+    mountDialog(component, props);
+
+    const text = () => document.body.textContent;
+    await vi.waitFor(() => expect(text()).toContain("mentions.ttl"));
+    expect(text().match(/Applies to [^)]*\)/g)).toEqual([
+        "Applies to eq (EQ, SC)",
+    ]);
+    expect(text().indexOf("Applies to")).toBeLessThan(
+        text().indexOf("mentions.ttl"),
+    );
+});
