@@ -1,0 +1,308 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.git.jgit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.transport.Transport;
+import org.eclipse.jgit.transport.TransportHttp;
+import org.eclipse.jgit.transport.URIish;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitCredentials;
+import org.rdfarchitect.git.GitFile;
+import org.rdfarchitect.git.GitFolder;
+import org.rdfarchitect.git.GitSource;
+import org.springframework.util.unit.DataSize;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** Reads from a repository on disk, which JGit fetches from the way it fetches over HTTP. */
+class JGitRepositoryAdapterTest {
+
+    private static final String SCHEMA =
+            "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>";
+
+    @TempDir Path repositoryDirectory;
+
+    private URI repositoryUrl;
+    private String mainCommit;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        repositoryUrl = repositoryDirectory.toUri();
+        try (var git =
+                Git.init()
+                        .setDirectory(repositoryDirectory.toFile())
+                        .setInitialBranch("main")
+                        .call()) {
+            mainCommit =
+                    commit(
+                            git,
+                            Map.of(
+                                    "README.md", "profiles",
+                                    "rdfs/Equipment.rdf", SCHEMA,
+                                    "rdfs/Topology.ttl", "",
+                                    "rdfs/notes.txt", "not a schema",
+                                    "rdfs/old/Equipment.rdf", SCHEMA,
+                                    "docs/index.md", "no schema here"));
+            git.branchCreate().setName("draft").call();
+            git.checkout().setName("draft").call();
+            commit(git, Map.of("rdfs/Draft.rdf", SCHEMA));
+            git.checkout().setName("main").call();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rdfs", " /rdfs/ "})
+    void read_folderOfDefaultBranch_returnsImportableFilesDirectlyInIt(String path) {
+        var folder = read(repositoryUrl, "", path);
+
+        assertThat(folder.branch()).isEqualTo("main");
+        assertThat(folder.path()).isEqualTo("rdfs");
+        assertThat(folder.commitId()).isEqualTo(mainCommit);
+        assertThat(folder.files())
+                .extracting(GitFile::name)
+                .containsExactly("Equipment.rdf", "Topology.ttl");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"draft", " refs/heads/draft "})
+    void read_otherBranch_readsThatBranch(String branch) {
+        var folder = read(repositoryUrl, branch, "rdfs");
+
+        assertThat(folder.branch()).isEqualTo("draft");
+        assertThat(folder.files()).extracting(GitFile::name).contains("Draft.rdf");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "release, rdfs, BRANCH_NOT_FOUND",
+        "'main:x', rdfs, BRANCH_NOT_FOUND",
+        "'*', rdfs, BRANCH_NOT_FOUND",
+        "main, shacl, PATH_NOT_FOUND",
+        "main, README.md, PATH_NOT_FOUND",
+        "main, rdfs/../.., PATH_NOT_FOUND"
+    })
+    void read_missingOrInvalidBranchOrMissingFolder_failsWithProblem(
+            String branch, String path, Problem problem) {
+        assertProblem(() -> read(repositoryUrl, branch, path), problem);
+    }
+
+    @Test
+    void read_upperCaseScheme_readsTheRepository() {
+        var upperCaseUrl = URI.create("FILE" + repositoryUrl.toString().substring("file".length()));
+
+        assertThat(read(upperCaseUrl, "main", "rdfs").commitId()).isEqualTo(mainCommit);
+    }
+
+    @Test
+    void read_folderWithoutMatchingFiles_returnsNoFiles() {
+        assertThat(read(repositoryUrl, "main", "docs").files()).isEmpty();
+    }
+
+    @Test
+    void read_missingRepository_failsWithRepositoryNotAccessible() {
+        var missing = repositoryDirectory.resolve("missing").toUri();
+
+        assertProblem(() -> read(missing, "", ""), Problem.REPOSITORY_NOT_ACCESSIBLE);
+    }
+
+    @Test
+    void readFiles_filesLargerThanTheLimit_failsWithSizeLimitExceeded() throws Exception {
+        var properties = new GitImportProperties();
+        properties.setMaxSize(DataSize.ofBytes(SCHEMA.length() - 1L));
+
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            var repository = git.getRepository();
+            assertProblem(
+                    () -> {
+                        try {
+                            GitTreeReader.readFiles(
+                                    repository,
+                                    repository.resolve(mainCommit),
+                                    "rdfs",
+                                    name -> name.endsWith(".rdf"),
+                                    properties);
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    },
+                    Problem.SIZE_LIMIT_EXCEEDED);
+        }
+    }
+
+    @Test
+    void isCancelled_repositoryLargerThanTheLimit_reportsSizeLimitExceeded(@TempDir Path fetched)
+            throws IOException {
+        Files.writeString(fetched.resolve("pack"), "x".repeat(32));
+        var properties = new GitImportProperties();
+        properties.setMaxSize(DataSize.ofBytes(16));
+        var monitor = new LimitingProgressMonitor(properties, fetched, () -> false);
+
+        assertThat(monitor.isCancelled()).isTrue();
+        assertThat(monitor.exceededLimit().getProblem()).isEqualTo(Problem.SIZE_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void read_slowerThanTheTimeLimit_failsWithTimeLimitExceeded() {
+        assertProblem(
+                () ->
+                        read(
+                                repositoryUrl,
+                                "main",
+                                "rdfs",
+                                properties -> properties.setTimeout(Duration.ofNanos(1))),
+                Problem.TIME_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void read_cancelled_stopsWithCancellation() {
+        assertThatThrownBy(() -> read(repositoryUrl, "main", "rdfs", properties -> {}, () -> true))
+                .isInstanceOf(CancellationException.class);
+    }
+
+    @Test
+    void read_hostNotAllowed_failsBeforeConnecting() {
+        assertProblem(
+                () ->
+                        read(
+                                URI.create("https://other.example.com/profiles.git"),
+                                "main",
+                                "rdfs",
+                                properties ->
+                                        properties.setAllowedHosts(List.of("git.example.com"))),
+                Problem.HOST_NOT_ALLOWED);
+    }
+
+    @Test
+    void transportConfig_connectionToHostNotAllowed_isRefused() throws Exception {
+        var properties = new GitImportProperties();
+        properties.setAllowedHosts(List.of(" Git.Example.com "));
+        var transportConfig = new HostAllowlist(properties).transportConfig();
+
+        try (var git = Git.open(repositoryDirectory.toFile());
+                var transport =
+                        Transport.open(
+                                git.getRepository(),
+                                new URIish("https://git.example.com/profiles.git"))) {
+            transportConfig.configure(transport);
+            var connections = ((TransportHttp) transport).getHttpConnectionFactory();
+
+            assertThat(connections.create(URI.create("https://git.example.com/x").toURL()))
+                    .isNotNull();
+            assertThatThrownBy(
+                            () ->
+                                    connections.create(
+                                            URI.create("https://other.example.com/x").toURL()))
+                    .isInstanceOf(HostAllowlist.HostNotAllowedException.class);
+        }
+    }
+
+    @Test
+    void read_anyOutcome_deletesTheTemporaryRepository() throws IOException {
+        var temporaryDirectory = Path.of(System.getProperty("java.io.tmpdir"));
+        var before = temporaryRepositories(temporaryDirectory);
+
+        read(repositoryUrl, "main", "rdfs");
+        assertProblem(() -> read(repositoryUrl, "main", "shacl"), Problem.PATH_NOT_FOUND);
+
+        assertThat(temporaryRepositories(temporaryDirectory)).isEqualTo(before);
+    }
+
+    private static GitFolder read(URI repositoryUrl, String branch, String path) {
+        return read(repositoryUrl, branch, path, properties -> {});
+    }
+
+    private static GitFolder read(
+            URI repositoryUrl,
+            String branch,
+            String path,
+            Consumer<GitImportProperties> configuration) {
+        return read(repositoryUrl, branch, path, configuration, () -> false);
+    }
+
+    /** Reads the files the schema import would take: those with a known RDF extension. */
+    private static GitFolder read(
+            URI repositoryUrl,
+            String branch,
+            String path,
+            Consumer<GitImportProperties> configuration,
+            BooleanSupplier cancelled) {
+        var properties = new GitImportProperties();
+        properties.setMaxSize(DataSize.ofMegabytes(1));
+        configuration.accept(properties);
+        return new JGitRepositoryAdapter(properties)
+                .readFolder(
+                        new GitSource(repositoryUrl, branch, path),
+                        new GitCredentials(null),
+                        name -> name.endsWith(".rdf") || name.endsWith(".ttl"),
+                        cancelled);
+    }
+
+    private static long temporaryRepositories(Path temporaryDirectory) throws IOException {
+        try (var paths = Files.list(temporaryDirectory)) {
+            return paths.filter(
+                            path -> path.getFileName().toString().startsWith("rdfa-git-import-"))
+                    .count();
+        }
+    }
+
+    private static void assertProblem(Runnable read, Problem problem) {
+        assertThatThrownBy(read::run)
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        e -> assertThat(e.getProblem()).isEqualTo(problem));
+    }
+
+    private String commit(Git git, Map<String, String> files) throws Exception {
+        for (var file : files.entrySet()) {
+            var path = repositoryDirectory.resolve(file.getKey());
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, file.getValue(), StandardCharsets.UTF_8);
+        }
+        git.add().addFilepattern(".").call();
+        return git.commit()
+                .setMessage("Add files")
+                .setAuthor("Test", "test@example.com")
+                .setCommitter("Test", "test@example.com")
+                .setSign(false)
+                .call()
+                .name();
+    }
+}

@@ -66,6 +66,7 @@ vi.mock("$lib/config/runtime", () => ({
     PUBLIC_DESKTOP_HEARTBEAT_SECONDS: 10,
     PUBLIC_EMBED_SESSION_HANDSHAKE: false,
     PUBLIC_SHARE_SNAPSHOT_ENABLED: false,
+    PUBLIC_GIT_IMPORT_ENABLED: false,
 }));
 vi.mock(
     "$lib/api/backendConnectionMonitor.svelte.js",
