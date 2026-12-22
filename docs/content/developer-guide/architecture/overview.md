@@ -53,7 +53,8 @@ How the repository is laid out, which components run, and how a request travels 
 |-- desktop/                   desktop packaging: build.sh, icons, signature check
 |-- docker/                    Compose stack: gateway, frontend, backend
 |-- docs/                      this documentation site
-|-- external/                  ENTSO-E application profiles (git submodule, test data)
+|-- external/
+|   `-- entsoe/                ENTSO-E application profiles (git submodules, test data)
 |-- .github/                   workflows, scripts, issue and PR templates, governance
 |-- .pre-commit-config.yaml    pre-commit hooks
 |-- AGENTS.md                  rules for coding agents

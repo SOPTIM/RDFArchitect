@@ -8,7 +8,7 @@ The screenshots of the documentation are created by Playwright scenes in `docs/s
 
 ## Run the scenes
 
-Requirements: the toolchain and the `external/` submodule from [Setup](/developer-guide/setup).
+Requirements: the toolchain and the `external/entsoe/` submodules from [Setup](/developer-guide/setup).
 
 ```bash
 cd docs/screenshots
@@ -38,7 +38,7 @@ npm run screenshots -- scenes/namespaces   # scenes whose file path matches
 ## Add a scene
 
 1. Add `scenes/<image name>.spec.js`. The image name is the file name under `docs/static/img/screenshots/`.
-2. Load data with `importSchemas`. Use the profiles from `external/entsoe-application-profiles-library/`, registered in `support/profiles.js`. Add own sample data only if no profile shows the view.
+2. Load data with `importSchemas`. Use the profiles from `external/entsoe/`, registered in `support/profiles.js`. Add own sample data only if no profile shows the view.
 3. Open the view with a deep link (`openPackage`, `openClass`) or a keyboard shortcut (`openDialogByShortcut`). The menus of the menu bar close right after opening in Playwright.
 4. Make the view readable, e.g. with filters, layout, zoom, or by hiding parts in the browser only.
 5. Write the image with a function from `support/screenshot.js`.
