@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    isInvalidGitRepositoryUrl,
     isInvalidSchemaName,
     isInvalidSuperClass,
     isManuallyEnteredConcreteStereotype,
@@ -184,5 +185,33 @@ describe("schemaNameFromFileName", () => {
         expect(schemaNameFromFileName(name, "graph")).toBe(
             "a".repeat(SCHEMA_NAME_MAX_LENGTH - 1),
         );
+    });
+});
+
+describe("isInvalidGitRepositoryUrl", () => {
+    it("isInvalidGitRepositoryUrl_httpsCloneUrl_returnsNoViolation", () => {
+        expect(
+            isInvalidGitRepositoryUrl("https://github.com/entsoe/CGMES-AP.git"),
+        ).toEqual([]);
+    });
+
+    it.each([
+        "file:///srv/git/profiles.git",
+        "git@github.com:entsoe/CGMES-AP.git",
+        "github.com/entsoe/CGMES-AP",
+        "http:github.com/entsoe/CGMES-AP.git",
+    ])("isInvalidGitRepositoryUrl_noHttpUrl_isRejected", url => {
+        expect(isInvalidGitRepositoryUrl(url)).toEqual([
+            "must be an https:// or http:// URL",
+        ]);
+    });
+
+    it.each([
+        "https://oauth2:glpat-secret@gitlab.example.com/group/project.git",
+        "https://glpat-secret@gitlab.example.com/group/project.git",
+    ])("isInvalidGitRepositoryUrl_credentialsInUrl_pointsToTokenField", url => {
+        expect(isInvalidGitRepositoryUrl(url)).toEqual([
+            "must not contain a user name or token, enter the token in the Token field",
+        ]);
     });
 });

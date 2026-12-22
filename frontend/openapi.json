@@ -1118,6 +1118,27 @@
         },
         "type" : "object"
       },
+      "GitImportRequestDTO" : {
+        "properties" : {
+          "branch" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "repositoryUrl" : {
+            "type" : "string"
+          },
+          "token" : {
+            "format" : "password",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "repositoryUrl"
+        ],
+        "type" : "object"
+      },
       "GraphDTO" : {
         "properties" : {
           "description" : {
@@ -1378,6 +1399,7 @@
           "state" : {
             "enum" : [
               "RUNNING",
+              "READING_SOURCE",
               "SCANNING_PREFIXES",
               "AWAITING_PREFIX_RESOLUTION",
               "COMPLETED",
@@ -1881,6 +1903,33 @@
             "type" : "string"
           },
           "prefix" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ProblemDetail" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "format" : "uri",
+            "type" : "string"
+          },
+          "properties" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "format" : "uri",
             "type" : "string"
           }
         },
@@ -5650,6 +5699,79 @@
           }
         },
         "summary" : "export workspace",
+        "tags" : [
+          "dataset"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/git-imports" : {
+      "post" : {
+        "description" : "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. The token is used for this import only and is not stored.",
+        "operationId" : "importWorkspaceFromGit",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the new workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GitImportRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportJobCreatedResponse"
+                }
+              }
+            },
+            "description" : "Import started"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid repository URL, or credentials in the URL"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The workspace exists or an import is already running for this session"
+          }
+        },
+        "summary" : "Import a workspace from Git",
         "tags" : [
           "dataset"
         ]
