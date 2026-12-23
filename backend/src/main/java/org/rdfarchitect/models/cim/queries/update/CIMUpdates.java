@@ -786,14 +786,18 @@ public class CIMUpdates {
     }
 
     /**
-     * Prepares the target URI of a rename for its new owner. A URI that is only referenced by other
-     * resources carries a {@code rdfa:uuid} of its own; that identity is dropped so the renamed
-     * resource becomes the single owner of the URI. A URI that is still owned by another existing
-     * resource cannot be taken over.
+     * Prepares a URI for its new owner. A URI that is only referenced by other resources, or is
+     * left over from a deleted resource, carries a {@code rdfa:uuid} of its own; that identity is
+     * dropped so the new owner becomes the single owner of the URI. A URI that is still owned by
+     * another existing resource cannot be taken over.
      *
+     * @param graph The graph that contains the URI.
+     * @param uri The URI to take over.
+     * @param newOwnerUuid The uuid of the resource that takes over the URI.
      * @return the dropped uuid, or {@code null} if the uri carried no foreign identity.
+     * @throws ResourceConflictException if another existing resource owns the URI.
      */
-    private UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
+    public UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
         var model = ModelFactory.createModelForGraph(graph);
         var resource = model.getResource(uri.toString());
         var foreignUuids =

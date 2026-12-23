@@ -154,7 +154,8 @@ public class UpdateClassLayoutService
                             ? packageUUID
                             : diagramLayout.getDefaultPackageMRID().getUuid();
             var firstLayout =
-                    DLObjectFetcher.fetchDiagram(diagramLayoutModel, resolvedPackageUUID) == null;
+                    DiagramLayoutServiceUtils.hasNoClassLayout(
+                            diagramLayoutModel, resolvedPackageUUID);
 
             if (applyClassPositions(
                     diagramLayoutModel, resolvedPackageUUID, classPositionDTOList)) {
@@ -180,7 +181,8 @@ public class UpdateClassLayoutService
             String workspaceName, UUID diagramUUID, List<ClassPositionDTO> classPositionDTOList) {
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             var diagramLayoutModel = transaction.layout().getDiagramLayoutModel();
-            var firstLayout = DLObjectFetcher.fetchDiagram(diagramLayoutModel, diagramUUID) == null;
+            var firstLayout =
+                    DiagramLayoutServiceUtils.hasNoClassLayout(diagramLayoutModel, diagramUUID);
             if (applyClassPositions(diagramLayoutModel, diagramUUID, classPositionDTOList)) {
                 EdgeLayoutSync.syncEdges(
                         diagramLayoutModel,
