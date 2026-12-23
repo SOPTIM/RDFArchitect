@@ -22,7 +22,6 @@ import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
-import org.apache.jena.graph.Graph;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.assertj.core.api.InstanceOfAssertFactories;
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -408,34 +406,30 @@ class SchemaComparisonServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"See &lt;md:Model.created&gt;", "<b>Line</b>"})
-    void compareGraphs_sameXmlComment_matchesStringInComparisonAndMigration(String text) {
-        var xml = schemaWithComment("  " + text + "  ", "^^rdf:XMLLiteral");
-        var string = schemaWithComment(text, "^^xsd:string");
-
-        assertThat(TripleChangeAnalyser.compareGraphs(xml, string)).isEmpty();
-        assertThat(TripleChangeAnalyser.compareGraphsDisregardingPackages(string, xml)).isEmpty();
-    }
-
-    @ParameterizedTest
-    @CsvSource({"<b>Line</b>, ^^rdf:XMLLiteral", "Line, @en", "Line, ^^xsd:token"})
-    void compareGraphs_differentMarkupLanguageOrOtherDatatype_reportsChange(
-            String text, String suffix) {
-        var original = schemaWithComment(text, suffix);
-        var string = schemaWithComment("Line", "^^xsd:string");
-
-        assertThat(TripleChangeAnalyser.compareGraphs(original, string)).hasSize(1);
-    }
-
-    private static Graph schemaWithComment(String text, String suffix) {
-        return turtle(
+    @CsvSource(
+            textBlock =
+                    """
+                    "  &lt;md:Model.created&gt;  "^^rdf:XMLLiteral, "&lt;md:Model.created&gt;", 0
+                    "  <b>Line</b>  "^^rdf:XMLLiteral, "<b>Line</b>", 0
+                    "<b>Line</b>"^^rdf:XMLLiteral, "Line", 1
+                    "Line"@en, "Line", 1
+                    "Line"^^xsd:token, "Line", 1
+                    """)
+    void compareGraphs_commentLiterals_sameResultForComparisonAndMigration(
+            String before, String after, int expectedChanges) {
+        var schema =
                 """
                 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
                 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-                <http://example.org#Line> a rdfs:Class ; rdfs:comment "%s"%s .
-                """
-                        .formatted(text, suffix));
+                <http://example.org#Line> a rdfs:Class ; rdfs:comment %s .
+                """;
+        var original = turtle(schema.formatted(before));
+        var updated = turtle(schema.formatted(after));
+
+        assertThat(TripleChangeAnalyser.compareGraphs(original, updated)).hasSize(expectedChanges);
+        assertThat(TripleChangeAnalyser.compareGraphsDisregardingPackages(updated, original))
+                .hasSize(expectedChanges);
     }
 
     @Test

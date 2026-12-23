@@ -17,12 +17,14 @@
 
 package org.rdfarchitect.cim.data.queries.update.cimupdates.enumentries;
 
+import static org.apache.jena.graph.GraphUtil.listObjects;
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeAll;
@@ -327,35 +329,25 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
 
         @Test
         void replaceEnumEntry_unchangedCommentOnRename_keepsAllLiteralsUntilEdited() {
+            var graph = GraphFactory.createDefaultGraph();
             var entry = enumEntryOptional.toBuilder().uuid(MY_UUID).build();
             var xml = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
             var description = NodeFactory.createLiteralString("Description");
             var predicate = RDFS.comment.asNode();
             var old = NodeFactory.createURI(EXISTING_ENUM_ENTRY_URI);
             var renamed = entry.getUri().toNode();
-            var prefixes = databasePort.getPrefixMapping(DATASET_NAME);
+            graph.add(old, RDFA.uuid.asNode(), NodeFactory.createLiteralString(MY_UUID.toString()));
+            graph.add(old, predicate, xml);
+            graph.add(old, predicate, description);
 
-            executeWriteTransaction(
-                    graph -> {
-                        graph.add(
-                                old,
-                                RDFA.uuid.asNode(),
-                                NodeFactory.createLiteralString(MY_UUID.toString()));
-                        graph.add(old, predicate, xml);
-                        graph.add(old, predicate, description);
-                        CIMUpdates.replaceEnumEntry(graph, prefixes, entry);
-                        assertThat(
-                                        graph.stream(renamed, predicate, Node.ANY)
-                                                .map(t -> t.getObject()))
-                                .containsExactlyInAnyOrder(xml, description);
+            CIMUpdates.replaceEnumEntry(graph, graph.getPrefixMapping(), entry);
+            assertThat(listObjects(graph, renamed, predicate).toList())
+                    .containsExactlyInAnyOrder(xml, description);
 
-                        entry.setComment(new RDFSComment("Edited", new URI(COMMENT_FORMAT)));
-                        CIMUpdates.replaceEnumEntry(graph, prefixes, entry);
-                        assertThat(
-                                        graph.stream(renamed, predicate, Node.ANY)
-                                                .map(t -> t.getObject()))
-                                .containsExactly(NodeFactory.createLiteralString("Edited"));
-                    });
+            entry.setComment(new RDFSComment("Edited", new URI(COMMENT_FORMAT)));
+            CIMUpdates.replaceEnumEntry(graph, graph.getPrefixMapping(), entry);
+            assertThat(listObjects(graph, renamed, predicate).toList())
+                    .containsExactly(NodeFactory.createLiteralString("Edited"));
         }
 
         @Test
@@ -363,16 +355,14 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
         void replaceEnumEntries_enumClassAndEntriesExist_replacesEnumEntries() {
             // Arrange
             addGraphFromFile(ENUM_CLASS_FILE_PATH);
+            var prefixes = databasePort.getPrefixMapping(DATASET_NAME);
+            var entries = List.of(enumEntryRequired);
 
             // Act
             executeUpdateBuiltAgainstTestGraph(
                     graph ->
                             CIMUpdates.replaceEnumEntries(
-                                            graph,
-                                            databasePort.getPrefixMapping(DATASET_NAME),
-                                            GRAPH_URI,
-                                            MY_UUID,
-                                            List.of(enumEntryRequired))
+                                            graph, prefixes, GRAPH_URI, MY_UUID, entries)
                                     .buildRequest());
 
             // Assert

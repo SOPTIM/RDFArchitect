@@ -22,6 +22,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFFormat;
@@ -47,7 +49,6 @@ import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -192,36 +193,30 @@ class QueryDatasetServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void getDatasetSchema_typedComments_removesTagsOnImportAndOptionallyNormalizesOnExport(
-            boolean normalize) {
-        var statement =
+    void getDatasetSchema_typedComments_normalizesOnlyExports(boolean normalize) {
+        var schema =
                 """
                 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
                 PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                <https://example.org/Grid> rdfs:label "Grid"@en ; rdfs:comment
+                <https://example.org/Grid> rdfs:label "Grid"@en ; rdfs:comment %s .
                 """;
         UserSettingsContext.set(new UserSettings(true, normalize));
         createGraph(
                 "Grid",
-                statement + "\"Grid\"^^rdf:XMLLiteral, \"Bus\"@de, \"Bus\"@en, \"Network\"@en .");
-        var storedComments = turtle(statement + "\"Grid\"^^rdf:XMLLiteral, \"Bus\", \"Network\" .");
-        var expected =
-                normalize ? turtle(statement + "\"Grid\", \"Bus\", \"Network\" .") : storedComments;
+                schema.formatted("'Grid'^^rdf:XMLLiteral, 'Bus'@de, 'Bus'@en, 'Network'@en"));
+        var stored = turtle(schema.formatted("'Grid'^^rdf:XMLLiteral, 'Bus', 'Network'"));
+        var expected = normalize ? turtle(schema.formatted("'Grid', 'Bus', 'Network'")) : stored;
 
-        var export =
-                new QueryGraphService(databasePort, null, null, null)
-                        .getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.TURTLE);
-        assertThat(turtle(export.toString(StandardCharsets.UTF_8)).isIsomorphicWith(expected))
-                .isTrue();
-        var dataset = service.getDatasetSchema(DATASET, RDFFormat.TRIG);
-        var model =
-                RDFParser.fromString(dataset.toString(StandardCharsets.UTF_8), Lang.TRIG)
-                        .toDataset()
-                        .getNamedModel(SchemaIri.of("Grid"));
-        assertThat(model.getGraph().isIsomorphicWith(expected)).isTrue();
+        var graphs = new QueryGraphService(databasePort, null, null, null);
+        var ttl = graphs.getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.TURTLE);
+        assertThat(turtle(ttl.toString(UTF_8)).isIsomorphicWith(expected)).isTrue();
+
+        var trig = service.getDatasetSchema(DATASET, RDFFormat.TRIG);
+        var dataset = RDFParser.fromString(trig.toString(UTF_8), Lang.TRIG).toDataset();
+        var exported = dataset.getNamedModel(SchemaIri.of("Grid")).getGraph();
+        assertThat(exported.isIsomorphicWith(expected)).isTrue();
         try (var tx = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
-            var stored = tx.graph("Grid").getRdfGraph();
-            assertThat(stored.isIsomorphicWith(storedComments)).isTrue();
+            assertThat(tx.graph("Grid").getRdfGraph().isIsomorphicWith(stored)).isTrue();
         }
     }
 

@@ -77,40 +77,30 @@ class SchemaMigrationFlowTest {
     void confirmPropertyMappings_onlyIriAndCommentDatatypeDiffer_migratesAttributeIri() {
         var original = schema("SwitchState", "Switch.state");
         var updated = schema("SwitchState", "Switch.switchState");
-        original.getResource(PREFIX + "Switch.state")
-                .addProperty(
-                        RDFS.comment,
-                        original.createTypedLiteral("State", RDF.xmlLiteral.getURI()));
-        updated.getResource(PREFIX + "Switch.switchState")
-                .removeAll(RDFS.label)
-                .addProperty(RDFS.label, "state")
-                .addProperty(RDFS.comment, "State");
+        var oldProperty = original.getProperty(PREFIX + "Switch.state");
+        var newProperty = updated.getProperty(PREFIX + "Switch.switchState");
+        oldProperty.addProperty(RDFS.comment, "State", RDF.dtXMLLiteral);
+        newProperty.removeAll(RDFS.label).addProperty(RDFS.label, "state");
+        newProperty.addProperty(RDFS.comment, "State");
+
         initContext(original, updated);
         confirmDetectedClassRenames();
         confirmAttributeRename("Switch", "state", "switchState");
 
         var changes = migrationSessionStore.getContext().getDiffAfterPropertyConfirm();
-        var attribute =
-                changes.stream()
-                        .flatMap(c -> c.getAttributes().stream())
-                        .filter(a -> a.getLabel().equals("switchState"))
-                        .findFirst()
-                        .orElseThrow();
+        var attribute = changes.getFirst().getAttributes().getFirst();
         assertThat(attribute.getSemanticResourceChangeType())
                 .isEqualTo(SemanticResourceChangeType.RENAME);
         assertThat(attribute.getChanges()).isEmpty();
 
         var data = ModelFactory.createDefaultModel();
-        var instance = data.createResource(PREFIX + "s1");
         var state = data.createResource(PREFIX + "SwitchState.open");
-        var oldProperty = data.createProperty(PREFIX + "Switch.state");
-        var newProperty = data.createProperty(PREFIX + "Switch.switchState");
-        instance.addProperty(oldProperty, state);
+        var instance = data.createResource(PREFIX + "s1").addProperty(oldProperty, state);
         var builder = new SparqlMigrationBuilder(new SparqlUpdateGenerator(migrationSessionStore));
         UpdateAction.parseExecute(builder.generateMigrationScript(changes), data);
 
-        assertThat(instance.hasProperty(oldProperty)).isFalse();
-        assertThat(instance.hasProperty(newProperty, state)).isTrue();
+        assertThat(data.listStatements().toList())
+                .containsExactly(data.createStatement(instance, newProperty, state));
     }
 
     @Test
