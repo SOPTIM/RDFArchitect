@@ -56,7 +56,7 @@
         "elkjs": "^0.12.0",
         "html-to-image": "^1.11.13",
         "jszip": "^3.10.1",
-        "mermaid": "^12.0.0",
+        "mermaid": "^13.0.0",
         "monaco-editor": "^0.58.0",
         "svelte-collapsible": "^0.3.1",
         "svelte-fa": "^4.0.4",
