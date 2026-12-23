@@ -39,6 +39,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 import java.util.List;
 
@@ -325,19 +326,54 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
     class replaceEnumEntries {
 
         @Test
+        void replaceEnumEntry_unchangedCommentOnRename_keepsAllLiteralsUntilEdited() {
+            var entry = enumEntryOptional.toBuilder().uuid(MY_UUID).build();
+            var xml = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
+            var translation = NodeFactory.createLiteralLang("Description", "fr");
+            var predicate = RDFS.comment.asNode();
+            var old = NodeFactory.createURI(EXISTING_ENUM_ENTRY_URI);
+            var renamed = entry.getUri().toNode();
+            var prefixes = databasePort.getPrefixMapping(DATASET_NAME);
+
+            executeWriteTransaction(
+                    graph -> {
+                        graph.add(
+                                old,
+                                RDFA.uuid.asNode(),
+                                NodeFactory.createLiteralString(MY_UUID.toString()));
+                        graph.add(old, predicate, xml);
+                        graph.add(old, predicate, translation);
+                        CIMUpdates.replaceEnumEntry(graph, prefixes, entry);
+                        assertThat(
+                                        graph.stream(renamed, predicate, Node.ANY)
+                                                .map(t -> t.getObject()))
+                                .containsExactlyInAnyOrder(xml, translation);
+
+                        entry.setComment(new RDFSComment("Edited", new URI(COMMENT_FORMAT)));
+                        CIMUpdates.replaceEnumEntry(graph, prefixes, entry);
+                        assertThat(
+                                        graph.stream(renamed, predicate, Node.ANY)
+                                                .map(t -> t.getObject()))
+                                .containsExactly(NodeFactory.createLiteralString("Edited"));
+                    });
+        }
+
+        @Test
         @DisplayName("Replaces enum entries of a enum class with new enum entries")
         void replaceEnumEntries_enumClassAndEntriesExist_replacesEnumEntries() {
             // Arrange
             addGraphFromFile(ENUM_CLASS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceEnumEntries(
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    MY_UUID,
-                                    List.of(enumEntryRequired))
-                            .build());
+            executeUpdateBuiltAgainstTestGraph(
+                    graph ->
+                            CIMUpdates.replaceEnumEntries(
+                                            graph,
+                                            databasePort.getPrefixMapping(DATASET_NAME),
+                                            GRAPH_URI,
+                                            MY_UUID,
+                                            List.of(enumEntryRequired))
+                                    .buildRequest());
 
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {

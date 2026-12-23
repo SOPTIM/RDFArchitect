@@ -20,24 +20,34 @@ package org.rdfarchitect.services.select;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.GraphDTO;
 import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.context.UserSettings;
+import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -172,6 +182,40 @@ class QueryDatasetServiceTest {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
         service = new QueryDatasetService(databasePort);
+    }
+
+    @AfterEach
+    void tearDown() {
+        UserSettingsContext.clear();
+        SessionContext.clear();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void getDatasetSchema_typedComments_normalizesOnlyExportedCopies(boolean normalize) {
+        var statement =
+                "<https://example.org/Grid> <http://www.w3.org/2000/01/rdf-schema#comment> ";
+        var comments =
+                "\"Grid\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral>, \"Network\"@en .";
+        createGraph("Grid", statement + comments);
+        UserSettingsContext.set(new UserSettings(true, normalize));
+        var expected = turtle(statement + (normalize ? "\"Grid\", \"Network\" ." : comments));
+
+        var export =
+                new QueryGraphService(databasePort, null, null, null)
+                        .getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.TURTLE);
+        assertThat(turtle(export.toString(StandardCharsets.UTF_8)).isIsomorphicWith(expected))
+                .isTrue();
+        var dataset = service.getDatasetSchema(DATASET, RDFFormat.TRIG);
+        var model =
+                RDFParser.fromString(dataset.toString(StandardCharsets.UTF_8), Lang.TRIG)
+                        .toDataset()
+                        .getNamedModel(SchemaIri.of("Grid"));
+        assertThat(model.getGraph().isIsomorphicWith(expected)).isTrue();
+        try (var tx = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            var stored = tx.graph("Grid").getRdfGraph();
+            assertThat(stored.isIsomorphicWith(turtle(statement + comments))).isTrue();
+        }
     }
 
     @Test

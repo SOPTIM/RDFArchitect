@@ -23,7 +23,6 @@ import org.apache.jena.sparql.graph.GraphFactory;
 import org.rdfarchitect.database.GraphContext;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagramCollection;
-import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.rdf.graph.wrapper.DiagramLayoutDelta;
 import org.rdfarchitect.rdf.graph.wrapper.RDFGraphDelta;
@@ -56,7 +55,6 @@ public class GraphWithContext implements GraphContext {
      */
     public GraphWithContext(Graph base, WorkspaceTransactionContext txnContext) {
         GraphUtils.enhanceWithUUIDs(base);
-        CIMModifyingUtils.replaceCommentDatatype(base);
         this.rdfGraph = new RDFGraphDelta(GraphFactory.createDefaultGraph(), txnContext);
         var rdfModel = ModelFactory.createModelForGraph(rdfGraph);
         rdfModel.setNsPrefixes(base.getPrefixMapping());

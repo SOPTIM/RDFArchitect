@@ -26,7 +26,6 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.query.DatasetFactory;
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
@@ -39,6 +38,7 @@ import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.graph.GraphUtils;
@@ -67,11 +67,12 @@ public class QueryDatasetService
     public ByteArrayOutputStream getDatasetSchema(String workspaceName, RDFFormat format) {
         var resultDataset = DatasetFactory.create();
 
-        // fetch graphs and insert into resultDataset
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             for (String schemaName : transaction.schemaNames()) {
+                var schema = transaction.graph(schemaName).getRdfGraph();
+                var copy = CIMModifyingUtils.copyForExport(schema);
                 resultDataset.addNamedModel(
-                        SchemaIri.of(schemaName), getGraphAsModel(workspaceName, schemaName));
+                        SchemaIri.of(schemaName), ModelFactory.createModelForGraph(copy));
             }
         }
 
@@ -85,13 +86,6 @@ public class QueryDatasetService
         RDFDataMgr.write(outStream, resultDataset, format);
 
         return outStream;
-    }
-
-    private Model getGraphAsModel(String workspaceName, String schemaName) {
-        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            var ctx = transaction.graph(schemaName);
-            return ModelFactory.createModelForGraph(GraphUtils.deepCopy(ctx.getRdfGraph()));
-        }
     }
 
     @Override

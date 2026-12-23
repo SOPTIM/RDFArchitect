@@ -29,6 +29,7 @@ import org.rdfarchitect.models.changes.triplechanges.TripleClassChange;
 import org.rdfarchitect.models.changes.triplechanges.TriplePackageChange;
 import org.rdfarchitect.models.changes.triplechanges.TriplePropertyChange;
 import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
@@ -299,36 +300,36 @@ public class TripleChangeAnalyser {
 
         var from = originalValues.get(predicate);
         var to = updatedValues.get(predicate);
-        var valuesDiffer = !Objects.equals(from, to);
-
         if (RDFS.comment.asNode().equals(predicate)) {
-            var normalizedFrom = normalizeCommentValue(from);
-            var normalizedTo = normalizeCommentValue(to);
-            valuesDiffer = !Objects.equals(normalizedFrom, normalizedTo);
+            // Migration compares these values again when it pairs a deletion with an addition.
+            from = normalizeCommentValue(from);
+            to = normalizeCommentValue(to);
         }
 
-        if (valuesDiffer) {
-            var change = new TriplePropertyChange();
-            change.setPredicate(predicate.toString());
-            change.setFrom(from != null ? from.toString() : null);
-            change.setTo(to != null ? to.toString() : null);
-            return change;
-        } else {
+        if (Objects.equals(from, to)) {
             return null;
         }
+        var change = new TriplePropertyChange();
+        change.setPredicate(predicate.toString());
+        change.setFrom(from != null ? from.toString() : null);
+        change.setTo(to != null ? to.toString() : null);
+        return change;
     }
 
-    private String normalizeCommentValue(Node value) {
-        if (value == null) {
-            return null;
+    private Node normalizeCommentValue(Node comment) {
+        if (comment == null || !comment.isLiteral()) {
+            return comment;
         }
-        if (value.isLiteral()) {
-            var language = value.getLiteralLanguage() == null ? "" : value.getLiteralLanguage();
-            var datatype =
-                    value.getLiteralDatatypeURI() == null ? "" : value.getLiteralDatatypeURI();
-            return value.getLiteralLexicalForm().strip() + "|" + language + "|" + datatype;
+        var value = CIMModifyingUtils.commentForComparison(comment);
+        var trimmed = value.getLiteralLexicalForm().strip();
+        if (trimmed.equals(value.getLiteralLexicalForm())) {
+            return value;
         }
-        return value.toString();
+        return NodeFactory.createLiteral(
+                trimmed,
+                value.getLiteralLanguage(),
+                value.getLiteralBaseDirection(),
+                value.getLiteralDatatype());
     }
 
     /**

@@ -18,14 +18,18 @@
 package org.rdfarchitect.services.schemaComparison;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -38,6 +42,7 @@ import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.compare.SchemaComparisonService;
+import org.rdfarchitect.services.compare.TripleChangeAnalyser;
 import org.springframework.web.multipart.MultipartFile;
 
 import utils.TestWorkspaces;
@@ -399,6 +404,35 @@ class SchemaComparisonServiceTest {
 
         // assert
         assertThat(result).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
+    }
+
+    @Test
+    void compareGraphs_plainTextXmlComment_matchesStringInComparisonAndMigration() {
+        var xml = schemaWithComment("  See &lt;md:Model.created&gt;  ", "^^rdf:XMLLiteral");
+        var string = schemaWithComment("See &lt;md:Model.created&gt;", "^^xsd:string");
+
+        assertThat(TripleChangeAnalyser.compareGraphs(xml, string)).isEmpty();
+        assertThat(TripleChangeAnalyser.compareGraphsDisregardingPackages(string, xml)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"<b>Line</b>, ^^rdf:XMLLiteral", "Line, @en", "Line, ^^xsd:token"})
+    void compareGraphs_markupLanguageOrOtherDatatype_reportsChange(String text, String suffix) {
+        var original = schemaWithComment(text, suffix);
+        var string = schemaWithComment(text, "^^xsd:string");
+
+        assertThat(TripleChangeAnalyser.compareGraphs(original, string)).hasSize(1);
+    }
+
+    private static Graph schemaWithComment(String text, String suffix) {
+        return turtle(
+                """
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                <http://example.org#Line> a rdfs:Class ; rdfs:comment "%s"%s .
+                """
+                        .formatted(text, suffix));
     }
 
     @Test

@@ -21,15 +21,18 @@ import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.Statement;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
-import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
+import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.rdf.graph.GraphUtils;
+
+import java.util.function.UnaryOperator;
 
 @UtilityClass
 public class CIMModifyingUtils {
@@ -129,25 +132,36 @@ public class CIMModifyingUtils {
         }
     }
 
-    /**
-     * Replaces the current datatype of the comments with {@code xsd:string}
-     *
-     * @param graph the graph holding the cim schema
-     */
-    public void replaceCommentDatatype(Graph graph) {
-        graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY)
-                .toList()
-                .forEach(
-                        triple -> {
-                            var newComment =
-                                    new RDFSComment(
-                                            triple.getObject().getLiteralLexicalForm(),
-                                            new URI("http://www.w3.org/2001/XMLSchema#string"));
-                            graph.delete(triple);
-                            graph.add(
-                                    triple.getSubject(),
-                                    RDFS.comment.asNode(),
-                                    newComment.asTypedLiteral().asNode());
-                        });
+    /** Escaped examples such as {@code &lt;md:Model.created&gt;} are text in CGMES comments. */
+    public Node commentForComparison(Node value) {
+        if (!value.isLiteral() || !RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())) {
+            return value;
+        }
+        var text = value.getLiteralLexicalForm();
+        return text.contains("<") ? value : NodeFactory.createLiteralString(text);
+    }
+
+    /** Copies a schema for RDFS export, optionally writing all comment literals as strings. */
+    public Graph copyForExport(Graph schema) {
+        var copy = GraphUtils.deepCopy(schema);
+        if (UserSettingsContext.get().normalizeComments()) {
+            mapComments(
+                    copy, value -> NodeFactory.createLiteralString(value.getLiteralLexicalForm()));
+        }
+        return copy;
+    }
+
+    private void mapComments(Graph graph, UnaryOperator<Node> transform) {
+        for (var triple : graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY).toList()) {
+            var value = triple.getObject();
+            if (!value.isLiteral()) {
+                continue;
+            }
+            var replacement = transform.apply(value);
+            if (!replacement.equals(value)) {
+                graph.delete(triple);
+                graph.add(triple.getSubject(), triple.getPredicate(), replacement);
+            }
+        }
     }
 }

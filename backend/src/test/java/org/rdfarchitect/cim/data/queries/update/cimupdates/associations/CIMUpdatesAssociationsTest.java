@@ -34,6 +34,7 @@ import org.rdfarchitect.models.cim.data.dto.CIMAssociationPair;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSAssociationUsed;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSInverseRoleName;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSMultiplicity;
+import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSDomain;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.RDFSRange;
@@ -135,18 +136,35 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
         void replaceAssociation_associationAndInverseExist_replacesAssociation() {
             // Arrange
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
+            var comment = NodeFactory.createLiteralLang(COMMENT, "en");
+            addTriple(
+                    NodeFactory.createURI(EXISTING_INVERSE_ASSOC_URI),
+                    RDFS.comment.asNode(),
+                    comment);
+            var inverse =
+                    associationInverseRequired.toBuilder()
+                            .comment(new RDFSComment(COMMENT, new URI(COMMENT_FORMAT)))
+                            .build();
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceAssociation(
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    new CIMAssociationPair(
-                                            associationRequired, associationInverseRequired))
-                            .build());
+            executeUpdateBuiltAgainstTestGraph(
+                    graph ->
+                            CIMUpdates.replaceAssociation(
+                                            graph,
+                                            databasePort.getPrefixMapping(DATASET_NAME),
+                                            GRAPH_URI,
+                                            new CIMAssociationPair(associationRequired, inverse))
+                                    .buildRequest());
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {
                 var ctx = transaction.graph(GRAPH_URI);
+                assertThat(
+                                ctx.getRdfGraph()
+                                        .contains(
+                                                NodeFactory.createURI(INVERSE_ASSOC_URI),
+                                                RDFS.comment.asNode(),
+                                                comment))
+                        .isTrue();
                 // isFalse
                 assertThat(
                                 ctx.getRdfGraph()
@@ -280,16 +298,18 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceAssociations(
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    MY_UUID,
-                                    List.of(
-                                            new CIMAssociationPair(
-                                                    associationRequired,
-                                                    associationInverseRequired)))
-                            .build());
+            executeUpdateBuiltAgainstTestGraph(
+                    graph ->
+                            CIMUpdates.replaceAssociations(
+                                            graph,
+                                            databasePort.getPrefixMapping(DATASET_NAME),
+                                            GRAPH_URI,
+                                            MY_UUID,
+                                            List.of(
+                                                    new CIMAssociationPair(
+                                                            associationRequired,
+                                                            associationInverseRequired)))
+                                    .buildRequest());
 
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {

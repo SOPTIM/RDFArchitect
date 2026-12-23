@@ -75,6 +75,32 @@ class SchemaMigrationFlowTest {
     }
 
     @Test
+    void confirmPropertyMappings_renamedAttributeWithSameComment_ignoresXmlLiteralType() {
+        var original = schema("SwitchState", "Switch.state");
+        var updated = schema("SwitchState", "Switch.switchState");
+        original.getResource(PREFIX + "Switch.state")
+                .addProperty(
+                        RDFS.comment,
+                        original.createTypedLiteral("State", RDF.xmlLiteral.getURI()));
+        updated.getResource(PREFIX + "Switch.switchState").addProperty(RDFS.comment, "State");
+        initContext(original, updated);
+        confirmDetectedClassRenames();
+        confirmAttributeRename("Switch", "state", "switchState");
+
+        var attribute =
+                migrationSessionStore.getContext().getDiffAfterPropertyConfirm().stream()
+                        .flatMap(c -> c.getAttributes().stream())
+                        .filter(a -> a.getLabel().equals("switchState"))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(attribute.getSemanticResourceChangeType())
+                .isEqualTo(SemanticResourceChangeType.RENAME);
+        assertThat(attribute.getChanges())
+                .extracting(SemanticFieldChange::getSemanticFieldChangeType)
+                .doesNotContain(SemanticFieldChangeType.COMMENT_CHANGE);
+    }
+
+    @Test
     void getDefaultValueViews_enumDatatypeClassRenamed_reportsDatatypeRename() {
         initContext(
                 schema("SwitchState", "Switch.state"), schema("SwitchStateKind", "Switch.state"));
