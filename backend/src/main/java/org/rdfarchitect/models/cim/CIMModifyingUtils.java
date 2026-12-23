@@ -20,7 +20,6 @@ package org.rdfarchitect.models.cim;
 import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
-import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
@@ -31,8 +30,6 @@ import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.rdf.graph.GraphUtils;
-
-import java.util.function.UnaryOperator;
 
 @UtilityClass
 public class CIMModifyingUtils {
@@ -132,36 +129,13 @@ public class CIMModifyingUtils {
         }
     }
 
-    /** Escaped examples such as {@code &lt;md:Model.created&gt;} are text in CGMES comments. */
-    public Node commentForComparison(Node value) {
-        if (!value.isLiteral() || !RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())) {
-            return value;
-        }
-        var text = value.getLiteralLexicalForm();
-        return text.contains("<") ? value : NodeFactory.createLiteralString(text);
-    }
-
     /** Copies a schema for RDFS export, optionally writing all comment literals as strings. */
     public Graph copyForExport(Graph schema) {
         var copy = GraphUtils.deepCopy(schema);
         if (UserSettingsContext.get().normalizeComments()) {
-            mapComments(
+            GraphUtils.mapComments(
                     copy, value -> NodeFactory.createLiteralString(value.getLiteralLexicalForm()));
         }
         return copy;
-    }
-
-    private void mapComments(Graph graph, UnaryOperator<Node> transform) {
-        for (var triple : graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY).toList()) {
-            var value = triple.getObject();
-            if (!value.isLiteral()) {
-                continue;
-            }
-            var replacement = transform.apply(value);
-            if (!replacement.equals(value)) {
-                graph.delete(triple);
-                graph.add(triple.getSubject(), triple.getPredicate(), replacement);
-            }
-        }
     }
 }

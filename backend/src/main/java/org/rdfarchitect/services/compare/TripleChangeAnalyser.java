@@ -29,11 +29,11 @@ import org.rdfarchitect.models.changes.triplechanges.TripleClassChange;
 import org.rdfarchitect.models.changes.triplechanges.TriplePackageChange;
 import org.rdfarchitect.models.changes.triplechanges.TriplePropertyChange;
 import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
-import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -320,7 +320,7 @@ public class TripleChangeAnalyser {
         if (comment == null || !comment.isLiteral()) {
             return comment;
         }
-        var value = CIMModifyingUtils.commentForComparison(comment);
+        var value = GraphUtils.commentForComparison(comment);
         var trimmed = value.getLiteralLexicalForm().strip();
         if (trimmed.equals(value.getLiteralLexicalForm())) {
             return value;
