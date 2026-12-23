@@ -24,6 +24,7 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 - Without a workspace chosen, the import goes into the workspace `default`.
 - A schema is named after its file without the extension. Characters not allowed in a schema name become `_` ([Schema names](/user-guide/structuring-schemas#manage-schemas)). A name already taken gets a number appended.
+- Imports preserve comment datatypes and language tags. This also applies to Git imports and workspace files.
 - **Cancel** stops after the current file. The files read up to then are still imported.
 - Closing the dialog while the import runs works like **Cancel**.
 - If the files declare a prefix differently from the workspace, the dialog asks how to resolve it: [Prefix conflicts](/user-guide/namespaces#prefix-conflicts).
