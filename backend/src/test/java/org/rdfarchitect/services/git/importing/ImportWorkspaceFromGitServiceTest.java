@@ -178,6 +178,7 @@ class ImportWorkspaceFromGitServiceTest {
                 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
                 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
                 cim:Package_Grid a cims:ClassCategory ; rdfs:label "Grid"@en .
+                cim:Package_Grid rdfs:comment "<b>Grid</b>"^^xsd:string .
                 cim:Gadget rdfs:comment "See &lt;md:Model.created&gt;"^^xsd:string .
                 cim:Gadget cims:belongsToCategory cim:Package_Grid ; cim:property [ rdfs:label "Length" ] .
                 """

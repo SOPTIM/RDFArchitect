@@ -60,7 +60,7 @@ After the workspace import commits, the Git callback sets the link and runs `Git
 
 - Match the schema name exactly against the filename without its final RDF extension. Only single-graph syntaxes qualify. Skip unrelated files, dataset formats and ZIP contents.
 - Remove internal UUIDs from a copy of the saved graph. Compare it directly with the parsed file using Jena's `isIsomorphicWith`.
-- If the graphs differ, compare plain-text `rdf:XMLLiteral` comments as `xsd:string` in both graphs. Keep whitespace, language tags, XML markup and other datatypes intact.
+- If the graphs differ, compare `rdf:XMLLiteral` comments as `xsd:string` in both graphs. Keep whitespace, language tags, XML markup and other datatypes intact.
 - If the graphs still differ, remove the `Package_` prefix from package IRIs and labels in both graphs and compare again. A match at this step goes into `WorkspaceImported.info`. Both steps require the original triple count to stay the same.
 - Report other differences and missing, ambiguous or unreadable files in `WorkspaceImported.notices`. The saved graph and its diagram references stay intact.
 

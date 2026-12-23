@@ -59,7 +59,7 @@ Press **Enter** in a text field to continue or on a focused button to activate i
 
 - If the folder contains one [workspace file](/user-guide/saving-workspaces#workspace-files) (`.rdfa`), the wizard shows its name. RDFArchitect opens that file with its schemas, diagrams, layouts and custom SHACL. The new workspace links to the selected Git revision.
 - For each saved schema, the import checks the RDFS file with the same name before the extension. For example, `Equipment` matches `Equipment.rdf`. Names are case-sensitive. The comparison skips additional schemas, ZIP archives and dataset formats such as TriG and N-Quads.
-- Matching graphs need no message. Identical plain text in an `rdf:XMLLiteral` comment and an `xsd:string` comment counts as a match. Language tags and XML markup still matter.
+- Matching graphs need no message. An `rdf:XMLLiteral` comment matches an `xsd:string` comment if their text, including any XML markup, is identical. Differences in whitespace and language tags still count.
 - If only the `Package_` prefix differs in package names or labels, the summary shows an information note. Other differences and missing, unreadable or ambiguous files produce warnings. The saved schema is kept in every case.
 - If the folder contains several workspace files, choose another folder or move each workspace into its own folder in Git.
 - If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
