@@ -17,7 +17,7 @@
 
 package org.rdfarchitect.git.jgit;
 
-import lombok.experimental.UtilityClass;
+import lombok.RequiredArgsConstructor;
 
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
@@ -25,16 +25,20 @@ import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.git.GitBrowsePort.GitPreview;
 import org.rdfarchitect.git.GitFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
-/** Reads the files of one folder from a commit in a local repository. */
-@UtilityClass
-class GitTreeReader {
+/** Indexes a commit by file name and reads files directly in a selected folder. */
+final class GitTreeReader {
+    private final Map<String, ObjectId> trees = new HashMap<>();
 
     /**
      * Returns the files directly in the folder whose names pass the filter. Subfolders are skipped.
@@ -49,7 +53,13 @@ class GitTreeReader {
             Predicate<String> fileNameFilter,
             GitImportProperties properties)
             throws IOException {
-        var folder = findFolder(repository, repository.parseCommit(commitId).getTree(), path);
+        var folder =
+                trees.isEmpty()
+                        ? findFolder(repository, repository.parseCommit(commitId).getTree(), path)
+                        : trees.get(path);
+        if (folder == null) {
+            throw GitImportProblems.pathNotFound(path);
+        }
         var files = new ArrayList<GitFile>();
         var size = 0L;
         try (var walk = new TreeWalk(repository)) {
@@ -73,16 +83,77 @@ class GitTreeReader {
         return files;
     }
 
+    GitPreview index(Repository repository, ObjectId commitId, LimitingProgressMonitor monitor)
+            throws IOException {
+        var root = repository.parseCommit(commitId).getTree();
+        var folders = new ArrayList<FolderFiles>();
+        var activeByDepth = new HashMap<Integer, FolderFiles>();
+        activeByDepth.put(0, addFolder(folders, "", root));
+        try (var walk = new TreeWalk(repository)) {
+            walk.addTree(root);
+            while (walk.next()) {
+                monitor.checkPreviewEntry(walk.getPathLength());
+                var parent = activeByDepth.get(walk.getDepth());
+                if (walk.isSubtree()) {
+                    // Decode each component independently. Git names can use different encodings.
+                    var path = parent.childPath(walk.getNameString());
+                    var child = addFolder(folders, path, walk.getObjectId(0));
+                    activeByDepth.put(walk.getDepth() + 1, child);
+                    walk.enterSubtree();
+                } else if (isFile(walk.getFileMode(0))) {
+                    parent.add(walk.getNameString());
+                }
+            }
+        }
+        return new GitPreview(
+                commitId.name(), folders.stream().map(FolderFiles::toFolder).toList());
+    }
+
+    private FolderFiles addFolder(List<FolderFiles> folders, String path, ObjectId tree) {
+        if (trees.putIfAbsent(path, tree) != null) {
+            throw GitImportProblems.ambiguousName();
+        }
+        var folder = new FolderFiles(path);
+        folders.add(folder);
+        return folder;
+    }
+
+    @RequiredArgsConstructor
+    private static final class FolderFiles {
+        private final String path;
+        private final LinkedHashSet<String> files = new LinkedHashSet<>();
+        private int zipCount;
+
+        String childPath(String name) {
+            return path.isEmpty() ? name : path + "/" + name;
+        }
+
+        void add(String name) {
+            if (!GitFile.isImportable(name)) {
+                return;
+            }
+            if (!files.add(name)) {
+                throw GitImportProblems.ambiguousName();
+            }
+            if (GitFile.isArchive(name)) {
+                zipCount++;
+            }
+        }
+
+        GitPreview.Folder toFolder() {
+            return new GitPreview.Folder(path, List.copyOf(files), zipCount);
+        }
+    }
+
     private ObjectId findFolder(Repository repository, ObjectId root, String path)
             throws IOException {
         if (path.isEmpty()) {
             return root;
         }
         try (var walk = TreeWalk.forPath(repository, path, root)) {
-            if (walk == null || !FileMode.TREE.equals(walk.getFileMode(0))) {
-                throw GitImportProblems.pathNotFound(path);
-            }
-            return walk.getObjectId(0);
+            return walk != null && FileMode.TREE.equals(walk.getFileMode(0))
+                    ? walk.getObjectId(0)
+                    : null;
         }
     }
 

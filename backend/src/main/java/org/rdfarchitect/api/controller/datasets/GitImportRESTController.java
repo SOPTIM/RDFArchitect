@@ -29,13 +29,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.rdfarchitect.api.controller.datasets.ImportJobRESTController.ImportJobCreatedResponse;
 import org.rdfarchitect.api.dto.git.GitBrowseRequestDTO;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
+import org.rdfarchitect.api.dto.git.GitPreviewRequestDTO;
+import org.rdfarchitect.git.GitBrowsePort.GitPreview;
+import org.rdfarchitect.services.git.importing.DiscardGitPreviewUseCase;
 import org.rdfarchitect.services.git.importing.ImportWorkspaceFromGitUseCase;
 import org.rdfarchitect.services.git.importing.ListGitBranchesUseCase;
+import org.rdfarchitect.services.git.importing.PreviewGitBranchUseCase;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -44,6 +49,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("api")
@@ -55,6 +61,8 @@ public class GitImportRESTController {
     private final ImportWorkspaceFromGitUseCase importWorkspaceFromGitUseCase;
 
     private final ListGitBranchesUseCase branches;
+    private final PreviewGitBranchUseCase previews;
+    private final DiscardGitPreviewUseCase discard;
 
     public record GitBranches(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> branches,
@@ -94,9 +102,28 @@ public class GitImportRESTController {
     }
 
     @Operation(
+            summary = "Preview a Git branch for import",
+            description =
+                    "Fetches a branch and lists its folders and candidate filenames. Supply a fresh UUID. The preview replaces this session's previous preview and expires after ten minutes.",
+            tags = {"dataset"})
+    @PostMapping("/git/previews/{previewId}")
+    public GitPreview previewGitBranch(
+            @PathVariable UUID previewId, @RequestBody GitPreviewRequestDTO request) {
+        return previews.previewGitBranch(previewId, request);
+    }
+
+    @Operation(
+            summary = "Cancel or release a Git preview",
+            tags = {"dataset"})
+    @DeleteMapping("/git/previews/{previewId}")
+    public void discardGitPreview(@PathVariable UUID previewId) {
+        discard.discardGitPreview(previewId);
+    }
+
+    @Operation(
             summary = "Import a workspace from Git",
             description =
-                    "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. The token is used for this import only and is not stored.",
+                    "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. Pass previewId to read the selected revision from a session preview without fetching again. Otherwise the optional token is used for this import only and is not stored.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(responseCode = "202", description = "Import started"),

@@ -15,8 +15,11 @@
  *
  */
 
+import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 
+import XmiSchemaChoice from "$lib/components/XmiSchemaChoice.svelte";
+import { importChoiceOf } from "$lib/utils/importChoice.js";
 import {
     classNamesOf,
     declaredOf,
@@ -35,7 +38,9 @@ import {
     toggledGroup,
     toggledSchema,
     withoutWrapper,
-} from "../../src/lib/utils/packageTree.js";
+} from "$lib/utils/packageTree.js";
+
+import TooltipHost from "../components/TooltipHost.svelte";
 
 /**
  * Model / TC57CIM / IEC61970 / Core, plus a profile beside it. TC57CIM declares nothing of its
@@ -429,4 +434,59 @@ describe("sizeOf", () => {
         expect(sizeOf(node("topology"))).toBe(33);
         expect(sizeOf(node("iec"), PackageScope.PACKAGE_ONLY)).toBe(9);
     });
+});
+
+it("xmiSchemaChoice_expandAndCollapse_keepsSelectionAndShowsProfileDiagrams", async () => {
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const read = {
+        packages: [
+            ...PACKAGES,
+            pkg("hidden", "topology", "Inside profile", {}),
+        ],
+        diagrams: [
+            {
+                id: "diagram",
+                packageId: "topology",
+                name: "Overview",
+                classes: 3,
+            },
+        ],
+    };
+    const tree = mount(TooltipHost, {
+        target,
+        props: {
+            component: XmiSchemaChoice,
+            read,
+            choice: importChoiceOf(read, new Set(), new Set()),
+            expandedPackages: new Set(["profiles"]),
+        },
+    });
+    try {
+        flushSync();
+        const toggle = label => {
+            target.querySelector(`button[aria-label="${label}"]`).click();
+            flushSync();
+        };
+        toggle("Expand TopologyProfile");
+        expect(target.textContent).toContain("Overview");
+        expect(target.textContent).not.toContain("Inside profile");
+        toggle("Expand TC57CIM");
+        toggle("Expand IEC61970");
+        const checkbox = text =>
+            [...target.querySelectorAll("label")]
+                .find(label => label.textContent.includes(text))
+                .querySelector("input");
+        checkbox("only IEC61970 itself").click();
+        flushSync();
+        expect(checkbox("IEC61970").indeterminate).toBe(true);
+        toggle("Collapse TC57CIM");
+        expect(target.textContent).not.toContain("Core");
+        toggle("Expand TC57CIM");
+        expect(checkbox("only IEC61970 itself").checked).toBe(true);
+        expect(checkbox("Core").checked).toBe(false);
+    } finally {
+        await unmount(tree);
+        target.remove();
+    }
 });

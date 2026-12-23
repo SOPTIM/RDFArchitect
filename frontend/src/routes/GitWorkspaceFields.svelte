@@ -20,13 +20,15 @@
     import { Fa } from "svelte-fa";
 
     import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
+    import { counted } from "$lib/utils/plural.js";
+
+    import GitFolderPicker from "./GitFolderPicker.svelte";
 
     let { gitImport } = $props();
     const id = $props.id();
 
     const inputClasses =
         "border-border bg-window-background focus:border-blue ring-none h-9 w-full rounded border-2 p-2 outline-none disabled:opacity-60";
-
     const fieldId = $derived(id + gitImport.step);
 
     $effect(() => {
@@ -46,15 +48,12 @@
     </div>
 {/snippet}
 
-{#snippet field(key, label, placeholder = undefined)}
-    <label for={fieldId} class:font-semibold={key !== "repositoryUrl"}>
-        {label}
-    </label>
+{#snippet field(key, label)}
+    <label for={fieldId} class:font-semibold={key === "name"}>{label}</label>
     <input
         class={inputClasses}
         type={key === "repositoryUrl" ? "url" : "text"}
         id={fieldId}
-        {placeholder}
         autocomplete="off"
         spellcheck="false"
         disabled={gitImport.starting}
@@ -62,12 +61,12 @@
     />
 {/snippet}
 
-{#snippet summary(step, label, value, detail = undefined)}
+{#snippet summary(step, label, value, detail)}
     <div class="border-border flex items-center gap-2 border-b py-2">
         <Fa icon={faCheck} class="text-green" />
         <div class="min-w-0 flex-1">
             <div class="text-nav-secondary-text text-xs">
-                {label}{detail ? " · " + detail : ""}
+                {label} · {detail}
             </div>
             <div class="break-all whitespace-pre-wrap">{value}</div>
         </div>
@@ -154,15 +153,17 @@
             {@render summary(
                 "branch",
                 "Branch",
-                gitImport.branch || "Default branch",
+                gitImport.branch,
+                gitImport.preview.commitId.slice(0, 8),
             )}
             {#if gitImport.step === "folder"}
-                {@render field("path", "3. Folder", "Repository root")}
+                <GitFolderPicker {gitImport} id={fieldId} />
             {:else}
                 {@render summary(
                     "folder",
                     "Folder",
-                    gitImport.normalizedPath || "Repository root",
+                    gitImport.path || "Repository root",
+                    counted(gitImport.selectedFolder.files.length, "file"),
                 )}
                 {@render field("name", "4. Workspace name")}
                 {#if gitImport.nameError && gitImport.name !== ""}

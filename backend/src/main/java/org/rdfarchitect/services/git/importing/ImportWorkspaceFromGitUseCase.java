@@ -32,7 +32,7 @@ public interface ImportWorkspaceFromGitUseCase {
      * commit it was read from. The token is used for this import only and is not stored.
      *
      * @param workspaceName the name of the new workspace
-     * @param request the repository, branch, folder and token to read the files with
+     * @param request the repository, branch, folder and preview ID or token to read the files with
      * @return the id of the import job, to be followed like any other import
      * @throws GitImportException if the repository URL is invalid
      * @throws org.rdfarchitect.exception.database.ResourceConflictException if the workspace exists

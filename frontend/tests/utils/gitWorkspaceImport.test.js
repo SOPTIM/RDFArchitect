@@ -28,6 +28,19 @@ import { comboBoxDriver } from "../components/comboBoxDriver.js";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
 
+function folder(path, files = [], zipCount = 0) {
+    return { path, files, zipCount };
+}
+
+function preview(...folders) {
+    return { commitId: "0123456789", folders };
+}
+
+function doubleClick(button) {
+    button.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    flushSync();
+}
+
 vi.mock("$lib/stores/graphStore.ts", () => ({
     graphStore: {
         getImportStatus: vi.fn(),
@@ -38,6 +51,8 @@ vi.mock("$lib/stores/graphStore.ts", () => ({
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
     workspaceStore: {
         getGitBranches: vi.fn(),
+        getGitPreview: vi.fn(),
+        releaseGitPreview: vi.fn(),
         startGitImport: vi.fn(),
         getWorkspaces: vi.fn(),
     },
@@ -48,6 +63,8 @@ vi.mock("$lib/stores/versionControlStore.ts", () => ({
 
 describe("GitWorkspaceImport", () => {
     let gitImport;
+    let app;
+    let target;
 
     beforeEach(() => {
         vi.useFakeTimers();
@@ -55,7 +72,16 @@ describe("GitWorkspaceImport", () => {
         gitImport = new GitWorkspaceImport();
     });
 
-    afterEach(() => {
+    function render() {
+        target = document.body.appendChild(document.createElement("div"));
+        app = mount(GitWorkspaceFields, { target, props: { gitImport } });
+        flushSync();
+    }
+
+    afterEach(async () => {
+        if (app) await unmount(app);
+        target?.remove();
+        app = target = null;
         vi.useRealTimers();
     });
 
@@ -71,7 +97,7 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.token).toBe("");
     });
 
-    test("next_confirmedSteps_keepSourceReadOnlyAndPreserveEdits", async () => {
+    test("next_confirmedBranch_showsDirectMatchesAndKeepsSourceReadOnly", async () => {
         gitImport.repositoryUrl = URL;
         gitImport.token = "sample";
         workspaceStore.getGitBranches.mockResolvedValueOnce({
@@ -80,86 +106,229 @@ describe("GitWorkspaceImport", () => {
                 defaultBranch: "release/3.0",
             },
         });
-        const target = document.createElement("div");
-        document.body.appendChild(target);
-        const app = mount(GitWorkspaceFields, { target, props: { gitImport } });
-        try {
-            flushSync();
-            expect(target.querySelectorAll("input")).toHaveLength(2);
-            await gitImport.next();
-            flushSync();
-            const { type, options } = comboBoxDriver(() => target);
-            const branch = target.querySelector('[role="combobox"]');
-            expect(branch.value).toBe("release/3.0");
-            expect(branch.selectionStart).toBe(0);
-            expect(branch.selectionEnd).toBe(branch.value.length);
-            type("missing");
-            flushSync(() => branch.click());
-            expect(options()).toHaveLength(2);
-            type("DRAFT");
-            expect(gitImport.canContinue).toBe(false);
-            flushSync(() => options()[0].click());
-            expect(gitImport.branch).toBe("draft");
-            expect(gitImport.canContinue).toBe(true);
-            expect(target.textContent).toContain(URL);
-            expect(target.innerHTML).not.toContain("sample");
-            await gitImport.next();
-            flushSync();
-            expect(gitImport.step).toBe("folder");
-            expect(target.textContent).not.toContain("Workspace name");
-            gitImport.path = "/profiles/EQ/";
-            gitImport.existingNames = ["EQ"];
-            expect(gitImport.canContinue).toBe(true);
-            await gitImport.next();
-            flushSync();
-            expect(gitImport.step).toBe("name");
-            expect(target.textContent).toContain("profiles/EQ");
-            expect(gitImport.canContinue).toBe(false);
-            gitImport.name = "Custom";
-            expect(gitImport.canContinue).toBe(true);
-            target.querySelector('[aria-label="Edit Folder"]').click();
-            flushSync();
-            expect(gitImport.step).toBe("folder");
-            expect(gitImport.path).toBe("/profiles/EQ/");
-            gitImport.path = "/ TP/";
-            expect(gitImport.canContinue).toBe(true);
-            await gitImport.next();
-            flushSync();
-            expect(gitImport.path).toBe("/ TP/");
-            expect(gitImport.name).toBe("Custom");
-            target.querySelector('[aria-label="Edit Branch"]').click();
-            flushSync();
-            expect(gitImport.step).toBe("branch");
-            expect(gitImport.name).toBe("Custom");
-        } finally {
-            await unmount(app);
-            target.remove();
-        }
+        workspaceStore.getGitPreview.mockResolvedValueOnce({
+            data: preview(
+                folder(""),
+                folder("docs"),
+                folder("profiles"),
+                folder("profiles/EQ", ["one.ttl", "two.zip"], 1),
+                folder("profiles/TP", ["other.zip"], 1),
+            ),
+        });
+        render();
+        const { type, options } = comboBoxDriver(() => target);
+        const find = selector => target.querySelector(selector);
+        const row = path => find(`button[title="${path}"]`);
+        expect(target.querySelectorAll("input")).toHaveLength(2);
+        await gitImport.next();
+        flushSync();
+        const branch = find('[role="combobox"]');
+        expect(branch.value).toBe("release/3.0");
+        expect(branch.selectionStart).toBe(0);
+        expect(branch.selectionEnd).toBe(branch.value.length);
+        type("missing");
+        flushSync(() => branch.click());
+        expect(options()).toHaveLength(2);
+        type("DRAFT");
+        expect(gitImport.canContinue).toBe(false);
+        flushSync(() => options()[0].click());
+        expect(gitImport.branch).toBe("draft");
+        expect(gitImport.canContinue).toBe(true);
+        expect(target.textContent).toContain(URL);
+        expect(target.innerHTML).not.toContain("sample");
+        expect(gitImport.preview).toBeNull();
+        await gitImport.next();
+        flushSync();
+        expect(target.textContent).toContain("01234567");
+        expect(gitImport.step).toBe("folder");
+        expect(row("docs").getAttribute("aria-disabled")).toBe("true");
+        expect(find('input[type="checkbox"]')).toBeNull();
+        expect(target.textContent).not.toContain("Workspace name");
+        expect(gitImport.canContinue).toBe(false);
+        expect(target.querySelectorAll("input")).toHaveLength(1);
+        const search = find('input[type="search"]');
+        type("tp");
+        expect(target.textContent).toContain("profiles");
+        expect(target.textContent).toContain("TP");
+        expect(target.textContent).not.toContain("EQ");
+        expect(gitImport.canContinue).toBe(false);
+        flushSync(() => row("profiles/TP").click());
+        expect(search.value).toBe("profiles/TP");
+        expect(gitImport.canContinue).toBe(true);
+        type("");
+        const eq = row("profiles/EQ");
+        flushSync(() => eq.click());
+        expect(gitImport.path).toBe("profiles/EQ");
+        expect(gitImport.name).toBe("EQ");
+        expect(gitImport.canContinue).toBe(true);
+        expect(target.textContent).toContain("1 RDFS · 1 ZIP");
+        expect(target.textContent).not.toContain("one.ttl");
+        doubleClick(eq);
+        expect(target.textContent).toContain("one.ttl");
+        expect(target.textContent).toContain("two.zip");
+        const profiles = row("profiles");
+        expect(profiles.getAttribute("aria-disabled")).toBe("true");
+        profiles.click();
+        doubleClick(profiles);
+        expect(target.textContent).not.toContain("one.ttl");
+        expect(gitImport.path).toBe("profiles/EQ");
+        gitImport.existingNames = ["EQ"];
+        expect(gitImport.canContinue).toBe(true);
+        await gitImport.next();
+        flushSync();
+        expect(gitImport.step).toBe("name");
+        expect(target.textContent).toContain("profiles/EQ");
+        expect(gitImport.canContinue).toBe(false);
+        gitImport.name = "Custom";
+        expect(gitImport.canContinue).toBe(true);
+        const revision = gitImport.preview;
+        flushSync(() => find('[aria-label="Edit Folder"]').click());
+        expect(gitImport.step).toBe("folder");
+        expect(gitImport.preview).toBe(revision);
+        const path = find('input[type="search"]');
+        expect(path.value).toBe("profiles/EQ");
+        type("/profiles/TP/");
+        expect(target.textContent).not.toContain("other.zip");
+        flushSync(() => find('[aria-label="Expand TP"]').click());
+        expect(target.textContent).toContain("other.zip");
+        expect(gitImport.canContinue).toBe(true);
+        await gitImport.next();
+        flushSync();
+        expect(gitImport.path).toBe("profiles/TP");
+        expect(gitImport.name).toBe("Custom");
+        flushSync(() => find('[aria-label="Edit Branch"]').click());
+        expect(gitImport.step).toBe("branch");
+        expect(gitImport.preview).toBeNull();
+        expect(gitImport.name).toBe("Custom");
     });
 
-    test("reset_branchesArriveAfterClosing_doesNotRestoreFields", async () => {
+    test("folder_manyFiles_pagesFilesBeforeNestedFolders", () => {
+        const files = Array.from({ length: 200 }, (_, i) => i + ".ttl");
+        gitImport.preview = preview(
+            folder("", files),
+            folder("child", ["one.ttl"]),
+        );
+        render();
+        expect(target.textContent).toContain("198.ttl");
+        expect(target.textContent).not.toContain("199.ttl");
+        expect(target.textContent).not.toContain("child");
+        [...target.querySelectorAll("button")]
+            .find(button => button.textContent.trim() === "Show more")
+            .click();
+        flushSync();
+        expect(target.textContent).toContain("199.ttl");
+        expect(target.textContent).toContain("child");
+        expect(target.textContent).not.toContain("Show more");
+    });
+
+    test("folder_filterShowsMatchBeforeParentFiles_selectingRootClearsFilter", () => {
+        gitImport.preview = preview(
+            folder(
+                "",
+                Array.from({ length: 200 }, (_, i) => i + ".ttl"),
+            ),
+            folder("other"),
+            folder("target", ["one.ttl"]),
+        );
+        render();
+        comboBoxDriver(() => target).type("tar");
+        expect(target.textContent).toContain("target");
+        expect(target.textContent).not.toContain("other");
+        expect(target.textContent).not.toContain("0.ttl");
+        const root = target.querySelector('[title="Repository root"]');
+        flushSync(() => root.click());
+        expect(target.querySelector("input").value).toBe("");
+        expect(target.textContent).toContain("0.ttl");
+        doubleClick(root);
+        expect(target.textContent).not.toContain("0.ttl");
+        doubleClick(root);
+        flushSync(() =>
+            [...target.querySelectorAll("button")]
+                .find(button => button.textContent.trim() === "Show more")
+                .click(),
+        );
+        expect(target.textContent).toContain("other");
+        comboBoxDriver(() => target).type("tar");
+        doubleClick(root);
+        flushSync(() => root.click());
+        expect(target.textContent).not.toContain("0.ttl");
+        expect(target.textContent).not.toContain("target");
+    });
+
+    test("folder_selectFilteredParent_showsItsFilesWhenExpanded", () => {
+        gitImport.preview = preview(
+            folder(""),
+            folder("parent", ["parent.ttl"]),
+            folder("parent/child", ["child.ttl"]),
+        );
+        render();
+        comboBoxDriver(() => target).type("child");
+        expect(target.textContent).not.toContain("parent.ttl");
+        const parent = target.querySelector('[title="parent"]');
+        flushSync(() => parent.click());
+        expect(target.textContent).toContain("parent.ttl");
+        doubleClick(parent);
+        expect(target.textContent).not.toContain("parent.ttl");
+        doubleClick(parent);
+        expect(target.textContent).toContain("parent.ttl");
+    });
+
+    test("next_changedBranchWithoutPreviousPath_selectsOnlyCandidate", async () => {
+        gitImport.branches = ["main", "next"];
+        gitImport.branch = "next";
+        gitImport.path = "old";
+        workspaceStore.getGitPreview.mockResolvedValueOnce({
+            data: preview(folder(""), folder("new", ["one.ttl"])),
+        });
+        await gitImport.next();
+        expect(gitImport.path).toBe("new");
+        expect(gitImport.canContinue).toBe(true);
+    });
+
+    test("reset_previewArrivesAfterClosing_doesNotRestoreFields", async () => {
         gitImport.repositoryUrl = URL;
+        workspaceStore.getGitBranches.mockResolvedValueOnce({
+            data: { branches: ["draft"] },
+        });
+        await gitImport.next();
+        expect(gitImport.canContinue).toBe(false);
+        gitImport.branch = "draft";
         const pending = Promise.withResolvers();
-        workspaceStore.getGitBranches.mockReturnValueOnce(pending.promise);
+        workspaceStore.getGitPreview.mockReturnValueOnce(pending.promise);
         const next = gitImport.next();
         gitImport.reset();
-        pending.resolve({ data: { branches: ["draft"] } });
+        pending.resolve({ data: { folders: [] } });
         await next;
         expect(gitImport.step).toBe("repository");
-        expect(gitImport.branches).toEqual([]);
+        expect(gitImport.preview).toBeNull();
         expect(gitImport.canContinue).toBe(false);
     });
 
-    test("start_branchNamedLikeAFullRef_keepsTheEntireName", async () => {
+    test("next_folderWithLeadingSpace_importsTheSelectedPathAndRevision", async () => {
         gitImport.repositoryUrl = URL;
         gitImport.branch = "refs/heads/main";
+        gitImport.branches = [gitImport.branch];
+        workspaceStore.getGitPreview.mockResolvedValueOnce({
+            data: preview(
+                folder("EQ", ["one.ttl"]),
+                folder(" EQ", ["two.ttl"]),
+            ),
+        });
+        await gitImport.next();
+        const [previewId, request] = workspaceStore.getGitPreview.mock.lastCall;
+        expect(request.branch).toBe("refs/heads/refs/heads/main");
+        gitImport.path = " EQ";
+        expect(gitImport.selectedFolder.files).toEqual(["two.ttl"]);
+        await gitImport.next();
         workspaceStore.startGitImport.mockResolvedValueOnce({
             error: new Error(),
         });
-        await gitImport.start();
-        expect(workspaceStore.startGitImport.mock.calls[0][1].branch).toBe(
-            "refs/heads/refs/heads/main",
-        );
+        await gitImport.next();
+        expect(workspaceStore.startGitImport.mock.lastCall[1]).toMatchObject({
+            previewId,
+            branch: request.branch,
+            path: " EQ",
+        });
     });
 
     test("next_defaultBranchWithUnicodeSpace_preservesExactRef", async () => {
@@ -252,5 +421,42 @@ describe("GitWorkspaceImport", () => {
             "job-1",
         );
         expect(workspaceStore.getWorkspaces).not.toHaveBeenCalled();
+    });
+
+    test("next_reloadedBranch_importsEnteredFolderAndReleasesOnlyUnusedPreview", async () => {
+        gitImport.repositoryUrl = URL;
+        gitImport.branches = ["main"];
+        gitImport.branch = "main";
+        workspaceStore.getGitPreview.mockResolvedValue({
+            data: preview(
+                folder("", ["root.ttl"]),
+                folder("parent", ["parent.ttl"]),
+            ),
+        });
+        workspaceStore.startGitImport.mockResolvedValue({
+            data: { jobId: "job-1" },
+        });
+        const file = { state: FileState.IMPORTED, schemaName: "parent" };
+        graphStore.getImportStatus.mockResolvedValue({
+            data: { state: JobState.COMPLETED, files: [file] },
+        });
+
+        await gitImport.next();
+        const firstId = workspaceStore.getGitPreview.mock.lastCall[0];
+        gitImport.path = "/parent/";
+        gitImport.edit("branch");
+        await gitImport.next();
+        expect(gitImport.selectedFolder.files).toEqual(["parent.ttl"]);
+
+        await gitImport.next();
+        await gitImport.start();
+        await vi.runAllTimersAsync();
+        expect(gitImport.job.progress.jobState).toBe(JobState.COMPLETED);
+        const dismissed = gitImport.dismiss();
+        gitImport.reset();
+        await dismissed;
+        expect(
+            workspaceStore.releaseGitPreview,
+        ).toHaveBeenCalledExactlyOnceWith(firstId);
     });
 });

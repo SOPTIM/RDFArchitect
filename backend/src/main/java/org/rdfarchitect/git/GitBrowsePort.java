@@ -21,6 +21,7 @@ import org.rdfarchitect.exception.git.GitImportException;
 
 import java.net.URI;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public interface GitBrowsePort {
     /**
@@ -33,5 +34,45 @@ public interface GitBrowsePort {
      */
     GitBranches listBranches(URI url, GitCredentials credentials);
 
+    /**
+     * Fetches one revision for a preview.
+     *
+     * @param source repository and branch
+     * @param credentials access to the repository
+     * @param cancelled signals cancellation
+     * @return a temporary snapshot owned by the caller
+     * @throws GitImportException if the revision cannot be read
+     * @throws java.util.concurrent.CancellationException when cancelled
+     */
+    GitSnapshot preview(GitSource source, GitCredentials credentials, BooleanSupplier cancelled);
+
     record GitBranches(List<String> branches, String defaultBranch) {}
+
+    record GitPreview(String commitId, List<Folder> folders) {
+        public record Folder(String path, List<String> files, int zipCount) {}
+    }
+
+    interface GitSnapshot extends AutoCloseable {
+        /**
+         * Indexes the fetched revision once before the selection is made.
+         *
+         * @return folder paths and candidate file names
+         * @throws GitImportException if the index cannot be built or names are ambiguous
+         * @throws java.util.concurrent.CancellationException when cancelled
+         */
+        GitPreview index();
+
+        /**
+         * Reads import candidates directly in one folder of the indexed revision.
+         *
+         * @param path repository-relative folder or empty for root
+         * @return files and source revision
+         * @throws GitImportException if the folder cannot be read
+         */
+        GitFolder readFolder(String path);
+
+        /** Releases the temporary repository. */
+        @Override
+        void close();
+    }
 }

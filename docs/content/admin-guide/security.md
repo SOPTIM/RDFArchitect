@@ -34,7 +34,7 @@ The [import from Git](/user-guide/importing#git-import) makes the backend fetch 
 - Without `git.import.allowed-hosts`, the backend fetches from every host it can reach, also in its own network, and follows redirects. Set the allowed hosts, limit its outgoing connections in the network, or switch the import off ([Configuration](/admin-guide/configuration#git-import)).
 - Only `https://` and `http://` URLs are accepted, without credentials, query or fragment. Time and download size of each import are limited.
 - The Git configuration of the user the backend runs as (`~/.gitconfig`) applies. Keep settings such as `url.*.insteadOf` or `http.sslVerify = false` out of it.
-- The browser supplies the access token separately for branch discovery and import. The backend sends it only to the host the user entered. It is not stored and not logged, but the server operator could read it. Recommend read-only tokens for one repository, and serve RDFArchitect over HTTPS.
+- The browser supplies the access token separately for branch discovery and preview. The backend sends it only to the host the user entered. It is not stored and not logged, but the server operator could read it. Recommend read-only tokens for one repository, and serve RDFArchitect over HTTPS.
 
 ## Fuseki
 

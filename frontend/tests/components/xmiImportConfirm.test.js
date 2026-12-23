@@ -18,7 +18,9 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, test } from "vitest";
 
-import XmiImportConfirmHost from "./XmiImportConfirmHost.svelte";
+import XmiImportConfirm from "$lib/components/XmiImportConfirm.svelte";
+
+import TooltipHost from "./TooltipHost.svelte";
 
 const MODEL_NS = "http://iec.ch/TC57/CIM#";
 const EXTENSION_NS = "http://entsoe.eu/CIM/SchemaExtension/3/1#";
@@ -50,9 +52,14 @@ function read() {
 function render(props) {
     target = document.createElement("div");
     document.body.appendChild(target);
-    mounted = mount(XmiImportConfirmHost, {
+    mounted = mount(TooltipHost, {
         target,
-        props: { read: read(), choice: CHOICE, ...props },
+        props: {
+            component: XmiImportConfirm,
+            read: read(),
+            choice: CHOICE,
+            ...props,
+        },
     });
     flushSync();
     return target;

@@ -39,19 +39,27 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - **Create Workspace from Git** in the empty editor
 
 1. **Repository** — Paste the HTTP(S) clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Use a URL without credentials, query or fragment. For a private repository enter a read-only access token in **Token**. Choose **Next** to list the branches.
-2. **Branch** — The repository's default branch is selected when available. Start typing to replace the preselection and filter the list without matching case. Click the field or press the down arrow to open the list. Select the branch with its exact spelling. Choose **Next**.
-3. **Folder** — Enter the path, for example `CGMES/RDFS`. An empty path selects the repository root. Enclose a path in slashes to preserve leading or trailing spaces in folder names. Choose **Next**.
+2. **Branch** — The repository's default branch is selected when available. Start typing to replace the preselection and filter the list without matching case. Click the field or press the down arrow to open the list. Select the branch with its exact spelling. Choose **Next** to download the selected branch without its history.
+3. **Folder** — Select a folder or enter its path, for example `CGMES/RDFS`. An empty path selects the repository root. Choose **Next**.
 4. **Workspace name** — Check the suggested name or enter your own. Choose **Create Workspace**.
 
 Press **Enter** in a text field to continue or on a focused button to activate it. Use **Back** to return one step or **Edit** to jump to a completed step. A name you entered stays in place when you change folders.
 
-The workspace name defaults to the last path segment or the repository name for the root.
+**Finding a folder**
+
+- Type in **Folder** to filter the tree or paste a full path. Outer slashes are optional. Clear the field or select the repository root to remove the filter.
+- Click a folder to select its exact path, including any leading or trailing spaces. A single click keeps it open or closed. Double-click the folder or click its arrow to expand or collapse it.
+- While filtering, the tree hides files in folders shown only as parents. Select a parent to include its files in the tree until the next search.
+- Grey folders contain no matching files of their own. You can expand them to reach subfolders, but cannot select them for import.
+- Each count covers only files directly in that folder. Each ZIP counts once. The preview checks extensions only. ZIP contents and schema data are read during import.
+- When you change branches, the wizard keeps the selected folder if it still has candidates. Otherwise it selects the only folder with candidates, if there is just one. The workspace name defaults to the last path segment or the repository name for the root.
+- The import reads the displayed commit, even if the branch moves. The preview expires after ten minutes or when another branch preview replaces it in the same session. Reload the branch with **Next** in the branch step.
 
 **Access and import**
 
 - Editing or clearing the repository URL keeps the token. Clear or replace it before choosing **Next** if the new repository uses different credentials. Closing the dialog clears the token.
 - Tokens work with GitHub and GitLab. Bitbucket Cloud requires a different user name. The browser sends the token to the RDFArchitect server to list branches and fetch the selected branch. RDFArchitect does not persist the token. Decline any browser prompt to save it. With an `http://` URL the token travels unencrypted to the Git host.
-- The [RDFS import](#rdfs-import) formats and ZIP archives are supported. Subfolders are excluded. The import fetches the latest commit of the selected branch without its history.
+- The [RDFS import](#rdfs-import) formats and ZIP archives are supported. Subfolders are excluded. Closing the dialog, creating an empty workspace or continuing to XMI releases the preview.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
 
@@ -60,6 +68,7 @@ The workspace name defaults to the last path segment or the repository name for 
 - the URL is refused (see **Repository URL**)
 - the repository does not exist or cannot be accessed: a private repository without a token, or a token that is invalid or lacks access
 - the branch or the folder does not exist
+- two folder paths or two importable files in one folder have the same decoded name. Rename one of them in Git and reload the branch
 - the folder holds no schema files
 - the Git host cannot be reached, or the server does not allow it
 - the repository is too large, or fetching it takes too long. The limits are set by the server administrator ([Git import](/admin-guide/configuration#git-import)).

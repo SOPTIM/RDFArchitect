@@ -8,21 +8,32 @@ How a workspace is imported from a Git repository. User view: [Import a workspac
 
 ## Entry points
 
-- `api/controller/datasets/GitImportRESTController`: `POST /api/workspaces/{workspaceName}/git-imports` with `GitImportRequestDTO` (`repositoryUrl`, `branch`, `path`, `token`). Registered only with `git.import.enabled`.
+- `api/controller/datasets/GitImportRESTController`: `POST /api/workspaces/{workspaceName}/git-imports` with `GitImportRequestDTO` (`repositoryUrl`, `branch`, `path`, optional `previewId` or `token`). Registered only with `git.import.enabled`.
 - `services/git/importing/ImportWorkspaceFromGitService`: maps the DTO to `GitImportRequest` (`GitImportRequestMapper`), checks, reads the folder and starts the import job.
 - `services/git/importing/GitRepositoryUrls`: accepts only `https` and `http` URLs with a host, without user info, query or fragment.
-- `git/GitRepositoryPort`: the way to Git repositories, with the domain types `GitSource` (repository, branch, folder), `GitCredentials`, `GitFolder` and `GitFile`.
-- `git/jgit/JGitRepositoryAdapter`: implements the port with JGit. JGit is used only in `git/jgit/`:
+- `git/GitRepositoryPort` reads a folder for a direct import. `git/GitBrowsePort` lists branches and fetches a temporary `GitSnapshot` for the wizard.
+- `git/jgit/JGitRepositoryAdapter` implements both ports. Only code in `git/jgit/` uses JGit.
   - `GitBranchResolver` resolves the branch with `ls-remote` before anything is fetched.
-  - `GitTreeReader` reads the files of the folder from the fetched commit.
-  - `LimitingProgressMonitor` stops a fetch that exceeds the limits and remembers which one.
+  - `GitTreeReader` indexes file names for the preview and reads the selected folder for import.
+  - `LimitingProgressMonitor` checks cancellation and limits during the fetch and tree walk.
   - `GitImportProblems` turns JGit errors into `GitImportException`s with messages for the user.
   - `HostAllowlist` checks the host of the URL against `git.import.allowed-hosts` and sets a connection factory on JGit's HTTP transport that checks every connection, so redirects to other hosts fail too.
 - `config/GitImportProperties`: `git.import.*`.
 
 ## Browse before importing
 
-`GitImportRESTController` uses `ListGitBranchesUseCase` implemented by `GitBrowseService`. `POST /api/git/branches` with `repositoryUrl` and optional `token` lists remote heads and the symbolic default branch. The client preselects the default without fetching it.
+`GitImportRESTController` uses three browse use cases implemented by `GitBrowseService`. The client sends credentials in request bodies only. `GitPreviewStore` tracks one pending fetch or snapshot per session without retaining credentials.
+
+1. `POST /api/git/branches` with `repositoryUrl` and optional `token` lists remote heads and the symbolic default branch. The client preselects the default without fetching it.
+2. `POST /api/git/previews/{previewId}` requires the selected `branch` in addition to the repository URL. The client supplies a fresh UUID so it can cancel an in-flight fetch. The backend checks the branch, fetches it at depth one and indexes tree entries without opening blobs. The response includes the commit ID and folders in parent-first order. Each folder lists direct candidate file names and the ZIP count. Both preview and import use `GitFile.isImportable`.
+3. Send `previewId` with the workspace import request, omitting the token. The import job calls `GitPreviewStore.consume` with the preview ID and source. The store checks the session, repository and branch, reads the selected folder once and closes the snapshot. A stale or mismatched preview fails with a reload message.
+4. `DELETE /api/git/previews/{previewId}` or a replacement preview cancels a pending fetch or releases the snapshot. Once the job reports files or completes successfully, the wizard drops the consumed preview ID without sending a separate DELETE. The store closes any snapshot that arrives after cancellation. Unused previews expire ten minutes after indexing.
+
+The snapshot retains the Git tree ID of each displayed folder. The server releases the file name lists after sending the preview. If two folder paths or two candidate file names in one folder decode to the same text, the preview fails with HTTP 422 (`AMBIGUOUS_NAME`).
+
+A cancellation can reach the server before its preview request. The store remembers up to 16 such IDs per session so a late request cannot replace a newer preview. A task runs every minute to remove IDs older than one minute.
+
+Branch and preview errors are HTTP problem details. Browser cancellation aborts the request. A pending remote ref lookup can still run until its I/O timeout.
 
 ## Import job
 
@@ -31,7 +42,7 @@ In the request:
 1. Check the URL (`GitRepositoryUrls`) and that the workspace name is free.
 2. Start an import job (`ImportIntoNewWorkspaceUseCase.startImportIntoNewWorkspace`) with a `FileSource` that reads the folder, and answer `202` with the job id. A running import of the same session answers `409`.
 
-The job fetches the repository in state `READING_SOURCE`:
+For direct API imports without a preview, the job fetches the repository in state `READING_SOURCE`:
 
 3. The adapter checks the host against `git.import.allowed-hosts` and starts the time limit. The Git source removes surrounding ASCII spaces from branch names. The adapter lowercases the URL scheme and removes outer whitespace and slashes from the folder path.
 4. `ls-remote`: resolves an empty branch to the target of `HEAD` and checks that the branch exists. The wizard prefixes each selected branch name with `refs/heads/`, even if the name itself starts with that prefix.
@@ -41,7 +52,7 @@ The job fetches the repository in state `READING_SOURCE`:
 
 Then the job imports the files like an RDFS import. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
 
-The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the job like an RDFS import (`GET /imports/{jobId}`). **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while it reads the repository, the dialog shows the form again with the error.
+The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the job like an RDFS import (`GET /imports/{jobId}`). For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while it reads the repository, the dialog shows the form again with the error.
 
 ## Errors
 
@@ -58,13 +69,22 @@ The adapter reads `git.import.timeout` and `git.import.max-size` from `GitImport
 
 - `LimitingProgressMonitor` cancels the fetch when the job is cancelled, the read takes too long or the temporary repository grows too large. Its deadline starts before `ls-remote`. JGit asks it only between objects, so one large object can exceed both limits.
 - `ls-remote` and the fetch also get the timeout as JGit's I/O timeout.
+- A preview allows up to 100,000 tree entries and 4 MiB of raw path names in total. Both limits include directories and files skipped by the import.
 - The files read from the folder count against the size limit.
 
 ## Token and host
 
 - Passed to the port as `GitCredentials` and to JGit as `HostBoundCredentialsProvider` with the user name `oauth2`, which GitHub and GitLab accept, Bitbucket Cloud not. It answers only for the host of the repository URL: JGit follows redirects, so renamed repositories still work, but sends no token to another host.
-- Not stored, not logged. `toString()` of `GitBrowseRequestDTO`, `GitImportRequestDTO` and `GitCredentials` masks it.
+- Not stored, not logged. `toString()` of `GitBrowseRequestDTO`, `GitPreviewRequestDTO`, `GitImportRequestDTO` and `GitCredentials` masks it.
 
 ## Tests
 
-In `backend/src/test/java/org/rdfarchitect/`: `git/jgit/JGitRepositoryAdapterTest` fetches from a repository on disk, `services/git/importing/GitRepositoryUrlsTest`, `services/git/importing/ImportWorkspaceFromGitServiceTest` (with the real import job and an in-memory database), `services/update/graph/ImportJobServiceTest` (import into a new workspace). Frontend: `tests/utils/gitWorkspaceImport.test.js`.
+Backend tests under `backend/src/test/java/org/rdfarchitect/` cover the following cases.
+
+- `git/jgit/JGitRepositoryAdapterTest` fetches from a repository on disk and checks the preview index and its limits.
+- `services/git/importing/GitRepositoryUrlsTest` checks repository URLs.
+- `services/git/importing/GitPreviewStoreTest` covers cancellation, replacement and expiry.
+- `services/git/importing/ImportWorkspaceFromGitServiceTest` runs the import job against an in-memory database.
+- `services/update/graph/ImportJobServiceTest` covers imports into a new workspace.
+
+The frontend tests the import flow in `tests/utils/gitWorkspaceImport.test.js`.

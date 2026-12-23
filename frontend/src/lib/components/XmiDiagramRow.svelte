@@ -21,13 +21,12 @@
 
     let {
         diagram,
-        diagramGroups = new Map(),
-        orderedRowIds = [],
+        choice,
         deselectedDiagramIds = $bindable(new Set()),
         depth = 0,
     } = $props();
 
-    const home = $derived(homeOf(diagram, diagramGroups, orderedRowIds));
+    const home = $derived(homeOf(diagram, choice.groups, choice.orderedRowIds));
     const available = $derived(home !== null);
 </script>
 
