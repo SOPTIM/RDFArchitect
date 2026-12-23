@@ -30,6 +30,7 @@
         children,
     } = $props();
 
+    let dialog = $state.raw(null);
     let dialogWasOpen = false;
 
     $effect(() => {
@@ -48,6 +49,12 @@
     onDestroy(() => {
         eventStack.removeEvent(closeDialog);
     });
+
+    // Keep an explicitly focused field. Otherwise Enter should confirm instead of clicking the X.
+    function focusDialog() {
+        if (!dialog.contains(document.activeElement))
+            dialog.focus({ preventScroll: true });
+    }
 
     function closeDialog() {
         const onCloseReturn = onClose();
@@ -81,6 +88,8 @@
     <BitsUiDialog.Portal>
         <BitsUiDialog.Overlay class="bg-dialog-backlight fixed inset-0 z-40" />
         <BitsUiDialog.Content
+            bind:ref={dialog}
+            onOpenAutoFocus={focusDialog}
             data-dialog-layer
             class="border-border bg-window-background fixed top-1/2 left-1/2 z-40 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded border border-solid p-2 shadow outline-none {size}"
             {onkeydown}

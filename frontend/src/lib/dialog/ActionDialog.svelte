@@ -85,7 +85,7 @@
             target instanceof HTMLAnchorElement ||
             (target instanceof HTMLElement &&
                 (target.isContentEditable ||
-                    target.closest?.("[data-enter-skip]")))
+                    target.closest("button, [data-enter-skip]")))
         ) {
             return;
         }
