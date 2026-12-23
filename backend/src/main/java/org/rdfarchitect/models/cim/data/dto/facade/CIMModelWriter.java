@@ -26,7 +26,6 @@ import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.api.dto.ontology.OntologyDTO;
-import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.models.cim.data.dto.CIMAssociation;
 import org.rdfarchitect.models.cim.data.dto.CIMAssociationPair;
 import org.rdfarchitect.models.cim.data.dto.CIMAttribute;
@@ -198,12 +197,7 @@ public class CIMModelWriter implements ICIMModelWriter {
         if (comment == null) {
             return;
         }
-        model.add(
-                resource,
-                RDFS.comment,
-                UserSettingsContext.get().normalizeComments()
-                        ? comment.asTypedLiteral()
-                        : comment.asLiteral());
+        model.add(resource, RDFS.comment, comment.asTypedLiteral());
     }
 
     private void writeStereotypes(Resource resource, List<CIMSStereotype> stereotypes) {

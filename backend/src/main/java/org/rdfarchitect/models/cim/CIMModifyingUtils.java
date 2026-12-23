@@ -21,15 +21,16 @@ import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.Statement;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
-import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
+import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 
 @UtilityClass
 public class CIMModifyingUtils {
@@ -129,25 +130,22 @@ public class CIMModifyingUtils {
         }
     }
 
-    /**
-     * Replaces the current datatype of the comments with {@code xsd:string}
-     *
-     * @param graph the graph holding the cim schema
-     */
-    public void replaceCommentDatatype(Graph graph) {
-        graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY)
-                .toList()
-                .forEach(
-                        triple -> {
-                            var newComment =
-                                    new RDFSComment(
-                                            triple.getObject().getLiteralLexicalForm(),
-                                            new URI("http://www.w3.org/2001/XMLSchema#string"));
-                            graph.delete(triple);
-                            graph.add(
-                                    triple.getSubject(),
-                                    RDFS.comment.asNode(),
-                                    newComment.asTypedLiteral().asNode());
-                        });
+    public void removeCommentLanguageTags(Graph graph) {
+        GraphUtils.mapComments(
+                graph,
+                value -> value.getLiteralLanguage().isEmpty() ? value : asStringLiteral(value));
+    }
+
+    private Node asStringLiteral(Node value) {
+        return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
+    }
+
+    /** Copies a schema for RDFS export, optionally writing all comment literals as strings. */
+    public Graph copyForExport(Graph schema) {
+        var copy = GraphUtils.deepCopy(schema);
+        if (UserSettingsContext.get().normalizeComments()) {
+            GraphUtils.mapComments(copy, CIMModifyingUtils::asStringLiteral);
+        }
+        return copy;
     }
 }

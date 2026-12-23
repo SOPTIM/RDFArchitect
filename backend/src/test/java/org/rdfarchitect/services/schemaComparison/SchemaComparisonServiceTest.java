@@ -18,6 +18,7 @@
 package org.rdfarchitect.services.schemaComparison;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
@@ -26,6 +27,8 @@ import org.apache.jena.vocabulary.RDFS;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -38,6 +41,7 @@ import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.compare.SchemaComparisonService;
+import org.rdfarchitect.services.compare.TripleChangeAnalyser;
 import org.springframework.web.multipart.MultipartFile;
 
 import utils.TestWorkspaces;
@@ -399,6 +403,33 @@ class SchemaComparisonServiceTest {
 
         // assert
         assertThat(result).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            textBlock =
+                    """
+                    "  &lt;md:Model.created&gt;  "^^rdf:XMLLiteral, "&lt;md:Model.created&gt;", 0
+                    "  <b>Line</b>  "^^rdf:XMLLiteral, "<b>Line</b>", 0
+                    "<b>Line</b>"^^rdf:XMLLiteral, "Line", 1
+                    "Line"@en, "Line", 1
+                    "Line"^^xsd:token, "Line", 1
+                    """)
+    void compareGraphs_commentLiterals_sameResultForComparisonAndMigration(
+            String before, String after, int expectedChanges) {
+        var schema =
+                """
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                <http://example.org#Line> a rdfs:Class ; rdfs:comment %s .
+                """;
+        var original = turtle(schema.formatted(before));
+        var updated = turtle(schema.formatted(after));
+
+        assertThat(TripleChangeAnalyser.compareGraphs(original, updated)).hasSize(expectedChanges);
+        assertThat(TripleChangeAnalyser.compareGraphsDisregardingPackages(updated, original))
+                .hasSize(expectedChanges);
     }
 
     @Test

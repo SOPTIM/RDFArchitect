@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.update.UpdateAction;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,8 @@ import org.rdfarchitect.models.changes.semanticchanges.SemanticResourceChangeTyp
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.services.compare.TripleChangeAnalyser;
+import org.rdfarchitect.services.schemamigration.artifacts.SparqlMigrationBuilder;
+import org.rdfarchitect.services.schemamigration.artifacts.SparqlUpdateGenerator;
 import org.rdfarchitect.services.schemamigration.defaults.DefaultValuesService;
 import org.rdfarchitect.services.schemamigration.renamings.ClassMappingService;
 import org.rdfarchitect.services.schemamigration.renamings.PropertyMappingService;
@@ -50,10 +53,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Covers how a renamed datatype class is reported to the default-values step: a rename is not a
- * datatype change and must not ask the user for a default value.
- */
 class SchemaMigrationFlowTest {
 
     private static final String PREFIX = "http://example.org#";
@@ -72,6 +71,36 @@ class SchemaMigrationFlowTest {
         classMappingService = new ClassMappingService(migrationSessionStore);
         propertyMappingService = new PropertyMappingService(migrationSessionStore);
         defaultValuesService = new DefaultValuesService(migrationSessionStore);
+    }
+
+    @Test
+    void confirmPropertyMappings_onlyIriAndCommentDatatypeDiffer_migratesAttributeIri() {
+        var original = schema("SwitchState", "Switch.state");
+        var updated = schema("SwitchState", "Switch.switchState");
+        var oldProperty = original.getProperty(PREFIX + "Switch.state");
+        var newProperty = updated.getProperty(PREFIX + "Switch.switchState");
+        oldProperty.addProperty(RDFS.comment, "State", RDF.dtXMLLiteral);
+        newProperty.removeAll(RDFS.label).addProperty(RDFS.label, "state");
+        newProperty.addProperty(RDFS.comment, "State");
+
+        initContext(original, updated);
+        confirmDetectedClassRenames();
+        confirmAttributeRename("Switch", "state", "switchState");
+
+        var changes = migrationSessionStore.getContext().getDiffAfterPropertyConfirm();
+        var attribute = changes.getFirst().getAttributes().getFirst();
+        assertThat(attribute.getSemanticResourceChangeType())
+                .isEqualTo(SemanticResourceChangeType.RENAME);
+        assertThat(attribute.getChanges()).isEmpty();
+
+        var data = ModelFactory.createDefaultModel();
+        var state = data.createResource(PREFIX + "SwitchState.open");
+        var instance = data.createResource(PREFIX + "s1").addProperty(oldProperty, state);
+        var builder = new SparqlMigrationBuilder(new SparqlUpdateGenerator(migrationSessionStore));
+        UpdateAction.parseExecute(builder.generateMigrationScript(changes), data);
+
+        assertThat(data.listStatements().toList())
+                .containsExactly(data.createStatement(instance, newProperty, state));
     }
 
     @Test

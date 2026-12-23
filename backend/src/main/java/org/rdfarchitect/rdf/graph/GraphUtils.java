@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -96,6 +97,27 @@ public class GraphUtils {
                 if (follow && visited.add(object)) {
                     pending.push(object.asResource());
                 }
+            }
+        }
+    }
+
+    public static Node commentForComparison(Node value) {
+        if (!value.isLiteral() || !RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())) {
+            return value;
+        }
+        return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
+    }
+
+    public static void mapComments(Graph graph, UnaryOperator<Node> transform) {
+        for (var triple : graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY).toList()) {
+            var value = triple.getObject();
+            if (!value.isLiteral()) {
+                continue;
+            }
+            var replacement = transform.apply(value);
+            if (!replacement.equals(value)) {
+                graph.delete(triple);
+                graph.add(triple.getSubject(), triple.getPredicate(), replacement);
             }
         }
     }

@@ -24,7 +24,7 @@ import org.apache.jena.arq.querybuilder.UpdateBuilder;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
-import org.apache.jena.rdf.model.Literal;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.ResourceFactory;
@@ -34,7 +34,6 @@ import org.apache.jena.update.UpdateExecutionFactory;
 import org.apache.jena.update.UpdateRequest;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.database.inmemory.SessionDataStore;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMAssociation;
@@ -102,17 +101,21 @@ public class CIMUpdates {
         // replace associations in database
         var updateAssociations =
                 replaceAssociations(
-                        prefixMapping, null, newClass.getUuid(), newClass.getAssociationPairs());
+                        graph,
+                        prefixMapping,
+                        null,
+                        newClass.getUuid(),
+                        newClass.getAssociationPairs());
         UpdateExecutionFactory.create(updateAssociations.build(), dataset).execute();
         // replace enum entries in database
         var updateEnumEntries =
                 replaceEnumEntries(
-                        prefixMapping, null, newClass.getUuid(), newClass.getEnumEntries());
+                        graph, prefixMapping, null, newClass.getUuid(), newClass.getEnumEntries());
         UpdateExecutionFactory.create(updateEnumEntries.build(), dataset).execute();
         // update other references to this class
         updateReferences(graph, prefixMapping, newClass.getUuid(), newClass.getUri());
         // replace classObject in database
-        var updateClassBase = replaceClassBase(prefixMapping, null, newClass);
+        var updateClassBase = replaceClassBase(graph, prefixMapping, null, newClass);
         UpdateExecutionFactory.create(updateClassBase.build(), dataset).execute();
         return releasedUuid;
     }
@@ -121,13 +124,13 @@ public class CIMUpdates {
         var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
         assertNoPackageWithSameIri(graph, newClass.getUri());
         newClass.setUuid(createUUID(graph, newClass));
-        var insertClass = insertClass(prefixMapping, null, newClass);
+        var insertClass = insertClass(graph, prefixMapping, null, newClass);
         UpdateExecutionFactory.create(insertClass.build(), dataset).execute();
         return newClass.getUuid();
     }
 
     private UpdateBuilder insertClass(
-            PrefixMapping prefixMapping, String schemaName, CIMClass newClass) {
+            Graph graph, PrefixMapping prefixMapping, String schemaName, CIMClass newClass) {
         var newClassURI = newClass.getUri().toNode();
         var classBaseUpdate =
                 new CIMBaseUpdateBuilder().addPrefixes(prefixMapping).setGraph(schemaName).build();
@@ -140,12 +143,8 @@ public class CIMUpdates {
         for (var superClass : newClass.getSuperClasses()) {
             classBaseUpdate.addInsert(newClassURI, RDFS.subClassOf, superClass.getUri().toNode());
         }
-        if (newClass.getComment() != null) {
-            classBaseUpdate.addInsert(
-                    newClassURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newClass.getComment()));
-        }
+        appendComment(
+                graph, classBaseUpdate, newClassURI, newClass.getUuid(), newClass.getComment());
         if (newClass.getBelongsToCategory() != null) {
             classBaseUpdate.addInsert(
                     newClassURI,
@@ -186,7 +185,7 @@ public class CIMUpdates {
 
         var request = new UpdateRequest();
 
-        request.add(insertClass(prefixMapping, null, newClass).build());
+        request.add(insertClass(graph, prefixMapping, null, newClass).build());
 
         if (newClass.getAttributes() != null) {
             for (CIMAttribute attribute : newClass.getAttributes()) {
@@ -201,7 +200,7 @@ public class CIMUpdates {
             var enumUpdate =
                     new CIMBaseUpdateBuilder().addPrefixes(prefixMapping).setGraph(null).build();
             for (CIMEnumEntry enumEntry : newClass.getEnumEntries()) {
-                appendInsertEnumEntry(enumUpdate, enumEntry);
+                appendInsertEnumEntry(graph, enumUpdate, enumEntry);
             }
             request.add(enumUpdate.build());
         }
@@ -214,7 +213,7 @@ public class CIMUpdates {
                             .build()
                             .addOptional("?sub", "?pre", "?obj");
             for (CIMAssociationPair pair : newClass.getAssociationPairs()) {
-                appendInsertAssociationPair(assocUpdate, pair);
+                appendInsertAssociationPair(graph, assocUpdate, pair);
             }
             request.add(assocUpdate.build());
         }
@@ -285,7 +284,7 @@ public class CIMUpdates {
                         // value wrappers (which produce a fresh blank-node id per match).
                         .addBind("1", "?__insertAttribute");
 
-        return appendInsertAttribute(baseUpdate, attribute);
+        return appendInsertAttribute(graph, baseUpdate, attribute);
     }
 
     /**
@@ -307,7 +306,8 @@ public class CIMUpdates {
         return request;
     }
 
-    private UpdateBuilder appendInsertAttribute(UpdateBuilder baseUpdate, CIMAttribute attribute) {
+    private UpdateBuilder appendInsertAttribute(
+            Graph graph, UpdateBuilder baseUpdate, CIMAttribute attribute) {
         var newURI = attribute.getUri().toNode();
 
         var label = attribute.getLabel().asLangLiteral();
@@ -332,13 +332,7 @@ public class CIMUpdates {
         } else {
             baseUpdate.addInsert(newURI, RDFS.range, attribute.getDataType().getUri().toNode());
         }
-        // comment
-        if (attribute.getComment() != null) {
-            baseUpdate.addInsert(
-                    newURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(attribute.getComment()));
-        }
+        appendComment(graph, baseUpdate, newURI, attribute.getUuid(), attribute.getComment());
         // isFixed
         appendValueNode(baseUpdate, newURI, CIMS.isFixed, attribute.getFixedValue());
         // isDefault
@@ -508,27 +502,29 @@ public class CIMUpdates {
                         .build()
                         .addOptional("?sub", "?pre", "?obj");
 
-        return appendInsertAssociationPair(baseUpdate, associationPair);
+        return appendInsertAssociationPair(Graph.emptyGraph, baseUpdate, associationPair);
     }
 
     public UpdateBuilder replaceAssociation(
-            PrefixMapping prefixMapping, String schemaName, CIMAssociationPair associationPair) {
+            Graph graph,
+            PrefixMapping prefixMapping,
+            String schemaName,
+            CIMAssociationPair associationPair) {
         var baseUpdate =
                 deleteAssociation(prefixMapping, schemaName, associationPair.getFrom().getUuid());
 
-        return appendInsertAssociationPair(baseUpdate, associationPair);
+        return appendInsertAssociationPair(graph, baseUpdate, associationPair);
     }
 
     private UpdateBuilder appendInsertAssociationPair(
-            UpdateBuilder baseUpdate, CIMAssociationPair associationPair) {
-        var from = associationPair.getFrom();
-        var to = associationPair.getTo();
-        appendInsertAssociation(baseUpdate, from);
-        appendInsertAssociation(baseUpdate, to);
+            Graph graph, UpdateBuilder baseUpdate, CIMAssociationPair associationPair) {
+        appendInsertAssociation(graph, baseUpdate, associationPair.getFrom());
+        appendInsertAssociation(graph, baseUpdate, associationPair.getTo());
         return baseUpdate;
     }
 
-    private void appendInsertAssociation(UpdateBuilder baseUpdate, CIMAssociation association) {
+    private void appendInsertAssociation(
+            Graph graph, UpdateBuilder baseUpdate, CIMAssociation association) {
         baseUpdate
                 .addInsert(association.getUri().toNode(), RDF.type, RDF.Property)
                 .addInsert(
@@ -557,12 +553,12 @@ public class CIMUpdates {
                         association.getUri().toNode(),
                         CIMS.multiplicity,
                         association.getMultiplicity().getUri().toNode());
-        if (association.getComment() != null) {
-            baseUpdate.addInsert(
-                    association.getUri().toNode(),
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(association.getComment()));
-        }
+        appendComment(
+                graph,
+                baseUpdate,
+                association.getUri().toNode(),
+                association.getUuid(),
+                association.getComment());
         for (CIMSStereotype stereotype : association.getStereotypes()) {
             baseUpdate.addInsert(
                     association.getUri().toNode(),
@@ -587,6 +583,7 @@ public class CIMUpdates {
     }
 
     public UpdateBuilder replaceAssociations(
+            Graph graph,
             PrefixMapping prefixMapping,
             String schemaName,
             UUID classUUID,
@@ -596,7 +593,7 @@ public class CIMUpdates {
         for (CIMAssociationPair associationPair : associationPairs) {
             seenFromUUIDs.add(associationPair.getFrom().getUuid());
             if (!seenFromUUIDs.contains(associationPair.getTo().getUuid())) {
-                appendInsertAssociationPair(baseUpdate, associationPair);
+                appendInsertAssociationPair(graph, baseUpdate, associationPair);
             }
         }
         return baseUpdate;
@@ -615,8 +612,8 @@ public class CIMUpdates {
     }
 
     public UpdateBuilder replaceClassBase(
-            PrefixMapping prefixMapping, String schemaName, CIMClass newClass) {
-        return insertClass(prefixMapping, schemaName, newClass)
+            Graph graph, PrefixMapping prefixMapping, String schemaName, CIMClass newClass) {
+        return insertClass(graph, prefixMapping, schemaName, newClass)
                 .addDelete(CIMQueryVars.URI, "?pre", "?obj")
                 .addWhere(CIMQueryVars.URI, RDFA.uuid, newClass.getUuid().toString())
                 .addOptional(CIMQueryVars.URI, "?pre", "?obj");
@@ -635,15 +632,15 @@ public class CIMUpdates {
         return classBaseUpdate;
     }
 
-    private UpdateBuilder insertEnumEntry(
-            PrefixMapping prefixMapping, String schemaName, CIMEnumEntry newEnumEntry) {
-        var classBaseUpdate =
-                new CIMBaseUpdateBuilder().addPrefixes(prefixMapping).setGraph(schemaName).build();
-        appendInsertEnumEntry(classBaseUpdate, newEnumEntry);
-        return classBaseUpdate;
+    private UpdateBuilder enumEntryInsert(
+            Graph graph, PrefixMapping prefixMapping, CIMEnumEntry newEnumEntry) {
+        var update = new CIMBaseUpdateBuilder().addPrefixes(prefixMapping).build();
+        appendInsertEnumEntry(graph, update, newEnumEntry);
+        return update;
     }
 
-    private void appendInsertEnumEntry(UpdateBuilder baseUpdate, CIMEnumEntry newEnumEntry) {
+    private void appendInsertEnumEntry(
+            Graph graph, UpdateBuilder baseUpdate, CIMEnumEntry newEnumEntry) {
         var newEnumEntryURI = NodeFactory.createURI(newEnumEntry.getUri().toString());
         baseUpdate
                 .addInsert(newEnumEntryURI, RDF.type, newEnumEntry.getType().getUri().toNode())
@@ -651,12 +648,12 @@ public class CIMUpdates {
         if (newEnumEntry.getUuid() != null) {
             baseUpdate.addInsert(newEnumEntryURI, RDFA.uuid, newEnumEntry.getUuid().toString());
         }
-        if (newEnumEntry.getComment() != null) {
-            baseUpdate.addInsert(
-                    newEnumEntryURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newEnumEntry.getComment()));
-        }
+        appendComment(
+                graph,
+                baseUpdate,
+                newEnumEntryURI,
+                newEnumEntry.getUuid(),
+                newEnumEntry.getComment());
         if (newEnumEntry.getStereotype() != null) {
             baseUpdate.addInsert(newEnumEntryURI, CIMS.stereotype, CIMStereotypes.enumLiteral);
         }
@@ -664,9 +661,7 @@ public class CIMUpdates {
 
     public void insertEnumEntry(
             Graph graph, PrefixMapping prefixMapping, CIMEnumEntry newEnumEntry) {
-        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
-        var insertEnumEntry = insertEnumEntry(prefixMapping, null, newEnumEntry);
-        UpdateExecutionFactory.create(insertEnumEntry.build(), dataset).execute();
+        executeInsert(graph, enumEntryInsert(graph, prefixMapping, newEnumEntry));
     }
 
     public void deleteEnumEntry(Graph graph, PrefixMapping prefixMapping, UUID enumEntryUUID) {
@@ -691,37 +686,37 @@ public class CIMUpdates {
     }
 
     public UpdateBuilder replaceEnumEntries(
+            Graph graph,
             PrefixMapping prefixMapping,
             String schemaName,
             UUID classUUID,
             List<CIMEnumEntry> enumEntries) {
         var baseUpdate = CIMUpdates.deleteEnumEntries(prefixMapping, schemaName, classUUID);
         for (CIMEnumEntry enumEntry : enumEntries) {
-            appendInsertEnumEntry(baseUpdate, enumEntry);
+            appendInsertEnumEntry(graph, baseUpdate, enumEntry);
         }
         return baseUpdate;
     }
 
     public void replaceEnumEntry(Graph graph, PrefixMapping prefixMapping, CIMEnumEntry enumEntry) {
+        var insert = enumEntryInsert(graph, prefixMapping, enumEntry);
         deleteEnumEntry(graph, prefixMapping, enumEntry.getUuid());
-        insertEnumEntry(graph, prefixMapping, enumEntry);
+        executeInsert(graph, insert);
     }
 
     public void replacePackage(Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
-        assertNoClassWithSameIri(graph, newPackage.getUri());
-        // update belongsToCategory references from classes
+        var insert = packageInsert(graph, prefixMapping, newPackage);
         updateReferences(graph, prefixMapping, newPackage.getUuid(), newPackage.getUri());
-
-        // delete old package
         deletePackage(graph, prefixMapping, newPackage.getUuid());
-
-        // insert new package
-        insertPackage(graph, prefixMapping, newPackage);
+        executeInsert(graph, insert);
     }
 
     public void insertPackage(Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
-        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
+        executeInsert(graph, packageInsert(graph, prefixMapping, newPackage));
+    }
 
+    private UpdateBuilder packageInsert(
+            Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
         var newPackageURI = newPackage.getUri().toNode();
         assertNoClassWithSameIri(graph, newPackage.getUri());
         var packageUpdateBuilder =
@@ -733,14 +728,19 @@ public class CIMUpdates {
             packageUpdateBuilder.addInsert(
                     newPackageURI, RDFA.uuid, newPackage.getUuid().toString());
         }
-        if (newPackage.getComment() != null) {
-            packageUpdateBuilder.addInsert(
-                    newPackageURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newPackage.getComment()));
-        }
+        appendComment(
+                graph,
+                packageUpdateBuilder,
+                newPackageURI,
+                newPackage.getUuid(),
+                newPackage.getComment());
+        return packageUpdateBuilder;
+    }
 
-        UpdateExecutionFactory.create(packageUpdateBuilder.build(), dataset).execute();
+    private void executeInsert(Graph graph, UpdateBuilder insert) {
+        UpdateExecutionFactory.create(
+                        insert.build(), SessionDataStore.wrapGraphInDataset(graph, null))
+                .execute();
     }
 
     public void deletePackage(Graph graph, PrefixMapping prefixMapping, UUID packageUUID) {
@@ -834,12 +834,32 @@ public class CIMUpdates {
         }
     }
 
-    private Literal asLiteralWithOptionalNormalization(RDFSComment comment) {
+    // The editor sends only text. Look up the original literals by UUID to keep their
+    // datatypes even when the resource changes its IRI.
+    private void appendComment(
+            Graph graph, UpdateBuilder update, Node subject, UUID uuid, RDFSComment comment) {
         if (comment == null) {
-            return null;
+            return;
         }
-        return UserSettingsContext.get().normalizeComments()
-                ? comment.asTypedLiteral()
-                : comment.asLiteral();
+        if (uuid != null) {
+            var id = NodeFactory.createLiteralString(uuid.toString());
+            var originals =
+                    graph.stream(Node.ANY, RDFA.uuid.asNode(), id)
+                            .flatMap(
+                                    t ->
+                                            graph.stream(
+                                                    t.getSubject(),
+                                                    RDFS.comment.asNode(),
+                                                    Node.ANY))
+                            .map(Triple::getObject)
+                            .filter(Node::isLiteral)
+                            .toList();
+            if (originals.stream()
+                    .anyMatch(node -> node.getLiteralLexicalForm().equals(comment.getValue()))) {
+                originals.forEach(node -> update.addInsert(subject, RDFS.comment, node));
+                return;
+            }
+        }
+        update.addInsert(subject, RDFS.comment, comment.asTypedLiteral());
     }
 }

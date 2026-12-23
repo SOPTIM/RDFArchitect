@@ -240,7 +240,10 @@ public class PropertyMappingUtilities {
             Map<String, SemanticClassChange> classesByIri,
             Function<SemanticClassChange, List<T>> propertyListAccessor,
             T merged) {
-        if (merged.getChanges().isEmpty()) {
+        // A confirmed rename can change only the IRI, which is not a field change.
+        if (merged.getChanges().isEmpty()
+                && merged.getAllOldIRIs().stream()
+                        .allMatch(oldIri -> Objects.equals(oldIri, merged.getIri()))) {
             return;
         }
         var domain = domainOf(merged);

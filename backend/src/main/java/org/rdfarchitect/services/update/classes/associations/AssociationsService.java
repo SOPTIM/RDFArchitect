@@ -83,15 +83,15 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
     public AssociationUUIDs replaceAssociation(
             GraphIdentifier graphIdentifier, AssociationPairDTO associationPair) {
         var cimAssociationPair = associationPairMapper.toCIMObject(associationPair);
-        var update =
-                CIMUpdates.replaceAssociation(
-                        databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                        graphIdentifier.schemaName(),
-                        cimAssociationPair);
-
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
+            var update =
+                    CIMUpdates.replaceAssociation(
+                            ctx.getRdfGraph(),
+                            transaction.prefixes(),
+                            graphIdentifier.schemaName(),
+                            cimAssociationPair);
             executeOnGraph(ctx, graphIdentifier, update);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(
@@ -107,19 +107,19 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
             UUID classUUID,
             List<AssociationPairDTO> associationPairList) {
         var cimAssociationPairs = associationPairMapper.toCIMObjectList(associationPairList);
-        var update =
-                CIMUpdates.replaceAssociations(
-                        databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                        graphIdentifier.schemaName(),
-                        classUUID,
-                        cimAssociationPairs);
-
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var classResource = CIMResourceUtils.findResourceForUuid(ctx.getRdfGraph(), classUUID);
             var classLabel = CIMResourceUtils.findLabelForResource(classResource);
 
+            var update =
+                    CIMUpdates.replaceAssociations(
+                            ctx.getRdfGraph(),
+                            transaction.prefixes(),
+                            graphIdentifier.schemaName(),
+                            classUUID,
+                            cimAssociationPairs);
             executeOnGraph(ctx, graphIdentifier, update);
 
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);

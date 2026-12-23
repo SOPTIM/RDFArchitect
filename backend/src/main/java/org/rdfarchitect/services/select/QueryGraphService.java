@@ -265,7 +265,7 @@ public class QueryGraphService
                                 graphIdentifier.workspaceName(), ReadWrite.READ);
                 var out = new ByteArrayOutputStream()) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
-            var copiedGraph = GraphUtils.deepCopy(ctx.getRdfGraph());
+            var copiedGraph = CIMModifyingUtils.copyForExport(ctx.getRdfGraph());
             copiedGraph
                     .getPrefixMapping()
                     .setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));

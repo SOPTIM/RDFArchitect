@@ -811,10 +811,7 @@ public final class XmiProfileMapper {
         return attribute.getDefaultValue() != null && !attribute.getDefaultValue().isBlank();
     }
 
-    /**
-     * The documentation as a comment. An export carries no language and no datatype for it, so the
-     * format is the one the normalising form uses; a comment built without one cannot be written.
-     */
+    /** EA supplies documentation as plain text without a language tag or datatype. */
     private RDFSComment commentOf(String documentation) {
         return documentation == null || documentation.isBlank()
                 ? null

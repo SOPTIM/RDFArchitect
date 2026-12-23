@@ -129,8 +129,7 @@ class ImportJobServiceTest {
 
     @Test
     void startImport_runsWithTheSessionAndSettingsOfTheRequestThatStartedIt() {
-        // The database is looked up per session and comments are normalized per user setting, both
-        // through thread locals of the request thread, so the import thread has to inherit them.
+        // The import thread inherits both thread-local contexts from the request.
         UserSettingsContext.set(new UserSettings(true, false));
         var observedSession = new AtomicReference<String>();
         var observedSettings = new AtomicReference<UserSettings>();

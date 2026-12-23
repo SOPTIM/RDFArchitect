@@ -20,19 +20,30 @@ package org.rdfarchitect.services.select;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.GraphDTO;
 import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.context.UserSettings;
+import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -172,6 +183,41 @@ class QueryDatasetServiceTest {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
         service = new QueryDatasetService(databasePort);
+    }
+
+    @AfterEach
+    void tearDown() {
+        UserSettingsContext.clear();
+        SessionContext.clear();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void getDatasetSchema_typedComments_normalizesOnlyExports(boolean normalize) {
+        var schema =
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                <https://example.org/Grid> rdfs:label "Grid"@en ; rdfs:comment %s .
+                """;
+        UserSettingsContext.set(new UserSettings(true, normalize));
+        createGraph(
+                "Grid",
+                schema.formatted("'Grid'^^rdf:XMLLiteral, 'Bus'@de, 'Bus'@en, 'Network'@en"));
+        var stored = turtle(schema.formatted("'Grid'^^rdf:XMLLiteral, 'Bus', 'Network'"));
+        var expected = normalize ? turtle(schema.formatted("'Grid', 'Bus', 'Network'")) : stored;
+
+        var graphs = new QueryGraphService(databasePort, null, null, null);
+        var ttl = graphs.getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.TURTLE);
+        assertThat(turtle(ttl.toString(UTF_8)).isIsomorphicWith(expected)).isTrue();
+
+        var trig = service.getDatasetSchema(DATASET, RDFFormat.TRIG);
+        var dataset = RDFParser.fromString(trig.toString(UTF_8), Lang.TRIG).toDataset();
+        var exported = dataset.getNamedModel(SchemaIri.of("Grid")).getGraph();
+        assertThat(exported.isIsomorphicWith(expected)).isTrue();
+        try (var tx = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            assertThat(tx.graph("Grid").getRdfGraph().isIsomorphicWith(stored)).isTrue();
+        }
     }
 
     @Test
