@@ -30,7 +30,7 @@ Schemas from different workspaces are deep-copied first: a thread may hold a tra
 - Associations are compared in one direction; the inverse end at its own class.
 - Labels are IRI local names. Attributes and enum entries drop the `Class.` part, so their IRIs must contain a `.`. Associations keep it.
 - `rdfa:uuid` is ignored.
-- Comparison and migration trim `rdfs:comment` values and compare plain-text `rdf:XMLLiteral` values as `xsd:string`. Escaped examples such as `&lt;md:Model.created&gt;` count as text. XML markup and other datatypes remain significant. The change objects carry these comparison values so that confirmed renames use the same rules.
+- Comparison and migration trim `rdfs:comment` values and compare `rdf:XMLLiteral` values as `xsd:string`. The comparison includes the literal XML markup and preserves other datatypes. The change objects carry these comparison values so that confirmed renames use the same rules.
 - `GraphWithContext` removes language tags from comments when loading a schema into a workspace. Files uploaded directly for comparison or migration retain their tags, which participate in the comparison.
 - `cims:stereotype` is compared as a set. For every other predicate only one value per resource is compared.
 

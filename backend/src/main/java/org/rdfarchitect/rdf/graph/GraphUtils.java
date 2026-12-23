@@ -101,13 +101,11 @@ public class GraphUtils {
         }
     }
 
-    /** Escaped examples such as {@code &lt;md:Model.created&gt;} are text in CGMES comments. */
     public static Node commentForComparison(Node value) {
         if (!value.isLiteral() || !RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())) {
             return value;
         }
-        var text = value.getLiteralLexicalForm();
-        return text.contains("<") ? value : NodeFactory.createLiteralString(text);
+        return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
     }
 
     public static void mapComments(Graph graph, UnaryOperator<Node> transform) {

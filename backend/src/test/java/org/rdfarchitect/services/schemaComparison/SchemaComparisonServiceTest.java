@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -406,10 +407,11 @@ class SchemaComparisonServiceTest {
         assertThat(result).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
     }
 
-    @Test
-    void compareGraphs_plainTextXmlComment_matchesStringInComparisonAndMigration() {
-        var xml = schemaWithComment("  See &lt;md:Model.created&gt;  ", "^^rdf:XMLLiteral");
-        var string = schemaWithComment("See &lt;md:Model.created&gt;", "^^xsd:string");
+    @ParameterizedTest
+    @ValueSource(strings = {"See &lt;md:Model.created&gt;", "<b>Line</b>"})
+    void compareGraphs_sameXmlComment_matchesStringInComparisonAndMigration(String text) {
+        var xml = schemaWithComment("  " + text + "  ", "^^rdf:XMLLiteral");
+        var string = schemaWithComment(text, "^^xsd:string");
 
         assertThat(TripleChangeAnalyser.compareGraphs(xml, string)).isEmpty();
         assertThat(TripleChangeAnalyser.compareGraphsDisregardingPackages(string, xml)).isEmpty();
@@ -417,9 +419,10 @@ class SchemaComparisonServiceTest {
 
     @ParameterizedTest
     @CsvSource({"<b>Line</b>, ^^rdf:XMLLiteral", "Line, @en", "Line, ^^xsd:token"})
-    void compareGraphs_markupLanguageOrOtherDatatype_reportsChange(String text, String suffix) {
+    void compareGraphs_differentMarkupLanguageOrOtherDatatype_reportsChange(
+            String text, String suffix) {
         var original = schemaWithComment(text, suffix);
-        var string = schemaWithComment(text, "^^xsd:string");
+        var string = schemaWithComment("Line", "^^xsd:string");
 
         assertThat(TripleChangeAnalyser.compareGraphs(original, string)).hasSize(1);
     }
