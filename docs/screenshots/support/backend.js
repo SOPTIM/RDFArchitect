@@ -61,7 +61,7 @@ export async function createEmptySchema(request, workspace, schema) {
  */
 export async function setSchemaColors(request, workspace, schemaColors) {
   await ensureOk(
-    request.put(`${workspaceUrl(workspace)}/crossprofilediagramColors`, {
+    request.put(`${workspaceUrl(workspace)}/colors`, {
       data: { schemaColors },
     }),
     'Schema colors not set',

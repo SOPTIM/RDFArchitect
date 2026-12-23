@@ -45,8 +45,10 @@ import org.rdfarchitect.services.update.graph.ImportOutcome.GraphsImported;
 import org.rdfarchitect.services.update.graph.ImportOutcome.WorkspaceImported;
 import org.rdfarchitect.services.update.graph.ImportProgressListener.Outcome;
 import org.rdfarchitect.services.update.graph.ImportProgressListener.PlannedImport;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -58,6 +60,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -189,12 +192,17 @@ class ImportJobServiceTest {
                 xmiImportService(),
                 (workspaceName, archive, listener) -> {
                     throw new UnsupportedOperationException();
-                });
+                },
+                new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig())));
     }
 
     /** The service under test, wired with a stubbed workspace import. */
     private ImportJobService workspaceJobService(ImportWorkspaceUseCase importWorkspace) {
-        return new ImportJobService(realImportService(), xmiImportService(), importWorkspace);
+        return new ImportJobService(
+                realImportService(),
+                xmiImportService(),
+                importWorkspace,
+                new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig())));
     }
 
     private static ImportXmiService xmiImportService() {
@@ -470,6 +478,97 @@ class ImportJobServiceTest {
         var status = awaitFinished(jobId);
         assertThat(status.state()).isEqualTo(JobState.FAILED);
         assertThat(status.errorMessage()).isEqualTo("import blew up");
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_importThrowing_deletesTheWorkspaceBeforeTheJobEnds() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service =
+                jobServiceWith(
+                        database,
+                        (workspaceName, files, schemaNames, listener) -> {
+                            database.createWorkspaceIfAbsent(workspaceName);
+                            throw new IllegalStateException("import blew up");
+                        });
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET, cancelled -> List.of(graphFile("first.ttl")));
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
+        assertThat(database.listDatasets()).doesNotContain(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_workspaceExistedBefore_keepsIt() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        database.createDataset(DATASET);
+        service =
+                jobServiceWith(
+                        database,
+                        (workspaceName, files, schemaNames, listener) -> {
+                            throw new IllegalStateException("import blew up");
+                        });
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET, cancelled -> List.of(graphFile("first.ttl")));
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
+        assertThat(database.listDatasets()).contains(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_sourceRefuses_failsWithItsReasonAndLeavesNoWorkspace() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service = jobServiceWith(database, new ImportGraphsService(database));
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled -> {
+                            throw new ResponseStatusException(
+                                    HttpStatus.UNPROCESSABLE_CONTENT, "The folder does not exist.");
+                        });
+
+        var status = awaitFinished(jobId);
+        assertThat(status.state()).isEqualTo(JobState.FAILED);
+        assertThat(status.errorMessage()).isEqualTo("The folder does not exist.");
+        assertThat(database.listDatasets()).doesNotContain(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_cancelledWhileReading_endsCancelledWithoutWorkspace() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service = jobServiceWith(database, new ImportGraphsService(database));
+        var reading = new CountDownLatch(1);
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled -> {
+                            reading.countDown();
+                            await().atMost(TIMEOUT).until(cancelled::getAsBoolean);
+                            throw new CancellationException();
+                        });
+        awaitLatch(reading);
+        assertThat(service.getStatus(DATASET, jobId).orElseThrow().state())
+                .isEqualTo(JobState.READING_SOURCE);
+        service.cancel(DATASET, jobId);
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.CANCELLED);
+        assertThat(database.listDatasets()).doesNotContain(DATASET);
+    }
+
+    private static ImportJobService jobServiceWith(
+            InMemoryDatabaseAdapter database, ImportGraphsUseCase importGraphs) {
+        return new ImportJobService(
+                importGraphs,
+                xmiImportService(),
+                (workspaceName, archive, listener) -> {
+                    throw new UnsupportedOperationException();
+                },
+                database);
     }
 
     @Test

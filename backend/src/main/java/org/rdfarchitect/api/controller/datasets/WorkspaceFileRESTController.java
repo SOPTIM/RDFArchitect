@@ -60,7 +60,7 @@ public class WorkspaceFileRESTController {
             description =
                     "Exports the whole workspace as a workspace file: every graph with its"
                             + " custom SHACL, layout and custom diagrams, and the workspace's"
-                            + " prefixes, diagrams, layout and cross-profile colours.",
+                            + " prefixes, diagrams, layout and schema colours.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(
@@ -75,7 +75,7 @@ public class WorkspaceFileRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName) {
         logger.info(
                 "Received GET request: \"/api/workspaces/{{}}/export\" from \"{}\".",

@@ -71,7 +71,7 @@ public class ImportJobRESTController {
     @PublicApi
     @GetMapping("/{jobId}")
     public ResponseEntity<ImportJobUseCase.ImportJobStatus> getImportStatus(
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the import job.") @PathVariable UUID jobId) {
         return importJobUseCase
@@ -102,7 +102,7 @@ public class ImportJobRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the import job.") @PathVariable UUID jobId,
             @Parameter(description = "What to do with each contested namespace binding.")
@@ -144,7 +144,7 @@ public class ImportJobRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The id of the import job.") @PathVariable UUID jobId) {
         logger.info(

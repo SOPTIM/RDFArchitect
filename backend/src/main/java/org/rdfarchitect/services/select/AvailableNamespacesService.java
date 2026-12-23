@@ -26,7 +26,7 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.util.SplitIRI;
-import org.rdfarchitect.api.dto.AvailableNamespaceDTO;
+import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.WorkspaceTransaction;
@@ -140,7 +140,7 @@ public class AvailableNamespacesService implements ListAvailableNamespacesUseCas
     private static Optional<String> resourceNamespaceOf(String iri) {
         try {
             return definable(new URI(iri).getPrefix());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException _) {
             return Optional.empty();
         }
     }

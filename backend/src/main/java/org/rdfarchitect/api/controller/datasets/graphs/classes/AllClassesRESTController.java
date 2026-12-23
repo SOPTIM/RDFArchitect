@@ -86,7 +86,7 @@ public class AllClassesRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The name of the schema.") @PathVariable String schemaName,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -147,7 +147,7 @@ public class AllClassesRESTController {
                             required = false,
                             defaultValue = "unknown")
                     String originURL,
-            @Parameter(description = "The literal name of the dataset.") @PathVariable
+            @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
             @Parameter(description = "The name of the schema.") @PathVariable String schemaName,
             @Parameter(description = "Whether to include external classes.")

@@ -62,7 +62,7 @@
     {/snippet}
     {#snippet contents()}
         <tbody>
-            {#each attributeStereotypes.values as stereotype}
+            {#each attributeStereotypes.entries as stereotype}
                 <Stereotype
                     classStereotypes={attributeStereotypes}
                     {stereotype}

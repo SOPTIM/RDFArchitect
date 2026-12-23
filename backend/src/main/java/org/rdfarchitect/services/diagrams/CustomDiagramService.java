@@ -24,7 +24,6 @@ import org.apache.jena.rdf.model.Model;
 import org.rdfarchitect.api.dto.CustomDiagramDTO;
 import org.rdfarchitect.api.dto.GraphDTO;
 import org.rdfarchitect.api.dto.cross_profile_diagram.ClassSourceDTO;
-import org.rdfarchitect.api.dto.cross_profile_diagram.CrossProfileDiagramColorDataDTO;
 import org.rdfarchitect.api.dto.cross_profile_diagram.CrossProfileDiagramDTO;
 import org.rdfarchitect.api.dto.cross_profile_diagram.MergedClassDTO;
 import org.rdfarchitect.database.DatabasePort;
@@ -46,7 +45,6 @@ import org.rdfarchitect.services.select.ListGraphsUseCase;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,8 +58,7 @@ public class CustomDiagramService
         implements GetCustomDiagramsUseCase,
                 ReplaceCustomDiagramUseCase,
                 DeleteCustomDiagramUseCase,
-                RemoveFromCustomDiagramUseCase,
-                CrossProfileColorUseCase {
+                RemoveFromCustomDiagramUseCase {
 
     private final DatabasePort databasePort;
     private final ListGraphsUseCase listGraphsUseCase;
@@ -381,34 +378,6 @@ public class CustomDiagramService
                 diagram.setClasses(classes);
             }
             transaction.commit("Removed a class from all diagrams");
-        }
-    }
-
-    @Override
-    public CrossProfileDiagramColorDataDTO getCrossProfileColors(String workspaceName) {
-        var colorsDTO = new CrossProfileDiagramColorDataDTO(new HashMap<>());
-        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            for (var schemaName : transaction.schemaNames()) {
-                colorsDTO
-                        .getSchemaColors()
-                        .put(schemaName, transaction.crossProfileColors().getColor(schemaName));
-            }
-        }
-        return colorsDTO;
-    }
-
-    @Override
-    public void replaceCrossProfileColors(
-            String workspaceName, CrossProfileDiagramColorDataDTO dto) {
-        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
-            for (var schemaName : transaction.schemaNames()) {
-                if (dto.getSchemaColors().containsKey(schemaName)) {
-                    transaction
-                            .crossProfileColors()
-                            .setColor(schemaName, dto.getSchemaColors().get(schemaName));
-                }
-            }
-            transaction.commit("Changed the cross profile colours");
         }
     }
 }

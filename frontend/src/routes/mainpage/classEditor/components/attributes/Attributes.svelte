@@ -63,6 +63,8 @@
     bind:isExpanded={expandStereotypes}
     highlight={attributes.isModified}
     warn={!attributes.isValid}
+    isEmpty={attributes.entries.length === 0 &&
+        inheritedAttributes.length === 0}
 >
     {#snippet actions()}
         {#if !readonly}
@@ -115,7 +117,7 @@
                     {/each}
                 {/snippet}
             </InheritedSection>
-            {#each attributes.values as attribute}
+            {#each attributes.entries as attribute}
                 <Attribute
                     {attributes}
                     {attribute}

@@ -123,7 +123,7 @@ public class GetRenderingDataService implements GetRenderingDataUseCase {
                         databasePort, keywords, workspaceName, graphIdentifier.schemaName());
         String primaryColor;
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            primaryColor = transaction.crossProfileColors().getColor(graphIdentifier.schemaName());
+            primaryColor = transaction.workspaceColors().getColor(graphIdentifier.schemaName());
         }
 
         return renderer.renderUML(

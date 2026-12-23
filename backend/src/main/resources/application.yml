@@ -5,6 +5,7 @@ spring:
     import:
       - application-database.yml
       - application-frontend.yml
+      - application-git.yml
       - application-graph.yml
       - application-rendering.yml
       - application-schema.yml

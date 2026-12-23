@@ -1,0 +1,45 @@
+PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX ex:   <http://example.org#>
+
+ex:Package_Core
+    rdf:type                  cims:ClassCategory ;
+    rdfs:label                "Core"@en ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a01" .
+
+ex:Terminal
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "Terminal"@en ;
+    cims:stereotype           "Description", <http://iec.ch/TC57/NonStandard/UML#concrete> ;
+    cims:belongsToCategory    ex:Package_Core ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a02" .
+
+ex:Terminal.terminalNumber
+    rdf:type                  rdf:Property ;
+    rdfs:label                "terminalNumber"@en ;
+    rdfs:domain               ex:Terminal ;
+    cims:stereotype           <http://iec.ch/TC57/NonStandard/UML#attribute>, "European" ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a03" .
+
+ex:LooseTerminal
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "LooseTerminal"@en ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a04" .
+
+ex:Package_External
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a05" .
+
+ex:Switch
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "Switch"@en ;
+    cims:stereotype           "Description", <http://iec.ch/TC57/NonStandard/UML#concrete> ;
+    cims:belongsToCategory    ex:Package_External ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a06" .
+
+ex:Switch.switchOpen
+    rdf:type                  rdf:Property ;
+    rdfs:label                "switchOpen"@en ;
+    rdfs:domain               ex:Switch ;
+    cims:stereotype           <http://iec.ch/TC57/NonStandard/UML#attribute>, "European" ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a07" .

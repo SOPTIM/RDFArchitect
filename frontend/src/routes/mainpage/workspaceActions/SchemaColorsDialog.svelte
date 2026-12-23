@@ -19,6 +19,7 @@
     import ModifyDataDialog from "$lib/dialog/ModifyDataDialog.svelte";
     import { schemaColors } from "$lib/graphColors.svelte.js";
     import { graphStore } from "$lib/stores/graphStore.ts";
+    import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import { userSettings } from "$lib/userSettings.svelte.js";
     import { normalizeHex } from "$lib/utils/color.js";
     import { graphLabeller, schemaName } from "$lib/utils/graph-label.js";
@@ -28,6 +29,7 @@
 
     let colorEntries = $state([]);
     let originalJson = $state("[]");
+    let readonly = $state(false);
 
     const hasChanges = $derived(JSON.stringify(colorEntries) !== originalJson);
 
@@ -45,6 +47,7 @@
 
     async function onOpen() {
         if (!workspaceName) return;
+        readonly = await workspaceStore.isReadOnly(workspaceName);
         const loaded = await schemaColors.reload(workspaceName);
         // The colors are keyed by graph name alone, so the names come from the schema list — the
         // same one the navigation tree reads them from.
@@ -109,11 +112,12 @@
     bind:showDialog
     {onOpen}
     {onClose}
-    title="Schema Colors – {workspaceName}"
+    title="{readonly ? 'View' : 'Edit'} Schema Colors – {workspaceName}"
     saveChanges={saveColors}
     discardChanges={discardColors}
     {hasChanges}
     isValid={true}
+    {readonly}
 >
     <div class="mx-2 flex h-[60vh] max-h-[60vh] flex-col">
         <div class="flex min-h-0 flex-1 flex-col">
@@ -141,8 +145,13 @@
                             <input
                                 type="color"
                                 bind:value={entry.color}
-                                class="h-9 w-12 cursor-pointer rounded border-0 bg-transparent p-0"
-                                title="Pick color for {entry.schemaName}"
+                                disabled={readonly}
+                                class="h-9 w-12 rounded border-0 bg-transparent p-0 {readonly
+                                    ? ''
+                                    : 'cursor-pointer'}"
+                                title="{readonly
+                                    ? 'Color of'
+                                    : 'Pick color for'} {entry.schemaName}"
                             />
 
                             <div class="min-w-0 flex-1">
@@ -170,6 +179,7 @@
                                 value={entry.color}
                                 maxlength="7"
                                 placeholder="#000000"
+                                {readonly}
                                 class="w-24 rounded border px-2 py-1 font-mono text-sm"
                                 title="Hex color code"
                                 onchange={event =>

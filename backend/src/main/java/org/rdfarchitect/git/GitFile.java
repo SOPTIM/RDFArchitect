@@ -15,15 +15,12 @@
  *
  */
 
-package org.rdfarchitect.api.dto.cross_profile_diagram;
+package org.rdfarchitect.git;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-
-import java.util.Map;
-
-@Data
-@AllArgsConstructor
-public class CrossProfileDiagramColorDataDTO {
-    Map<String, String> schemaColors;
-}
+/**
+ * A file read from a Git repository.
+ *
+ * @param name the file name, without the folder
+ * @param content the content of the file
+ */
+public record GitFile(String name, byte[] content) {}
