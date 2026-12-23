@@ -102,6 +102,19 @@ async function submitName(opener, name, submit) {
     await click(submit);
 }
 
+/** Imports a file named C.ttl with the page's import dialog. */
+async function importC() {
+    await click("Import");
+    const input = document.querySelector("[role=dialog] input[type=file]");
+    Object.defineProperty(input, "files", {
+        value: [new File(["dct:x"], "C.ttl")],
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    await click("Import");
+    await settle();
+}
+
 /** Opens the page at an address, as a link or a reload does. */
 async function mountAt(address) {
     pageState.url = new URL(address, "http://localhost");
@@ -274,15 +287,27 @@ test.each([
             expect(button("A.ttl")).toBeUndefined();
         },
     },
+    {
+        name: "import_succeeds_listsTheFileAndReloadsUndo",
+        act: async () => {
+            files.importFile.mockResolvedValue({ file: C });
+            files.listFiles.mockResolvedValue([A, B, C]);
+            await importC();
+        },
+        shows: () => expect(button("C.ttl")).toBeDefined(),
+    },
 ])("$name", async ({ act, shows }) => {
     await click("A.ttl");
     // The layout reloads undo and redo on this trigger.
     const reload = vi.spyOn(forceReloadTrigger, "trigger");
+    const loaded = loadLanguageContext.mock.calls.length;
 
     await act();
 
     shows();
     expect(reload).toHaveBeenCalled();
+    // A constraints file cannot change what completion and hover offer.
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded);
 });
 
 test("switchWorkspace_cancel_keepsThePagesWorkspaceSelected", async () => {
@@ -370,19 +395,13 @@ test("import_turtleThatDoesNotParse_opensTheFileWithItsError", async () => {
     files.showFileOnPage.mockImplementation((_workspace, id) =>
         navigateTo(`/shacl?file=${id}`),
     );
-    await click("Import");
     files.listFiles.mockResolvedValue([A, B, broken]);
-    const input = document.querySelector("[role=dialog] input[type=file]");
-    Object.defineProperty(input, "files", {
-        value: [new File(["dct:x"], "C.ttl")],
-    });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
+    const loaded = loadLanguageContext.mock.calls.length;
 
-    await click("Import");
-    await settle();
+    await importC();
 
     expect(heading()).toBe("C.ttl");
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded);
     expect(document.querySelector("[role=alert]").textContent).toContain(
         "does not parse (line 3, column 5)",
     );
@@ -568,18 +587,6 @@ test("leave_unsavedEdits_asksFirst", async () => {
     expect(toOtherFile.cancel).not.toHaveBeenCalled();
     await click("Discard");
     expect(goto).toHaveBeenCalledWith(new URL("/mainpage", "http://localhost"));
-});
-
-test("save_succeeds_reloadsPageButNotLanguageContext", async () => {
-    await click("A.ttl");
-    await type("edited\n");
-    const listed = files.listFiles.mock.calls.length;
-    const loaded = loadLanguageContext.mock.calls.length;
-
-    await click("Save");
-
-    expect(files.listFiles.mock.calls.length).toBeGreaterThan(listed);
-    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded);
 });
 
 test.each([

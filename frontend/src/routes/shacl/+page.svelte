@@ -431,7 +431,7 @@
             if (!renamed) {
                 whenSaved(() => open(outcome.file.id));
             }
-            forceReloadTrigger.trigger();
+            forceReloadTrigger.trigger({ schemasUnchanged: true });
         }
     }
 
@@ -448,7 +448,7 @@
                 close();
             }
         }
-        forceReloadTrigger.trigger();
+        forceReloadTrigger.trigger({ schemasUnchanged: true });
     }
 
     async function download(file) {

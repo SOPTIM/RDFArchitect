@@ -61,7 +61,7 @@ The mapping between DTOs and wrappers lives in `lib/models/reactive/mapper/`. A 
 `lib/sharedState.svelte.js` holds cross-component state. Read global selections from there instead of passing them down as props:
 
 - `editorState`: the selected workspace, schema (`selectedGraph`), diagram, class and more
-- `forceReloadTrigger`: makes every component reload, used after destructive actions. `trigger({ schemasUnchanged: true })` is for changes that cannot affect a schema or namespace, such as saving a constraints file.
+- `forceReloadTrigger`: makes every component reload, used after destructive actions. `trigger({ schemasUnchanged: true })` is for changes that cannot affect a schema or namespace, such as creating, importing, saving, renaming or deleting a constraints file.
 - `schemaReloadTrigger`: fires with every `forceReloadTrigger` except those. For data that is costly to load and depends on schemas and namespaces only.
 - `compareState`, `migrationState`: wizard state across pages
 
