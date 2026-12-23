@@ -27,8 +27,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.rdfarchitect.api.controller.datasets.ImportJobRESTController.ImportJobCreatedResponse;
+import org.rdfarchitect.api.dto.git.GitBrowseRequestDTO;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.services.git.importing.ImportWorkspaceFromGitUseCase;
+import org.rdfarchitect.services.git.importing.ListGitBranchesUseCase;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -41,14 +43,55 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
-@RequestMapping("api/workspaces/{workspaceName}/git-imports")
+@RequestMapping("api")
 @RequiredArgsConstructor
 @ConditionalOnBooleanProperty("git.import.enabled")
 @Slf4j
 public class GitImportRESTController {
 
     private final ImportWorkspaceFromGitUseCase importWorkspaceFromGitUseCase;
+
+    private final ListGitBranchesUseCase branches;
+
+    public record GitBranches(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<String> branches,
+            @Schema(types = {"string", "null"}) String defaultBranch) {}
+
+    @Operation(
+            summary = "List remote Git branches and the default branch",
+            tags = {"dataset"},
+            responses = {
+                @ApiResponse(responseCode = "200"),
+                @ApiResponse(
+                        responseCode = "400",
+                        description = "Invalid repository URL",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description = "Git host not allowed",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class))),
+                @ApiResponse(
+                        responseCode = "422",
+                        description = "Cannot list remote branches",
+                        content =
+                                @Content(
+                                        mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                                        schema = @Schema(implementation = ProblemDetail.class)))
+            })
+    @PostMapping("/git/branches")
+    public GitBranches listGitBranches(@RequestBody GitBrowseRequestDTO request) {
+        var result = branches.listGitBranches(request);
+        return new GitBranches(result.branches(), result.defaultBranch());
+    }
 
     @Operation(
             summary = "Import a workspace from Git",
@@ -73,7 +116,7 @@ public class GitImportRESTController {
                                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                                         schema = @Schema(implementation = ProblemDetail.class)))
             })
-    @PostMapping
+    @PostMapping("/workspaces/{workspaceName}/git-imports")
     public ResponseEntity<ImportJobCreatedResponse> importWorkspaceFromGit(
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(

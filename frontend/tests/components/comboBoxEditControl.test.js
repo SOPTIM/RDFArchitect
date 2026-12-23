@@ -52,7 +52,7 @@ beforeEach(() => {
     scroller.style.overflowY = "auto";
     dialog.appendChild(scroller);
     document.body.appendChild(dialog);
-    inputRect = { left: 0, top: 10, bottom: 40, width: 200 };
+    inputRect = { left: 0, top: 10, bottom: 40, height: 30, width: 200 };
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
         function () {
             if (this === document.body) {
@@ -83,6 +83,20 @@ test("focus_insideDialogWithHiddenOverflow_showsList", () => {
     openList();
 
     expect(list()).not.toBeNull();
+});
+
+test("focus_littleSpaceBelow_opensAboveWithinTheViewport", () => {
+    inputRect = { ...inputRect, top: 60, bottom: 90 };
+    vi.stubGlobal("innerHeight", 100);
+    try {
+        openList();
+        expect(list().style.bottom).toBe("44px");
+        expect(list().style.getPropertyValue("--available-height")).toBe(
+            "52px",
+        );
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });
 
 test("scroll_inputBelowScrollContainer_hidesList", () => {

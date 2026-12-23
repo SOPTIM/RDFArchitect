@@ -88,6 +88,30 @@ class JGitRepositoryAdapterTest {
         }
     }
 
+    @Test
+    void read_branchEndingInUnicodeSpace_preservesExactRef() throws Exception {
+        var name = "main\u2002";
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            git.branchCreate().setName(name).setStartPoint("draft").call();
+        }
+
+        var folder = read(repositoryUrl, "refs/heads/" + name, "rdfs");
+        assertThat(folder.branch()).isEqualTo(name);
+        assertThat(folder.files()).extracting(GitFile::name).contains("Draft.rdf");
+    }
+
+    @Test
+    void listBranches_tagsAndNestedBranch_returnsOnlyBranchesAndDefault() throws Exception {
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            git.tag().setName("v1").setAnnotated(false).call();
+            git.branchCreate().setName("release/3.0").call();
+        }
+        var adapter = new JGitRepositoryAdapter(new GitImportProperties());
+        var result = adapter.listBranches(repositoryUrl, new GitCredentials(null));
+        assertThat(result.branches()).containsExactly("draft", "main", "release/3.0");
+        assertThat(result.defaultBranch()).isEqualTo("main");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"rdfs", " /rdfs/ "})
     void read_folderOfDefaultBranch_returnsImportableFilesDirectlyInIt(String path) {

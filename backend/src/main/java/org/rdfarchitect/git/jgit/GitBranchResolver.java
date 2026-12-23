@@ -28,6 +28,7 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.git.GitBrowsePort.GitBranches;
 
 import java.net.URI;
 import java.util.Map;
@@ -36,16 +37,9 @@ import java.util.Map;
 @UtilityClass
 class GitBranchResolver {
 
-    /**
-     * Asks the repository for its branches: returns the requested branch if it exists, or the
-     * target of {@code HEAD} if none was requested. The branch may be given as its full ref ({@code
-     * refs/heads/...}). A name the repository does not list, an invalid one included, is not found,
-     * so that no unchecked name reaches a ref spec.
-     */
-    String resolve(
+    GitBranches list(
             URI repositoryUrl,
             String remote,
-            String requested,
             CredentialsProvider credentialsProvider,
             TransportConfigCallback transportConfig,
             GitImportProperties properties) {
@@ -61,20 +55,35 @@ class GitBranchResolver {
         } catch (GitAPIException | JGitInternalException e) {
             throw GitImportProblems.translate(e, repositoryUrl, properties);
         }
-        var branch = requested == null ? "" : requested.strip();
+        var head = refs.get(Constants.HEAD);
+        var branches =
+                refs.keySet().stream()
+                        .filter(name -> name.startsWith(Constants.R_HEADS))
+                        .map(Repository::shortenRefName)
+                        .sorted()
+                        .toList();
+        var defaultBranch =
+                head != null && head.isSymbolic()
+                        ? Repository.shortenRefName(head.getTarget().getName())
+                        : null;
+        return new GitBranches(
+                branches,
+                defaultBranch != null && branches.contains(defaultBranch) ? defaultBranch : null);
+    }
+
+    String resolve(GitBranches refs, String branch) {
         if (branch.startsWith(Constants.R_HEADS)) {
             branch = branch.substring(Constants.R_HEADS.length());
         }
         if (!branch.isEmpty()) {
-            if (!refs.containsKey(Constants.R_HEADS + branch)) {
+            if (!refs.branches().contains(branch)) {
                 throw GitImportProblems.branchNotFound(branch);
             }
             return branch;
         }
-        var head = refs.get(Constants.HEAD);
-        if (head == null || !head.isSymbolic()) {
+        if (refs.defaultBranch() == null) {
             throw GitImportProblems.noDefaultBranch();
         }
-        return Repository.shortenRefName(head.getTarget().getName());
+        return refs.defaultBranch();
     }
 }

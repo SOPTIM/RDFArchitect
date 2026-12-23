@@ -38,6 +38,8 @@ const pendingRequest = $state({ active: false });
  */
 export class GitWorkspaceImport {
     step = $state("repository");
+    branches = $state.raw([]);
+    defaultBranch = $state("");
     #pending = $state.raw(null);
     starting = $derived(this.#pending !== null);
     #url = $state("");
@@ -97,6 +99,13 @@ export class GitWorkspaceImport {
         );
     }
 
+    validBranch = $derived(this.branches.includes(this.branch));
+
+    // A short branch name can itself start with refs/heads/.
+    get branchRef() {
+        return this.branch ? `refs/heads/${this.branch}` : "";
+    }
+
     get normalizedPath() {
         return this.path.trim().replace(/^\/+|\/+$/g, "");
     }
@@ -105,6 +114,7 @@ export class GitWorkspaceImport {
         if (this.starting) return false;
         if (this.step === "repository")
             return !!this.repositoryUrl.trim() && !this.repositoryUrlError;
+        if (this.step === "branch") return this.validBranch;
         return this.step !== "name" || this.canStart;
     }
 
@@ -117,6 +127,10 @@ export class GitWorkspaceImport {
         this.#pending = null;
         this.error = "";
         this.step = step;
+        if (step === "repository") {
+            this.branches = [];
+            this.defaultBranch = "";
+        }
     }
 
     /**
@@ -130,13 +144,42 @@ export class GitWorkspaceImport {
             this.step = "name";
             return;
         }
-        this.step = this.step === "repository" ? "branch" : "folder";
+        if (this.step === "branch") {
+            this.step = "folder";
+            return;
+        }
+        const { signal } = this.#beginRequest();
+        const body = {
+            repositoryUrl: this.repositoryUrl.trim(),
+            token: this.token.trim(),
+        };
+        const result = await workspaceStore.getGitBranches(body, signal);
+        if (signal.aborted) return;
+        this.#pending = null;
+        if (result.error) {
+            this.error = result.error.message;
+        } else {
+            this.#showBranches(result.data);
+        }
     }
 
     #beginRequest() {
         this.error = "";
         this.#pending = new AbortController();
         return this.#pending;
+    }
+
+    #showBranches({ branches, defaultBranch }) {
+        if (!branches.length) {
+            this.error = "This repository has no branches.";
+            return;
+        }
+        this.step = "branch";
+        this.defaultBranch = defaultBranch ?? "";
+        this.branches = defaultBranch
+            ? [...new Set([defaultBranch, ...branches])]
+            : branches;
+        if (!branches.includes(this.branch)) this.branch = this.defaultBranch;
     }
 
     get canStart() {
@@ -177,7 +220,7 @@ export class GitWorkspaceImport {
         try {
             result = await workspaceStore.startGitImport(workspaceName, {
                 repositoryUrl: this.repositoryUrl.trim(),
-                branch: this.branch.trim(),
+                branch: this.branchRef,
                 path: this.path.trim(),
                 token: this.token.trim(),
             });

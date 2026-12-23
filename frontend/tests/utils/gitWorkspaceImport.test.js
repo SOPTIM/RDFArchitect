@@ -24,6 +24,7 @@ import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
 import { FileState, JobState } from "$lib/utils/importProgress.svelte.js";
 
 import GitWorkspaceFields from "../../src/routes/GitWorkspaceFields.svelte";
+import { comboBoxDriver } from "../components/comboBoxDriver.js";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
 
@@ -36,6 +37,7 @@ vi.mock("$lib/stores/graphStore.ts", () => ({
 }));
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
     workspaceStore: {
+        getGitBranches: vi.fn(),
         startGitImport: vi.fn(),
         getWorkspaces: vi.fn(),
     },
@@ -72,6 +74,12 @@ describe("GitWorkspaceImport", () => {
     test("next_confirmedSteps_keepSourceReadOnlyAndPreserveEdits", async () => {
         gitImport.repositoryUrl = URL;
         gitImport.token = "sample";
+        workspaceStore.getGitBranches.mockResolvedValueOnce({
+            data: {
+                branches: ["draft", "release/3.0"],
+                defaultBranch: "release/3.0",
+            },
+        });
         const target = document.createElement("div");
         document.body.appendChild(target);
         const app = mount(GitWorkspaceFields, { target, props: { gitImport } });
@@ -80,7 +88,18 @@ describe("GitWorkspaceImport", () => {
             expect(target.querySelectorAll("input")).toHaveLength(2);
             await gitImport.next();
             flushSync();
-            expect(gitImport.step).toBe("branch");
+            const { type, options } = comboBoxDriver(() => target);
+            const branch = target.querySelector('[role="combobox"]');
+            expect(branch.value).toBe("release/3.0");
+            expect(branch.selectionStart).toBe(0);
+            expect(branch.selectionEnd).toBe(branch.value.length);
+            type("missing");
+            flushSync(() => branch.click());
+            expect(options()).toHaveLength(2);
+            type("DRAFT");
+            expect(gitImport.canContinue).toBe(false);
+            flushSync(() => options()[0].click());
+            expect(gitImport.branch).toBe("draft");
             expect(gitImport.canContinue).toBe(true);
             expect(target.textContent).toContain(URL);
             expect(target.innerHTML).not.toContain("sample");
@@ -116,6 +135,42 @@ describe("GitWorkspaceImport", () => {
             await unmount(app);
             target.remove();
         }
+    });
+
+    test("reset_branchesArriveAfterClosing_doesNotRestoreFields", async () => {
+        gitImport.repositoryUrl = URL;
+        const pending = Promise.withResolvers();
+        workspaceStore.getGitBranches.mockReturnValueOnce(pending.promise);
+        const next = gitImport.next();
+        gitImport.reset();
+        pending.resolve({ data: { branches: ["draft"] } });
+        await next;
+        expect(gitImport.step).toBe("repository");
+        expect(gitImport.branches).toEqual([]);
+        expect(gitImport.canContinue).toBe(false);
+    });
+
+    test("start_branchNamedLikeAFullRef_keepsTheEntireName", async () => {
+        gitImport.repositoryUrl = URL;
+        gitImport.branch = "refs/heads/main";
+        workspaceStore.startGitImport.mockResolvedValueOnce({
+            error: new Error(),
+        });
+        await gitImport.start();
+        expect(workspaceStore.startGitImport.mock.calls[0][1].branch).toBe(
+            "refs/heads/refs/heads/main",
+        );
+    });
+
+    test("next_defaultBranchWithUnicodeSpace_preservesExactRef", async () => {
+        gitImport.repositoryUrl = URL;
+        const branch = "main\u00a0";
+        workspaceStore.getGitBranches.mockResolvedValueOnce({
+            data: { branches: ["main", branch], defaultBranch: branch },
+        });
+        await gitImport.next();
+        expect(gitImport.canContinue).toBe(true);
+        expect(gitImport.branchRef).toBe("refs/heads/" + branch);
     });
 
     test("name_notEdited_followsPath", () => {
