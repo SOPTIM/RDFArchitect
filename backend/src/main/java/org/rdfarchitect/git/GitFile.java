@@ -18,6 +18,7 @@
 package org.rdfarchitect.git;
 
 import org.rdfarchitect.rdf.RDFFileLanguages;
+import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 
 import java.util.Locale;
 
@@ -32,7 +33,11 @@ public record GitFile(String name, byte[] content) {
         return name.toLowerCase(Locale.ROOT).endsWith(".zip");
     }
 
+    public static boolean isWorkspace(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(WorkspaceArchiveFormat.FILE_EXTENSION);
+    }
+
     public static boolean isImportable(String name) {
-        return isArchive(name) || RDFFileLanguages.of(name) != null;
+        return isWorkspace(name) || isArchive(name) || RDFFileLanguages.of(name) != null;
     }
 }

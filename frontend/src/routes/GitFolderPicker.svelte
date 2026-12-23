@@ -25,6 +25,8 @@
     import { Fa } from "svelte-fa";
 
     import TreeSelect from "$lib/components/TreeSelect.svelte";
+    import { workspaceFilesIn } from "$lib/utils/gitWorkspaceImport.svelte.js";
+    import { counted } from "$lib/utils/plural.js";
 
     let { gitImport, id } = $props();
     const revealed = new SvelteSet();
@@ -69,8 +71,10 @@
     }
 
     function counts(folder) {
-        const rdf = folder.files.length - folder.zipCount;
+        const workspaces = workspaceFilesIn(folder).length;
+        const rdf = folder.files.length - folder.zipCount - workspaces;
         return [
+            workspaces && counted(workspaces, "workspace"),
             rdf && `${rdf} RDFS`,
             folder.zipCount && `${folder.zipCount} ZIP`,
         ]
@@ -172,7 +176,11 @@
 </div>
 {#if !hasFiles}
     <div class="text-nav-secondary-text text-sm">
-        No RDFS files or ZIP archives on this branch.
+        No workspace files, RDFS files or ZIP archives on this branch.
+    </div>
+{:else if gitImport.folderError}
+    <div class="text-red text-sm" role="alert">
+        {gitImport.folderError}
     </div>
 {:else if selected?.path && !selected.files.length}
     <div class="text-nav-secondary-text text-sm">

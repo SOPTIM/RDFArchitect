@@ -440,9 +440,9 @@ function createWorkspaceStore() {
     }
 
     /**
-     * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
-     * them. A preview identifies the fetched revision. Errors are returned, not shown as a toast,
-     * so that the dialog can show them next to its fields.
+     * Starts importing a saved workspace or schema files from a Git folder.
+     * A preview identifies the fetched revision. The dialog displays returned errors
+     * next to its fields.
      * @param {string} workspaceName - The name of the new workspace
      * @param {GitImportRequestDto} request - Repository URL, branch, folder and preview ID or token
      * @returns {Promise<Result<{jobId: string}>>} The id of the import job, or the error with a message for the user

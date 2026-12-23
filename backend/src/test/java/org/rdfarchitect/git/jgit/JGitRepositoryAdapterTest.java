@@ -123,7 +123,12 @@ class JGitRepositoryAdapterTest {
         var adapter = isolatedAdapter(temp);
         try (var git = Git.open(repositoryDirectory.toFile())) {
             var revision =
-                    commit(git, Map.of("Profiles.ZIP", "not a valid archive", "rdfs/z.zip", ""));
+                    commit(
+                            git,
+                            Map.of(
+                                    "Profiles.ZIP", "not a valid archive",
+                                    "rdfs/z.zip", "",
+                                    "workspace/Saved.RDFA", "original"));
             try (var snapshot = preview(adapter)) {
                 assertThat(snapshot.index().folders())
                         .containsExactly(
@@ -133,13 +138,17 @@ class JGitRepositoryAdapterTest {
                                         "rdfs",
                                         List.of("Equipment.rdf", "Topology.ttl", "z.zip"),
                                         1),
-                                new GitPreview.Folder("rdfs/old", List.of("Equipment.rdf"), 0));
-                commit(git, Map.of("rdfs/Later.rdf", SCHEMA));
+                                new GitPreview.Folder("rdfs/old", List.of("Equipment.rdf"), 0),
+                                new GitPreview.Folder("workspace", List.of("Saved.RDFA"), 0));
+                commit(git, Map.of("rdfs/Later.rdf", SCHEMA, "workspace/Saved.RDFA", "newer"));
                 var folder = snapshot.readFolder("rdfs");
                 assertThat(folder.commitId()).isEqualTo(revision);
                 assertThat(folder.files())
                         .extracting(GitFile::name)
                         .containsExactly("Equipment.rdf", "Topology.ttl", "z.zip");
+                var archive = snapshot.readFolder("workspace").files().getFirst();
+                assertThat(archive.content())
+                        .isEqualTo("original".getBytes(StandardCharsets.UTF_8));
             }
         }
         assertThat(temp).doesNotExist();

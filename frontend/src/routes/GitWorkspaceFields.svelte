@@ -165,6 +165,17 @@
                     gitImport.path || "Repository root",
                     counted(gitImport.selectedFolder.files.length, "file"),
                 )}
+                {#if gitImport.workspaceFiles.length}
+                    <p
+                        class="bg-background-subtle mt-2 rounded p-2 text-sm wrap-anywhere"
+                    >
+                        RDFArchitect will open <strong>
+                            {gitImport.workspaceFiles[0]}
+                        </strong>
+                        and check its schemas against RDFS files with matching names.
+                        Changes in those files will be ignored.
+                    </p>
+                {/if}
                 {@render field("name", "4. Workspace name")}
                 {#if gitImport.nameError && gitImport.name !== ""}
                     {@render errorMessage(gitImport.nameError)}

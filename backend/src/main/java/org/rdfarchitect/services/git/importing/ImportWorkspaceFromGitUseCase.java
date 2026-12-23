@@ -25,11 +25,9 @@ import java.util.UUID;
 public interface ImportWorkspaceFromGitUseCase {
 
     /**
-     * Starts an import job that reads the RDFS files of a folder of a Git repository and imports
-     * them into a new workspace, and returns at once. Problems with the repository, the branch, the
-     * folder or the limits end the job as failed, with a message for the user. The job creates the
-     * workspace when it stores the first schema, and links it to the repository, branch, folder and
-     * commit it was read from. The token is used for this import only and is not stored.
+     * Starts a job to open a folder's single workspace file or import its schemas if there is no
+     * workspace file. The job links the workspace to the imported revision and reports any
+     * differences between the saved schemas and their RDFS exports. The token is not stored.
      *
      * @param workspaceName the name of the new workspace
      * @param request the repository, branch, folder and preview ID or token to read the files with

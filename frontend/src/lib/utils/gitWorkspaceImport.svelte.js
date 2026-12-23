@@ -21,12 +21,13 @@ import { isInvalidGitRepositoryUrl } from "$lib/models/reactive/validity-rules/v
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
+import { workspaceArchiveMediaType } from "./fileUtils";
 import {
     ImportJobRunner,
     newWorkspaceNameError,
     openImportedWorkspace,
 } from "./importJob.svelte.js";
-import { JobState } from "./importProgress.svelte.js";
+import { JobState, OutcomeKind } from "./importProgress.svelte.js";
 import { workspaceNameFromGit } from "./workspaceName.js";
 
 /**
@@ -34,6 +35,17 @@ import { workspaceNameFromGit } from "./workspaceName.js";
  * and is shared by all dialogs, so that no dialog can start a second import while one is pending.
  */
 const pendingRequest = $state({ active: false });
+
+/**
+ * Lists saved workspaces in a Git folder. Plain ZIP archives hold schema files.
+ * @param {{files: string[]}} folder the folder in the branch preview
+ * @returns {string[]} the workspace filenames
+ */
+export function workspaceFilesIn(folder) {
+    return folder.files.filter(name =>
+        name.toLowerCase().endsWith(workspaceArchiveMediaType.fileExtension),
+    );
+}
 
 /**
  * Lists branches, previews the selected revision and starts an import of one folder.
@@ -120,7 +132,7 @@ export class GitWorkspaceImport {
         return this.path.trim().replace(/^\/+|\/+$/g, "");
     }
 
-    get selectedFolder() {
+    selectedFolder = $derived.by(() => {
         const folders = this.preview?.folders;
         if (!folders) return undefined;
         // A selected Git folder can have leading or trailing spaces.
@@ -129,14 +141,24 @@ export class GitWorkspaceImport {
         const normalized = this.normalizedPath;
         if (match || normalized === exact) return match;
         return folders.find(folder => folder.path === normalized);
-    }
+    });
+
+    workspaceFiles = $derived(
+        this.selectedFolder ? workspaceFilesIn(this.selectedFolder) : [],
+    );
+    folderError = $derived(
+        this.workspaceFiles.length > 1
+            ? "This folder contains multiple .rdfa files. Choose a folder with at most one workspace file."
+            : "",
+    );
 
     get canContinue() {
         if (this.starting) return false;
         if (this.step === "repository")
             return !!this.repositoryUrl.trim() && !this.repositoryUrlError;
         if (this.step === "branch") return this.validBranch;
-        if (this.step === "folder") return !!this.selectedFolder?.files.length;
+        if (this.step === "folder")
+            return !!this.selectedFolder?.files.length && !this.folderError;
         return this.canStart;
     }
 
@@ -226,6 +248,7 @@ export class GitWorkspaceImport {
 
     get canStart() {
         return (
+            !this.folderError &&
             !this.nameError &&
             isInvalidGitRepositoryUrl(this.repositoryUrl).length === 0 &&
             !this.starting &&
@@ -294,7 +317,11 @@ export class GitWorkspaceImport {
      * @param {import("./importProgress.svelte.js").ImportProgress} progress the polled status
      */
     #handleStatus(progress) {
-        if (progress.files.length || progress.jobState === JobState.COMPLETED) {
+        if (
+            progress.files.length ||
+            progress.problems.length ||
+            progress.jobState === JobState.COMPLETED
+        ) {
             this.#previewId = null;
             return;
         }
@@ -307,14 +334,15 @@ export class GitWorkspaceImport {
     }
 
     /**
-     * Ends the dialog's part in the import and opens the workspace if the import completed with at
-     * least one schema. Otherwise the backend has deleted it.
+     * Opens a completed import. A saved workspace can be empty, while a schema import
+     * keeps the workspace only if it imported at least one schema.
      */
     async dismiss() {
         const result = await this.job.dismiss();
         if (
             result?.state === JobState.COMPLETED &&
-            result.importedSchemaNames.length > 0
+            (result.outcomeKind === OutcomeKind.WORKSPACE_IMPORTED ||
+                result.importedSchemaNames.length > 0)
         ) {
             await workspaceStore.getWorkspaces(true);
             openImportedWorkspace(

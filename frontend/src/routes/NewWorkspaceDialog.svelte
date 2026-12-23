@@ -126,6 +126,10 @@
     }
 
     function onClose() {
+        if (gitProgress && !gitProgress.finished) {
+            if (!gitProgress.cancelling) gitImport.job.cancel();
+            return false;
+        }
         workspaceNameUserInput = "";
         void gitImport.dismiss();
         gitImport.reset();

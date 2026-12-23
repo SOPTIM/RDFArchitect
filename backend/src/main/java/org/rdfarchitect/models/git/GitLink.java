@@ -24,5 +24,16 @@ package org.rdfarchitect.models.git;
  * @param branch the name of the branch, e.g. {@code main}
  * @param path the folder in the repository, empty for the repository root
  * @param commitId the full id of the imported commit
+ * @param workspaceFileName the workspace file in this revision, or null for a schema import or a
+ *     link restored from a portable workspace file
  */
-public record GitLink(String repositoryUrl, String branch, String path, String commitId) {}
+public record GitLink(
+        String repositoryUrl,
+        String branch,
+        String path,
+        String commitId,
+        String workspaceFileName) {
+    public GitLink(String repositoryUrl, String branch, String path, String commitId) {
+        this(repositoryUrl, branch, path, commitId, null);
+    }
+}

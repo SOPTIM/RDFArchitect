@@ -109,13 +109,13 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 ## Import jobs {#import-jobs}
 
-Schema files (`GraphBulkContentRESTController`, and `GitImportRESTController` for files read from Git), Enterprise Architect XMI (`XmiImportRESTController`) and workspace files (`WorkspaceFileRESTController`) are imported as jobs (`ImportJobUseCase`, `ImportJob`):
+Schema files (`GraphBulkContentRESTController`), Enterprise Architect XMI (`XmiImportRESTController`), workspace files (`WorkspaceFileRESTController`) and Git folders (`GitImportRESTController`) use background jobs (`ImportJobUseCase`, `ImportJob`).
 
 - The upload returns a job id at once; the work runs in the background.
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
-- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or imports no schema.
+- Git import (`ImportIntoNewWorkspaceUseCase`) selects the import type after reading the folder. A workspace file is imported atomically and can hold zero schemas. A schema import keeps the new workspace only if it completes and stores at least one schema.
 
 ```mermaid
 stateDiagram-v2

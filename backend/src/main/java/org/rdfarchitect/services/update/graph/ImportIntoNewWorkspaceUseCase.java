@@ -23,8 +23,17 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public interface ImportIntoNewWorkspaceUseCase {
+
+    sealed interface ImportSource permits SourceFiles, SourceWorkspace {}
+
+    record SourceReport(List<String> warnings, List<String> info) {}
+
+    /** The callback links the restored workspace to its source and reports the comparison. */
+    record SourceWorkspace(MultipartFile archive, Function<String, SourceReport> onWorkspaceKept)
+            implements ImportSource {}
 
     /**
      * The files read from a source.
@@ -34,7 +43,8 @@ public interface ImportIntoNewWorkspaceUseCase {
      *     not cancelled, before the job reports its end. Not called if the workspace existed before
      *     the job wrote to it
      */
-    record SourceFiles(List<MultipartFile> files, Consumer<String> onWorkspaceKept) {}
+    record SourceFiles(List<MultipartFile> files, Consumer<String> onWorkspaceKept)
+            implements ImportSource {}
 
     /** Reads the files to import, on the job's thread. */
     @FunctionalInterface
@@ -44,21 +54,20 @@ public interface ImportIntoNewWorkspaceUseCase {
          * Reads the files.
          *
          * @param cancelled tells whether the job was cancelled; a long read should stop then
-         * @return the graph files to import, and what to do with the workspace if it is kept
+         * @return the saved workspace or the graph files to import
          * @throws java.util.concurrent.CancellationException if reading stopped because the job was
          *     cancelled
          * @throws org.springframework.web.server.ResponseStatusException with a 4xx status if the
          *     files cannot be read for a reason the user can act on; its reason becomes the error
          *     message of the job
          */
-        SourceFiles read(BooleanSupplier cancelled);
+        ImportSource read(BooleanSupplier cancelled);
     }
 
     /**
-     * Starts a job that reads graph files from a source and imports them into a new workspace, and
-     * returns immediately. The job creates the workspace when it stores the first schema, and
-     * deletes it again if the import is cancelled, fails or imports no schema, before the job
-     * reports its end. A workspace that already existed when the job started is never deleted.
+     * Starts a job to import a saved workspace or individual graph files into a new workspace. A
+     * saved workspace is imported atomically. Individual graph files are kept only if the import
+     * stores at least one schema and completes without cancellation.
      *
      * @param workspaceName the name of the new workspace, which must not exist yet
      * @param source reads the files while the job is in the state {@code READING_SOURCE}

@@ -32,7 +32,7 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 ## Import a workspace from Git {#git-import}
 
-Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with:
+Create a new workspace from a saved workspace file or the schemas in a Git folder. Open the wizard from any of these locations.
 
 - **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs)
 - **File > Import > Workspace from Git...**
@@ -51,25 +51,36 @@ Press **Enter** in a text field to continue or on a focused button to activate i
 - Click a folder to select its exact path, including any leading or trailing spaces. A single click keeps it open or closed. Double-click the folder or click its arrow to expand or collapse it.
 - While filtering, the tree hides files in folders shown only as parents. Select a parent to include its files in the tree until the next search.
 - Grey folders contain no matching files of their own. You can expand them to reach subfolders, but cannot select them for import.
-- Each count covers only files directly in that folder. Each ZIP counts once. The preview checks extensions only. ZIP contents and schema data are read during import.
+- Each count covers only files directly in that folder. Each ZIP counts once. The preview checks extensions only. The import checks file contents after you choose **Create Workspace**.
 - When you change branches, the wizard keeps the selected folder if it still has candidates. Otherwise it selects the only folder with candidates, if there is just one. The workspace name defaults to the last path segment or the repository name for the root.
 - The import reads the displayed commit, even if the branch moves. The preview expires after ten minutes or when another branch preview replaces it in the same session. Reload the branch with **Next** in the branch step.
+
+**What gets imported**
+
+- If the folder contains one [workspace file](/user-guide/saving-workspaces#workspace-files) (`.rdfa`), the wizard shows its name. RDFArchitect opens that file with its schemas, diagrams, layouts and custom SHACL. The new workspace links to the selected Git revision.
+- For each saved schema, the import checks the RDFS file with the same name before the extension. For example, `Equipment` matches `Equipment.rdf`. Names are case-sensitive. The comparison skips additional schemas, ZIP archives and dataset formats such as TriG and N-Quads.
+- Matching graphs need no message. Identical plain text in an `rdf:XMLLiteral` comment and an `xsd:string` comment counts as a match. Language tags and XML markup still matter.
+- If only the `Package_` prefix differs in package names or labels, the summary shows an information note. Other differences and missing, unreadable or ambiguous files produce warnings. The saved schema is kept in every case.
+- If the folder contains several workspace files, choose another folder or move each workspace into its own folder in Git.
+- If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
 
 **Access and import**
 
 - Editing or clearing the repository URL keeps the token. Clear or replace it before choosing **Next** if the new repository uses different credentials. Closing the dialog clears the token.
 - Tokens work with GitHub and GitLab. Bitbucket Cloud requires a different user name. The browser sends the token to the RDFArchitect server to list branches and fetch the selected branch. RDFArchitect does not persist the token. Decline any browser prompt to save it. With an `http://` URL the token travels unencrypted to the Git host.
-- The [RDFS import](#rdfs-import) formats and ZIP archives are supported. Subfolders are excluded. Closing the dialog, creating an empty workspace or continuing to XMI releases the preview.
-- After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
-- A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
+- Subfolders are excluded. Closing the dialog, creating an empty workspace or continuing to XMI releases the preview.
+- Closing the dialog during an import requests cancellation and keeps the dialog open until the result is available. If the workspace is already stored, the comparison finishes and you can open the workspace by choosing **Close**.
+- A saved workspace can be empty. An import of individual schemas must complete with at least one schema.
+- All supported files in the selected folder count toward the [Git import size limit](/admin-guide/configuration#git-import), including files skipped during comparison.
 
-**Errors** are shown in the dialog next to the fields, and no workspace is created:
+**Errors** that prevent workspace creation appear in the dialog.
 
 - the URL is refused (see **Repository URL**)
 - the repository does not exist or cannot be accessed: a private repository without a token, or a token that is invalid or lacks access
 - the branch or the folder does not exist
 - two folder paths or two importable files in one folder have the same decoded name. Rename one of them in Git and reload the branch
-- the folder holds no schema files
+- the folder contains no supported files
+- the workspace file is invalid or incompatible. The dialog lists the problems and stops the import, even if the folder contains valid RDFS files
 - the Git host cannot be reached, or the server does not allow it
 - the repository is too large, or fetching it takes too long. The limits are set by the server administrator ([Git import](/admin-guide/configuration#git-import)).
 

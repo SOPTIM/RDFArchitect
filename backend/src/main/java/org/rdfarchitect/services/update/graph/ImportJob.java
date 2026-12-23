@@ -49,7 +49,7 @@ class ImportJob implements GraphImportListener {
     @Getter private final UUID id;
     @Getter private final String sessionId;
     @Getter private final String workspaceName;
-    private final ImportKind kind;
+    private ImportKind kind;
 
     private JobState state = JobState.RUNNING;
     private final List<FileProgress> files = new ArrayList<>();
@@ -90,7 +90,8 @@ class ImportJob implements GraphImportListener {
     }
 
     /** Records that the files have been read from their source and the import begins. */
-    synchronized void sourceRead() {
+    synchronized void sourceRead(ImportKind kind) {
+        this.kind = kind;
         state = JobState.RUNNING;
     }
 

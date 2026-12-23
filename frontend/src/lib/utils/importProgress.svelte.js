@@ -133,6 +133,7 @@ export class ImportProgress {
     /** @type {{index: number, fileName: string, sizeBytes: number, state: string, schemaName: string|null, done: number, total: number, reason: string|null}[]} */
     files = $state([]);
     jobState = $state(JobState.RUNNING);
+    outcomeKind = $state(null);
     importedSchemaNames = $state([]);
     failedImports = $state([]);
     /**
@@ -193,6 +194,7 @@ export class ImportProgress {
     errorMessage = $state(null);
     problems = $state([]);
     notices = $state([]);
+    info = $state([]);
     cancelling = $state(false);
 
     #controller = new AbortController();
@@ -313,6 +315,7 @@ export class ImportProgress {
      * @param {{kind: string}|null|undefined} outcome what the job reported
      */
     #applyOutcome(outcome) {
+        this.outcomeKind = outcome?.kind ?? null;
         this.importedSchemaNames =
             outcome?.kind === OutcomeKind.GRAPHS_IMPORTED ||
             outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED
@@ -333,10 +336,9 @@ export class ImportProgress {
         this.supplierGroups = read ? (outcome.supplierGroups ?? []) : [];
         this.classNames = read ? (outcome.classNames ?? []) : [];
         this.prefixes = read ? (outcome.prefixes ?? []) : [];
-        this.notices =
-            outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED
-                ? (outcome.notices ?? [])
-                : [];
+        const workspace = outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED;
+        this.notices = workspace ? (outcome.notices ?? []) : [];
+        this.info = workspace ? (outcome.info ?? []) : [];
     }
 
     uploadProgress(percent) {

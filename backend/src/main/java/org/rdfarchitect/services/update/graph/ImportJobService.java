@@ -35,7 +35,9 @@ import org.rdfarchitect.exception.graph.InvalidSelectionException;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
 import org.rdfarchitect.services.archive.importing.InvalidWorkspaceArchiveException;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.FileSource;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.ImportSource;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceFiles;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceWorkspace;
 import org.rdfarchitect.services.update.graph.ImportOutcome.GraphsImported;
 import org.rdfarchitect.services.update.graph.ImportOutcome.PackagesScanned;
 import org.rdfarchitect.services.update.graph.ImportOutcome.WorkspaceImported;
@@ -345,14 +347,9 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
                 result.importedSchemaNames(), result.failedFileNames(), result.warnings());
     }
 
-    /**
-     * Deletes the workspace again unless the import stored a schema and was not cancelled, but only
-     * if this job created it. Runs on the job's thread, so nothing writes to the workspace after it
-     * is deleted.
-     */
-    private GraphsImported importIntoNewWorkspace(ImportJob job, FileSource source) {
+    private ImportOutcome importIntoNewWorkspace(ImportJob job, FileSource source) {
         job.readingSource();
-        SourceFiles read;
+        ImportSource read;
         try {
             read = source.read(job::isCancelled);
         } catch (CancellationException _) {
@@ -361,8 +358,31 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
         if (job.isCancelled()) {
             return new GraphsImported(List.of(), List.of(), List.of());
         }
-        job.sourceRead();
-        return importGraphsIntoNewWorkspace(job, read);
+        return switch (read) {
+            case SourceWorkspace workspace -> {
+                job.sourceRead(ImportKind.WORKSPACE_IMPORT);
+                var result = importWorkspace(job, workspace.archive());
+                if (result.cancelled()) {
+                    yield result;
+                }
+                var notices = new ArrayList<>(result.notices());
+                List<String> info = List.of();
+                try {
+                    var report = workspace.onWorkspaceKept().apply(job.getWorkspaceName());
+                    notices.addAll(report.warnings());
+                    info = List.copyOf(report.info());
+                } catch (RuntimeException e) {
+                    logger.warn("Could not finish the new workspace {}", job.getWorkspaceName(), e);
+                    notices.add("The workspace opened, but its source could not be verified.");
+                }
+                yield new WorkspaceImported(
+                        result.schemaNames(), List.copyOf(notices), info, false);
+            }
+            case SourceFiles files -> {
+                job.sourceRead(ImportKind.GRAPH_IMPORT);
+                yield importGraphsIntoNewWorkspace(job, files);
+            }
+        };
     }
 
     /** Logs a failing callback instead of failing the job, since the schemas are already stored. */
@@ -428,7 +448,7 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
             var result =
                     importWorkspaceUseCase.importWorkspace(job.getWorkspaceName(), content, job);
             return new WorkspaceImported(
-                    result.importedSchemaNames(), result.notices(), result.cancelled());
+                    result.importedSchemaNames(), result.notices(), List.of(), result.cancelled());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

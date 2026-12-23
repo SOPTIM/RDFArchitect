@@ -208,7 +208,7 @@ export class ImportJobRunner {
      * Ends the dialog's part in the current import: cancels it while it still runs and forgets
      * it. Cancelling only stops the job where it is, so what it already wrote is still reported.
      *
-     * @returns {Promise<{workspaceName: string, state: string, importedSchemaNames: string[]}|null>}
+     * @returns {Promise<{workspaceName: string, state: string, outcomeKind: string|null, importedSchemaNames: string[]}|null>}
      *     how the import ended, `null` if there was none
      */
     async dismiss() {
@@ -227,6 +227,7 @@ export class ImportJobRunner {
             return null;
         }
         let state = progress.jobState;
+        let outcomeKind = progress.outcomeKind;
         let importedSchemaNames = progress.finished
             ? progress.importedSchemaNames
             : importedSchemaNamesOf({ files: progress.files });
@@ -242,11 +243,12 @@ export class ImportJobRunner {
                 );
                 if (data) {
                     state = data.state;
+                    outcomeKind = data.outcome?.kind ?? null;
                     importedSchemaNames = importedSchemaNamesOf(data);
                 }
             }
         }
-        return { workspaceName, state, importedSchemaNames };
+        return { workspaceName, state, outcomeKind, importedSchemaNames };
     }
 
     /**

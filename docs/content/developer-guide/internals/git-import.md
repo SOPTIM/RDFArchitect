@@ -47,12 +47,26 @@ For direct API imports without a preview, the job fetches the repository in stat
 3. The adapter checks the host against `git.import.allowed-hosts` and starts the time limit. The Git source removes surrounding ASCII spaces from branch names. The adapter lowercases the URL scheme and removes outer whitespace and slashes from the folder path.
 4. `ls-remote`: resolves an empty branch to the target of `HEAD` and checks that the branch exists. The wizard prefixes each selected branch name with `refs/heads/`, even if the name itself starts with that prefix.
 5. Fetch the branch with depth 1 into a new temporary bare repository.
-6. Read the files directly in the folder that the service asks for: schema files (`RDFFileLanguages`) and `.zip`. Subfolders, symlinks and submodules are skipped. No such file is an error.
+6. Read the files directly in the folder that the service asks for: workspace files (`.rdfa`), schema files (`RDFFileLanguages`) and `.zip` archives. Subfolders, symlinks and submodules are skipped. No such file is an error.
 7. Delete the temporary repository, also on errors.
 
-Then the job imports the files like an RDFS import. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
+### Selecting the import source
 
-The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the job like an RDFS import (`GET /imports/{jobId}`). For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while it reads the repository, the dialog shows the form again with the error.
+The job uses the same rules for a preview and a direct import. It counts regular `.rdfa` files in the selected folder, ignoring extension case. Multiple workspace files fail the job with `MULTIPLE_WORKSPACE_FILES`.
+
+With one workspace file the job runs the [workspace import](/developer-guide/internals/workspace-file#import) and returns `WorkspaceImported`. A rejected archive reports its validation problems without falling back to schema import. The selected repository, branch, path and commit replace the archived Git link. The in-memory link also records the workspace filename. This filename is local to the Git import and is omitted from portable workspace files.
+
+After the workspace import commits, the Git callback sets the link and runs `GitSchemaComparison` in a read transaction. It checks each saved schema against exports in the same revision. Closing the dialog requests cancellation and keeps polling until the job finishes. A cancellation after the commit leaves the workspace open.
+
+- Match the schema name exactly against the filename without its final RDF extension. Only single-graph syntaxes qualify. Skip unrelated files, dataset formats and ZIP contents.
+- Remove internal UUIDs from a copy of the saved graph. Compare it directly with the parsed file using Jena's `isIsomorphicWith`.
+- If the graphs differ, compare plain-text `rdf:XMLLiteral` comments as `xsd:string` in both graphs. Keep whitespace, language tags, XML markup and other datatypes intact.
+- If the graphs still differ, remove the `Package_` prefix from package IRIs and labels in both graphs and compare again. A match at this step goes into `WorkspaceImported.info`. Both steps require the original triple count to stay the same.
+- Report other differences and missing, ambiguous or unreadable files in `WorkspaceImported.notices`. The saved graph and its diagram references stay intact.
+
+With no workspace file the job returns `GraphsImported`. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
+
+The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows both kinds of job (`GET /imports/{jobId}`). For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while reading the repository, the dialog shows the form again with the error. Workspace validation problems appear in the import panel.
 
 ## Errors
 
@@ -84,7 +98,7 @@ Backend tests under `backend/src/test/java/org/rdfarchitect/` cover the followin
 - `git/jgit/JGitRepositoryAdapterTest` fetches from a repository on disk and checks the preview index and its limits.
 - `services/git/importing/GitRepositoryUrlsTest` checks repository URLs.
 - `services/git/importing/GitPreviewStoreTest` covers cancellation, replacement and expiry.
-- `services/git/importing/ImportWorkspaceFromGitServiceTest` runs the import job against an in-memory database.
+- `services/git/importing/ImportWorkspaceFromGitServiceTest` covers import jobs and schema comparisons against an in-memory database.
 - `services/update/graph/ImportJobServiceTest` covers imports into a new workspace.
 
 The frontend tests the import flow in `tests/utils/gitWorkspaceImport.test.js`.

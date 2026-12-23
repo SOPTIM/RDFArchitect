@@ -38,7 +38,7 @@ Override any key at runtime, without rebuilding:
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
 | `git.import.enabled` | `true` | Import of workspaces from Git and its endpoints ([Git import](#git-import)) |
 | `git.import.timeout` | `45s` | How long reading a repository may take, from the first request to the Git host on |
-| `git.import.max-size` | `500MB` | How much an import from Git may download |
+| `git.import.max-size` | `500MB` | Maximum size of the fetched repository and, separately, of the files read from the selected folder |
 | `git.import.allowed-hosts` | empty | Git hosts the import may connect to, also through redirects. Empty: every host |
 | `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
 | `frontend.accessRoute` | `/api` | Path prefix the CORS rule applies to |
@@ -138,7 +138,7 @@ The session id is the value of the session cookie. Whoever has it can read and c
 
 The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
 
-- **Limits:** an import fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Limits** apply to the time spent reading the repository (`git.import.timeout`, for example `GIT_IMPORT_TIMEOUT=120s`) and its size (`git.import.max-size`, for example `GIT_IMPORT_MAXSIZE=1GB`). The size limit applies separately to the temporary Git repository and to the combined size of supported files read from the selected folder. This includes RDF files and ZIP archives skipped when opening a `.rdfa` workspace.
 - **Preview storage** — Allow temporary disk space for one fetched branch per browsing session. The server releases the preview after reading the selected files, cancellation, replacement or ten minutes. Preview requests wait for the fetch, so allow enough time in the reverse proxy for `git.import.timeout`.
 - **Tree limits** — The preview accepts up to 100,000 tree entries and 4 MiB of combined path names. Large repositories can still be imported directly through the import API without a preview.
 - **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.

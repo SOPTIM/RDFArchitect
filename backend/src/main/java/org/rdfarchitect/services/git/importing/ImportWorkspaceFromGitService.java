@@ -30,7 +30,9 @@ import org.rdfarchitect.git.GitRepositoryPort;
 import org.rdfarchitect.git.GitSource;
 import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.ImportSource;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceFiles;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceWorkspace;
 import org.rdfarchitect.services.update.graph.InMemoryMultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -65,7 +67,7 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
      * Reads the importable files of the folder and links the workspace to them once it is kept.
      * Runs on the thread of the import job.
      */
-    private SourceFiles readFiles(
+    private ImportSource readFiles(
             GitSource source, GitImportRequest request, BooleanSupplier cancelled) {
         var folder =
                 request.previewId() != null
@@ -75,19 +77,36 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
         if (folder.files().isEmpty()) {
             throw new GitImportException(
                     Problem.NO_IMPORTABLE_FILES,
-                    "The folder \"%s\" holds no RDFS files or zip archives. Subfolders are not searched."
+                    "The folder \"%s\" holds no RDFS files, zip archives or .rdfa workspace files. Subfolders are not searched."
                             .formatted(folder.path().isEmpty() ? "/" : folder.path()));
         }
-        var files =
-                folder.files().stream()
-                        .map(ImportWorkspaceFromGitService::toMultipartFile)
-                        .toList();
+        var archives =
+                folder.files().stream().filter(file -> GitFile.isWorkspace(file.name())).toList();
+        if (archives.size() > 1) {
+            throw new GitImportException(
+                    Problem.MULTIPLE_WORKSPACE_FILES,
+                    "The selected folder contains multiple .rdfa files. Choose a folder with at most one workspace file.");
+        }
         var gitLink =
                 new GitLink(
                         source.repositoryUrl().toString(),
                         folder.branch(),
                         folder.path(),
-                        folder.commitId());
+                        folder.commitId(),
+                        archives.isEmpty() ? null : archives.getFirst().name());
+        if (!archives.isEmpty()) {
+            var comparison = new GitSchemaComparison(folder.files());
+            return new SourceWorkspace(
+                    toMultipartFile(archives.getFirst()),
+                    workspaceName -> {
+                        databasePort.setGitLink(workspaceName, gitLink);
+                        return comparison.compare(databasePort, workspaceName);
+                    });
+        }
+        var files =
+                folder.files().stream()
+                        .map(ImportWorkspaceFromGitService::toMultipartFile)
+                        .toList();
         return new SourceFiles(
                 files, workspaceName -> databasePort.setGitLink(workspaceName, gitLink));
     }
