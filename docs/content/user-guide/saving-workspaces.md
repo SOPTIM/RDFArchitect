@@ -54,7 +54,7 @@ It does not hold the undo history.
 
 **Opening a file:**
 
-- The file always becomes a new workspace.
+- The file always becomes a new workspace. You can rename or delete it once the import finishes.
 - Nothing is imported unless the whole file is valid. Otherwise the dialog lists every problem, with the entry in the file it concerns.
 
 **Compatibility:**

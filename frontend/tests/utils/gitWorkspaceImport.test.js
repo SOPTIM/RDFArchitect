@@ -18,6 +18,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -85,6 +86,28 @@ describe("GitWorkspaceImport", () => {
         target = document.body.appendChild(document.createElement("div"));
         app = mount(component, { target, props });
         flushSync();
+    }
+
+    function button(label) {
+        return [...document.querySelectorAll("button")].find(
+            candidate => candidate.textContent.trim() === label,
+        );
+    }
+
+    async function startFromDialog() {
+        workspaceStore.getGitBranches.mockResolvedValue({
+            data: { branches: ["main"], defaultBranch: "main" },
+        });
+        workspaceStore.getGitPreview.mockResolvedValue({
+            data: preview(folder("", ["Saved.rdfa"])),
+        });
+        render(NewWorkspaceDialog, { showDialog: true, initialTab: Tab.GIT });
+        await vi.advanceTimersByTimeAsync(0);
+        comboBoxDriver(() => document.body).type(URL);
+        for (const label of ["Next", "Next", "Next", "Create Workspace"]) {
+            button(label).click();
+            await vi.advanceTimersByTimeAsync(0);
+        }
     }
 
     afterEach(async () => {
@@ -238,24 +261,19 @@ describe("GitWorkspaceImport", () => {
     });
 
     test("start_backendRefuses_focusesTheNameAgain", async () => {
-        workspaceStore.startGitImport.mockResolvedValue({
-            error: new Error("The workspace exists."),
-        });
-        gitImport.repositoryUrl = URL;
-        gitImport.preview = preview(folder("", ["one.ttl"]));
-        await gitImport.next();
-        expect(gitImport.step).toBe("name");
-        render();
-        const started = gitImport.start();
-        flushSync();
-        const input = target.querySelector("input");
-        expect(input.disabled).toBe(true);
-        // jsdom keeps the focus on a disabled field, browsers do not.
-        input.blur();
-        await started;
+        const pending = Promise.withResolvers();
+        workspaceStore.startGitImport.mockReturnValueOnce(pending.promise);
+        await startFromDialog();
+        expect(document.querySelector('[role="dialog"] input')).toBeNull();
+
+        pending.resolve({ error: new Error("The workspace exists.") });
+        await vi.advanceTimersByTimeAsync(0);
         flushSync();
 
-        expect(document.activeElement).toBe(input);
+        expect(document.body.textContent).toContain("The workspace exists.");
+        expect(document.activeElement.labels[0].textContent).toContain(
+            "Workspace name",
+        );
     });
 
     test("next_multipleWorkspaceFiles_blocksOnlyThatFolder", () => {
@@ -565,42 +583,40 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.job.progress.problems).toEqual(problems);
     });
 
-    test("close_runningGitImport_waitsForResultAndOpensCompletedWorkspace", async () => {
-        workspaceStore.getGitBranches.mockResolvedValue({
-            data: { branches: ["main"], defaultBranch: "main" },
-        });
-        workspaceStore.getGitPreview.mockResolvedValue({
-            data: preview(folder("", ["Saved.rdfa"])),
-        });
-        workspaceStore.startGitImport.mockResolvedValue({
-            data: { jobId: "job" },
-        });
+    test("close_pendingStart_waitsForResult", async ({ onTestFinished }) => {
+        const pending = Promise.withResolvers();
+        workspaceStore.startGitImport.mockReturnValueOnce(pending.promise);
         const outcome = {
             kind: OutcomeKind.WORKSPACE_IMPORTED,
             schemaNames: [],
         };
         graphStore.getImportStatus
-            .mockResolvedValueOnce({ data: { state: JobState.RUNNING } })
+            .mockResolvedValueOnce({
+                data: { state: JobState.CHECKING_SCHEMAS },
+            })
             .mockResolvedValue({
                 data: { state: JobState.COMPLETED, outcome },
             });
 
-        render(NewWorkspaceDialog, { showDialog: true, initialTab: Tab.GIT });
-        await vi.advanceTimersByTimeAsync(0);
-        comboBoxDriver(() => document.body).type(URL);
-        const button = label =>
-            [...document.querySelectorAll("button")].find(
-                candidate => candidate.textContent.trim() === label,
-            );
-        for (const label of ["Next", "Next", "Next", "Create Workspace"]) {
-            button(label).click();
-            await vi.advanceTimersByTimeAsync(0);
-        }
+        await startFromDialog();
 
-        const closeIcon = button("");
-        flushSync(() => closeIcon.click());
+        const open = vi.fn();
+        const keys = ["ctrl", "i"];
+        const options = { closeDialogs: true };
+        onTestFinished(shortcutStore.register("import", keys, open, options));
+        const ctrlI = { key: "i", code: "KeyI", ctrlKey: true };
+        flushSync(() =>
+            shortcutStore.handleEvent(new KeyboardEvent("keydown", ctrlI)),
+        );
+        expect(open).not.toHaveBeenCalled();
         expect(button("Cancel").disabled).toBe(true);
-        flushSync(() => closeIcon.click());
+        pending.resolve({ data: { jobId: "job" } });
+        await vi.waitFor(() =>
+            expect(document.body.textContent).toContain("Checking RDFS files"),
+        );
+        expect(document.body.textContent).not.toContain("100%");
+        expect(button("Cancel")).toBeUndefined();
+        flushSync(() => button("").click());
         expect(graphStore.cancelImport).toHaveBeenCalledTimes(1);
         await vi.runAllTimersAsync();
         button("Close").click();

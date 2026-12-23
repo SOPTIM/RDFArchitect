@@ -101,7 +101,6 @@
                 ? {
                       repository: "Loading branches…",
                       branch: "Reading repository…",
-                      name: "Starting…",
                   }[gitImport.step]
                 : gitImport.step === "name"
                   ? "Create Workspace"

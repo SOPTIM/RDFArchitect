@@ -63,11 +63,18 @@
 </script>
 
 <div class="mx-2 mt-2 flex min-h-0 flex-col">
-    <ProgressBar
-        label={progress.statusText}
-        percent={progress.percent}
-        ariaLabel="Import progress"
-    />
+    {#if progress.checkingSchemas}
+        <div class="flex items-center gap-2 text-sm" role="status">
+            <LoadingSpinner size={16} stroke={2} />
+            {progress.statusText}
+        </div>
+    {:else}
+        <ProgressBar
+            label={progress.statusText}
+            percent={progress.percent}
+            ariaLabel="Import progress"
+        />
+    {/if}
 
     <!-- Beside the count of files rather than in a box of its own: what could not be carried
          over belongs to the result, and is read once the import is done. -->

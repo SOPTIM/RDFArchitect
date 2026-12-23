@@ -95,6 +95,10 @@ class ImportJob implements GraphImportListener {
         state = JobState.RUNNING;
     }
 
+    synchronized void checkingSchemas() {
+        state = JobState.CHECKING_SCHEMAS;
+    }
+
     @Override
     public synchronized void scanningPrefixes() {
         state = JobState.SCANNING_PREFIXES;

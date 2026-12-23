@@ -62,6 +62,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 @Service
@@ -114,7 +115,7 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
                 List.of(archive),
                 true,
                 ImportKind.WORKSPACE_IMPORT,
-                (job, owned) -> importWorkspace(job, owned.getFirst()));
+                (job, owned) -> importWorkspace(job, owned.getFirst(), null));
     }
 
     @Override
@@ -361,22 +362,7 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
         return switch (read) {
             case SourceWorkspace workspace -> {
                 job.sourceRead(ImportKind.WORKSPACE_IMPORT);
-                var result = importWorkspace(job, workspace.archive());
-                if (result.cancelled()) {
-                    yield result;
-                }
-                var notices = new ArrayList<>(result.notices());
-                List<String> info = List.of();
-                try {
-                    var report = workspace.onWorkspaceKept().apply(job.getWorkspaceName());
-                    notices.addAll(report.warnings());
-                    info = List.copyOf(report.info());
-                } catch (RuntimeException e) {
-                    logger.warn("Could not finish the new workspace {}", job.getWorkspaceName(), e);
-                    notices.add("The workspace opened, but its source could not be verified.");
-                }
-                yield new WorkspaceImported(
-                        result.schemaNames(), List.copyOf(notices), info, false);
+                yield importWorkspace(job, workspace.archive(), workspace.onWorkspaceKept());
             }
             case SourceFiles files -> {
                 job.sourceRead(ImportKind.GRAPH_IMPORT);
@@ -443,14 +429,31 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
                 result.importedSchemaNames(), result.failedFileNames(), result.warnings());
     }
 
-    private WorkspaceImported importWorkspace(ImportJob job, MultipartFile archive) {
+    private WorkspaceImported importWorkspace(
+            ImportJob job, MultipartFile archive, Function<String, SourceReport> verifySource) {
+        var name = job.getWorkspaceName();
+        SessionContext.startWorkspaceImport(name);
         try (var content = archive.getInputStream()) {
-            var result =
-                    importWorkspaceUseCase.importWorkspace(job.getWorkspaceName(), content, job);
+            var result = importWorkspaceUseCase.importWorkspace(name, content, job);
+            var notices = new ArrayList<>(result.notices());
+            List<String> info = List.of();
+            if (!result.cancelled() && verifySource != null) {
+                job.checkingSchemas();
+                try {
+                    var report = verifySource.apply(name);
+                    notices.addAll(report.warnings());
+                    info = List.copyOf(report.info());
+                } catch (RuntimeException e) {
+                    logger.warn("Could not finish the new workspace {}", name, e);
+                    notices.add("The workspace opened, but its source could not be verified.");
+                }
+            }
             return new WorkspaceImported(
-                    result.importedSchemaNames(), result.notices(), List.of(), result.cancelled());
+                    result.importedSchemaNames(), List.copyOf(notices), info, result.cancelled());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        } finally {
+            SessionContext.endWorkspaceImport(name);
         }
     }
 

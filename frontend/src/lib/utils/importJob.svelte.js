@@ -63,7 +63,7 @@ export function newWorkspaceNameError(name, existingNames) {
 /**
  * The buttons of a dialog while its import job runs or until its result is dismissed: "Continue
  * import" while the job waits for prefix decisions, "Close" once it is done, otherwise the
- * dialog's own primary button, disabled. "Cancel" until the job is done.
+ * dialog's own primary button, disabled. The RDFS check runs after commit and cannot be cancelled.
  *
  * @param {ImportJobRunner} job
  * @param {{busyLabel: string, onClose: () => void}} options the label of the disabled primary
@@ -77,7 +77,10 @@ export function importJobButtons(job, { busyLabel, onClose }) {
     }
     const common = {
         closeOnPrimary: false,
-        secondaryLabel: progress.finished ? undefined : "Cancel",
+        secondaryLabel:
+            progress.finished || progress.checkingSchemas
+                ? undefined
+                : "Cancel",
         onSecondary: () => job.cancel(),
         disableSecondary: progress.cancelling,
     };
@@ -198,6 +201,7 @@ export class ImportJobRunner {
     }
 
     cancel() {
+        if (this.progress?.checkingSchemas) return;
         this.progress?.cancel();
         if (this.workspaceName && this.jobId) {
             void graphStore.cancelImport(this.workspaceName, this.jobId);
