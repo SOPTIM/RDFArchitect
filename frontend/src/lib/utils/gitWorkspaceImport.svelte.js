@@ -18,7 +18,6 @@
 import { v4 as uuidv4 } from "uuid";
 
 import { isInvalidGitRepositoryUrl } from "$lib/models/reactive/validity-rules/validityFunctions.js";
-import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
 import { workspaceArchiveMediaType } from "./fileUtils";
@@ -270,45 +269,33 @@ export class GitWorkspaceImport {
         this.existingNames = existingNames;
     }
 
-    /**
-     * Starts the import job, which reads the repository, and follows it. A job that starts after
-     * the dialog was closed or reset is cancelled, since nobody follows it any more.
-     */
+    /** Follows the import from the start request so cancellation can wait for the job ID. */
     async start() {
         if (!this.canStart) {
             return;
         }
-        const { signal } = this.#beginRequest();
+        this.error = "";
         const workspaceName = this.name.trim();
         pendingRequest.active = true;
-        let result;
         try {
-            result = await workspaceStore.startGitImport(workspaceName, {
+            const request = {
                 repositoryUrl: this.repositoryUrl.trim(),
                 branch: this.branchRef,
                 path: this.path,
                 previewId: this.#previewId ?? undefined,
+            };
+            await this.job.start(workspaceName, () => {
+                // Git files are already on the server. There is no upload to abort.
+                this.job.progress.uploaded();
+                return workspaceStore.startGitImport(workspaceName, request);
             });
-            if (signal.aborted) {
-                if (result.data) {
-                    await graphStore.cancelImport(
-                        workspaceName,
-                        result.data.jobId,
-                    );
-                }
-                return;
-            }
         } finally {
-            if (!signal.aborted) this.#pending = null;
             pendingRequest.active = false;
         }
-        if (result.error || !result.data) {
-            this.error =
-                result.error?.message ??
-                "The workspace could not be imported from Git.";
-            return;
+        if (this.job.progress?.jobState === JobState.FAILED) {
+            this.error = this.job.progress.errorMessage;
+            await this.job.dismiss();
         }
-        await this.job.start(workspaceName, async () => result);
     }
 
     /**

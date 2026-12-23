@@ -1444,6 +1444,7 @@
             "enum" : [
               "RUNNING",
               "READING_SOURCE",
+              "CHECKING_SCHEMAS",
               "SCANNING_PREFIXES",
               "AWAITING_PREFIX_RESOLUTION",
               "COMPLETED",
@@ -5838,7 +5839,7 @@
     },
     "/api/workspaces/{workspaceName}/git-imports" : {
       "post" : {
-        "description" : "Starts a job to import a Git folder into a new workspace. A single .rdfa file takes precedence. WorkspaceImported lists missing, ambiguous, unreadable or different RDFS exports in notices and differences limited to the Package_ prefix in info. Multiple or invalid workspace files fail the job. Without a workspace file the job imports RDFS files and ZIP archives directly in the folder and returns GraphsImported. Poll /api/workspaces/{workspaceName}/imports/{jobId} for progress and errors. The job can be cancelled while reading the repository (READING_SOURCE). Pass previewId to reuse the previewed revision. Otherwise the optional token is used for this import only and is not stored.",
+        "description" : "Starts a job to import a Git folder into a new workspace. A single .rdfa file takes precedence. WorkspaceImported lists missing, ambiguous, unreadable or different RDFS exports in notices and differences limited to the Package_ prefix in info. Multiple or invalid workspace files fail the job. Without a workspace file the job imports RDFS files and ZIP archives directly in the folder and returns GraphsImported. Poll /api/workspaces/{workspaceName}/imports/{jobId} for progress and errors. The job can be cancelled while reading the repository (READING_SOURCE). During CHECKING_SCHEMAS the workspace is already stored and cancellation has no effect. Pass previewId to reuse the previewed revision. Otherwise the optional token is used for this import only and is not stored.",
         "operationId" : "importWorkspaceFromGit",
         "parameters" : [
           {

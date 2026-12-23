@@ -39,6 +39,7 @@ export const FileState = {
 export const JobState = {
     RUNNING: "RUNNING",
     READING_SOURCE: "READING_SOURCE",
+    CHECKING_SCHEMAS: "CHECKING_SCHEMAS",
     SCANNING_PREFIXES: "SCANNING_PREFIXES",
     AWAITING_PREFIX_RESOLUTION: "AWAITING_PREFIX_RESOLUTION",
     COMPLETED: "COMPLETED",
@@ -60,6 +61,7 @@ export const OutcomeKind = {
 const PHASE_BY_JOB_STATE = {
     [JobState.RUNNING]: ImportPhase.IMPORTING,
     [JobState.READING_SOURCE]: ImportPhase.IMPORTING,
+    [JobState.CHECKING_SCHEMAS]: ImportPhase.IMPORTING,
     [JobState.SCANNING_PREFIXES]: ImportPhase.IMPORTING,
     [JobState.AWAITING_PREFIX_RESOLUTION]: ImportPhase.RESOLVING,
 };
@@ -227,6 +229,10 @@ export class ImportProgress {
         return this.jobState === JobState.AWAITING_PREFIX_RESOLUTION;
     }
 
+    get checkingSchemas() {
+        return this.jobState === JobState.CHECKING_SCHEMAS;
+    }
+
     get failed() {
         return this.files.filter(file => file.state === FileState.FAILED);
     }
@@ -247,6 +253,9 @@ export class ImportProgress {
     }
 
     get statusText() {
+        if (this.checkingSchemas) {
+            return "Workspace imported. Checking RDFS files...";
+        }
         if (this.cancelling && !this.finished) {
             return "Cancelling the import…";
         }

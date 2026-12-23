@@ -88,7 +88,11 @@ class ImportWorkspaceFromGitServiceTest {
             """;
 
     private static final Set<JobState> RUNNING_STATES =
-            EnumSet.of(JobState.READING_SOURCE, JobState.RUNNING, JobState.SCANNING_PREFIXES);
+            EnumSet.of(
+                    JobState.READING_SOURCE,
+                    JobState.RUNNING,
+                    JobState.SCANNING_PREFIXES,
+                    JobState.CHECKING_SCHEMAS);
 
     private final GitBrowsePort git = mock(GitBrowsePort.class);
     private final GitPreviewStore previews = new GitPreviewStore();

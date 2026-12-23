@@ -95,7 +95,8 @@ flowchart TD
     h --> i["Job COMPLETED"]
 ```
 
-- A failed or cancelled (`DELETE /imports/{jobId}`) import deletes the workspace.
+- The job reserves the workspace name in the session while it restores the archive, including any Git comparison. Concurrent attempts to create, rename or delete the target return HTTP 409.
+- A failure or cancellation (`DELETE /imports/{jobId}`) before commit removes the new workspace before the job releases the name.
 - A file without `manifest.json` is rejected with a hint to import it as a schema.
 
 ## Compatibility {#compatibility}

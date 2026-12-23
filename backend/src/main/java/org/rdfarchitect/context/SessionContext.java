@@ -20,10 +20,38 @@ package org.rdfarchitect.context;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import org.rdfarchitect.exception.database.ResourceConflictException;
+
+import java.util.concurrent.ConcurrentHashMap;
+
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class SessionContext {
 
     public static final ThreadLocal<String> sessionID = new ThreadLocal<>();
+
+    private record WorkspaceKey(String sessionId, String name) {}
+
+    // Only the import thread may create the target or delete it on rollback.
+    private static final ConcurrentHashMap<WorkspaceKey, Thread> workspaceImports =
+            new ConcurrentHashMap<>();
+
+    public static void startWorkspaceImport(String name) {
+        var key = new WorkspaceKey(getSessionId(), name);
+        if (workspaceImports.putIfAbsent(key, Thread.currentThread()) != null) {
+            throw new ResourceConflictException("Workspace " + name + " is being imported");
+        }
+    }
+
+    public static void endWorkspaceImport(String name) {
+        workspaceImports.remove(new WorkspaceKey(getSessionId(), name), Thread.currentThread());
+    }
+
+    public static void requireWorkspaceAvailable(String name) {
+        var owner = workspaceImports.get(new WorkspaceKey(getSessionId(), name));
+        if (owner != null && owner != Thread.currentThread()) {
+            throw new ResourceConflictException("Workspace " + name + " is being imported");
+        }
+    }
 
     public static void setSessionId(String sessionId) {
         sessionID.set(sessionId);

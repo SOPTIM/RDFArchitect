@@ -63,6 +63,7 @@
         } else {
             showDialog = !onCloseReturn;
         }
+        return !showDialog;
     }
 
     function handleEscapeKeydown(event) {

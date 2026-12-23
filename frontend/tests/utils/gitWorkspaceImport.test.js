@@ -18,6 +18,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -437,22 +438,23 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.job.progress.problems).toEqual(problems);
     });
 
-    test("close_runningGitImport_waitsForResultAndOpensCompletedWorkspace", async () => {
+    test("close_pendingStart_waitsForResult", async ({ onTestFinished }) => {
         workspaceStore.getGitBranches.mockResolvedValue({
             data: { branches: ["main"], defaultBranch: "main" },
         });
         workspaceStore.getGitPreview.mockResolvedValue({
             data: preview(folder("", ["Saved.rdfa"])),
         });
-        workspaceStore.startGitImport.mockResolvedValue({
-            data: { jobId: "job" },
-        });
+        const pending = Promise.withResolvers();
+        workspaceStore.startGitImport.mockReturnValueOnce(pending.promise);
         const outcome = {
             kind: OutcomeKind.WORKSPACE_IMPORTED,
             schemaNames: [],
         };
         graphStore.getImportStatus
-            .mockResolvedValueOnce({ data: { state: JobState.RUNNING } })
+            .mockResolvedValueOnce({
+                data: { state: JobState.CHECKING_SCHEMAS },
+            })
             .mockResolvedValue({
                 data: { state: JobState.COMPLETED, outcome },
             });
@@ -469,10 +471,23 @@ describe("GitWorkspaceImport", () => {
             await vi.advanceTimersByTimeAsync(0);
         }
 
-        const closeIcon = button("");
-        flushSync(() => closeIcon.click());
+        const open = vi.fn();
+        const keys = ["ctrl", "i"];
+        const options = { closeDialogs: true };
+        onTestFinished(shortcutStore.register("import", keys, open, options));
+        const ctrlI = { key: "i", code: "KeyI", ctrlKey: true };
+        flushSync(() =>
+            shortcutStore.handleEvent(new KeyboardEvent("keydown", ctrlI)),
+        );
+        expect(open).not.toHaveBeenCalled();
         expect(button("Cancel").disabled).toBe(true);
-        flushSync(() => closeIcon.click());
+        pending.resolve({ data: { jobId: "job" } });
+        await vi.waitFor(() =>
+            expect(document.body.textContent).toContain("Checking RDFS files"),
+        );
+        expect(document.body.textContent).not.toContain("100%");
+        expect(button("Cancel")).toBeUndefined();
+        flushSync(() => button("").click());
         expect(graphStore.cancelImport).toHaveBeenCalledTimes(1);
         await vi.runAllTimersAsync();
         button("Close").click();

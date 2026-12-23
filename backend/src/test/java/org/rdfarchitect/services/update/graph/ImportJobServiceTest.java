@@ -38,6 +38,8 @@ import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase.WorkspaceImportResult;
 import org.rdfarchitect.services.archive.importing.InvalidWorkspaceArchiveException;
 import org.rdfarchitect.services.update.graph.ImportGraphsUseCase.ImportResult;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceReport;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceWorkspace;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.FileState;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.ImportJobStatus;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.JobState;
@@ -788,6 +790,47 @@ class ImportJobServiceTest {
             result.importedSchemaNames().add("first");
             return result;
         };
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_archive_protectsTheTargetUntilComparisonEnds() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        var finishImport = new CountDownLatch(1);
+        var finishCheck = new CountDownLatch(1);
+        ImportWorkspaceUseCase restore =
+                (name, archive, listener) -> {
+                    database.createDataset(name);
+                    awaitLatch(finishImport);
+                    return new WorkspaceImportResult(List.of(), List.of(), false);
+                };
+        service = new ImportJobService(realImportService(), xmiImportService(), restore, database);
+        var source =
+                new SourceWorkspace(
+                        archiveFile("archive"),
+                        name -> {
+                            awaitLatch(finishCheck);
+                            return new SourceReport(List.of(), List.of());
+                        });
+        var jobId = service.startImportIntoNewWorkspace(DATASET, cancelled -> source);
+
+        try {
+            await().pollInSameThread()
+                    .atMost(TIMEOUT)
+                    .until(() -> database.listDatasets().contains(DATASET));
+            assertThatThrownBy(() -> database.renameDataset(DATASET, "other"))
+                    .isInstanceOf(ResourceConflictException.class);
+            finishImport.countDown();
+            awaitState(jobId, JobState.CHECKING_SCHEMAS);
+            service.cancel(DATASET, jobId);
+            assertThatThrownBy(() -> database.deleteDataset(DATASET))
+                    .isInstanceOf(ResourceConflictException.class);
+        } finally {
+            finishImport.countDown();
+            finishCheck.countDown();
+        }
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        database.renameDataset(DATASET, "other");
+        assertThat(database.listDatasets()).containsExactly("other");
     }
 
     @Test

@@ -124,6 +124,8 @@ stateDiagram-v2
     SCANNING_PREFIXES --> AWAITING_PREFIX_RESOLUTION: contested prefixes
     SCANNING_PREFIXES --> RUNNING: first file starts
     AWAITING_PREFIX_RESOLUTION --> RUNNING: PUT prefix-resolutions, or cancel
+    RUNNING --> CHECKING_SCHEMAS: Git workspace committed
+    CHECKING_SCHEMAS --> COMPLETED: comparison reported
     RUNNING --> COMPLETED: work done
     RUNNING --> CANCELLED: work done after a cancel
     RUNNING --> FAILED: exception or rejected workspace file

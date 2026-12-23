@@ -56,7 +56,7 @@ The job uses the same rules for a preview and a direct import. It counts regular
 
 With one workspace file the job runs the [workspace import](/developer-guide/internals/workspace-file#import) and returns `WorkspaceImported`. A rejected archive reports its validation problems without falling back to schema import. The selected repository, branch, path and commit replace the archived Git link. The in-memory link also records the workspace filename. This filename is local to the Git import and is omitted from portable workspace files.
 
-After the workspace import commits, the Git callback sets the link and runs `GitSchemaComparison` in a read transaction. It checks each saved schema against exports in the same revision. Closing the dialog requests cancellation and keeps polling until the job finishes. A cancellation after the commit leaves the workspace open.
+After the workspace import commits, the job enters `CHECKING_SCHEMAS`. The Git callback sets the link and runs `GitSchemaComparison` in a read transaction. It checks each saved schema against exports in the same revision. The workspace name stays reserved until the callback finishes. Cancellation can no longer roll back the workspace.
 
 - Match the schema name exactly against the filename without its final RDF extension. Only single-graph syntaxes qualify. Skip unrelated files, dataset formats and ZIP contents.
 - Remove internal UUIDs from a copy of the saved graph. Compare it directly with the parsed file using Jena's `isIsomorphicWith`.
@@ -66,7 +66,7 @@ After the workspace import commits, the Git callback sets the link and runs `Git
 
 With no workspace file the job returns `GraphsImported`. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
 
-The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows both kinds of job (`GET /imports/{jobId}`). For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while reading the repository, the dialog shows the form again with the error. Workspace validation problems appear in the import panel.
+The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows both kinds of job (`GET /imports/{jobId}`). If the dialog receives a close request before the job ID arrives, it waits for the ID, requests cancellation and keeps polling for the final result. During `CHECKING_SCHEMAS` it shows a spinner and hides **Cancel**. For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while reading the repository, the dialog shows the form again with the error. Workspace validation problems appear in the import panel.
 
 ## Errors
 

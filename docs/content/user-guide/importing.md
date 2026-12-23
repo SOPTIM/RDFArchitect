@@ -69,7 +69,9 @@ Press **Enter** in a text field to continue or on a focused button to activate i
 - Editing or clearing the repository URL keeps the token. Clear or replace it before choosing **Next** if the new repository uses different credentials. Closing the dialog clears the token.
 - Tokens work with GitHub and GitLab. Bitbucket Cloud requires a different user name. The browser sends the token to the RDFArchitect server to list branches and fetch the selected branch. RDFArchitect does not persist the token. Decline any browser prompt to save it. With an `http://` URL the token travels unencrypted to the Git host.
 - Subfolders are excluded. Closing the dialog, creating an empty workspace or continuing to XMI releases the preview.
-- Closing the dialog during an import requests cancellation and keeps the dialog open until the result is available. If the workspace is already stored, the comparison finishes and you can open the workspace by choosing **Close**.
+- Closing the dialog requests cancellation, even while the import is starting. The dialog stays open until the result is available. Shortcuts cannot open a second dialog during this time.
+- When **Checking RDFS files** appears, the workspace is already imported. You can no longer cancel. Review the results and choose **Close** to open the workspace.
+- You can rename or delete a workspace imported from a `.rdfa` file once the comparison finishes.
 - A saved workspace can be empty. An import of individual schemas must complete with at least one schema.
 - All supported files in the selected folder count toward the [Git import size limit](/admin-guide/configuration#git-import), including files skipped during comparison.
 

@@ -44,6 +44,8 @@ public interface ImportJobUseCase {
          * been imported at this point.
          */
         READING_SOURCE,
+        /** The workspace is committed. Its schemas are being compared with the source files. */
+        CHECKING_SCHEMAS,
         /** Reading the namespace prefixes of the files to find out whether any of them collide. */
         SCANNING_PREFIXES,
         /**
