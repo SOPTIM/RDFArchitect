@@ -27,7 +27,7 @@ Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writ
 - `rdfs:domain`: the class an attribute or association belongs to.
 - `rdfs:range`: the enum class of an enum-typed attribute, or the target class of an association.
 - `rdfs:label`: the name of a resource.
-- `rdfs:comment` holds the comment of a resource. Imports and workspace files preserve its datatype and language tag. The [RDFS export setting](/user-guide/exporting#schema) applies only to the exported copy.
+- `rdfs:comment` holds the comment of a resource. Importing a schema or opening a workspace converts language-tagged comments to `xsd:string` and preserves other datatypes. The [RDFS export setting](/user-guide/exporting#schema) applies only to the exported copy.
 - `rdfs:Literal`: wraps fixed and default values written as blank nodes.
 
 ## CIMS terms
@@ -56,7 +56,7 @@ Editing the header: [Profile Header](/user-guide/profile-header).
 
 `pre:` is the prefix of the schema. Values in braces are placeholders. `# required` triples are always there, `# optional` ones only in some cases.
 
-- The editor writes new and edited comments as `xsd:string`. When the text stays the same, it keeps the original literals, including their datatypes (`^^{format}`) and language tags.
+- The editor writes new and edited comments as `xsd:string`. Unchanged comments keep their datatypes (`^^{format}`).
 - `^^{datatype}` on fixed and default values is only written when the value has a datatype.
 
 ### Package

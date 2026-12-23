@@ -329,7 +329,7 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
         void replaceEnumEntry_unchangedCommentOnRename_keepsAllLiteralsUntilEdited() {
             var entry = enumEntryOptional.toBuilder().uuid(MY_UUID).build();
             var xml = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
-            var translation = NodeFactory.createLiteralLang("Description", "fr");
+            var description = NodeFactory.createLiteralString("Description");
             var predicate = RDFS.comment.asNode();
             var old = NodeFactory.createURI(EXISTING_ENUM_ENTRY_URI);
             var renamed = entry.getUri().toNode();
@@ -342,12 +342,12 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
                                 RDFA.uuid.asNode(),
                                 NodeFactory.createLiteralString(MY_UUID.toString()));
                         graph.add(old, predicate, xml);
-                        graph.add(old, predicate, translation);
+                        graph.add(old, predicate, description);
                         CIMUpdates.replaceEnumEntry(graph, prefixes, entry);
                         assertThat(
                                         graph.stream(renamed, predicate, Node.ANY)
                                                 .map(t -> t.getObject()))
-                                .containsExactlyInAnyOrder(xml, translation);
+                                .containsExactlyInAnyOrder(xml, description);
 
                         entry.setComment(new RDFSComment("Edited", new URI(COMMENT_FORMAT)));
                         CIMUpdates.replaceEnumEntry(graph, prefixes, entry);

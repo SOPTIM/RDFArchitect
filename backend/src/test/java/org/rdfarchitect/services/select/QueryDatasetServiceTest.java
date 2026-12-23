@@ -192,14 +192,21 @@ class QueryDatasetServiceTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void getDatasetSchema_typedComments_normalizesOnlyExportedCopies(boolean normalize) {
+    void getDatasetSchema_typedComments_removesTagsOnImportAndOptionallyNormalizesOnExport(
+            boolean normalize) {
         var statement =
-                "<https://example.org/Grid> <http://www.w3.org/2000/01/rdf-schema#comment> ";
-        var comments =
-                "\"Grid\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#XMLLiteral>, \"Network\"@en .";
-        createGraph("Grid", statement + comments);
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                <https://example.org/Grid> rdfs:label "Grid"@en ; rdfs:comment
+                """;
         UserSettingsContext.set(new UserSettings(true, normalize));
-        var expected = turtle(statement + (normalize ? "\"Grid\", \"Network\" ." : comments));
+        createGraph(
+                "Grid",
+                statement + "\"Grid\"^^rdf:XMLLiteral, \"Bus\"@de, \"Bus\"@en, \"Network\"@en .");
+        var storedComments = turtle(statement + "\"Grid\"^^rdf:XMLLiteral, \"Bus\", \"Network\" .");
+        var expected =
+                normalize ? turtle(statement + "\"Grid\", \"Bus\", \"Network\" .") : storedComments;
 
         var export =
                 new QueryGraphService(databasePort, null, null, null)
@@ -214,7 +221,7 @@ class QueryDatasetServiceTest {
         assertThat(model.getGraph().isIsomorphicWith(expected)).isTrue();
         try (var tx = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
             var stored = tx.graph("Grid").getRdfGraph();
-            assertThat(stored.isIsomorphicWith(turtle(statement + comments))).isTrue();
+            assertThat(stored.isIsomorphicWith(storedComments)).isTrue();
         }
     }
 

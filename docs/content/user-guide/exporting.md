@@ -15,7 +15,7 @@ Every export covers one schema and is in **File > Export** and in the schema's c
 - The file uses the namespaces of the workspace as prefixes.
 - **Namespaces without prefix**: with RDF/XML selected, a warning lists the namespaces that the export writes with a generated prefix such as `j.0`. **Create Namespaces** opens the [namespace dialog](/user-guide/namespaces) on top of the export dialog with a new row for each of these namespaces. Configured namespaces get their configured prefix, the others need a prefix. After saving, the warning updates. The export stays possible.
 - Package labels and IRIs are written without the prefix `Package_`, unless **Use 'Package_' prefix** is checked in **File > Settings**.
-- By default, the exported file uses `xsd:string` for all comments and drops their language tags. To preserve the original datatypes and tags, clear **Normalize comments to xsd:string on RDFS export** under [File > Settings > Normalization](/user-guide/editor#settings). This setting leaves the workspace and saved `.rdfa` files unchanged.
+- By default, RDFS exports use `xsd:string` for all comments. To keep the workspace's comment datatypes, clear **Normalize comments to xsd:string on RDFS export** under [File > Settings > Normalization](/user-guide/editor#settings). This setting applies only to the exported copy.
 
 ## SHACL {#shacl}
 

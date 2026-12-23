@@ -136,7 +136,7 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
         void replaceAssociation_associationAndInverseExist_replacesAssociation() {
             // Arrange
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
-            var comment = NodeFactory.createLiteralLang(COMMENT, "en");
+            var comment = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
             addTriple(
                     NodeFactory.createURI(EXISTING_INVERSE_ASSOC_URI),
                     RDFS.comment.asNode(),

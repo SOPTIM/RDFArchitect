@@ -32,7 +32,7 @@ The borders between navigation tree, diagram and class editor can be dragged.
 
 - **Export:** the default export format and whether exported packages get the prefix `Package_` ([Exporting](/user-guide/exporting#schema)).
 - **Visualization:** the default [filters](/user-guide/diagrams#filters) and how edges are drawn ([Diagrams](/user-guide/diagrams)).
-- Under **Normalization**, **Normalize comments to xsd:string on RDFS export** is on by default. Clear it and choose **Save** to keep comment datatypes and language tags in [exported schemas](/user-guide/exporting#schema).
+- Under **Normalization**, **Normalize comments to xsd:string on RDFS export** is on by default. Clear it and choose **Save** to keep the workspace's comment datatypes in [exported schemas](/user-guide/exporting#schema).
 
 Settings are stored in this browser, not in the workspace.
 

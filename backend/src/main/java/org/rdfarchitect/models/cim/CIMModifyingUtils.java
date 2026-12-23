@@ -20,6 +20,7 @@ package org.rdfarchitect.models.cim;
 import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
@@ -129,12 +130,21 @@ public class CIMModifyingUtils {
         }
     }
 
+    public void removeCommentLanguageTags(Graph graph) {
+        GraphUtils.mapComments(
+                graph,
+                value -> value.getLiteralLanguage().isEmpty() ? value : asStringLiteral(value));
+    }
+
+    private Node asStringLiteral(Node value) {
+        return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
+    }
+
     /** Copies a schema for RDFS export, optionally writing all comment literals as strings. */
     public Graph copyForExport(Graph schema) {
         var copy = GraphUtils.deepCopy(schema);
         if (UserSettingsContext.get().normalizeComments()) {
-            GraphUtils.mapComments(
-                    copy, value -> NodeFactory.createLiteralString(value.getLiteralLexicalForm()));
+            GraphUtils.mapComments(copy, CIMModifyingUtils::asStringLiteral);
         }
         return copy;
     }

@@ -834,8 +834,8 @@ public class CIMUpdates {
         }
     }
 
-    // The editor sends one comment as plain text. When it stays the same, keep all original
-    // literals, including language tags and datatypes, even if the resource changes its IRI.
+    // The editor sends only text. Look up the original literals by UUID to keep their
+    // datatypes even when the resource changes its IRI.
     private void appendComment(
             Graph graph, UpdateBuilder update, Node subject, UUID uuid, RDFSComment comment) {
         if (comment == null) {
