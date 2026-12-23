@@ -195,7 +195,7 @@
         <USC.Section title="Normalization">
             <CheckBoxEditControl
                 label="Normalize comments to xsd:string on RDFS export"
-                title="Replaces comment datatypes and removes language tags in the exported RDFS file only. The workspace and .rdfa file keep the original values."
+                title="Converts comments to xsd:string only in the exported RDFS file. The workspace and .rdfa file keep their comment datatypes."
                 bind:value={localSettings["normalizeComments"]}
                 labelFirst={false}
             />
