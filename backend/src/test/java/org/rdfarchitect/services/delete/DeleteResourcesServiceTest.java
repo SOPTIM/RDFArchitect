@@ -318,6 +318,26 @@ class DeleteResourcesServiceTest {
         assertResourceRemovedOrOnlyUuid("ChildClass.AssociatedClass");
     }
 
+    @Test
+    void executeDeleteRequests_inverseNamesAnotherInverse_keepsInverse() {
+        var other = ResourceFactory.createResource(CIM_NS + "ParentClass.other");
+        try (var transaction = workspace.begin(ReadWrite.WRITE)) {
+            var model =
+                    ModelFactory.createModelForGraph(
+                            transaction.graph(GRAPH_IDENTIFIER.schemaName()).getRdfGraph());
+            var inverse = model.getResource(CIM_NS + "ChildClass.AssociatedClass");
+            inverse.removeAll(CIMS.inverseRoleName).addProperty(CIMS.inverseRoleName, other);
+            transaction.commit("changed the inverse");
+        }
+
+        service.executeDeleteRequests(
+                GRAPH_IDENTIFIER,
+                List.of(request(ASSOC_ASSOCIATED_CHILD_UUID, DeleteAction.DELETE)));
+
+        assertResourceRemovedOrOnlyUuid("AssociatedClass.ChildClass");
+        assertResourceFullyPresent("ChildClass.AssociatedClass");
+    }
+
     // ==================== Delete class with external associations ====================
 
     @Test
