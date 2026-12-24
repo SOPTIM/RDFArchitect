@@ -53,9 +53,7 @@ public class ConstraintsFileFindingsRESTController {
             tags = {"shacl"},
             responses = {
                 @ApiResponse(responseCode = "200"),
-                @ApiResponse(
-                        responseCode = "404",
-                        description = "The workspace or the file is unknown.")
+                @ApiResponse(responseCode = "404", description = "The file is unknown.")
             })
     @GetMapping("/files/{fileId}/findings")
     public ConstraintsFileFindingsDTO getConstraintsFileFindings(
@@ -71,10 +69,7 @@ public class ConstraintsFileFindingsRESTController {
                     "Checks the stored text of every constraints file, ordered by file name."
                             + CHECKS,
             tags = {"shacl"},
-            responses = {
-                @ApiResponse(responseCode = "200"),
-                @ApiResponse(responseCode = "404", description = "The workspace is unknown.")
-            })
+            responses = {@ApiResponse(responseCode = "200")})
     @GetMapping("/findings")
     public List<ConstraintsFileFindingsDTO> listConstraintsFileFindings(
             @Parameter(description = "The name of the workspace.") @PathVariable

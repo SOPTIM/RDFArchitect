@@ -11538,7 +11538,7 @@
                 }
               }
             },
-            "description" : "The workspace or the file is unknown."
+            "description" : "The file is unknown."
           }
         },
         "summary" : "Check a constraints file",
@@ -11575,19 +11575,6 @@
               }
             },
             "description" : "OK"
-          },
-          "404" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "$ref" : "#/components/schemas/ConstraintsFileFindingsDTO"
-                  },
-                  "type" : "array"
-                }
-              }
-            },
-            "description" : "The workspace is unknown."
           }
         },
         "summary" : "Check all constraints files",
