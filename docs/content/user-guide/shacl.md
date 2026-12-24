@@ -57,7 +57,7 @@ The list below the editor shows the problems of the open file.
 - The saved text is checked when the file is opened, after each save, and after undo, redo or restore, also when these change only other files or the schemas. Unsaved edits are not checked.
 - Each problem has a severity (error, warning, info), a message, a code and, where known, a line. Clicking a problem with a line jumps there.
 - A file that does not parse has no problems list; its parse error is shown instead.
-- **Check all files** checks every file of the workspace. The list on the left then shows each file's number of errors; hovering a file shows its errors, warnings and infos. A save, undo, redo or restore clears the numbers, because a file's problems also depend on the other files and the schemas.
+- **Check all files** checks every file of the workspace. The list on the left then shows each file's number of errors; hovering a file shows its errors, warnings and infos. A save, undo, redo or restore clears the numbers, because a file's problems also depend on the other files and the schemas. If one of them happens during the check, its results are dropped; check all files again.
 - If a check fails, the list says that the file could not be checked.
 
 What is checked:

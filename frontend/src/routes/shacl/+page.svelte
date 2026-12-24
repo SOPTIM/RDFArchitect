@@ -92,12 +92,15 @@
     let nameDialog = $state({ show: false, file: null });
 
     /**
-     * The latest check of each file, by id: `{ revision, checking: true }`, `{ revision, failed:
-     * true }`, `{ revision, outdated: true }` or `{ revision, result }` with its
-     * `ConstraintsFileFindingsDTO`. Emptied on every reload, because a file's findings also depend
-     * on the other files and the schemas.
+     * The latest check of each file, by id: its `number` and `revision`, and `checking: true`,
+     * `failed: true`, `outdated: true` or the `result`, a `ConstraintsFileFindingsDTO`. Emptied on
+     * every reload, because a file's findings also depend on the other files and the schemas.
      */
     let checks = $state({});
+    /** Counts the checks, so that an answer never replaces that of a check started later. */
+    let latestCheck = 0;
+    /** The number of the last check started before `checks` was emptied. */
+    let lastForgottenCheck = 0;
     let checkingAll = $state(false);
 
     /** Counts the loads, so that only the latest one changes what is shown. */
@@ -240,7 +243,7 @@
         if (target !== workspace) {
             workspace = target;
             files = [];
-            checks = {};
+            forgetChecks();
             close();
         }
         if (!target) {
@@ -261,7 +264,7 @@
         }
         files = list;
         readOnly = !!isReadOnly;
-        checks = {};
+        forgetChecks();
         if (requested) {
             const { fileId, line } = requested;
             requested = null;
@@ -282,6 +285,12 @@
         } else if (!dirty) {
             close();
         }
+    }
+
+    /** Drops the results of the checks, and the answers of those still running. */
+    function forgetChecks() {
+        checks = {};
+        lastForgottenCheck = latestCheck;
     }
 
     function close() {
@@ -436,28 +445,23 @@
         if (!openFile || openFile.parseError) {
             return;
         }
-        const from = {
-            workspace,
-            fileId: openFile.id,
-            revision: loaded.revision,
-        };
-        checks[from.fileId] = { revision: from.revision, checking: true };
-        const result = await checkFile(from.workspace, from.fileId);
-        if (workspace !== from.workspace) {
-            return;
-        }
+        const fileId = openFile.id;
+        const check = { number: ++latestCheck, revision: loaded.revision };
+        checks[fileId] = { ...check, checking: true };
+        const result = await checkFile(workspace, fileId);
         if (!result) {
-            record(from.fileId, { revision: from.revision, failed: true });
-        } else if (result.revision !== from.revision) {
+            record(fileId, { ...check, failed: true });
+        } else if (result.revision !== check.revision) {
             // The findings of a text stored elsewhere meanwhile don't match the lines shown here.
-            record(from.fileId, { revision: from.revision, outdated: true });
+            record(fileId, { ...check, outdated: true });
         } else {
-            record(from.fileId, { revision: from.revision, result });
+            record(fileId, { ...check, result });
         }
     }
 
     async function checkAll() {
         const from = workspace;
+        const number = ++latestCheck;
         checkingAll = true;
         const results = await checkAllFiles(from);
         checkingAll = false;
@@ -468,8 +472,19 @@
             toastStore.error("Could not check the files");
             return;
         }
+        if (number <= lastForgottenCheck) {
+            toastStore.info(
+                "Results outdated",
+                "The workspace changed during the check. Check all files again.",
+            );
+            return;
+        }
         results.forEach(result =>
-            record(result.fileId, { revision: result.revision, result }),
+            record(result.fileId, {
+                number,
+                revision: result.revision,
+                result,
+            }),
         );
         const withErrors = results.filter(
             result => countBySeverity(result.findings).ERROR,
@@ -480,8 +495,17 @@
         );
     }
 
-    /** Keeps the answer of a check, unless the page shows another revision of the file by now. */
+    /**
+     * Keeps the answer of a check, unless the page was reloaded, a later check of the file started
+     * or the page shows another revision of it by now.
+     */
     function record(fileId, check) {
+        if (
+            check.number <= lastForgottenCheck ||
+            check.number < checks[fileId]?.number
+        ) {
+            return;
+        }
         const shownRevision =
             fileId === openFile?.id
                 ? loaded.revision

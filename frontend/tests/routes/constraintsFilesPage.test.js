@@ -568,6 +568,54 @@ test("checkOpenFile_schemasTheTermsWereNotCheckedAgainst_namesThem", async () =>
     expect(problems()).toContain("Not checked against Plain");
 });
 
+test("checkAll_reloadWhileItRuns_dropsItsOutdatedAnswer", async () => {
+    let finishCheck;
+    files.checkAllFiles.mockImplementationOnce(
+        () => new Promise(resolve => (finishCheck = resolve)),
+    );
+    await click("Check all files");
+    forceReloadTrigger.trigger();
+    await settle();
+
+    finishCheck([findings("a", "ra"), findings("b", "rb", [UNKNOWN_CLASS])]);
+    await settle();
+
+    expect(buttonContaining("B.ttl").title).toBe("B.ttl");
+    expect(button("Check all files").disabled).toBe(false);
+});
+
+test("checkOpenFile_reloadWhileItRuns_keepsTheAnswerOfTheLaterCheck", async () => {
+    let finishFirst;
+    files.checkFile
+        .mockImplementationOnce(
+            () => new Promise(resolve => (finishFirst = resolve)),
+        )
+        .mockResolvedValueOnce(findings("a", "ra"));
+    await click("A.ttl");
+    forceReloadTrigger.trigger();
+    await settle();
+
+    finishFirst(findings("a", "ra", [UNKNOWN_CLASS]));
+    await settle();
+
+    expect(files.checkFile).toHaveBeenCalledTimes(2);
+    expect(problems()).toContain("No problems found");
+});
+
+test("checkAll_openFileCheckedAfterItStarted_keepsTheLaterAnswer", async () => {
+    let finishCheck;
+    files.checkAllFiles.mockImplementationOnce(
+        () => new Promise(resolve => (finishCheck = resolve)),
+    );
+    await click("Check all files");
+    await click("A.ttl");
+
+    finishCheck([findings("a", "ra", [UNKNOWN_CLASS]), findings("b", "rb")]);
+    await settle();
+
+    expect(problems()).toContain("No problems found");
+});
+
 test("checkAll_filesWithErrors_showTheirErrorCount", async () => {
     files.checkAllFiles.mockResolvedValue([
         findings("a", "ra", [UNKNOWN_CLASS, { ...UNKNOWN_CLASS, line: 9 }]),
