@@ -167,7 +167,7 @@
             not saved. Restore them to carry on, then save them to a file.
             “Later” asks again at the next start.
         </p>
-        <ul class="flex flex-col gap-2">
+        <ul class="flex flex-col gap-2" data-enter-skip>
             {#each recovered as entry (entry.id)}
                 <li
                     class="border-border flex items-center gap-3 rounded border px-3 py-2"

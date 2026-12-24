@@ -168,6 +168,29 @@ describe("RecoveryDialog", () => {
         expect(offered()).toEqual([]);
     });
 
+    test.each([
+        { name: "onRestore_isLeftToTheButton", label: "Restore" },
+        { name: "onDiscard_isLeftToTheButton", label: "Discard" },
+    ])("enterKey_$name", async ({ label }) => {
+        const button = [...document.querySelectorAll("li button")].find(
+            candidate => candidate.textContent.trim() === label,
+        );
+        const event = new KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            cancelable: true,
+        });
+        button.dispatchEvent(event);
+        await settle();
+
+        expect(event.defaultPrevented).toBe(false);
+
+        // Nothing was put off either.
+        unmountDialog();
+        await mountDialog();
+        expect(offered()).toEqual(["Draft", "Other"]);
+    });
+
     test("laterButton_nextStart_asksAgain", async () => {
         await clickLater();
 
