@@ -96,6 +96,7 @@ describe("ImportJobRunner", () => {
             workspaceName: "ws",
             state: JobState.COMPLETED,
             importedSchemaNames: ["http://example.org/core"],
+            importedConstraintsFileNames: [],
         });
         expect(runner.progress).toBeNull();
     });
@@ -122,6 +123,7 @@ describe("ImportJobRunner", () => {
             workspaceName: "ws",
             state: JobState.COMPLETED,
             importedSchemaNames: ["http://example.org/core"],
+            importedConstraintsFileNames: [],
         });
     });
 

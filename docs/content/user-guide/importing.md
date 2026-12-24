@@ -4,7 +4,7 @@ title: Importing
 
 # Importing
 
-Bring schemas into a workspace: from RDFS files, from a Git repository, or from an Enterprise Architect model.
+Bring schemas and constraints files into a workspace: from RDFS and SHACL files, from a Git repository, or from an Enterprise Architect model.
 
 Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). The RDFS and XMI imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
@@ -18,6 +18,7 @@ Other imports have their own pages: constraints files in [SHACL](/user-guide/sha
 
 - RDF/XML (`.rdf`), Turtle (`.ttl`), N-Triples (`.nt`). CGMES and ENTSO-E releases ship as RDF/XML and import as they are.
 - Several files at once, or a `.zip` archive. Every schema file in the archive, also in subfolders, becomes a schema of its own.
+- SHACL files, on their own or among the others. They become constraints files ([below](#shacl-files)).
 - Folders cannot be imported; pack them into a `.zip`.
 
 **Behavior:**
@@ -48,12 +49,31 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
 - The token is sent to the RDFArchitect server with this import only. RDFArchitect does not store it: not in the browser, not in the workspace, not in workspace files. If the browser offers to save it as a password, decline. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
 - While the repository is read, the dialog shows **Reading the repository...**. **Cancel** stops reading.
-- After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
-- A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
+- After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**. SHACL files become [constraints files](#shacl-files).
+- A cancelled or failed import, or one that imports neither a schema nor a constraints file, leaves no workspace behind.
 
 **Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog next to the fields, and no workspace is created.
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
+
+## SHACL files among the imported files {#shacl-files}
+
+The RDFS import and the [Git import](#git-import) decide by the content of a file, not by its name, what it becomes:
+
+| Content | Becomes |
+| --- | --- |
+| Classes or properties | a schema |
+| SHACL | a [constraints file](/user-guide/shacl) of the workspace |
+| Both | a schema and a constraints file, each with the whole content |
+| Neither, but the SHACL prefix is declared, for example a file that only imports other SHACL files | a constraints file |
+| Neither | a schema |
+
+- A constraints file is named after its file, with the extension `.ttl`. A name entered for the schema does not apply to it. A name already taken gets a number appended; no constraints file is replaced.
+- Turtle is stored as written, other formats are converted to Turtle.
+- Turtle with SHACL that does not parse is stored as a constraints file and reported as a warning with the line of the error. If classes or properties were found before the error, or in any other format, the file is not imported.
+- Constraints files keep their own prefixes and are not part of [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
+- The result names the number of schemas and constraints files and says for each file what it became.
+- One import is one undo step.
 
 ## Drop files onto the editor {#drop-files}
 

@@ -59,6 +59,24 @@
         progress.warnings.filter(warning => (warning.items ?? []).length > 0),
     );
     let warningCount = $derived(countUncarried(warnings));
+
+    /** What an imported file became, once an import stored some file as a constraints file. */
+    function importedAs(file) {
+        if (progress.importedConstraintsFileNames.length === 0) return null;
+        return [
+            file.schemaName && "schema",
+            file.constraintsFileName && "constraints file",
+        ]
+            .filter(Boolean)
+            .join(" and ");
+    }
+
+    function isStoredUnderOtherName(file) {
+        return (
+            file.constraintsFileName &&
+            file.constraintsFileName !== file.fileName.split("/").at(-1)
+        );
+    }
 </script>
 
 <div class="mx-2 mt-2 flex min-h-0 flex-col">
@@ -121,12 +139,17 @@
                     >
                         {file.fileName}
                     </span>
-                    {#if rowNotes[file.state]}
+                    {#if rowNotes[file.state] ?? importedAs(file)}
                         <span class="text-text-subtle shrink-0 text-xs">
-                            {rowNotes[file.state]}
+                            {rowNotes[file.state] ?? importedAs(file)}
                         </span>
                     {/if}
                 </div>
+                {#if isStoredUnderOtherName(file)}
+                    <p class="text-text-subtle px-2 pb-1 pl-8 text-xs">
+                        stored as {file.constraintsFileName}
+                    </p>
+                {/if}
                 {#if file.reason}
                     <p class="text-red-text px-2 pb-1 pl-8 text-xs">
                         {file.reason}

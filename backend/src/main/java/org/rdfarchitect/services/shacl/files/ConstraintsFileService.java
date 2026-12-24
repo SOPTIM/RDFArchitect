@@ -231,4 +231,18 @@ public class ConstraintsFileService
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
+
+    /**
+     * Returns the text a constraints file made from the content stores: Turtle as written, any
+     * other syntax converted to Turtle.
+     *
+     * @param content the content of a file
+     * @param lang the syntax of the content
+     * @return the text to store
+     * @throws ResponseStatusException with status 400 if the content is Turtle that is not UTF-8,
+     *     or another syntax that does not parse
+     */
+    public static String turtleOf(byte[] content, Lang lang) {
+        return lang.equals(Lang.TURTLE) ? turtleText(content) : asTurtle(content, lang);
+    }
 }

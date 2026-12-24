@@ -39,6 +39,15 @@ public interface GraphImportListener extends ImportProgressListener {
     default void scanningPrefixes() {}
 
     /**
+     * A file was stored as a constraints file. Called before {@link #finished}, whose schema name
+     * is {@code null} unless the file was imported as a schema as well.
+     *
+     * @param index position of the file within the plan
+     * @param constraintsFileName the name of the stored constraints file
+     */
+    default void storedAsConstraintsFile(int index, String constraintsFileName) {}
+
+    /**
      * Asks what to do with the prefixes of the import once at least one of them is contested. The
      * import blocks on this call, so an implementation that lets a user decide may take as long as
      * it needs; it only has to return, or report itself {@link #isCancelled() cancelled}, for the

@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import org.apache.jena.query.ReadWrite;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,6 +129,25 @@ class ImportWorkspaceFromGitServiceTest {
 
         assertThatThrownBy(() -> service(unreachable).importWorkspaceFromGit(WORKSPACE, REQUEST))
                 .isInstanceOf(ResourceConflictException.class);
+    }
+
+    @Test
+    void importWorkspaceFromGit_onlyShaclFiles_keepsTheWorkspaceWithTheConstraintsFiles() {
+        var shacl =
+                "@prefix sh: <http://www.w3.org/ns/shacl#> . <http://example.com/a> a sh:NodeShape .";
+
+        var jobId =
+                service(folderWith("Rules.ttl", shacl)).importWorkspaceFromGit(WORKSPACE, REQUEST);
+
+        var status = awaitFinished(jobId);
+        assertThat(status.state()).isEqualTo(JobState.COMPLETED);
+        assertThat(status.files().getFirst().constraintsFileName()).isEqualTo("Rules.ttl");
+        assertThat(database.listSchemaNames(WORKSPACE)).isEmpty();
+        try (var transaction = database.beginTransaction(WORKSPACE, ReadWrite.READ)) {
+            assertThat(transaction.constraintsFiles().values())
+                    .singleElement()
+                    .satisfies(file -> assertThat(file.text()).isEqualTo(shacl));
+        }
     }
 
     private ImportWorkspaceFromGitService service(GitRepositoryPort gitRepositoryPort) {

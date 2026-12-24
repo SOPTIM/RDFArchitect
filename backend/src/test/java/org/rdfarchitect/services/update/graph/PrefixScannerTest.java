@@ -21,11 +21,54 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.rdf.RDFFileLanguages;
+import org.rdfarchitect.services.update.graph.PrefixScanner.Content;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 class PrefixScannerTest {
+
+    private static final Path ENTSOE = Path.of("../external/entsoe");
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "CGMES-AP/CGMES/RDFS",
+                "CGMES-AP/CGMES/RDFS_Beta_501_Ed2_CD",
+                "CGMES-AP/CGMES/SHACL",
+                "NC-AP/NCP/RDFS",
+                "NC-AP/NCP/SHACL",
+                "cgmes-v2-4/CGMES/Original/RDFS",
+                "cgmes-v2-4/CGMES/Enhanced/SHACL"
+            })
+    void scan_officialFiles_tellsSchemasFromConstraints(String folder) throws IOException {
+        try (var paths = Files.walk(ENTSOE.resolve(folder))) {
+            var files = paths.filter(path -> RDFFileLanguages.of(path.toString()) != null).toList();
+
+            assertThat(files)
+                    .isNotEmpty()
+                    .allSatisfy(
+                            path -> {
+                                var name = path.getFileName().toString();
+                                var file =
+                                        new MockMultipartFile(
+                                                "files", name, null, Files.readAllBytes(path));
+                                var scanned = PrefixScanner.scan(name, file);
+                                assertThat(scanned.readable()).isTrue();
+                                assertThat(scanned.content())
+                                        .isEqualTo(
+                                                path.toString().contains("SHACL")
+                                                        ? Content.CONSTRAINTS
+                                                        : Content.SCHEMA);
+                            });
+        }
+    }
 
     @Test
     void scan_turtle_readsEveryPrefixDeclaration() {

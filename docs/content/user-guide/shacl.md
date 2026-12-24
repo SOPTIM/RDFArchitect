@@ -61,6 +61,8 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - RDF/XML and N-Triples that do not parse are not imported.
 - If the workspace already has a file with this name, RDFArchitect asks whether to replace it. Replacing changes its text; undo brings the old text back.
 
+The [RDFS import](/user-guide/importing#shacl-files) and the [Git import](/user-guide/importing#git-import) also store SHACL files as constraints files, several at once and from `.zip` archives.
+
 Workspace files of earlier versions hold custom SHACL per schema. Opening such a file turns each schema's custom SHACL into a constraints file named `<schema name>-shacl.ttl` ([Workspace files](/user-guide/saving-workspaces#workspace-files)).
 
 ## Constraints of a class or property {#class-and-property}
