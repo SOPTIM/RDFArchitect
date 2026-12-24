@@ -25,7 +25,8 @@ import java.util.List;
 public interface GetClassListUseCase {
 
     /**
-     * Gets the list of classes in the graph.
+     * Gets the list of classes in the graph. A class with several labels is listed once, see {@link
+     * org.rdfarchitect.models.cim.data.CIMObjectFactory#createCIMClassList}.
      *
      * @param graphIdentifier The graph to getClassDefinition.
      * @param includeExternalClasses Whether to include external classes in the result.

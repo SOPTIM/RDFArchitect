@@ -181,8 +181,8 @@
                     value={attribute.datatype.value}
                     resources={classEditorContext.datatypes}
                     namespaces={classEditorContext.namespaces}
-                    getValue={datatype => datatype.prefix + datatype.label}
-                    getIri={datatype => datatype.prefix + datatype.label}
+                    getValue={datatype => datatype.iri}
+                    getIri={datatype => datatype.iri}
                     findByValue={classEditorContext.getDatatypeByUri}
                     callOnChange={newDatatype =>
                         (attribute.datatype.value = newDatatype)}

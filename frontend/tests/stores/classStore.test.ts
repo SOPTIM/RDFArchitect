@@ -369,6 +369,29 @@ describe("ClassStore", () => {
             expect(all?.find(c => c.uuid === "uuid-1")?.label).toBe("Updated");
         });
 
+        test("replaceClass_savedUnderOtherIri_loadsClassesAgain", async () => {
+            const original = {
+                ...makeClass("uuid-1", "Bereich"),
+                iri: "http://example.org#DemoZone",
+            };
+            const saved = { ...original, iri: "http://example.org#Bereich" };
+            vi.mocked(api.getClassList)
+                .mockResolvedValueOnce(ok([original]))
+                .mockResolvedValueOnce(ok([saved]));
+            vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));
+            await store.getClasses(WORKSPACE, GRAPH);
+
+            await store.replaceClass(
+                WORKSPACE,
+                GRAPH,
+                "uuid-1",
+                makeClass("uuid-1", "Bereich"),
+            );
+
+            const classes = await store.getClasses(WORKSPACE, GRAPH);
+            expect(classes).toEqual([saved]);
+        });
+
         /** A CGMES 2.4.15 profile names itself on a class, so saving one can rename the schema. */
         test("invalidates the schema list the navigation names schemas from", async () => {
             vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));

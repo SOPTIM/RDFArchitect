@@ -179,6 +179,19 @@ function createClassStore() {
         return setGraphState(state, key, { ...current, [variant]: next });
     }
 
+    // Whether a class is saved under an IRI other than the one in the store.
+    function changesIri(
+        key: GraphKey,
+        classUUID: string,
+        cls: ClassUmlAdaptedDto,
+    ): boolean {
+        const { all, internalOnly } = getGraphState(get(store), key);
+        const stored =
+            findInVariant(all.data, classUUID) ??
+            findInVariant(internalOnly.data, classUUID);
+        return !!stored?.iri && stored.iri !== `${cls.prefix}${cls.label}`;
+    }
+
     // Apply a transformation to a single class (if it exists) in both variants.
     function mutateClassInPlace(
         key: GraphKey,
@@ -450,11 +463,16 @@ function createClassStore() {
         }
 
         const key = makeGraphKey(workspaceName, schemaName);
-        mutateClassInPlace(key, classUUID, prev => ({
-            ...prev,
-            ...cls,
-            uuid: classUUID,
-        }));
+        if (changesIri(key, classUUID, cls)) {
+            // Other classes in the store name this class by its IRI.
+            invalidateGraph(workspaceName, schemaName);
+        } else {
+            mutateClassInPlace(key, classUUID, prev => ({
+                ...prev,
+                ...cls,
+                uuid: classUUID,
+            }));
+        }
         // A CGMES 2.4.15 profile names itself on a class, and the navigation reads that name.
         graphStore.invalidateWorkspace(workspaceName);
         console.log(`${LOG_PREFIX} Replaced class classUUID="${classUUID}"`);

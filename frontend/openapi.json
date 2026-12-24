@@ -714,6 +714,9 @@
           "external" : {
             "type" : "boolean"
           },
+          "iri" : {
+            "type" : "string"
+          },
           "label" : {
             "type" : "string"
           },

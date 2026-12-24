@@ -55,12 +55,7 @@ export function mapReactiveClassToClassDto(
                       label: pack.label,
                   }
                 : null,
-        superClass: superClass
-            ? {
-                  prefix: superClass.prefix,
-                  label: superClass.label,
-              }
-            : null,
+        superClass: superClass ? mapClassReference(superClass) : null,
         comment: cls.comment,
         stereotypes: cls.stereotypes,
         attributes: mapReactiveAttributeListToAttributeDtoList(
@@ -78,6 +73,11 @@ export function mapReactiveClassToClassDto(
             cls.namespace + cls.label,
         ),
     };
+}
+
+/** Names a class the way the backend reads it: prefix and label form the IRI. */
+function mapClassReference(cls) {
+    return { prefix: cls.prefix, label: cls.iri.slice(cls.prefix.length) };
 }
 
 /**
@@ -123,13 +123,11 @@ export function mapReactiveAttributeToAttributeDto(
     const datatype = getDatatypeByUri(attribute.datatype);
     const uri = new URI(attribute.datatype);
 
-    const dtoDatatype = datatype
-        ? {
-              prefix: datatype.prefix,
-              label: datatype.label,
-              type: datatype.type,
-          }
-        : { prefix: uri.prefix, label: uri.suffix, type: "UNKNOWN" };
+    const dtoDatatype = {
+        prefix: uri.prefix,
+        label: uri.suffix,
+        type: datatype?.type ?? "UNKNOWN",
+    };
     return {
         uuid: attribute.uuid,
         label: attribute.label,
@@ -218,11 +216,9 @@ export function mapReactiveAssociationToAssociationDto(
         prefix: cls.namespace,
         type: "RANGE",
     };
-    const targetClassDTO = {
-        label: targetClass.label,
-        prefix: targetClass.prefix,
-        type: "RANGE",
-    };
+    const targetClassDTO = isSelfAssociation
+        ? domainClass
+        : { ...mapClassReference(targetClass), type: "RANGE" };
     return {
         from: {
             uuid: association.uuid,
