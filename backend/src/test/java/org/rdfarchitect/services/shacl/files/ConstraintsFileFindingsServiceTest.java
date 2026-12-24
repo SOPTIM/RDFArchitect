@@ -31,6 +31,8 @@ import org.apache.jena.riot.RDFParser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileFindingsDTO.ConstraintsFileFindingDTO;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileFindingsDTO.FindingKind;
 import org.rdfarchitect.api.dto.validation.ValidationSeverity;
@@ -257,6 +259,92 @@ class ConstraintsFileFindingsServiceTest {
         assertThat(findings)
                 .extracting(ConstraintsFileFindingDTO::code, ConstraintsFileFindingDTO::line)
                 .containsExactly(tuple("UNKNOWN_PROPERTY", 6), tuple("UNKNOWN_PROPERTY", 11));
+    }
+
+    @Test
+    void
+            getConstraintsFileFindings_shapeDeclaredInTwoPlacesSharesAQuery_placesTheFindingAtTheQuery() {
+        addSchema();
+        var query =
+                "SELECT $this ?value WHERE { $this <http://iec.ch/TC57/CIM100#Thing.missing> ?value }";
+        var file =
+                addFile(
+                        "shapes.ttl",
+                        HEAD
+                                + """
+                                ex:Split a sh:NodeShape .
+                                ex:Other a sh:NodeShape ;
+                                    sh:targetClass cim:Thing ;
+                                    sh:sparql [ sh:select "%1$s" ] .
+                                ex:Split sh:targetClass cim:Thing ;
+                                    sh:sparql [ sh:select "%1$s" ] .
+                                """
+                                        .formatted(query));
+
+        var findings = service.getConstraintsFileFindings("ws", file).findings();
+
+        assertThat(findings)
+                .extracting(ConstraintsFileFindingDTO::code, ConstraintsFileFindingDTO::line)
+                .containsExactly(tuple("UNKNOWN_PROPERTY", 8), tuple("UNKNOWN_PROPERTY", 10));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "sh:inversePath _:path",
+                "sh:zeroOrMorePath _:path",
+                "sh:alternativePath ( cim:Thing.name _:path )"
+            })
+    void listConstraintsFileFindings_pathRefersToItself_reportsItAndChecksTheOtherFiles(
+            String path) {
+        addSchema();
+        addFile(
+                "a.ttl",
+                HEAD
+                        + """
+                        ex:Good a sh:NodeShape .
+                        ex:Cyclic a sh:NodeShape ; sh:property [ sh:path _:path ] .
+                        _:path %s .
+                        """
+                                .formatted(path));
+        addFile("b.ttl", HEAD + "ex:Shape a sh:NodeShape ; sh:targetClass cim:Missing .\n");
+
+        var results = service.listConstraintsFileFindings("ws");
+
+        assertThat(results.getFirst().findings())
+                .extracting(
+                        ConstraintsFileFindingDTO::code,
+                        ConstraintsFileFindingDTO::severity,
+                        ConstraintsFileFindingDTO::line)
+                .contains(tuple("SHACL_PARSE", ValidationSeverity.ERROR, 6));
+        assertThat(results.getLast().findings())
+                .extracting(ConstraintsFileFindingDTO::code)
+                .containsExactly("UNKNOWN_CLASS");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sh:pattern \"[\"", "sh:minCount \"a\""})
+    void getConstraintsFileFindings_constraintValueJenaCannotRead_reportsAnErrorAtItsShape(
+            String constraint) {
+        var file =
+                addFile(
+                        "shapes.ttl",
+                        HEAD
+                                + """
+                                ex:Shape a sh:NodeShape ; sh:property ex:Good , ex:Bad .
+                                ex:Good a sh:PropertyShape ; sh:path cim:Thing.name .
+                                ex:Bad a sh:PropertyShape ; sh:path cim:Thing.name ; %s .
+                                """
+                                        .formatted(constraint));
+
+        var findings = service.getConstraintsFileFindings("ws", file).findings();
+
+        assertThat(findings)
+                .extracting(
+                        ConstraintsFileFindingDTO::code,
+                        ConstraintsFileFindingDTO::severity,
+                        ConstraintsFileFindingDTO::line)
+                .containsExactly(tuple("SHACL_PARSE", ValidationSeverity.ERROR, 7));
     }
 
     @Test

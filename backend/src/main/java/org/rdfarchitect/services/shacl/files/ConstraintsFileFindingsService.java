@@ -28,10 +28,14 @@ import lombok.RequiredArgsConstructor;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.compose.Union;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shacl.Shapes;
 import org.apache.jena.shacl.parser.ShaclParseException;
+import org.apache.jena.shacl.parser.Shape;
+import org.apache.jena.shacl.parser.ShapesParser;
+import org.apache.jena.shacl.vocabulary.SHACL;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileFindingsDTO;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileFindingsDTO.ConstraintsFileFindingDTO;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileFindingsDTO.FindingKind;
@@ -191,21 +195,64 @@ public class ConstraintsFileFindingsService
             declarations.conflictsOf(file).stream()
                     .map(conflict -> conflictFinding(conflict, source))
                     .forEach(findings::add);
-            Shapes.parse(shapes);
-        } catch (ShaclParseException e) {
-            findings.add(
-                    new ConstraintsFileFindingDTO(
-                            FindingKind.SHACL,
-                            "SHACL_PARSE",
-                            ValidationSeverity.ERROR,
-                            e.getMessage(),
-                            null,
-                            source.lineOfFirstSubjectIn(e.getMessage()),
-                            null));
+            var problem = problemOf(() -> Shapes.parse(shapes));
+            if (problem != null) {
+                var line = source.lineOfFirstSubjectIn(problem);
+                findings.add(
+                        new ConstraintsFileFindingDTO(
+                                FindingKind.SHACL,
+                                "SHACL_PARSE",
+                                ValidationSeverity.ERROR,
+                                problem,
+                                null,
+                                line != null ? line : lineOfShapeWith(problem, shapes, source),
+                                null));
+            }
         } catch (RuntimeException e) {
             findings.add(checkFailed(FindingKind.SHACL, e));
         }
         return findings;
+    }
+
+    /**
+     * Returns why Jena cannot read shapes, {@code null} if it can. Jena checks only part of what it
+     * reads: an invalid {@code sh:pattern} or a number that is none ends in an exception of another
+     * kind, and a path that refers to itself in a stack overflow.
+     */
+    private static String problemOf(Runnable reading) {
+        try {
+            reading.run();
+            return null;
+        } catch (ShaclParseException e) {
+            return String.valueOf(e.getMessage());
+        } catch (RuntimeException | StackOverflowError e) {
+            return "Jena cannot read the shapes: " + describe(e);
+        }
+    }
+
+    /**
+     * Returns the line of the first named shape that has a problem when it is read alone. Property
+     * shapes come first, because a node shape has the problems of its property shapes too.
+     */
+    private static Integer lineOfShapeWith(String problem, Graph shapes, Source source) {
+        var read = new HashMap<Node, Shape>();
+        return source.lines().keySet().stream()
+                .sorted(
+                        Comparator.comparing(
+                                        (String shape) ->
+                                                !shapes.contains(
+                                                        NodeFactory.createURI(shape),
+                                                        SHACL.path,
+                                                        Node.ANY))
+                                .thenComparing(source::lineOf))
+                .filter(shape -> problem.equals(problemOf(() -> parse(shape, shapes, read))))
+                .map(source::lineOf)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static void parse(String shape, Graph shapes, Map<Node, Shape> read) {
+        ShapesParser.parseShape(read, shapes, NodeFactory.createURI(shape));
     }
 
     private static ConstraintsFileFindingDTO conflictFinding(
@@ -259,7 +306,7 @@ public class ConstraintsFileFindingsService
                     }
                 }
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | StackOverflowError e) {
             findings.add(checkFailed(FindingKind.SCHEMA, e));
         }
         return findings;
@@ -267,19 +314,34 @@ public class ConstraintsFileFindingsService
 
     /**
      * Places a finding of an embedded query in the text of its own shape. Shapes often share one
-     * query text, so the text is searched from the line of the query's container, or of the named
-     * shape that holds it, rather than from the start of the file.
+     * query text, so the text is searched in the statements of the query's container, or of the
+     * named shape that holds it, rather than from the start of the file.
      */
     private static ConstraintsFileFindingDTO embeddedFinding(
             SparqlValidationAnnotation annotation,
             EmbeddedSparql embedded,
             Graph shapes,
             Source source) {
-        var shapeLine = source.lineOfNamedHolder(shapes, embedded.container());
+        var holder = source.namedHolderOf(shapes, embedded.container());
+        var shapeLine = holder == null ? null : source.lineOf(holder);
         if (annotation.line() == null) {
             return schemaFinding(annotation, shapeLine, null);
         }
-        var start = shapeLine == null ? 1 : shapeLine;
+        for (var start : source.statementLinesOf(holder)) {
+            var finding = embeddedFindingFrom(start, annotation, embedded, source);
+            if (source.statementLineAt(finding.line()) == start) {
+                return finding;
+            }
+        }
+        return embeddedFindingFrom(shapeLine == null ? 1 : shapeLine, annotation, embedded, source);
+    }
+
+    /** Places a finding in the first text of its query from a line on. */
+    private static ConstraintsFileFindingDTO embeddedFindingFrom(
+            int start,
+            SparqlValidationAnnotation annotation,
+            EmbeddedSparql embedded,
+            Source source) {
         var position =
                 EmbeddedSourceMapper.toTurtlePosition(
                         annotation, embedded, source.text().substring(source.offsetOfLine(start)));
@@ -313,25 +375,30 @@ public class ConstraintsFileFindingsService
         return term.isURI() ? term.getURI() : term.toString();
     }
 
-    private static ConstraintsFileFindingDTO checkFailed(FindingKind kind, RuntimeException e) {
+    private static ConstraintsFileFindingDTO checkFailed(FindingKind kind, Throwable e) {
         logger.warn("A {} check of a constraints file failed.", kind, e);
         return new ConstraintsFileFindingDTO(
                 kind,
                 "CHECK_FAILED",
                 ValidationSeverity.WARNING,
-                "The check could not be run: "
-                        + e.getClass().getSimpleName()
-                        + ": "
-                        + e.getMessage(),
+                "The check could not be run: " + describe(e),
                 null,
                 null,
                 null);
     }
 
-    /** The text of a file and, read when first needed, the line of each named subject. */
+    private static String describe(Throwable e) {
+        return e instanceof StackOverflowError
+                ? "A shape or path refers to itself, or is nested too deeply."
+                : e.getClass().getSimpleName() + ": " + e.getMessage();
+    }
+
+    /** The text of a file and, read when first needed, its statements. */
     private static final class Source {
 
         private final String text;
+
+        private List<TurtleSubjectLines.Statement> statements;
 
         private Map<String, Integer> lines;
 
@@ -343,11 +410,40 @@ public class ConstraintsFileFindingsService
             return text;
         }
 
-        Integer lineOf(String subject) {
+        /** Returns the line each named subject is first written on. */
+        Map<String, Integer> lines() {
             if (lines == null) {
-                lines = TurtleSubjectLines.linesBySubject(text);
+                lines = TurtleSubjectLines.linesBySubject(statements());
             }
-            return lines.get(subject);
+            return lines;
+        }
+
+        Integer lineOf(String subject) {
+            return lines().get(subject);
+        }
+
+        private List<TurtleSubjectLines.Statement> statements() {
+            if (statements == null) {
+                statements = TurtleSubjectLines.statements(text);
+            }
+            return statements;
+        }
+
+        /** Returns the lines the statements of a named subject start on. */
+        List<Integer> statementLinesOf(String subject) {
+            return statements().stream()
+                    .filter(statement -> subject != null && subject.equals(statement.subject()))
+                    .map(TurtleSubjectLines.Statement::line)
+                    .toList();
+        }
+
+        /** Returns the line on which the statement that a line belongs to starts. */
+        int statementLineAt(int line) {
+            return statements().stream()
+                    .mapToInt(TurtleSubjectLines.Statement::line)
+                    .filter(start -> start <= line)
+                    .max()
+                    .orElse(0);
         }
 
         /** Returns the line of the first IRI in a message that is a subject of the file. */
@@ -363,10 +459,10 @@ public class ConstraintsFileFindingsService
         }
 
         /**
-         * Returns the line of a node, if it is a named subject of the file, or else of the nearest
+         * Returns the IRI of a node, if it is a named subject of the file, or else of the nearest
          * named subject that refers to it through blank nodes.
          */
-        Integer lineOfNamedHolder(Graph graph, Node node) {
+        String namedHolderOf(Graph graph, Node node) {
             var visited = new HashSet<Node>();
             var frontier = new ArrayDeque<Node>(List.of(node));
             while (!frontier.isEmpty()) {
@@ -375,9 +471,8 @@ public class ConstraintsFileFindingsService
                     continue;
                 }
                 if (current.isURI()) {
-                    var line = lineOf(current.getURI());
-                    if (line != null) {
-                        return line;
+                    if (lineOf(current.getURI()) != null) {
+                        return current.getURI();
                     }
                 } else if (current.isBlank()) {
                     graph.find(Node.ANY, Node.ANY, current)
