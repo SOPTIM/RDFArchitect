@@ -295,6 +295,12 @@
         opening = true;
         try {
             const read = await readFile(workspace, fileId);
+            const listed = files.find(file => file.id === fileId);
+            // A file changed elsewhere has another parse error than the list says.
+            const list =
+                read && read.revision !== listed?.revision
+                    ? await listFiles(workspace)
+                    : null;
             // Another open, a workspace switch or an edit made meanwhile wins over this open.
             if (
                 request !== latestOpen ||
@@ -307,6 +313,7 @@
                 toastStore.error("Could not open the file");
                 return;
             }
+            files = list ?? files;
             openFile = files.find(file => file.id === fileId) ?? null;
             loaded = read;
             text = read.text;
@@ -331,10 +338,13 @@
         showUnsavedDialog = true;
     }
 
+    /** Goes on with what the unsaved edits held up; edits made meanwhile are asked about again. */
     function runPendingAction() {
         const action = pendingAction;
         pendingAction = null;
-        action?.();
+        if (action) {
+            whenSaved(action);
+        }
     }
 
     /**
@@ -364,12 +374,14 @@
             return { saved: true };
         }
         const sent = text;
-        const outcome = await saveText(
-            workspace,
-            target.fileId,
-            sent,
-            overwrite ? "*" : loaded.revision,
-        );
+        const outcome = readOnly
+            ? { error: `The workspace "${workspace}" is read-only.` }
+            : await saveText(
+                  workspace,
+                  target.fileId,
+                  sent,
+                  overwrite ? "*" : loaded.revision,
+              );
         // The editor may show another file by now; the reply must not become its saved state.
         const stillOpen = isOpen();
         if (outcome.stale) {
@@ -654,7 +666,12 @@
     onSave={async () => {
         const switching = askingForWorkspaceSwitch;
         askingForWorkspaceSwitch = false;
-        if ((await save()).saved) {
+        const { saved } = await save();
+        if (showUnsavedDialog) {
+            // Asked again meanwhile; the new answer counts.
+            return;
+        }
+        if (saved) {
             runPendingAction();
             return;
         }

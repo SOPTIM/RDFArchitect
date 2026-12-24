@@ -449,6 +449,20 @@ test("unsavedDialog_heldEnter_doesNotSave", async () => {
     expect(dialogTitles()).toContain("Unsaved changes");
 });
 
+test("unsavedDialog_typedWhileItSaves_asksAgain", async () => {
+    const finishSave = holdSave();
+    await click("A.ttl");
+    await type("first\n");
+    await click("B.ttl");
+    await click("Save");
+    await type("second\n");
+    await finishSave({ file: { ...A, revision: "ra2" } });
+
+    expect(heading()).toBe("A.ttl •");
+    expect(editor().value).toBe("second\n");
+    expect(dialogTitles()).toContain("Unsaved changes");
+});
+
 test.each([
     {
         name: "staleDialog_enterOnClose_keepsBothTexts",
@@ -474,6 +488,51 @@ test.each([
     );
     expect(files.saveText).toHaveBeenCalledOnce();
     expect(editor().value).toBe(text);
+});
+
+test.each([
+    {
+        name: "open_brokenElsewhereSinceListed_showsItsError",
+        listed: null,
+        stored: { line: 1, message: "Undefined prefix: ex" },
+    },
+    {
+        name: "open_fixedElsewhereSinceListed_showsNoError",
+        listed: { line: 1, message: "Undefined prefix: ex" },
+        stored: null,
+    },
+])("$name", async ({ listed, stored }) => {
+    files.listFiles.mockResolvedValue([{ ...A, parseError: listed }, B]);
+    forceReloadTrigger.trigger();
+    await settle();
+    files.listFiles.mockResolvedValue([
+        { ...A, revision: "ra2", parseError: stored },
+        B,
+    ]);
+    files.readFile.mockResolvedValue({ text: "new\n", revision: "ra2" });
+
+    await click("A.ttl");
+
+    expect(!!document.querySelector("[role=alert]")).toBe(!!stored);
+    expect(button("A.ttl").className.includes("text-red-text")).toBe(!!stored);
+});
+
+test("readOnlyWorkspace_undoOrSaveWorkspace_leavesTheUnsavedEditsAlone", async () => {
+    const register = vi.spyOn(versionControlStore, "registerUnsavedChanges");
+    unmount(mounted);
+    await mountAt("/shacl");
+    await click("A.ttl");
+    await type("edited\n");
+    workspaceStore.isReadOnly.mockResolvedValue(true);
+    forceReloadTrigger.trigger();
+    await settle();
+
+    expect(await register.mock.calls[0][0].save("ws1")).toBe(false);
+    expect(await saveWorkspace("ws1")).toBe("failed");
+
+    expect(files.saveText).not.toHaveBeenCalled();
+    expect(editor().value).toBe("edited\n");
+    workspaceStore.isReadOnly.mockResolvedValue(false);
 });
 
 test("delete_withUnsavedEdits_asksToSaveFirst", async () => {
