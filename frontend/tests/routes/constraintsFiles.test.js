@@ -17,13 +17,19 @@
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
+import { workspaceState } from "$lib/workspaceState.svelte.js";
+
 import {
     createFile,
     importFiles,
     readFile,
     renameFile,
     saveText,
+    showFileOnPage,
 } from "../../src/routes/shacl/constraintsFiles.js";
+
+import { goto } from "$app/navigation";
 
 const api = vi.hoisted(() => ({
     createConstraintsFile: vi.fn(),
@@ -46,12 +52,31 @@ function answer(status, body) {
 }
 
 vi.mock("$lib/api/generated/index.ts", () => api);
-vi.mock("$lib/workspaceState.svelte.js", () => ({ workspaceState: {} }));
+vi.mock("$lib/workspaceState.svelte.js", () => ({
+    workspaceState: { activate: vi.fn() },
+}));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 afterEach(() => vi.clearAllMocks());
 
 describe("constraintsFiles", () => {
+    test("showFileOnPage_unsavedClassEdits_waitsForTheAnswer", async () => {
+        let discard;
+        const ask = action => {
+            discard = action;
+        };
+        eventStack.registerActionGuard(ask);
+
+        await showFileOnPage("ws", "f1");
+        eventStack.unregisterActionGuard(ask);
+        expect(workspaceState.activate).not.toHaveBeenCalled();
+        expect(goto).not.toHaveBeenCalled();
+
+        await discard();
+        expect(workspaceState.activate).toHaveBeenCalledWith("ws");
+        expect(goto).toHaveBeenCalledWith("/shacl?file=f1");
+    });
+
     test.each([
         {
             name: "readFile_weakEtagFromNginxGzip_returnsTheRevision",

@@ -197,6 +197,9 @@ public class ConstraintsFilesRESTController {
                         description =
                                 "The created and replaced files, in the order of the uploads."),
                 @ApiResponse(
+                        responseCode = "400",
+                        description = "No file is given, or replace is not a valid list."),
+                @ApiResponse(
                         responseCode = "409",
                         description =
                                 "Files that replace does not name hold names of uploads; the body"
@@ -218,8 +221,8 @@ public class ConstraintsFilesRESTController {
                         description =
                                 "Uploads cannot be imported: the extension is not supported, the"
                                         + " name is invalid or that of another upload, RDF/XML or"
-                                        + " N-Triples does not parse, or Turtle is not UTF-8. The"
-                                        + " body lists all of them.",
+                                        + " N-Triples does not parse, or Turtle or N-Triples is"
+                                        + " not UTF-8. The body lists all of them.",
                         content =
                                 @Content(
                                         array =

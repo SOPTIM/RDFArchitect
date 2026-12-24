@@ -26,6 +26,7 @@ import {
     renameConstraintsFile,
     replaceConstraintsFileText,
 } from "$lib/api/generated/index.ts";
+import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import { goto } from "$app/navigation";
@@ -111,8 +112,11 @@ export async function showFileOnPage(workspaceName, fileId) {
 }
 
 async function goToConstraintsPage(workspaceName, href) {
-    workspaceState.activate(workspaceName);
-    await goto(href);
+    // Asks about unsaved class edits first: selecting another workspace closes the class editor.
+    await eventStack.guardAction(async () => {
+        workspaceState.activate(workspaceName);
+        await goto(href);
+    });
 }
 
 /**

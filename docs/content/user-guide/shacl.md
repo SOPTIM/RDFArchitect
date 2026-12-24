@@ -40,6 +40,8 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - Undo, redo and restore save the open file first; undo then takes that save back.
 - In the desktop app, **Save Workspace** (Ctrl+S, also while typing in the editor) saves the open file first, so the workspace file holds what the editor shows. If the file cannot be saved, for example because it was changed elsewhere, the workspace is not saved either.
 - **Cancel** on another workspace keeps the file open and selects its workspace again, so that menus and undo act on the workspace the page shows.
+- Renaming the workspace keeps the file open with its unsaved changes. Deleting the workspace deletes its files, so their unsaved changes are dropped without asking.
+- In a read-only workspace, unsaved changes can only be discarded. Until then, undo, redo, restore and **Save Workspace** stop with a message.
 - A file deleted elsewhere stays open while it has unsaved changes, so that its text can be copied. Saving it fails with "The file was deleted elsewhere."
 
 ### Saving
@@ -58,7 +60,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - All files are imported in one change: one entry in the change log and one undo step.
 - If a file cannot be imported, none is. The dialog names each such file with the reason; **Remove from the list** takes them out, so that the others can be imported.
 - Accepted formats: Turtle (`.ttl`), RDF/XML (`.rdf`, `.xml`, `.owl`) and N-Triples (`.nt`). The file extension decides the format.
-- Turtle is kept as written. It must be UTF-8.
+- Turtle is kept as written. Turtle and N-Triples must be UTF-8.
 - RDF/XML and N-Triples are converted to Turtle once and stored as `<name>.ttl`.
 - Turtle that does not parse, for example because it uses a prefix it does not declare, is imported anyway, also when it replaces a file. After the import of a single such file, the constraints page opens it and shows the error, as after [saving](#saving) such a text. After the import of several files, the message counts them and the list on the constraints page shows them in red.
 - RDF/XML and N-Triples that do not parse cannot be imported.
@@ -77,7 +79,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 - **Constraints Files** lists, per constraints file, the shapes that mention the class or property, in the class view also those of its inherited properties. A file only appears if it holds such a shape. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
 - **Generated Constraints** shows the shapes generated from the schema.
 - Until the shapes are loaded, both tabs show **Loading constraints…**; if they cannot be loaded, **The constraints could not be loaded.**
-- The file name opens the file on the constraints page. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
+- The file name opens the file on the constraints page. Unsaved changes of the class are asked about first. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
 - A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 - The class view also lists the classes that refer to this class.

@@ -45,8 +45,8 @@ public interface ImportConstraintsFilesUseCase {
      * @return the created and replaced files, in the order of the uploads
      * @throws org.rdfarchitect.exception.database.ConstraintsFilesRefusedException if an upload has
      *     an extension other than {@code .ttl}, {@code .rdf}, {@code .xml}, {@code .owl} and {@code
-     *     .nt} or an invalid name, is RDF/XML or N-Triples that does not parse or Turtle that is
-     *     not UTF-8, or would be stored under the same name as another upload
+     *     .nt} or an invalid name, is RDF/XML or N-Triples that does not parse, is Turtle or
+     *     N-Triples that is not UTF-8, or would be stored under the same name as another upload
      * @throws org.rdfarchitect.exception.database.ConstraintsFileNamesTakenException if files that
      *     are not in {@code replaced} hold names of uploads
      * @throws org.rdfarchitect.exception.database.RevisionMismatchException if a file to replace

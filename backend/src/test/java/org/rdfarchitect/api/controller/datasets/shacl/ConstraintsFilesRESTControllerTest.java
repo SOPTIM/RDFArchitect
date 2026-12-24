@@ -260,8 +260,10 @@ class ConstraintsFilesRESTControllerTest {
                 "EQ.xyz        | turtle   | 422 | none",
                 "EQ            | turtle   | 422 | none",
                 "EQ.nt         | broken   | 422 | none",
+                "EQ.nt         | cut off  | 422 | none",
                 "CON.ttl       | turtle   | 422 | none",
                 "EQ.ttl        | latin1   | 422 | none",
+                "EQ.nt         | latin1   | 422 | none",
             })
     void importFile_uploadInEachFormat_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
@@ -272,6 +274,7 @@ class ConstraintsFilesRESTControllerTest {
                             utf8(
                                     "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n");
                     case "broken" -> utf8("<urn:s> <urn:p>");
+                    case "cut off" -> utf8("<urn:s> <urn:p> \"o\"^^");
                     case "latin1" -> NOT_UTF8;
                     default -> utf8("\uFEFF" + TEXT);
                 };
@@ -366,17 +369,45 @@ class ConstraintsFilesRESTControllerTest {
     }
 
     @Test
+    void importFiles_noFileOrInvalidReplaceList_answersBadRequest() throws Exception {
+        mockMvc.perform(multipart(FILES + "/import")).andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        multipart(FILES + "/import")
+                                .file(upload("EQ.ttl", TEXT))
+                                .file(
+                                        new MockMultipartFile(
+                                                "replace",
+                                                "blob",
+                                                MediaType.APPLICATION_JSON_VALUE,
+                                                utf8("[{\"fileId\": \"no id\"}]"))))
+                .andExpect(status().isBadRequest());
+
+        assertThat(texts()).isEmpty();
+    }
+
+    @Test
     void importFiles_someRefused_storesNothingAndNamesEach() throws Exception {
         mockMvc.perform(
                         multipart(FILES + "/import")
                                 .file(upload("EQ.ttl", TEXT))
                                 .file(upload("EQ-PROF.rdf", "<rdf:RDF"))
                                 .file(upload("readme.pdf", "%PDF"))
-                                .file(upload("EQ.nt", TEXT)))
+                                .file(upload("EQ.nt", TEXT))
+                                .file(upload("cut-off.nt", "<urn:s> <urn:p> \"o\"^^"))
+                                .file(new MockMultipartFile("file", "latin1.nt", null, NOT_UTF8)))
                 .andExpect(status().is(422))
                 .andExpect(
-                        jsonPath("$[*].fileName", contains("EQ-PROF.rdf", "readme.pdf", "EQ.nt")))
-                .andExpect(jsonPath("$[2].reason", containsString("'EQ.ttl'")));
+                        jsonPath(
+                                "$[*].fileName",
+                                contains(
+                                        "EQ-PROF.rdf",
+                                        "readme.pdf",
+                                        "EQ.nt",
+                                        "cut-off.nt",
+                                        "latin1.nt")))
+                .andExpect(jsonPath("$[2].reason", containsString("'EQ.ttl'")))
+                .andExpect(jsonPath("$[3].reason", containsString("middle of a term")))
+                .andExpect(jsonPath("$[4].reason", containsString("UTF-8")));
 
         assertThat(texts()).isEmpty();
     }

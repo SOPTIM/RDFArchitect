@@ -11045,6 +11045,19 @@
             },
             "description" : "The created and replaced files, in the order of the uploads."
           },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "No file is given, or replace is not a valid list."
+          },
           "409" : {
             "content" : {
               "*/*" : {
@@ -11082,7 +11095,7 @@
                 }
               }
             },
-            "description" : "Uploads cannot be imported: the extension is not supported, the name is invalid or that of another upload, RDF/XML or N-Triples does not parse, or Turtle is not UTF-8. The body lists all of them."
+            "description" : "Uploads cannot be imported: the extension is not supported, the name is invalid or that of another upload, RDF/XML or N-Triples does not parse, or Turtle or N-Triples is not UTF-8. The body lists all of them."
           }
         },
         "summary" : "Import constraints files",

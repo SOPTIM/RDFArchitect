@@ -24,6 +24,7 @@ import {
 import {
     desktopSession,
     refreshDesktopStatus,
+    saveUnappliedEdits,
 } from "$lib/desktop/desktopSession.svelte.js";
 import {
     chooseWorkspaceFile,
@@ -148,6 +149,39 @@ describe("saveWorkspace", () => {
 
             expect(other.written).toEqual(["workspace v1"]);
             expect(workspaceFiles.get(draftId)).toBe(other);
+        });
+
+        test.each([{ saveAs: true }, { saveAs: false }])(
+            "saveWorkspace_editsCannotBeSaved_asksForNoFile %o",
+            async options => {
+                vi.mocked(saveUnappliedEdits).mockResolvedValueOnce({
+                    name: "EQ.ttl",
+                    error: null,
+                });
+
+                expect(await saveWorkspace("Draft", options)).toBe("failed");
+
+                // The picker empties an existing file as soon as the user chooses it.
+                expect(window.showSaveFilePicker).not.toHaveBeenCalled();
+                expect(fetchWorkspaceFile).not.toHaveBeenCalled();
+            },
+        );
+
+        test("saveWorkspace_editsSavedTooSlowlyForThePicker_asksToSaveAgain", async () => {
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            window.showSaveFilePicker = vi.fn(async () => {
+                throw new DOMException("No user gesture.", "SecurityError");
+            });
+
+            expect(await saveWorkspace("Draft", { saveAs: true })).toBe(
+                "failed",
+            );
+
+            expect(toastStore.error).toHaveBeenCalledWith(
+                "Save failed",
+                expect.stringContaining("Save the workspace again."),
+            );
+            expect(markWorkspaceSaved).not.toHaveBeenCalled();
         });
 
         test("saveWorkspace_pickerCancelled_doesNothing", async () => {
