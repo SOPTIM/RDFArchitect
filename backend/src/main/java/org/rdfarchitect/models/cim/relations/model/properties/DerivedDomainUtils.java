@@ -20,7 +20,6 @@ package org.rdfarchitect.models.cim.relations.model.properties;
 import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
-import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
@@ -32,10 +31,8 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Assigns a class to properties that name their classes only through {@code schema:domainIncludes}.
@@ -122,50 +119,6 @@ public class DerivedDomainUtils {
                                         .filter(other -> !other.equals(classResource))
                                         .findFirst()
                                         .ifPresent(other -> setDerivedDomain(property, other)));
-    }
-
-    /**
-     * Returns the statements about the classes of a property that the editor does not show and that
-     * have to be written again when it rewrites the property. If the property gets another domain,
-     * that class takes the place of the derived one.
-     *
-     * @param graph the schema before the property is rewritten
-     * @param uuid the UUID of the property
-     * @param newUri the IRI the property is written under
-     * @param newDomain the domain the property is written with
-     * @return the statements, empty if the property has no {@code schema:domainIncludes}
-     */
-    public List<Triple> listStatementsToKeep(Graph graph, UUID uuid, Node newUri, Node newDomain) {
-        var statements = new ArrayList<Triple>();
-        ModelFactory.createModelForGraph(graph)
-                .listSubjectsWithProperty(RDFA.uuid, uuid.toString())
-                .forEach(
-                        property -> {
-                            var isDerived = hasDerivedDomain(property);
-                            var oldDomain = property.getPropertyResourceValue(RDFS.domain);
-                            for (var predicate : SchemaOrg.domainIncludes) {
-                                property.listProperties(predicate)
-                                        .mapWith(statement -> statement.getObject())
-                                        .mapWith(
-                                                included ->
-                                                        isDerived && included.equals(oldDomain)
-                                                                ? newDomain
-                                                                : included.asNode())
-                                        .forEach(
-                                                included ->
-                                                        statements.add(
-                                                                Triple.create(
-                                                                        newUri,
-                                                                        predicate.asNode(),
-                                                                        included)));
-                            }
-                            if (isDerived) {
-                                statements.add(
-                                        Triple.create(
-                                                newUri, RDFA.derivedDomain.asNode(), newDomain));
-                            }
-                        });
-        return statements;
     }
 
     /**

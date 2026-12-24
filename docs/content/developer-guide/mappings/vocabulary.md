@@ -29,7 +29,7 @@ Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writ
 - `schema:domainIncludes`: read if a property has no `rdfs:domain`, see [Derived domain](#derived-domain).
 - `rdfs:range`: the enum class of an enum-typed attribute, or the target class of an association.
 - `rdfs:label`: the name of a resource.
-- `rdfs:comment`: the comment of a resource. If an attribute has several, the editor shows the first in alphabetical order and keeps the others. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
+- `rdfs:comment`: the comment of a resource. If a class or property has several, the editor shows and edits one, initially the first in alphabetical order, and keeps the others as `RDFA.furtherComment`. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
 - `rdfs:Literal`: wraps fixed and default values written as blank nodes.
 
 ## CIMS terms
@@ -60,10 +60,17 @@ The class view, diagrams, search, comparison, migration and SHACL generation fin
 
 - Several `rdfs:domain` mean that an instance belongs to all of the classes, several `schema:domainIncludes` that it belongs to one of them. Only one class is therefore taken over: the first by IRI that is an `rdfs:Class` in the schema.
 - `https://rdf-architect.soptim.de#derivedDomain` names the same class and marks the `rdfs:domain` as derived.
-- Schema and workspace content exports and `writeToDatabase` leave out both. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
+- Schema and workspace content exports and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
 - Workspace files and snapshots keep both. Schemas that a session loads from Fuseki get the derived domain on loading.
 - The migration treats a derived domain like a stated one.
-- `CIMUpdates` writes `schema:domainIncludes` and the marker again when it rewrites a property.
+
+## Saving {#saving}
+
+- Saving a class, attribute or association replaces only the statements the editor edits (`CIMUpdates`). All others stay, such as `schema:rangeIncludes` or the stereotypes of an association.
+- The inverse of an association keeps its own domain, range and `cims:inverseRoleName`. Changing the target of the association changes them only where they name the old target.
+- A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`.
+- Saving a class deletes only properties that the class editor shows and the user removed.
+- Deleting an association deletes its inverse only if that names the association back.
 
 ## Triples per element
 
@@ -113,7 +120,7 @@ pre:{classLabel}.{attributeName}  rdf:type           rdf:Property ;             
 
 - An attribute has either `rdfs:range` (enum-typed) or `cims:dataType`, not both.
 - The prefix of an attribute can differ from the prefix of its class.
-- An existing attribute or association whose IRI has no `{classLabel}.` part, such as `dcterms:title`, keeps its IRI until its prefix or label changes.
+- An existing attribute or association keeps its IRI until its prefix, label or class changes. An IRI without a `{classLabel}.` part, such as `dcterms:title`, does not depend on the class.
 - The multiplicity is usually `M:0..1` (optional) or `M:1..1` (required).
 - Whether new fixed and default values are written as blank nodes: `attributes.newValuesBlankNode` in [Configuration](/admin-guide/configuration).
 

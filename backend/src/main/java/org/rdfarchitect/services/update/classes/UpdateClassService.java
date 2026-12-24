@@ -120,7 +120,7 @@ public class UpdateClassService
             updateDiagramObjectNameUseCase.updateDiagramObjectName(
                     graphIdentifier, newClass.getUuid(), newClass.getLabel());
 
-            String newClassUri = newClass.getPrefix() + newClass.getLabel();
+            var newClassUri = cimClass.getUri().toString();
             if (!oldClassUri.equals(newClassUri)) {
                 crossProfileDiagramLayoutUseCase.migrateLayoutToNewClassUri(
                         graphIdentifier.workspaceName(),
@@ -130,7 +130,7 @@ public class UpdateClassService
             }
 
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
-            transaction.commit(describeClassUpdate(oldClassUri, newClass.getLabel()));
+            transaction.commit(describeClassUpdate(oldClassUri, cimClass.getUri().getSuffix()));
         }
     }
 

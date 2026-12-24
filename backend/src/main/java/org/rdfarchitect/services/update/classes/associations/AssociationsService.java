@@ -19,10 +19,10 @@ package org.rdfarchitect.services.update.classes.associations;
 
 import lombok.RequiredArgsConstructor;
 
-import org.apache.jena.arq.querybuilder.UpdateBuilder;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.update.UpdateExecutionFactory;
+import org.apache.jena.update.UpdateRequest;
 import org.rdfarchitect.api.dto.association.AssociationPairDTO;
 import org.rdfarchitect.api.dto.association.AssociationPairMapper;
 import org.rdfarchitect.database.DatabasePort;
@@ -71,7 +71,7 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
-            executeOnGraph(ctx, graphIdentifier, update);
+            executeOnGraph(ctx, graphIdentifier, update.buildRequest());
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(
                     buildAssociationMessage("Created", ctx, associationPair, cimAssociationPair));
@@ -138,11 +138,11 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
      * write into a named graph nobody holds and silently drop the change.
      */
     private void executeOnGraph(
-            GraphContext ctx, GraphIdentifier graphIdentifier, UpdateBuilder update) {
+            GraphContext ctx, GraphIdentifier graphIdentifier, UpdateRequest update) {
         var dataset =
                 SessionDataStore.wrapGraphInDataset(
                         ctx.getRdfGraph(), graphIdentifier.schemaName());
-        UpdateExecutionFactory.create(update.buildRequest(), dataset).execute();
+        UpdateExecutionFactory.create(update, dataset).execute();
     }
 
     /**

@@ -33,6 +33,7 @@ import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 
@@ -232,6 +233,14 @@ public class TripleChangeAnalyser {
 
     private List<Triple> schemaTriplesOf(String uri, Graph graph) {
         return graph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY)
+                .mapWith(
+                        triple ->
+                                triple.getPredicate().equals(RDFA.furtherComment.asNode())
+                                        ? Triple.create(
+                                                triple.getSubject(),
+                                                RDFS.comment.asNode(),
+                                                triple.getObject())
+                                        : triple)
                 .filterDrop(triple -> DerivedDomainUtils.isInternal(triple, graph))
                 .toList();
     }

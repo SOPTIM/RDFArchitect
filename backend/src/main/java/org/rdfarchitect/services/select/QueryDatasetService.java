@@ -39,9 +39,9 @@ import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
-import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.springframework.stereotype.Service;
 
@@ -92,7 +92,7 @@ public class QueryDatasetService
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             var ctx = transaction.graph(schemaName);
             var graph = GraphUtils.deepCopy(ctx.getRdfGraph());
-            DerivedDomainUtils.removeDerivedDomains(graph);
+            CIMModifyingUtils.removeInternalStatements(graph);
             return ModelFactory.createModelForGraph(graph);
         }
     }

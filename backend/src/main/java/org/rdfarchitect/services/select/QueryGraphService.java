@@ -53,7 +53,6 @@ import org.rdfarchitect.models.cim.queries.select.CIMQueryBuilder;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
-import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
 import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 import org.rdfarchitect.rdf.graph.GraphUtils;
@@ -271,7 +270,7 @@ public class QueryGraphService
                     .getPrefixMapping()
                     .setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
             GraphUtils.removeUUIDs(copiedGraph);
-            DerivedDomainUtils.removeDerivedDomains(copiedGraph);
+            CIMModifyingUtils.removeInternalStatements(copiedGraph);
             CIMModifyingUtils.standardizePackagePrefix(
                     copiedGraph, UserSettingsContext.get().usePackagePrefix());
             var sortedModel = new CimSortedModel(ModelFactory.createModelForGraph(copiedGraph));

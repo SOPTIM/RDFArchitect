@@ -33,6 +33,9 @@ public class RDFA {
     /** Marks the {@code rdfs:domain} of a property as derived by naming the same class. */
     public final Property derivedDomain = ResourceFactory.createProperty(URI + "derivedDomain");
 
+    /** Holds the comments of a class or property that the editor does not show. */
+    public final Property furtherComment = ResourceFactory.createProperty(URI + "furtherComment");
+
     public final String NS_PREFIX = "rdfa";
 
     public final String NS_PREFIX_SHACL = "rdfash";
@@ -45,6 +48,8 @@ public class RDFA {
      * @return true if it is internal, otherwise false
      */
     public boolean isInternal(Node predicate) {
-        return predicate.equals(uuid.asNode()) || predicate.equals(derivedDomain.asNode());
+        return predicate.equals(uuid.asNode())
+                || predicate.equals(derivedDomain.asNode())
+                || predicate.equals(furtherComment.asNode());
     }
 }

@@ -40,7 +40,7 @@ Some vocabularies, such as DatasetMetadata, name the class of a property through
 - If the schema defines none of the classes, or the property has neither `cims:dataType` nor `rdfs:range`, the property is kept but not shown. The import lists it as a warning. `schema:rangeIncludes` is kept but not used as a type.
 - If a property has both predicates, `rdfs:domain` decides.
 - Deleting the class moves the property to the next class it names. It is deleted if there is none.
-- Exports contain `schema:domainIncludes` as imported and no added `rdfs:domain`, also after the property was edited. Renaming a class renames it there too.
+- Exports contain `schema:domainIncludes` as imported and no added `rdfs:domain`, also after the property was edited. Renaming a class, or choosing another target for the inverse association, changes it there too.
 
 ## Import a workspace from Git {#git-import}
 

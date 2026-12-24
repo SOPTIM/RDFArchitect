@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mock;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
@@ -41,6 +42,9 @@ import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
+import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.rdfarchitect.services.update.classes.associations.AssociationsService;
@@ -194,5 +198,43 @@ class AssociationsServiceTest {
                         .associationUsed(true)
                         .build();
         return new AssociationPairDTO(from, to);
+    }
+
+    @Test
+    void replaceAssociation_unchangedAssociationsOfOfficialVocabulary_changeNothing() {
+        var file =
+                readMultipartFileFromFile(
+                        "../external/entsoe/NC-AP/NCP/RDFS/",
+                        "DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var graphSource =
+                new GraphFileSourceBuilderImpl().setFile(file).setGraphName(GRAPH_URI).build();
+        TestWorkspaces.createGraph(databasePort, graphIdentifier, graphSource.graph());
+        var original = storedGraph();
+        var dataset =
+                CIMResourceUtils.findResourceForUri(original, "http://www.w3.org/ns/dcat#Dataset");
+        var pairs =
+                CIMUMLObjectFactory.createCIMClassUMLAdapted(
+                                original,
+                                null,
+                                databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                                CIMResourceUtils.findUuidForResource(dataset).toString())
+                        .getAssociationPairs();
+
+        assertThat(pairs)
+                .hasSize(18)
+                .allSatisfy(
+                        pair -> {
+                            associationsService.replaceAssociation(
+                                    graphIdentifier, associationPairMapper.toDTO(pair));
+                            assertThat(storedGraph().isIsomorphicWith(original)).isTrue();
+                        });
+    }
+
+    private Graph storedGraph() {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            return GraphUtils.deepCopy(
+                    transaction.graph(graphIdentifier.schemaName()).getRdfGraph());
+        }
     }
 }

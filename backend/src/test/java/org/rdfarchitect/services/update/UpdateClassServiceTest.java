@@ -33,6 +33,7 @@ import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
+import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.rdf.model.Statement;
 import org.apache.jena.riot.RDFFormat;
@@ -40,6 +41,9 @@ import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedDTO;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
 import org.rdfarchitect.api.dto.attributes.AttributeDTO;
@@ -66,15 +70,16 @@ import org.rdfarchitect.services.select.QueryGraphService;
 import org.rdfarchitect.services.update.classes.UpdateClassService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import utils.TestWorkspaces;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.Set;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @SpringBootTest
@@ -407,40 +412,159 @@ class UpdateClassServiceTest {
                 .read(new ByteArrayInputStream(exported.toByteArray()), null, "N-TRIPLES");
     }
 
-    private static Set<Statement> classStatements(Model model) {
-        return Stream.concat(Stream.of(RDFS.domain), SchemaOrg.domainIncludes.stream())
-                .flatMap(
-                        predicate ->
-                                model
-                                        .listStatements(null, predicate, (RDFNode) null)
-                                        .toList()
-                                        .stream())
-                .collect(Collectors.toSet());
+    private static final String EX = "http://example.com/";
+
+    /**
+     * Data that a save must leave alone: associations whose inverse belongs to another class or
+     * names another inverse, statements and associations the editor does not show, several
+     * comments, and IRIs that do not follow the labels.
+     */
+    private static final String SCHEMA =
+            """
+            @prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+            @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+            @prefix cims:   <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#> .
+            @prefix uml:    <http://iec.ch/TC57/NonStandard/UML#> .
+            @prefix schema: <https://schema.org/> .
+            @prefix ex:     <http://example.com/> .
+
+            ex:A a rdfs:Class ; rdfs:label "A"@en ; rdfs:comment "1" , "2" ; rdfs:isDefinedBy ex:Doc .
+            ex:B a rdfs:Class ; rdfs:label "Other"@en .
+            ex:C a rdfs:Class ; rdfs:label "C"@en .
+            ex:D a rdfs:Class ; rdfs:label "D"@en .
+
+            ex:size a rdf:Property ; rdfs:label "Size"@en ; schema:domainIncludes ex:A ;
+                cims:dataType ex:T ; schema:rangeIncludes ex:T ; ex:note [ ex:text "note" ] ;
+                cims:stereotype uml:attribute ; cims:multiplicity cims:M:0..1 .
+            ex:A.p a rdf:Property ; rdfs:label "p"@en ; schema:domainIncludes ex:A , ex:B ;
+                rdfs:range ex:C ; cims:inverseRoleName ex:q ; cims:AssociationUsed "Yes" ;
+                cims:stereotype "European" ; cims:multiplicity cims:M:0..n .
+            ex:q a rdf:Property ; rdfs:label "q"@en ; schema:domainIncludes ex:C ;
+                rdfs:range ex:%s ; cims:inverseRoleName ex:A.p ; cims:AssociationUsed "No" ;
+                cims:multiplicity cims:M:1..1 .
+            ex:C.third a rdf:Property ; rdfs:label "third"@en ; rdfs:domain ex:C ;
+                rdfs:range ex:A ; cims:inverseRoleName ex:A.p ; cims:AssociationUsed "No" ;
+                cims:multiplicity cims:M:1 .
+            ex:C.hidden a rdf:Property ; rdfs:label "hidden"@en ; rdfs:domain ex:C ;
+                rdfs:range ex:A ; cims:inverseRoleName ex:undefined ;
+                cims:AssociationUsed "Yes" ; cims:multiplicity cims:M:1 .
+            """;
+
+    private void importSchema(String rangeOfQ) {
+        var content = SCHEMA.formatted(rangeOfQ).getBytes(StandardCharsets.UTF_8);
+        var file = new MockMultipartFile("file", "schema.ttl", "text/turtle", content);
+        TestWorkspaces.createGraph(databasePort, graphIdentifier, parse(file));
+    }
+
+    /** Saves a class as the editor does, with multiplicities in the notation of the editor. */
+    private void saveUnchanged(String uri) {
+        var cls = readClass(uri);
+        cls.getAttributes().forEach(a -> a.setMultiplicity(editorNotation(a.getMultiplicity())));
+        for (var pair : cls.getAssociationPairs()) {
+            for (var end : List.of(pair.getFrom(), pair.getTo())) {
+                end.setMultiplicity(editorNotation(end.getMultiplicity()));
+            }
+        }
+        updateClassService.replaceClass(graphIdentifier, cls);
+    }
+
+    private static String editorNotation(String multiplicity) {
+        return multiplicity.replace("M:0..n", "M:n").replace("M:1..1", "M:1");
+    }
+
+    private void assertUnchangedSavesChangeNothing(Stream<String> classUris) {
+        var original = export();
+        assertThat(classUris.toList())
+                .isNotEmpty()
+                .allSatisfy(
+                        uri -> {
+                            saveUnchanged(uri);
+                            assertThat(export().isIsomorphicWith(original)).isTrue();
+                        });
     }
 
     @Test
-    void replaceClass_propertiesWithDomainIncludesOnly_keepsIrisAndDomainIncludes()
-            throws IOException {
+    void replaceClass_unchangedClassesOfOfficialVocabulary_changeNothing() throws IOException {
         var file = importDatasetMetadata();
         var original = ModelFactory.createDefaultModel().read(file.getInputStream(), null);
-        var dataset = readClass(DATASET);
-        assertThat(dataset.getAttributes())
+        assertThat(readClass(DATASET).getAttributes())
                 .extracting(AttributeDTO::getLabel)
                 .contains("title")
                 .doesNotHaveDuplicates();
-        assertThat(classStatements(export())).isEqualTo(classStatements(original));
 
-        // the editor accepts no labels with whitespace
-        dataset.getAttributes()
-                .forEach(attribute -> attribute.setLabel(attribute.getLabel().strip()));
+        assertUnchangedSavesChangeNothing(
+                original.listSubjectsWithProperty(RDF.type, RDFS.Class).toList().stream()
+                        .map(Resource::getURI));
+    }
+
+    @Test
+    void replaceClass_unchangedClassWithDataNotShown_changesNothing() {
+        importSchema("B");
+
+        assertUnchangedSavesChangeNothing(Stream.of(EX + "A", EX + "B", EX + "C"));
+    }
+
+    @Test
+    void replaceClass_newTargetOfAssociation_replacesOldTargetInDomainIncludes() {
+        importSchema("B");
+        var cls = readClass(EX + "C");
+        var pair =
+                cls.getAssociationPairs().stream()
+                        .filter(candidate -> candidate.getFrom().getLabel().equals("q"))
+                        .findFirst()
+                        .orElseThrow();
+        pair.getFrom().getRange().setLabel("D");
+        pair.getTo().setDomain(EX + "D");
+
+        updateClassService.replaceClass(graphIdentifier, cls);
+
+        assertThat(includedClassesOf(EX + "A.p")).containsExactlyInAnyOrder(EX + "A", EX + "D");
+    }
+
+    @Test
+    void replaceClass_targetOfAssociationIsDeleted_keepsAssociationInItsNewClass() {
+        importSchema("A");
+        updateClassService.deleteClass(graphIdentifier, readClass(EX + "A").getUuid());
+
+        assertUnchangedSavesChangeNothing(Stream.of(EX + "C"));
+
+        assertThat(readClass(EX + "B").getAssociationPairs())
+                .extracting(pair -> pair.getFrom().getLabel())
+                .containsExactly("p");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "The title of the dataset.")
+    void replaceClass_editedCommentOfSeveral_showsItAndKeepsTheOthers(String newComment) {
+        importDatasetMetadata();
+        var dataset = readClass(DATASET);
+        titleOf(dataset).setComment(newComment);
+
         updateClassService.replaceClass(graphIdentifier, dataset);
+        saveUnchanged(DATASET);
 
-        assertThat(classStatements(export())).isEqualTo(classStatements(original));
-        // dcterms:title has two comments, the editor shows one
+        assertThat(titleOf(readClass(DATASET)).getComment()).isEqualTo(newComment);
         assertThat(export().getResource(DCTERMS + "title").listProperties(RDFS.comment).toList())
-                .hasSize(2);
-        assertThat(readClass(DATASET).getAssociationPairs())
-                .hasSameSizeAs(dataset.getAssociationPairs());
+                .extracting(Statement::getString)
+                .hasSize(newComment == null ? 1 : 2)
+                .anyMatch(comment -> comment.contains("[CIM context"))
+                .doesNotContain("A name given to the resource.");
+    }
+
+    private static AttributeDTO titleOf(ClassUMLAdaptedDTO cls) {
+        return cls.getAttributes().stream()
+                .filter(attribute -> attribute.getLabel().equals("title"))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private List<String> includedClassesOf(String property) {
+        var exported = export();
+        return exported.listObjectsOfProperty(
+                        exported.getResource(property), SchemaOrg.domainIncludes.getFirst())
+                .mapWith(RDFNode::toString)
+                .toList();
     }
 
     @Test
@@ -458,12 +582,7 @@ class UpdateClassServiceTest {
         updateClassService.replaceClass(graphIdentifier, dataset);
 
         var exported = export();
-        assertThat(
-                        exported.listObjectsOfProperty(
-                                        exported.getResource(DCTERMS + "title"),
-                                        SchemaOrg.domainIncludes.getFirst())
-                                .mapWith(RDFNode::toString)
-                                .toList())
+        assertThat(includedClassesOf(DCTERMS + "title"))
                 .containsExactlyInAnyOrder("http://www.w3.org/ns/dcat#Renamed", STATEMENTS);
         assertThat(exported.getResource(DCTERMS + "title").hasProperty(RDFS.domain)).isFalse();
     }

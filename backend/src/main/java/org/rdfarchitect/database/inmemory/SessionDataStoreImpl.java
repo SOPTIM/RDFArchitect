@@ -40,6 +40,7 @@ import org.rdfarchitect.models.changelog.HistoryPosition;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphSourceBuilderImpl;
@@ -227,7 +228,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
             var storedGraph = transaction.graph(schemaName).getRdfGraph();
             var graph = GraphUtils.deepCopy(storedGraph);
             graph.getPrefixMapping().setNsPrefixes(storedGraph.getPrefixMapping());
-            DerivedDomainUtils.removeDerivedDomains(graph);
+            CIMModifyingUtils.removeInternalStatements(graph);
             var graphSource =
                     new GraphSourceBuilderImpl()
                             .setGraph(graph)
