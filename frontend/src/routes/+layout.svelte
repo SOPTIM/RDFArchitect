@@ -203,8 +203,7 @@
                 forwarded.set(key, value);
             }
         }
-        const query = forwarded.toString();
-        await goto(query ? `/mainpage?${query}` : "/mainpage");
+        await goto(`/mainpage?${forwarded}`);
         toastStore.success(
             "Snapshot loaded",
             "The shared snapshot has been loaded.",
