@@ -17,6 +17,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { probeBackendConnection } from "$lib/api/backendConnectionMonitor.svelte.js";
+import { loadSnapshot } from "$lib/api/generated/index.ts";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
@@ -137,6 +139,59 @@ test.each([
     expect(goto).not.toHaveBeenCalled();
     expect(toastStore.success).not.toHaveBeenCalled();
     expect(toastStore.error).toHaveBeenCalledTimes(1);
+});
+
+test("loadSnapshot_newSessionAndProbeAnsweredLast_opensTheSnapshotWorkspace", async () => {
+    // The backend starts a session for each request without a cookie, and the last answer's
+    // cookie stays.
+    let cookie = null;
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    vi.mocked(probeBackendConnection).mockImplementationOnce(async () => {
+        const session = cookie ?? [];
+        await sleep(20);
+        cookie = session;
+    });
+    vi.mocked(loadSnapshot).mockImplementationOnce(async () => {
+        const session = cookie ?? [];
+        session.push({ label: SNAPSHOT_WORKSPACE });
+        cookie = session;
+        await sleep(40);
+        return { data: "SUCCESS" };
+    });
+    vi.mocked(workspaceStore.getWorkspaces).mockImplementation(
+        async () => cookie,
+    );
+
+    await openLink(`http://localhost/?snapshot=${TOKEN}`);
+
+    await vi.waitFor(() =>
+        expect(goto).toHaveBeenCalledExactlyOnceWith(
+            `/mainpage?workspace=${SNAPSHOT_WORKSPACE}`,
+        ),
+    );
+});
+
+test.each([
+    {
+        name: "backendDoesNotAnswer_doesNotBlameTheLink",
+        response: undefined,
+        expected: "The backend did not answer",
+    },
+    {
+        name: "backendRefusesToken_saysTheLinkIsInvalid",
+        response: { status: 500 },
+        expected: "The snapshot link is invalid or has expired",
+    },
+])("loadSnapshot_$name", async ({ response, expected }) => {
+    vi.mocked(loadSnapshot).mockResolvedValueOnce({ error: {}, response });
+
+    await openLink(`http://localhost/?snapshot=${TOKEN}`);
+
+    expect(goto).not.toHaveBeenCalled();
+    expect(toastStore.error).toHaveBeenCalledExactlyOnceWith(
+        "Could not load snapshot",
+        expect.stringContaining(expected),
+    );
 });
 
 test("loadSnapshot_linkNamesWorkspace_opensItWithoutLookingUpTheSnapshot", async () => {

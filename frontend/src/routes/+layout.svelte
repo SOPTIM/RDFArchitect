@@ -124,9 +124,15 @@
 
     onMount(() => {
         installBackendFetchInterceptor();
-        probeBackendConnection();
-        if (PUBLIC_SHARE_SNAPSHOT_ENABLED) {
-            loadSnapshot();
+        const snapshotToken = PUBLIC_SHARE_SNAPSHOT_ENABLED
+            ? page.url.searchParams.get("snapshot")
+            : null;
+        // In a new browser session, parallel requests each get a session of their own and the last
+        // answer's cookie stays. Loading the snapshot therefore takes the place of the probe.
+        if (snapshotToken) {
+            loadSnapshot(snapshotToken);
+        } else {
+            probeBackendConnection();
         }
         const stopDesktopSession = startDesktopSession();
         // Lets an embedding IDE read the workspaces of this very session; opt-in per deployment.
@@ -162,47 +168,46 @@
         isWorkspaceReadOnly = false;
     }
 
-    async function loadSnapshot() {
-        const base64Param = page.url.searchParams.get("snapshot");
-        if (base64Param) {
-            const { error } = await loadSnapshotAPI({
-                path: { base64Token: base64Param },
-            });
-            if (!error) {
-                // Keep any model-selection params so a snapshot link can deep-link into a
-                // workspace/schema/package or class (e.g. /?snapshot=...&class=<iri>).
-                // Without a workspace the editor would open the session's first one, which
-                // need not be the snapshot, so the link opens nothing in that case.
-                const workspace =
-                    page.url.searchParams.get("workspace") ||
-                    (await findSnapshotWorkspace(base64Param));
-                if (!workspace) {
-                    toastStore.error(
-                        "Could not open snapshot",
-                        "The snapshot was loaded, but its workspace could not be found. Open the link again.",
-                    );
-                    return;
-                }
-                const forwarded = new URLSearchParams({ workspace });
-                for (const key of ["schema", "package", "class"]) {
-                    const value = page.url.searchParams.get(key);
-                    if (value) {
-                        forwarded.set(key, value);
-                    }
-                }
-                const query = forwarded.toString();
-                await goto(query ? `/mainpage?${query}` : "/mainpage");
-                toastStore.success(
-                    "Snapshot loaded",
-                    "The shared snapshot has been loaded.",
-                );
-            } else {
-                toastStore.error(
-                    "Could not load snapshot",
-                    "The snapshot link is invalid or has expired.",
-                );
+    async function loadSnapshot(base64Token) {
+        const { error, response } = await loadSnapshotAPI({
+            path: { base64Token },
+        });
+        if (error) {
+            toastStore.error(
+                "Could not load snapshot",
+                response
+                    ? "The snapshot link is invalid or has expired."
+                    : "The backend did not answer. Open the link again once it can be reached.",
+            );
+            return;
+        }
+        // Keep any model-selection params so a snapshot link can deep-link into a
+        // workspace/schema/package or class (e.g. /?snapshot=...&class=<iri>).
+        // Without a workspace the editor would open the session's first one, which
+        // need not be the snapshot, so the link opens nothing in that case.
+        const workspace =
+            page.url.searchParams.get("workspace") ||
+            (await findSnapshotWorkspace(base64Token));
+        if (!workspace) {
+            toastStore.error(
+                "Could not open snapshot",
+                "The snapshot was loaded, but its workspace could not be found. Open the link again.",
+            );
+            return;
+        }
+        const forwarded = new URLSearchParams({ workspace });
+        for (const key of ["schema", "package", "class"]) {
+            const value = page.url.searchParams.get(key);
+            if (value) {
+                forwarded.set(key, value);
             }
         }
+        const query = forwarded.toString();
+        await goto(query ? `/mainpage?${query}` : "/mainpage");
+        toastStore.success(
+            "Snapshot loaded",
+            "The shared snapshot has been loaded.",
+        );
     }
 
     /**
