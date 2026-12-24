@@ -21,6 +21,9 @@ import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 /** @type {Map<string, Object>} selection to restore per workspace name */
 const selectionByWorkspace = new Map();
 
+/** @type {Set<(name: string, newName: string) => void>} */
+const renameListeners = new Set();
+
 /**
  * The workspaces of the current session. A workspace is the top level of the
  * navigation and holds schemas, packages and diagrams; on the wire it is still
@@ -111,8 +114,20 @@ export const workspaceState = {
             selectionByWorkspace.set(newName, selectionByWorkspace.get(name));
             selectionByWorkspace.delete(name);
         }
+        renameListeners.forEach(listener => listener(name, newName));
         editorState.renameWorkspace(name, newName);
         return true;
+    },
+
+    /**
+     * Calls a listener after a workspace was renamed, before the selection gets its new name.
+     *
+     * @param {(name: string, newName: string) => void} listener
+     * @returns {() => void} stops calling the listener
+     */
+    onRename(listener) {
+        renameListeners.add(listener);
+        return () => renameListeners.delete(listener);
     },
 
     async remove(name) {

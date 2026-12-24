@@ -16,12 +16,16 @@
  */
 
 import { flushSync, mount, unmount } from "svelte";
+import { get } from "svelte/store";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { fetchWorkspaceFile } from "$lib/desktop/desktopApi.js";
 import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
+import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { saveFile } from "$lib/utils/fileUtils";
+import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
 import {
@@ -91,6 +95,32 @@ function dialogTitles() {
         .join(" ");
 }
 
+/** Presses Enter on an element, or on the dialog where no button has the focus yet. */
+async function pressEnter(element) {
+    const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+    });
+    // As a browser does, which jsdom leaves out: Enter clicks the focused button.
+    if (element.dispatchEvent(event) && element.matches("button")) {
+        element.click();
+    }
+    await settle();
+}
+
+/** Lets a save run until the returned function is called with its outcome. */
+function holdSave() {
+    let finish;
+    files.saveText.mockReturnValueOnce(
+        new Promise(resolve => (finish = resolve)),
+    );
+    return async outcome => {
+        finish(outcome);
+        await settle();
+    };
+}
+
 async function submitName(opener, name, submit) {
     await click(opener);
     const input = document.querySelector("input[type=text]");
@@ -135,13 +165,27 @@ vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
     () => import("./TurtleEditorStub.svelte"),
 );
-vi.mock("$lib/stores/workspaceStore.ts", () => ({
-    workspaceStore: { isReadOnly: async () => false, invalidate: () => {} },
-}));
-vi.mock("$lib/workspaceState.svelte.js", async () => {
+vi.mock("$lib/stores/workspaceStore.ts", async () => {
+    const { writable } = await import("svelte/store");
+    const workspaces = writable({ data: null });
+    return {
+        workspaceStore: {
+            subscribe: workspaces.subscribe,
+            set: names =>
+                workspaces.set({ data: names.map(label => ({ label })) }),
+            getWorkspaces: vi.fn(async () => get(workspaces).data),
+            isReadOnly: vi.fn(async () => false),
+            invalidate: () => {},
+        },
+    };
+});
+vi.mock("$lib/workspaceState.svelte.js", async importOriginal => {
     const { editorState } = await import("$lib/sharedState.svelte.js");
+    const { workspaceState } = await importOriginal();
     return {
         workspaceState: {
+            rename: workspaceState.rename,
+            onRename: workspaceState.onRename,
             load: vi.fn(),
             activate: vi.fn(name =>
                 editorState.selectedWorkspace.updateValue(name),
@@ -172,6 +216,7 @@ vi.mock("$lib/utils/fileUtils", async importOriginal => ({
 }));
 
 beforeEach(async () => {
+    workspaceStore.set(["ws1", "ws2"]);
     files.listFiles.mockResolvedValue([A, B]);
     files.readFile.mockImplementation(async (_workspace, id) => ({
         text: `${id}\n`,
@@ -305,6 +350,189 @@ test("switchWorkspace_saveFails_keepsThePagesWorkspaceSelected", async () => {
 
     expect(editorState.selectedWorkspace.getValue()).toBe("ws1");
     expect(dialogTitles()).toContain("File changed elsewhere");
+});
+
+test("switchWorkspace_cancelAfterItWasDeletedElsewhere_leavesTheOtherSelected", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+    editorState.selectedWorkspace.updateValue("ws2");
+    await settle();
+
+    workspaceStore.set(["ws2"]);
+    await click("Cancel");
+
+    expect(editorState.selectedWorkspace.getValue()).toBe("ws2");
+    expect(editor().value).toBe("edited\n");
+});
+
+test("deleteWorkspace_unsavedEdits_dropsThemWithoutAsking", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+
+    workspaceStore.set(["ws2"]);
+    editorState.reset();
+    await settle();
+
+    expect(dialogTitles()).not.toContain("Unsaved changes");
+    expect(heading()).toBeUndefined();
+    expect(workspaceState.activate).not.toHaveBeenCalledWith("ws1");
+});
+
+test("renameWorkspace_unsavedEditsAndRunningSave_keepsTheFileAndSavesToTheNewName", async () => {
+    workspaceStore.rename = vi.fn(async () => ({ error: null }));
+    const finishSave = holdSave();
+    await click("A.ttl");
+    await type("first\n");
+    await click("Save");
+
+    files.listFiles.mockResolvedValue([{ ...A, revision: "ra2" }, B]);
+    await workspaceState.rename("ws1", "new");
+    forceReloadTrigger.trigger();
+    await finishSave({ file: { ...A, revision: "ra2" } });
+    expect(dialogTitles()).not.toContain("Unsaved changes");
+    expect(heading()).toBe("A.ttl");
+    expect(document.body.textContent).toContain("Workspace new");
+
+    await type("second\n");
+    await click("Save");
+
+    expect(files.saveText).toHaveBeenLastCalledWith(
+        "new",
+        "a",
+        "second\n",
+        "ra2",
+    );
+});
+
+test.each([
+    { name: "unsavedDialog_enterAfterOpening_saves", on: null, saved: true },
+    {
+        name: "unsavedDialog_enterOnCancel_staysUnsaved",
+        on: "Cancel",
+        saved: false,
+        shown: "A.ttl •",
+    },
+    {
+        name: "unsavedDialog_enterOnDiscard_dropsTheEdits",
+        on: "Discard",
+        saved: false,
+    },
+    { name: "unsavedDialog_enterOnSave_saves", on: "Save", saved: true },
+])("$name", async ({ on, saved, shown = "B.ttl" }) => {
+    await click("A.ttl");
+    await type("edited\n");
+    await click("B.ttl");
+
+    await pressEnter(
+        on ? button(on) : document.querySelector("[role=alertdialog]"),
+    );
+
+    expect(files.saveText).toHaveBeenCalledTimes(saved ? 1 : 0);
+    expect(heading()).toBe(shown);
+});
+
+test("unsavedDialog_heldEnter_doesNotSave", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+    await click("B.ttl");
+
+    document.querySelector("[role=alertdialog]").dispatchEvent(
+        new KeyboardEvent("keydown", {
+            key: "Enter",
+            repeat: true,
+            bubbles: true,
+        }),
+    );
+    await settle();
+
+    expect(files.saveText).not.toHaveBeenCalled();
+    expect(dialogTitles()).toContain("Unsaved changes");
+});
+
+test("unsavedDialog_typedWhileItSaves_asksAgain", async () => {
+    const finishSave = holdSave();
+    await click("A.ttl");
+    await type("first\n");
+    await click("B.ttl");
+    await click("Save");
+    await type("second\n");
+    await finishSave({ file: { ...A, revision: "ra2" } });
+
+    expect(heading()).toBe("A.ttl •");
+    expect(editor().value).toBe("second\n");
+    expect(dialogTitles()).toContain("Unsaved changes");
+});
+
+test.each([
+    {
+        name: "staleDialog_enterOnClose_keepsBothTexts",
+        on: () => document.querySelector("[role=dialog] button"),
+        text: "mine\n",
+    },
+    {
+        name: "staleDialog_enterOnReload_reloads",
+        on: () => button("Reload"),
+        text: "theirs\n",
+    },
+])("$name", async ({ on, text }) => {
+    files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("mine\n");
+    await click("Save");
+    files.readFile.mockResolvedValue({ text: "theirs\n", revision: "ra2" });
+
+    await pressEnter(on());
+
+    await vi.waitFor(() =>
+        expect(dialogTitles()).not.toContain("File changed elsewhere"),
+    );
+    expect(files.saveText).toHaveBeenCalledOnce();
+    expect(editor().value).toBe(text);
+});
+
+test.each([
+    {
+        name: "open_brokenElsewhereSinceListed_showsItsError",
+        listed: null,
+        stored: { line: 1, message: "Undefined prefix: ex" },
+    },
+    {
+        name: "open_fixedElsewhereSinceListed_showsNoError",
+        listed: { line: 1, message: "Undefined prefix: ex" },
+        stored: null,
+    },
+])("$name", async ({ listed, stored }) => {
+    files.listFiles.mockResolvedValue([{ ...A, parseError: listed }, B]);
+    forceReloadTrigger.trigger();
+    await settle();
+    files.listFiles.mockResolvedValue([
+        { ...A, revision: "ra2", parseError: stored },
+        B,
+    ]);
+    files.readFile.mockResolvedValue({ text: "new\n", revision: "ra2" });
+
+    await click("A.ttl");
+
+    expect(!!document.querySelector("[role=alert]")).toBe(!!stored);
+    expect(button("A.ttl").className.includes("text-red-text")).toBe(!!stored);
+});
+
+test("readOnlyWorkspace_undoOrSaveWorkspace_leavesTheUnsavedEditsAlone", async () => {
+    const register = vi.spyOn(versionControlStore, "registerUnsavedChanges");
+    unmount(mounted);
+    await mountAt("/shacl");
+    await click("A.ttl");
+    await type("edited\n");
+    workspaceStore.isReadOnly.mockResolvedValue(true);
+    forceReloadTrigger.trigger();
+    await settle();
+
+    expect(await register.mock.calls[0][0].save("ws1")).toBe(false);
+    expect(await saveWorkspace("ws1")).toBe("failed");
+
+    expect(files.saveText).not.toHaveBeenCalled();
+    expect(editor().value).toBe("edited\n");
+    workspaceStore.isReadOnly.mockResolvedValue(false);
 });
 
 test("delete_withUnsavedEdits_asksToSaveFirst", async () => {

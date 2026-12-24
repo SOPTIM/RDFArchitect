@@ -16,7 +16,7 @@
   -->
 
 <script>
-    import { onDestroy, onMount, setContext } from "svelte";
+    import { onDestroy, onMount, setContext, tick } from "svelte";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
     import ButtonControl from "$lib/components/ButtonControl.svelte";
@@ -55,6 +55,8 @@
     import Stereotypes from "./components/stereotypes/Stereotypes.svelte";
     import SuperClass from "./components/SuperClass.svelte";
     import { getPackages } from "./fetch-class-editor-context.js";
+
+    import { beforeNavigate, goto } from "$app/navigation";
 
     const { workspaceName, schemaName, classUuid } = $props();
 
@@ -324,6 +326,21 @@
         propertyShaclRulesDialog.classUuidOverride = classUuidOverride;
         propertyShaclRulesDialog.showDialog = true;
     }
+
+    // The constraints page replaces the editor, whichever way it is opened, such as with the menu,
+    // a link or the browser's Back.
+    beforeNavigate(async navigation => {
+        const target = navigation.to?.url;
+        if (target?.pathname !== "/shacl" || !reactiveClass?.isModified) {
+            return;
+        }
+        navigation.cancel();
+        await tick();
+        // The dialog of a property asks about its own edits first.
+        if (!document.querySelector('[role="alertdialog"]')) {
+            withUnsavedChangesCheck(() => goto(target));
+        }
+    });
 
     setContext(
         "classEditor",

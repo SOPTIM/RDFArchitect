@@ -202,10 +202,25 @@ public final class ConstraintsFile {
             return null;
         } catch (RiotParseException e) {
             return new ParseError(e.getLine(), e.getCol(), e.getOriginalMessage());
-        } catch (RiotException | IRIException e) {
-            // Such as a base IRI that the tokenizer accepts but the resolver refuses.
-            return new ParseError(-1, -1, e.getMessage());
+        } catch (RuntimeException e) {
+            return new ParseError(-1, -1, parseFailure(e));
         }
+    }
+
+    /**
+     * Returns why Jena could not parse a text, for the user.
+     *
+     * @param e what the parser threw
+     * @return the parser's message, or a general one if it failed without a message for the user
+     */
+    public static String parseFailure(RuntimeException e) {
+        // An IRIException comes from an IRI that the tokenizer accepts but the resolver refuses,
+        // such as a base with a bad port.
+        if (e instanceof RiotException || e instanceof IRIException) {
+            return e.getMessage();
+        }
+        // Jena fails to format its own message where the end of the text cuts off a term.
+        return "The parser stopped without a reason. The text may end in the middle of a term.";
     }
 
     /**
