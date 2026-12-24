@@ -20,13 +20,11 @@ package org.rdfarchitect.services.shacl.files;
 import lombok.RequiredArgsConstructor;
 
 import org.apache.commons.io.FilenameUtils;
-import org.apache.jena.irix.IRIException;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RDFWriter;
-import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
@@ -219,6 +217,10 @@ public class ConstraintsFileService
     }
 
     private static String asTurtle(byte[] content, Lang lang) {
+        if (lang.equals(Lang.NTRIPLES) && ConstraintsFile.decodeUtf8(content) == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "An N-Triples file has to be UTF-8.");
+        }
         try {
             var graph =
                     RDFParser.source(new ByteArrayInputStream(content))
@@ -227,8 +229,9 @@ public class ConstraintsFileService
                             .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
                             .toGraph();
             return RDFWriter.source(graph).format(RDFFormat.TURTLE).asString();
-        } catch (RiotException | IRIException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (RuntimeException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, ConstraintsFile.parseFailure(e));
         }
     }
 }
