@@ -651,6 +651,7 @@
     }}
     primaryLabel="Overwrite"
     primaryVariant="danger"
+    confirmOnEnter={false}
     onPrimary={() => save({ overwrite: true })}
 >
     <p class="mx-2">

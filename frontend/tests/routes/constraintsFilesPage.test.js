@@ -91,6 +91,20 @@ function dialogTitles() {
         .join(" ");
 }
 
+/** Presses Enter on an element, or on the dialog where no button has the focus yet. */
+async function pressEnter(element) {
+    const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+    });
+    // As a browser does, which jsdom leaves out: Enter clicks the focused button.
+    if (element.dispatchEvent(event) && element.matches("button")) {
+        element.click();
+    }
+    await settle();
+}
+
 async function submitName(opener, name, submit) {
     await click(opener);
     const input = document.querySelector("input[type=text]");
@@ -305,6 +319,78 @@ test("switchWorkspace_saveFails_keepsThePagesWorkspaceSelected", async () => {
 
     expect(editorState.selectedWorkspace.getValue()).toBe("ws1");
     expect(dialogTitles()).toContain("File changed elsewhere");
+});
+
+test.each([
+    { name: "unsavedDialog_enterAfterOpening_saves", on: null, saved: true },
+    {
+        name: "unsavedDialog_enterOnCancel_staysUnsaved",
+        on: "Cancel",
+        saved: false,
+        shown: "A.ttl •",
+    },
+    {
+        name: "unsavedDialog_enterOnDiscard_dropsTheEdits",
+        on: "Discard",
+        saved: false,
+    },
+    { name: "unsavedDialog_enterOnSave_saves", on: "Save", saved: true },
+])("$name", async ({ on, saved, shown = "B.ttl" }) => {
+    await click("A.ttl");
+    await type("edited\n");
+    await click("B.ttl");
+
+    await pressEnter(
+        on ? button(on) : document.querySelector("[role=alertdialog]"),
+    );
+
+    expect(files.saveText).toHaveBeenCalledTimes(saved ? 1 : 0);
+    expect(heading()).toBe(shown);
+});
+
+test("unsavedDialog_heldEnter_doesNotSave", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+    await click("B.ttl");
+
+    document.querySelector("[role=alertdialog]").dispatchEvent(
+        new KeyboardEvent("keydown", {
+            key: "Enter",
+            repeat: true,
+            bubbles: true,
+        }),
+    );
+    await settle();
+
+    expect(files.saveText).not.toHaveBeenCalled();
+    expect(dialogTitles()).toContain("Unsaved changes");
+});
+
+test.each([
+    {
+        name: "staleDialog_enterOnClose_keepsBothTexts",
+        on: () => document.querySelector("[role=dialog] button"),
+        text: "mine\n",
+    },
+    {
+        name: "staleDialog_enterOnReload_reloads",
+        on: () => button("Reload"),
+        text: "theirs\n",
+    },
+])("$name", async ({ on, text }) => {
+    files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("mine\n");
+    await click("Save");
+    files.readFile.mockResolvedValue({ text: "theirs\n", revision: "ra2" });
+
+    await pressEnter(on());
+
+    await vi.waitFor(() =>
+        expect(dialogTitles()).not.toContain("File changed elsewhere"),
+    );
+    expect(files.saveText).toHaveBeenCalledOnce();
+    expect(editor().value).toBe(text);
 });
 
 test("delete_withUnsavedEdits_asksToSaveFirst", async () => {
