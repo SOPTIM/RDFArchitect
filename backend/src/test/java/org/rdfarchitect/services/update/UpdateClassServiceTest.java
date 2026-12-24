@@ -40,6 +40,7 @@ import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.util.ResourceUtils;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
@@ -813,6 +814,93 @@ class UpdateClassServiceTest {
         assertThat(export().isIsomorphicWith(expected)).isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "ex:Doc rdfs:seeAlso ex:K ."})
+    void saves_classWasDeletedMeanwhile_throwConflictAndChangeNothing(String reference) {
+        importTurtle(
+                PREFIXES
+                        + cls("K")
+                        + cls("O")
+                        + "ex:K cims:stereotype uml:enumeration . "
+                        + "ex:K.x a ex:K ; rdfs:label \"x\"@en ."
+                        + attribute(
+                                "K.a",
+                                "rdfs:label \"a\"@en ; rdfs:domain ex:K ; cims:dataType ex:T")
+                        + association(
+                                "O.p",
+                                "O.q",
+                                "rdfs:label \"p\"@en ; rdfs:domain ex:O ; rdfs:range ex:O")
+                        + association(
+                                "O.q",
+                                "O.p",
+                                "rdfs:label \"q\"@en ; rdfs:domain ex:O ; rdfs:range ex:O")
+                        + reference);
+        var cls = readClass(EX + "K");
+        var uuid = cls.getUuid();
+        var attribute = cls.getAttributes().getFirst();
+        var entry = cls.getEnumEntries().getFirst();
+        var pair = readClass(EX + "O").getAssociationPairs().getFirst();
+        var attributes = new AttributesService(databasePort, AttributeMapper.INSTANCE, false);
+        var associations = associationsService();
+        var enumEntries = new UpdateEnumEntriesService(databasePort, EnumEntryMapper.INSTANCE);
+        updateClassService.deleteClass(graphIdentifier, uuid);
+        var original = export();
+
+        assertThat(
+                        Stream.<ThrowingCallable>of(
+                                () -> updateClassService.replaceClass(graphIdentifier, cls),
+                                () -> attributes.replaceAttribute(graphIdentifier, uuid, attribute),
+                                () -> attributes.createAttribute(graphIdentifier, uuid, attribute),
+                                () ->
+                                        attributes.replaceAllAttributes(
+                                                graphIdentifier, uuid, List.of(attribute)),
+                                () -> associations.replaceAssociation(graphIdentifier, uuid, pair),
+                                () -> associations.createAssociation(graphIdentifier, uuid, pair),
+                                () ->
+                                        associations.replaceAllAssociations(
+                                                graphIdentifier, uuid, List.of(pair)),
+                                () ->
+                                        enumEntries.replaceOrCreateEnumEntry(
+                                                graphIdentifier, uuid, entry)))
+                .allSatisfy(
+                        save ->
+                                assertThatThrownBy(save)
+                                        .isInstanceOf(ResourceConflictException.class)
+                                        .hasMessageContaining("no longer exists"));
+
+        assertThat(export().isIsomorphicWith(original)).isTrue();
+    }
+
+    @Test
+    void saves_associationWasDeletedWithItsTarget_throwConflictAndChangeNothing() {
+        importTurtle(schemaWithMembers());
+        var cls = readClass(EX + "M");
+        var pair = cls.getAssociationPairs().getFirst();
+        updateClassService.deleteClass(graphIdentifier, readClass(EX + "N").getUuid());
+        var emptied = readClass(EX + "M");
+        emptied.setAssociationPairs(List.of());
+        updateClassService.replaceClass(graphIdentifier, emptied);
+        var original = export();
+
+        assertThatThrownBy(() -> updateClassService.replaceClass(graphIdentifier, cls))
+                .isInstanceOf(ResourceConflictException.class)
+                .hasMessageContaining(EX + "N no longer exists");
+        assertThatThrownBy(
+                        () ->
+                                associationsService()
+                                        .replaceAssociation(graphIdentifier, cls.getUuid(), pair))
+                .isInstanceOf(ResourceConflictException.class);
+
+        assertThat(export().isIsomorphicWith(original)).isTrue();
+    }
+
+    private AssociationsService associationsService() {
+        return new AssociationsService(
+                databasePort,
+                Mappers.getMapper(AssociationPairMapper.class),
+                mock(SyncDiagramLayoutUseCase.class));
+    }
+
     /** Class {@code ex:B} has the label "Other", from which the editor builds its IRI. */
     @Test
     void dialogs_classLabelDiffersFromIri_editAndAddMembersOfTheClass() {
@@ -835,11 +923,7 @@ class UpdateClassServiceTest {
                         + "ex:B.x a ex:B ; rdfs:label \"x\"@en .");
         var uuid = readClass(EX + "B").getUuid();
         var attributes = new AttributesService(databasePort, AttributeMapper.INSTANCE, false);
-        var associations =
-                new AssociationsService(
-                        databasePort,
-                        Mappers.getMapper(AssociationPairMapper.class),
-                        mock(SyncDiagramLayoutUseCase.class));
+        var associations = associationsService();
         var enumEntries = new UpdateEnumEntriesService(databasePort, EnumEntryMapper.INSTANCE);
         var expected = export();
 

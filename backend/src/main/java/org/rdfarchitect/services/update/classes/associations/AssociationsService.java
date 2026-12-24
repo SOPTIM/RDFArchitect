@@ -47,14 +47,6 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
     @Override
     public AssociationUUIDs createAssociation(
             GraphIdentifier graphIdentifier, UUID classUUID, AssociationPairDTO associationPair) {
-        var from = associationPair.getFrom();
-        var to = associationPair.getTo();
-        if (from.getUuid() == null) {
-            from.setUuid(UUID.randomUUID());
-        }
-        if (to.getUuid() == null) {
-            to.setUuid(UUID.randomUUID());
-        }
         return saveAssociation("Created", graphIdentifier, classUUID, associationPair);
     }
 
@@ -69,6 +61,7 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
             GraphIdentifier graphIdentifier,
             UUID classUUID,
             AssociationPairDTO associationPair) {
+        var cimAssociationPair = associationPairMapper.toCIMObject(associationPair);
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
@@ -76,13 +69,13 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
                     graph,
                     databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
                     classUUID,
-                    associationPairMapper.toCIMObject(associationPair));
+                    cimAssociationPair);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             var classUri = CIMResourceUtils.findResourceForUuid(graph, classUUID).getURI();
             transaction.commit(buildAssociationMessage(action, graph, classUri, associationPair));
         }
         return new AssociationUUIDs(
-                associationPair.getFrom().getUuid(), associationPair.getTo().getUuid());
+                cimAssociationPair.getFrom().getUuid(), cimAssociationPair.getTo().getUuid());
     }
 
     @Override
@@ -94,7 +87,7 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
-            var classResource = CIMResourceUtils.findResourceForUuid(ctx.getRdfGraph(), classUUID);
+            var classResource = CIMResourceUtils.findClassToSave(ctx.getRdfGraph(), classUUID);
             var classLabel = CIMResourceUtils.findLabelForResource(classResource);
 
             CIMUpdates.replaceAssociations(

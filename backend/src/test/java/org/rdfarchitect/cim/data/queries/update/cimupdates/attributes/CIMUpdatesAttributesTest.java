@@ -31,6 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.cim.data.queries.update.cimupdates.CIMUpdatesTestBase;
+import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMAttribute;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSIsDefault;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSIsFixed;
@@ -890,7 +891,7 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
                                                             unknownClass,
                                                             List.of(),
                                                             false)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOf(ResourceConflictException.class);
         }
     }
 

@@ -59,7 +59,7 @@ public class AttributesService implements CreateAttributeUseCase, UpdateAttribut
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
-            var classResource = CIMResourceUtils.findResourceForUuid(graph, classUUID);
+            var classResource = CIMResourceUtils.findClassToSave(graph, classUUID);
             attributeDTO.setDomain(classResource.getURI());
             var cimAttribute = attributeMapper.toCIMObject(attributeDTO);
             if (cimAttribute.getUuid() == null) {

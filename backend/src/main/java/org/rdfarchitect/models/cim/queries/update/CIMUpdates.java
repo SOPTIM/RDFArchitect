@@ -398,7 +398,10 @@ public class CIMUpdates {
         return appendInsertAssociationPair(baseUpdate, associationPair);
     }
 
-    /** Replaces an association and its inverse, or adds them, see {@link ClassSave}. */
+    /**
+     * Replaces an association and its inverse, or adds them, see {@link ClassSave}. New ends get a
+     * uuid.
+     */
     public void replaceAssociation(
             Graph graph,
             PrefixMapping prefixMapping,

@@ -100,8 +100,7 @@ public class UpdateClassService
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
-            var oldClassUri =
-                    CIMResourceUtils.findResourceForUuid(graph, newClass.getUuid()).getURI();
+            var oldClassUri = CIMResourceUtils.findClassToSave(graph, newClass.getUuid()).getURI();
 
             var cimClass = classMapper.toCIMObject(newClass);
             assertNoPackageWithSameIri(graph, cimClass);

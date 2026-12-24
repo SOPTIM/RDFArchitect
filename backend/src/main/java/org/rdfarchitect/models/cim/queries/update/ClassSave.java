@@ -132,7 +132,7 @@ class ClassSave {
         this.newValuesAsBlankNode = newValuesAsBlankNode;
         this.fetcher = new CIMObjectFetcher(graph, null, prefixMapping);
         this.classUuid = classUuid;
-        this.cls = CIMResourceUtils.findResourceForUuid(graph, classUuid);
+        this.cls = CIMResourceUtils.findClassToSave(graph, classUuid);
     }
 
     /**
@@ -402,6 +402,7 @@ class ClassSave {
                     && to == null
                     && !deleted.contains(pair.getFrom().getUuid())
                     && !deleted.contains(pair.getTo().getUuid())) {
+                assertNotDeletedWithTarget(pair, newTarget);
                 additions.add(() -> addAssociation(pair, newTarget));
             }
         }
@@ -523,11 +524,25 @@ class ClassSave {
         return inverse.hasProperty(CIMS.inverseRoleName, association);
     }
 
+    /**
+     * Refuses an association that was deleted together with its target while the editor still shows
+     * it. A new association has no UUID and can point to a class the schema does not define.
+     */
+    private static void assertNotDeletedWithTarget(CIMAssociationPair pair, Resource target) {
+        if (pair.getFrom().getUuid() != null && !target.hasProperty(RDF.type, RDFS.Class)) {
+            throw new ResourceConflictException(
+                    "Cannot save the association \"%s\" because the class %s no longer exists."
+                            .formatted(pair.getFrom().getLabel().getValue(), target.getURI()));
+        }
+    }
+
     private void addAssociation(CIMAssociationPair pair, Resource target) {
         var from = pair.getFrom();
         var to = pair.getTo();
         var fromUuid = uuidOrNew(from.getUuid());
         var toUuid = uuidOrNew(to.getUuid());
+        from.setUuid(fromUuid);
+        to.setUuid(toUuid);
         var fromUri = claimMemberUri(fromUuid, from.getUri(), cls, from.getLabel());
         var toUri = claimMemberUri(toUuid, to.getUri(), target, to.getLabel());
         if (fromUri.equals(toUri)) {
