@@ -58,4 +58,6 @@ Fields are checked while you type. **Save** stays disabled until all problems ar
 - a lower bound greater than the upper bound, or a bound that is not a whole number of 0 or more
 - a missing type or target
 
+A save is refused with a message if a new name is already taken by something the editor does not show.
+
 Each save is one undoable step in the [history](/user-guide/history). Opening another class with unsaved changes asks whether to save or discard them. Deleting a class: [Delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages).

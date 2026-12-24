@@ -47,7 +47,7 @@ import {
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
 import { graphStore } from "./graphStore";
 import { type GraphKey, loadSlot, makeGraphKey } from "./storeHelpers";
-import { describeError } from "./storeLogging";
+import { describeError, refusalMessage } from "./storeLogging";
 import { type AsyncSlot, createEmptySlot, type Result } from "./storeTypes";
 
 // Two cache slots per graph: the list endpoint may be called with or without
@@ -445,7 +445,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace class classUUID="${classUUID}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Class could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Class could not be saved."),
+            );
             return { error };
         }
 
@@ -487,7 +490,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add attribute failed",
-                "Attribute could not be added.",
+                refusalMessage(error, "Attribute could not be added."),
             );
             return { error };
         }
@@ -546,7 +549,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace attribute uuid="${attribute.uuid}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Attribute could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Attribute could not be saved."),
+            );
             return { error };
         }
 
@@ -591,7 +597,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add enum entry failed.",
-                "Enum entry could not be created.",
+                refusalMessage(error, "Enum entry could not be created."),
             );
             return { error };
         }
@@ -647,7 +653,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace enum entry uuid="${enumEntry.uuid}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Enum entry could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Enum entry could not be saved."),
+            );
             return { error };
         }
 
@@ -688,7 +697,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add association failed",
-                "Association could not be created.",
+                refusalMessage(error, "Association could not be created."),
             );
             return { error };
         }
@@ -752,7 +761,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Save failed",
-                "Association could not be replaced.",
+                refusalMessage(error, "Association could not be replaced."),
             );
             return { error };
         }
