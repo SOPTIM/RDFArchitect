@@ -220,7 +220,7 @@ Every stereotype of a class, attribute or association is imported unchanged, wit
   - `attribute`: the writer adds it itself.
   - `enum`: not written. The CGMES 3.0 releases put it on the literals of some vocabularies and not of others, by no rule the export shows.
 - **Translated**: `enumeration` is stored as the `...NonStandard/UML#enumeration` IRI.
-- **Enum literals**: their stereotypes are not read. An edit writes an entry's stereotype as `enum` whatever it was, so RDFArchitect cannot hold others (CGMES 3.0 has `European` on `LimitKind`'s literals, for example).
+- **Enum literals**: their stereotypes are not read. The editor shows every stereotype of an entry as `enum`. A save keeps others that an RDFS file has, such as `European` on `LimitKind`'s literals in CGMES 3.0.
 
 Unmodelled values are a supported state: the releases keep values like `NC`, `profcim`, `European` and `deprecated` too, and CGMES 3.0 uses a few dozen names RDFArchitect does not model. Moving one to the documentation tier is a one-line change in `ProfileDocumentationStructure.STEREOTYPES`.
 

@@ -20,16 +20,13 @@ package org.rdfarchitect.services.update.classes.attributes;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.update.UpdateExecutionFactory;
-import org.apache.jena.update.UpdateRequest;
+import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.rdfarchitect.api.dto.attributes.AttributeDTO;
 import org.rdfarchitect.api.dto.attributes.AttributeMapper;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
-import org.rdfarchitect.database.inmemory.SessionDataStore;
 import org.rdfarchitect.exception.database.ResourceConflictException;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.services.ChangeDescriptions;
@@ -56,87 +53,66 @@ public class AttributesService implements CreateAttributeUseCase, UpdateAttribut
     }
 
     @Override
-    public UUID createAttribute(GraphIdentifier graphIdentifier, AttributeDTO attributeDTO) {
-        var cimAttribute = attributeMapper.toCIMObject(attributeDTO);
-        if (cimAttribute.getUuid() == null) {
-            cimAttribute.setUuid(UUID.randomUUID());
-        }
-        var prefixMapping = databasePort.getPrefixMapping(graphIdentifier.workspaceName());
-        var schemaName = graphIdentifier.schemaName();
+    public UUID createAttribute(
+            GraphIdentifier graphIdentifier, UUID classUUID, AttributeDTO attributeDTO) {
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
+            var classResource = CIMResourceUtils.findResourceForUuid(graph, classUUID);
+            attributeDTO.setDomain(classResource.getURI());
+            var cimAttribute = attributeMapper.toCIMObject(attributeDTO);
+            if (cimAttribute.getUuid() == null) {
+                cimAttribute.setUuid(UUID.randomUUID());
+            }
             assertAttributeUriIsFree(graph, cimAttribute.getUri().toNode());
-            var update =
-                    new UpdateRequest()
-                            .add(
-                                    CIMUpdates.insertAttribute(
-                                                    graph,
-                                                    prefixMapping,
-                                                    schemaName,
-                                                    cimAttribute,
-                                                    newValuesAsBlankNode)
-                                            .build());
-            UpdateExecutionFactory.create(
-                            update, SessionDataStore.wrapGraphInDataset(graph, schemaName))
-                    .execute();
-            var classLabel = findClassLabel(graph, attributeDTO.getDomain());
+            CIMUpdates.replaceAttribute(
+                    graph,
+                    databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                    classUUID,
+                    cimAttribute,
+                    newValuesAsBlankNode);
             transaction.commit(
                     ChangeDescriptions.actionOn(
-                            "Created",
-                            "attribute",
-                            attributeName(classLabel, cimAttribute.getLabel())));
+                            "Created", "attribute", attributeName(classResource, attributeDTO)));
+            return cimAttribute.getUuid();
         }
-        return cimAttribute.getUuid();
     }
 
     @Override
-    public UUID replaceAttribute(GraphIdentifier graphIdentifier, AttributeDTO attributeDTO) {
-        var cimAttribute = attributeMapper.toCIMObject(attributeDTO);
-        var prefixMapping = databasePort.getPrefixMapping(graphIdentifier.workspaceName());
-        var schemaName = graphIdentifier.schemaName();
+    public UUID replaceAttribute(
+            GraphIdentifier graphIdentifier, UUID classUUID, AttributeDTO attributeDTO) {
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
-            var update =
-                    CIMUpdates.replaceAttribute(
-                            graph, prefixMapping, schemaName, cimAttribute, newValuesAsBlankNode);
-            UpdateExecutionFactory.create(
-                            update, SessionDataStore.wrapGraphInDataset(graph, schemaName))
-                    .execute();
-            var classLabel = findClassLabel(graph, attributeDTO.getDomain());
+            CIMUpdates.replaceAttribute(
+                    graph,
+                    databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                    classUUID,
+                    attributeMapper.toCIMObject(attributeDTO),
+                    newValuesAsBlankNode);
+            var classResource = CIMResourceUtils.findResourceForUuid(graph, classUUID);
             transaction.commit(
                     ChangeDescriptions.actionOn(
-                            "Replaced",
-                            "attribute",
-                            attributeName(classLabel, cimAttribute.getLabel())));
+                            "Replaced", "attribute", attributeName(classResource, attributeDTO)));
         }
-        return cimAttribute.getUuid();
+        return attributeDTO.getUuid();
     }
 
     @Override
     public void replaceAllAttributes(
             GraphIdentifier graphIdentifier, UUID classUUID, List<AttributeDTO> attributeList) {
-        var attributeCIMObjects = attributeMapper.toCIMObjectList(attributeList);
-        var prefixMapping = databasePort.getPrefixMapping(graphIdentifier.workspaceName());
-        var schemaName = graphIdentifier.schemaName();
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
-            var update =
-                    CIMUpdates.replaceAttributes(
-                            graph,
-                            prefixMapping,
-                            schemaName,
-                            classUUID,
-                            attributeCIMObjects,
-                            newValuesAsBlankNode);
-            UpdateExecutionFactory.create(
-                            update, SessionDataStore.wrapGraphInDataset(graph, schemaName))
-                    .execute();
+            CIMUpdates.replaceAttributes(
+                    graph,
+                    databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                    classUUID,
+                    attributeMapper.toCIMObjectList(attributeList),
+                    newValuesAsBlankNode);
             var classResource = CIMResourceUtils.findResourceForUuid(graph, classUUID);
             var classLabel = CIMResourceUtils.findLabelForResource(classResource);
             transaction.commit(
@@ -148,19 +124,13 @@ public class AttributesService implements CreateAttributeUseCase, UpdateAttribut
     }
 
     /** {@code Class.attribute}, or {@code ""} when the attribute itself has no name to show. */
-    private static String attributeName(String classLabel, RDFSLabel attributeLabel) {
-        var attribute =
-                attributeLabel == null ? "" : ChangeDescriptions.name(attributeLabel.getValue());
-        var owner = ChangeDescriptions.name(classLabel);
+    private static String attributeName(Resource classResource, AttributeDTO attributeDTO) {
+        var attribute = ChangeDescriptions.name(attributeDTO.getLabel());
+        var owner = ChangeDescriptions.name(CIMResourceUtils.findLabelForResource(classResource));
         if (attribute.isEmpty() || owner.isEmpty()) {
             return attribute;
         }
         return owner + "." + attribute;
-    }
-
-    private String findClassLabel(Graph graph, String domainUri) {
-        var classResource = CIMResourceUtils.findResourceForUri(graph, domainUri);
-        return CIMResourceUtils.findLabelForResource(classResource);
     }
 
     /**

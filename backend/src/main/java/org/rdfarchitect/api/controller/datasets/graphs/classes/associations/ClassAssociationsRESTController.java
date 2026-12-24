@@ -38,6 +38,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping(
         "api/workspaces/{workspaceName}/schemas/{schemaName}/classes/{classUUID}/associations/{associationUUID}")
@@ -89,7 +91,8 @@ public class ClassAssociationsRESTController {
         var graphIdentifier = new GraphIdentifier(workspaceName, schemaName);
 
         var newAssociationUUIDs =
-                updateAssociationsUseCase.replaceAssociation(graphIdentifier, associationPairDTO);
+                updateAssociationsUseCase.replaceAssociation(
+                        graphIdentifier, UUID.fromString(classUUID), associationPairDTO);
 
         logger.info(
                 "Sending response to PUT request: \"/api/workspaces/{{}}/schemas/{{}}/classes/{{}}/associations/{{}}\" to \"{}\".",

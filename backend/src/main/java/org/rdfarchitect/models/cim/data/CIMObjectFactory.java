@@ -33,15 +33,16 @@ import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSSubClassOf;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.CIMSDataType;
-import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 
 /** Factory class that provides static methods for creating CIMObjects from queries */
@@ -63,6 +64,41 @@ public class CIMObjectFactory {
             objectList.add(creator.apply(resultSet.next()));
         }
         return objectList;
+    }
+
+    /** Puts English labels first, then labels without a language. */
+    private static final Comparator<RDFSLabel> SHOWN_LABEL_FIRST =
+            Comparator.comparing((RDFSLabel label) -> !"en".equals(label.getLang()))
+                    .thenComparing(label -> !"".equals(label.getLang()))
+                    .thenComparing(RDFSLabel::getValue);
+
+    /**
+     * Returns every object once. An object with several values for a property spans several rows.
+     * Which row is used depends only on the values, so the editor and a save see the same one.
+     */
+    private static <T> List<T> firstPerKey(
+            List<T> rows, Function<T, Object> key, Comparator<T> order) {
+        var first = BinaryOperator.minBy(order.thenComparing(Object::toString));
+        var firstRows = new LinkedHashMap<Object, T>();
+        rows.forEach(row -> firstRows.merge(key.apply(row), row, first));
+        return new ArrayList<>(firstRows.values());
+    }
+
+    /**
+     * Creates the {@link CIMClass} a result set describes.
+     *
+     * @param classResultSet {@link ResultSet} with results bound to variables from {@link
+     *     CIMQueryVars CIMQueryVars}, all for the same class.
+     * @return the class, or {@code null} if there are no results
+     */
+    public static CIMClass createSingleCIMClass(ResultSet classResultSet) {
+        var rows = createObjectList(classResultSet, CIMObjectFactory::createCIMClass);
+        var classes =
+                firstPerKey(
+                        rows,
+                        CIMClass::getUri,
+                        Comparator.comparing(CIMClass::getLabel, SHOWN_LABEL_FIRST));
+        return classes.isEmpty() ? null : classes.getFirst();
     }
 
     /**
@@ -122,14 +158,17 @@ public class CIMObjectFactory {
     }
 
     /**
-     * Creates a List of {@link CIMAttribute CIMAttributes} .
+     * Creates a List of {@link CIMAttribute CIMAttributes} with one entry per attribute and class.
      *
      * @param attributeResultSet {@link ResultSet} with results bound to variables from {@link
      *     CIMQueryVars CIMQueryVars}.
      * @return a list containing {@link CIMAttribute CIMAttributes}.
      */
     public static List<CIMAttribute> createCIMAttributeList(ResultSet attributeResultSet) {
-        return createObjectList(attributeResultSet, CIMObjectFactory::createCIMAttribute);
+        return firstPerKey(
+                createObjectList(attributeResultSet, CIMObjectFactory::createCIMAttribute),
+                attribute -> List.of(attribute.getUri(), attribute.getDomain().getUri()),
+                Comparator.comparing(CIMAttribute::getLabel, SHOWN_LABEL_FIRST));
     }
 
     /**
@@ -209,8 +248,13 @@ public class CIMObjectFactory {
      */
     public static List<CIMAssociationPair> createCIMAssociationPairList(
             ResultSet associationPairResultSet) {
-        return createObjectList(
-                associationPairResultSet, CIMObjectFactory::createCIMAssociationPair);
+        Comparator<CIMAssociationPair> byFromLabel =
+                Comparator.comparing(pair -> pair.getFrom().getLabel(), SHOWN_LABEL_FIRST);
+        return firstPerKey(
+                createObjectList(
+                        associationPairResultSet, CIMObjectFactory::createCIMAssociationPair),
+                pair -> pair.getFrom().getUri(),
+                byFromLabel.thenComparing(pair -> pair.getTo().getLabel(), SHOWN_LABEL_FIRST));
     }
 
     /**
@@ -358,17 +402,15 @@ public class CIMObjectFactory {
 
     /**
      * Creates a List of {@link CIMEnumEntry CIMEnumEntries} with one entry per URI. An entry with
-     * several stereotypes, labels or comments spans several rows; the first row is used.
+     * several stereotypes, labels or comments spans several rows.
      *
      * @param enumEntriesResultSet {@link ResultSet} with results bound to {@link CIMQueryVars}.
      * @return a list containing {@link CIMEnumEntry CIMEnumEntries}, in the order of the rows.
      */
     public static List<CIMEnumEntry> createCIMEnumEntryList(ResultSet enumEntriesResultSet) {
-        var entriesByUri = new LinkedHashMap<URI, CIMEnumEntry>();
-        while (enumEntriesResultSet.hasNext()) {
-            var entry = createCIMEnumEntry(enumEntriesResultSet.next());
-            entriesByUri.putIfAbsent(entry.getUri(), entry);
-        }
-        return new ArrayList<>(entriesByUri.values());
+        return firstPerKey(
+                createObjectList(enumEntriesResultSet, CIMObjectFactory::createCIMEnumEntry),
+                CIMEnumEntry::getUri,
+                Comparator.comparing(CIMEnumEntry::getLabel, SHOWN_LABEL_FIRST));
     }
 }

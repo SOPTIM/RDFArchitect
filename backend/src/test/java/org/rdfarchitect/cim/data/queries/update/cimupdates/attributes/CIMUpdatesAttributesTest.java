@@ -18,6 +18,7 @@
 package org.rdfarchitect.cim.data.queries.update.cimupdates.attributes;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.apache.jena.graph.Node;
@@ -119,12 +120,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
             addGraphFromFile(ATTRIBUTE_FILE_PATH);
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeRequired,
                                     false));
 
@@ -196,12 +197,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
             addGraphFromFile(ATTRIBUTE_OPTIONAL_FILE_PATH);
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeOptional,
                                     false));
 
@@ -300,12 +301,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
             assertThrows(
                     Exception.class,
                     () ->
-                            executeUpdateBuiltAgainstTestGraph(
+                            executeWriteTransaction(
                                     g ->
                                             CIMUpdates.replaceAttribute(
                                                     g,
                                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                                    GRAPH_URI,
+                                                    uuidOf(g, CLASS_URI),
                                                     newAttribute,
                                                     false)));
         }
@@ -318,12 +319,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
             addGraphFromFile(ATTRIBUTE_FILE_PATH);
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributePrimitive,
                                     false));
 
@@ -395,12 +396,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
             addGraphFromFile(ATTRIBUTE_FILE_PATH);
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeOptional,
                                     false));
 
@@ -499,12 +500,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
                             .build();
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeWithBlankNodeValue,
                                     false));
 
@@ -533,12 +534,12 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
         void replaceAttribute_multipleStereotypes_insertsAllStereotypeTriples() {
             addGraphFromFile(ATTRIBUTE_FILE_PATH);
 
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeMultipleStereotypes,
                                     false));
 
@@ -572,21 +573,21 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
         @Test
         void replaceAttribute_fromMultipleToSingleStereotype_removesObsoleteStereotypeTriples() {
             addGraphFromFile(ATTRIBUTE_FILE_PATH);
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeMultipleStereotypes,
                                     false));
 
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttribute(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    uuidOf(g, CLASS_URI),
                                     attributeRequired,
                                     false));
 
@@ -611,121 +612,6 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
     }
 
     @Nested
-    class deleteAttribute {
-
-        @Test
-        @DisplayName("Deletes existing attribute from graph")
-        void deleteAttribute_attributeExists_deletesAttribute() {
-            // Arrange
-            addGraphFromFile(ATTRIBUTE_FILE_PATH);
-
-            // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.deleteAttribute(
-                            databasePort.getPrefixMapping(DATASET_NAME), GRAPH_URI, MY_UUID));
-
-            // Assert
-            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
-                var ctx = transaction.graph(GRAPH_URI);
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                Node.ANY,
-                                                Node.ANY))
-                        .isFalse();
-            }
-        }
-
-        @Test
-        @DisplayName("Deletes nothing if attribute does not exist")
-        void deleteAttribute_attributeDoesNotExist_doesNothing() {
-            // Arrange
-            addGraphFromFile(ATTRIBUTE_FILE_PATH);
-            var nonExistingUUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
-
-            // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.deleteAttribute(
-                            databasePort.getPrefixMapping(DATASET_NAME),
-                            GRAPH_URI,
-                            nonExistingUUID));
-
-            // Assert
-            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
-                var ctx = transaction.graph(GRAPH_URI);
-                // isTrue
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                RDF.type.asNode(),
-                                                RDF.Property.asNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                RDFS.label.asNode(),
-                                                NodeFactory.createLiteralLang(
-                                                        EXISTING_ATTRIBUTE_LABEL, "en")))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                RDFS.domain.asNode(),
-                                                NodeFactory.createURI(CLASS_URI)))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                RDFS.range.asNode(),
-                                                NodeFactory.createURI(CLASS_URI)))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                CIMS.stereotype.asNode(),
-                                                CIMStereotypes.attribute.asNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI),
-                                                CIMS.multiplicity.asNode(),
-                                                new CIMSMultiplicity(MULTIPLICITY_URI)
-                                                        .getUri()
-                                                        .toNode()))
-                        .isTrue();
-            }
-        }
-
-        @Test
-        @DisplayName("Deletes existing attribute from graph")
-        void deleteAttribute_emptyGraph_doesNothing() {
-            // Arrange
-            var nonExistingUUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
-
-            // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.deleteAttribute(
-                            databasePort.getPrefixMapping(DATASET_NAME),
-                            GRAPH_URI,
-                            nonExistingUUID));
-
-            // Assert
-            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
-                var ctx = transaction.graph(GRAPH_URI);
-                // isTrue
-                assertThat(ctx.getRdfGraph().isEmpty()).isTrue();
-            }
-        }
-    }
-
-    @Nested
     class replacesAttribute {
 
         @Test
@@ -740,12 +626,11 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
                             .build();
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttributes(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
                                     MY_UUID,
                                     List.of(newAttributeOne),
                                     false));
@@ -832,12 +717,11 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
                             .build();
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttributes(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
                                     MY_UUID,
                                     List.of(newAttributeOne),
                                     false));
@@ -961,12 +845,11 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
             addGraphFromFile(MULTIPLE_ATTRIBUTES_FILE_PATH);
 
             // Act
-            executeUpdateBuiltAgainstTestGraph(
+            executeWriteTransaction(
                     g ->
                             CIMUpdates.replaceAttributes(
                                     g,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
                                     MY_UUID,
                                     List.of(),
                                     false));
@@ -993,118 +876,21 @@ class CIMUpdatesAttributesTest extends CIMUpdatesTestBase {
         }
 
         @Test
-        @DisplayName(
-                "Does nothing if class is non-existing and no new attributes have been provided")
-        void replacesAttributes_classDoesNotExist_doesNothing() {
-            // Arrange
-            addGraphFromFile(MULTIPLE_ATTRIBUTES_FILE_PATH);
+        void replacesAttributes_classDoesNotExist_throws() {
+            var unknownClass = UUID.randomUUID();
 
-            // Act
-            executeUpdateBuiltAgainstTestGraph(
-                    g ->
-                            CIMUpdates.replaceAttributes(
-                                    g,
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    UUID.randomUUID(),
-                                    List.of(),
-                                    false));
-
-            // Assert
-            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
-                var ctx = transaction.graph(GRAPH_URI);
-                // isTrue
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "A"),
-                                                RDF.type.asNode(),
-                                                RDF.Property.asNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "A"),
-                                                RDFS.label.asNode(),
-                                                NodeFactory.createLiteralLang(
-                                                        EXISTING_ATTRIBUTE_LABEL + "A", "en")))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "A"),
-                                                RDFS.domain.asNode(),
-                                                NodeFactory.createURI(CLASS_URI)))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "A"),
-                                                RDFS.range.asNode(),
-                                                NodeFactory.createURI(CLASS_URI)))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "A"),
-                                                CIMS.stereotype.asNode(),
-                                                CIMStereotypes.attribute.asNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "A"),
-                                                CIMS.multiplicity.asNode(),
-                                                new CIMSMultiplicity(MULTIPLICITY_URI)
-                                                        .getUri()
-                                                        .toNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "B"),
-                                                RDF.type.asNode(),
-                                                RDF.Property.asNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "B"),
-                                                RDFS.label.asNode(),
-                                                NodeFactory.createLiteralLang(
-                                                        EXISTING_ATTRIBUTE_LABEL + "B", "en")))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "B"),
-                                                RDFS.domain.asNode(),
-                                                NodeFactory.createURI(CLASS_URI)))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "B"),
-                                                RDFS.range.asNode(),
-                                                NodeFactory.createURI(CLASS_URI)))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "B"),
-                                                CIMS.stereotype.asNode(),
-                                                CIMStereotypes.attribute.asNode()))
-                        .isTrue();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ATTRIBUTE_URI + "B"),
-                                                CIMS.multiplicity.asNode(),
-                                                new CIMSMultiplicity(MULTIPLICITY_URI)
-                                                        .getUri()
-                                                        .toNode()))
-                        .isTrue();
-            }
+            assertThatThrownBy(
+                            () ->
+                                    executeWriteTransaction(
+                                            g ->
+                                                    CIMUpdates.replaceAttributes(
+                                                            g,
+                                                            databasePort.getPrefixMapping(
+                                                                    DATASET_NAME),
+                                                            unknownClass,
+                                                            List.of(),
+                                                            false)))
+                    .isInstanceOf(IllegalStateException.class);
         }
     }
 

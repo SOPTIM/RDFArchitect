@@ -21,16 +21,10 @@ import lombok.RequiredArgsConstructor;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.update.UpdateExecutionFactory;
-import org.apache.jena.update.UpdateRequest;
 import org.rdfarchitect.api.dto.association.AssociationPairDTO;
 import org.rdfarchitect.api.dto.association.AssociationPairMapper;
 import org.rdfarchitect.database.DatabasePort;
-import org.rdfarchitect.database.GraphContext;
 import org.rdfarchitect.database.GraphIdentifier;
-import org.rdfarchitect.database.inmemory.SessionDataStore;
-import org.rdfarchitect.models.cim.data.dto.CIMAssociationPair;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.services.ChangeDescriptions;
@@ -52,53 +46,43 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
 
     @Override
     public AssociationUUIDs createAssociation(
-            GraphIdentifier graphIdentifier, AssociationPairDTO associationPair) {
-        var cimAssociationPair = associationPairMapper.toCIMObject(associationPair);
-        var from = cimAssociationPair.getFrom();
-        var to = cimAssociationPair.getTo();
+            GraphIdentifier graphIdentifier, UUID classUUID, AssociationPairDTO associationPair) {
+        var from = associationPair.getFrom();
+        var to = associationPair.getTo();
         if (from.getUuid() == null) {
             from.setUuid(UUID.randomUUID());
         }
         if (to.getUuid() == null) {
             to.setUuid(UUID.randomUUID());
         }
-        var update =
-                CIMUpdates.insertAssociation(
-                        databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                        graphIdentifier.schemaName(),
-                        cimAssociationPair);
-
-        try (var transaction =
-                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
-            var ctx = transaction.graph(graphIdentifier.schemaName());
-            executeOnGraph(ctx, graphIdentifier, update.buildRequest());
-            syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
-            transaction.commit(
-                    buildAssociationMessage("Created", ctx, associationPair, cimAssociationPair));
-        }
-        return new AssociationUUIDs(from.getUuid(), to.getUuid());
+        return saveAssociation("Created", graphIdentifier, classUUID, associationPair);
     }
 
     @Override
     public AssociationUUIDs replaceAssociation(
-            GraphIdentifier graphIdentifier, AssociationPairDTO associationPair) {
-        var cimAssociationPair = associationPairMapper.toCIMObject(associationPair);
+            GraphIdentifier graphIdentifier, UUID classUUID, AssociationPairDTO associationPair) {
+        return saveAssociation("Replaced", graphIdentifier, classUUID, associationPair);
+    }
+
+    private AssociationUUIDs saveAssociation(
+            String action,
+            GraphIdentifier graphIdentifier,
+            UUID classUUID,
+            AssociationPairDTO associationPair) {
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
-            var ctx = transaction.graph(graphIdentifier.schemaName());
-            var update =
-                    CIMUpdates.replaceAssociation(
-                            ctx.getRdfGraph(),
-                            databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                            graphIdentifier.schemaName(),
-                            cimAssociationPair);
-            executeOnGraph(ctx, graphIdentifier, update);
+            var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            CIMUpdates.replaceAssociation(
+                    graph,
+                    databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                    classUUID,
+                    associationPairMapper.toCIMObject(associationPair));
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
-            transaction.commit(
-                    buildAssociationMessage("Replaced", ctx, associationPair, cimAssociationPair));
+            var classUri = CIMResourceUtils.findResourceForUuid(graph, classUUID).getURI();
+            transaction.commit(buildAssociationMessage(action, graph, classUri, associationPair));
         }
         return new AssociationUUIDs(
-                cimAssociationPair.getFrom().getUuid(), cimAssociationPair.getTo().getUuid());
+                associationPair.getFrom().getUuid(), associationPair.getTo().getUuid());
     }
 
     @Override
@@ -113,14 +97,11 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
             var classResource = CIMResourceUtils.findResourceForUuid(ctx.getRdfGraph(), classUUID);
             var classLabel = CIMResourceUtils.findLabelForResource(classResource);
 
-            var update =
-                    CIMUpdates.replaceAssociations(
-                            ctx.getRdfGraph(),
-                            databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                            graphIdentifier.schemaName(),
-                            classUUID,
-                            cimAssociationPairs);
-            executeOnGraph(ctx, graphIdentifier, update);
+            CIMUpdates.replaceAssociations(
+                    ctx.getRdfGraph(),
+                    databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                    classUUID,
+                    cimAssociationPairs);
 
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(
@@ -132,37 +113,21 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
     }
 
     /**
-     * Executes an update built for {@code graphIdentifier} on that graph. The builders in {@link
-     * CIMUpdates} scope their operations with {@code WITH <schemaName>}, so the update has to run
-     * against a dataset that knows the graph under that name — targeting the graph directly would
-     * write into a named graph nobody holds and silently drop the change.
-     */
-    private void executeOnGraph(
-            GraphContext ctx, GraphIdentifier graphIdentifier, UpdateRequest update) {
-        var dataset =
-                SessionDataStore.wrapGraphInDataset(
-                        ctx.getRdfGraph(), graphIdentifier.schemaName());
-        UpdateExecutionFactory.create(update, dataset).execute();
-    }
-
-    /**
      * Names an association by its two ends as the editor shows them, {@code Class.role}. The uuids
      * of the ends are left out: they identify nothing a reader of the changelog can place.
      */
     private String buildAssociationMessage(
-            String action,
-            GraphContext session,
-            AssociationPairDTO dto,
-            CIMAssociationPair cimPair) {
-        var graph = session.getRdfGraph();
+            String action, Graph graph, String classUri, AssociationPairDTO dto) {
+        var from = dto.getFrom();
+        var to = dto.getTo();
         return "%s association \"%s\" → \"%s\""
                 .formatted(
                         action,
-                        endName(graph, dto.getFrom().getDomain(), cimPair.getFrom().getLabel()),
-                        endName(graph, dto.getTo().getDomain(), cimPair.getTo().getLabel()));
+                        endName(graph, classUri, from.getLabel()),
+                        endName(graph, to.getDomain(), to.getLabel()));
     }
 
-    private static String endName(Graph graph, String classUri, RDFSLabel role) {
+    private static String endName(Graph graph, String classUri, String role) {
         var className = ChangeDescriptions.className(graph, classUri);
         var roleName = ChangeDescriptions.name(role);
         if (className.isEmpty()) {

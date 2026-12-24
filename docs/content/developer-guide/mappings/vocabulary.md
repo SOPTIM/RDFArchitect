@@ -66,11 +66,24 @@ The class view, diagrams, search, comparison, migration and SHACL generation fin
 
 ## Saving {#saving}
 
-- Saving a class, attribute or association replaces only the statements the editor edits (`CIMUpdates`). All others stay, such as `schema:rangeIncludes` or the stereotypes of an association.
-- The inverse of an association keeps its own domain, range and `cims:inverseRoleName`. Changing the target of the association changes them only where they name the old target.
+`ClassSave` saves a class with its members, or single attributes, associations and enum entries. It compares every value with the one the editor shows and writes only those the user changed. All other statements stay, such as `schema:rangeIncludes`, the stereotypes of an association, a further `rdfs:domain` or the datatype of a fixed value.
+
+A save runs in this order:
+
+1. Delete the members the user removed.
+2. Write the changed values. All resources still have their stored IRIs.
+3. Apply all new IRIs at once, so that members can exchange their names.
+4. Add the new members.
+
+Rules:
+
+- A new IRI that belongs to another resource of the schema is refused (HTTP 409).
+- The class comes from the UUID in the request, not from the IRI the editor builds from namespace and label.
+- Of several labels, the editor shows the English one, then one without a language, then the first in alphabetical order. An edited label keeps its language.
 - A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`.
-- Saving a class deletes only properties that the class editor shows and the user removed.
-- Deleting an association deletes its inverse only if that names the association back.
+- The inverse of an association keeps its own class, target and `cims:inverseRoleName`. If the target of the association changes, the inverse moves to the new class if it names the association back.
+- Only members the class editor shows can be deleted. An association is deleted together with its inverse if that names it back. An end that another association of the class names as its inverse stays.
+- Exceptions: a class keeps only one of several `rdfs:subClassOf`. Packages are written anew.
 
 ## Triples per element
 

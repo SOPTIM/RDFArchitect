@@ -145,7 +145,8 @@ public class ClassAllAssociationsRESTController {
         var graphIdentifier = new GraphIdentifier(workspaceName, schemaName);
 
         var newAssociationUUIDs =
-                createAssociationUseCase.createAssociation(graphIdentifier, associationPair);
+                createAssociationUseCase.createAssociation(
+                        graphIdentifier, UUID.fromString(classUUID), associationPair);
 
         logger.info(
                 "Sending response to POST request: \"/api/workspaces/{{}}/schemas/{{}}/classes/{{}}/associations/\" from \"{}\".",

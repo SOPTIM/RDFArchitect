@@ -69,6 +69,7 @@ class AssociationsServiceTest {
     private static final String PREFIX = "http://example.org#";
     private static final String GRAPH_URI = "http://graph#EQ";
 
+    private static final UUID CLASS_UUID = UUID.fromString("43836908-c7f7-4749-bb8b-3ac9250de655");
     private static final Node CLASS = NodeFactory.createURI(PREFIX + "class");
     private static final Node SUB_CLASS = NodeFactory.createURI(PREFIX + "subClass");
     private static final Node ASSOCIATION = NodeFactory.createURI(PREFIX + "class.subClass");
@@ -101,7 +102,8 @@ class AssociationsServiceTest {
     @DisplayName("Creating an association writes both directions into the named graph")
     void createAssociation_namedGraph_persistsBothDirections() {
         var uuids =
-                associationsService.createAssociation(graphIdentifier, associationPair(null, null));
+                associationsService.createAssociation(
+                        graphIdentifier, CLASS_UUID, associationPair(null, null));
 
         assertThat(uuids.fromUUID()).isNotNull();
         assertThat(uuids.toUUID()).isNotNull();
@@ -112,7 +114,8 @@ class AssociationsServiceTest {
     @DisplayName("Creating an association is recorded under the names of its ends, not their ids")
     void createAssociation_isRecordedUnderTheNamesOfItsEnds() {
         var uuids =
-                associationsService.createAssociation(graphIdentifier, associationPair(null, null));
+                associationsService.createAssociation(
+                        graphIdentifier, CLASS_UUID, associationPair(null, null));
 
         assertThat(databasePort.listChanges(graphIdentifier.workspaceName()).getFirst().message())
                 .doesNotContain(uuids.fromUUID().toString(), uuids.toUUID().toString())
@@ -125,7 +128,7 @@ class AssociationsServiceTest {
         var pair = associationPair(null, null);
         pair.getTo().setDomain(PREFIX + "elsewhere");
 
-        associationsService.createAssociation(graphIdentifier, pair);
+        associationsService.createAssociation(graphIdentifier, CLASS_UUID, pair);
 
         assertThat(databasePort.listChanges(graphIdentifier.workspaceName()).getFirst().message())
                 .isEqualTo("Created association \"oldLabel.subClass\" → \"class\"");
@@ -134,11 +137,9 @@ class AssociationsServiceTest {
     @Test
     @DisplayName("Replacing all associations of a class writes them into the named graph")
     void replaceAllAssociations_namedGraph_persistsBothDirections() {
-        var classUUID = UUID.fromString("43836908-c7f7-4749-bb8b-3ac9250de655");
-
         associationsService.replaceAllAssociations(
                 graphIdentifier,
-                classUUID,
+                CLASS_UUID,
                 List.of(associationPair(UUID.randomUUID(), UUID.randomUUID())));
 
         assertBothDirectionsArePresent();
@@ -212,12 +213,13 @@ class AssociationsServiceTest {
         var original = storedGraph();
         var dataset =
                 CIMResourceUtils.findResourceForUri(original, "http://www.w3.org/ns/dcat#Dataset");
+        var datasetUuid = CIMResourceUtils.findUuidForResource(dataset);
         var pairs =
                 CIMUMLObjectFactory.createCIMClassUMLAdapted(
                                 original,
                                 null,
                                 databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                                CIMResourceUtils.findUuidForResource(dataset).toString())
+                                datasetUuid.toString())
                         .getAssociationPairs();
 
         assertThat(pairs)
@@ -225,7 +227,9 @@ class AssociationsServiceTest {
                 .allSatisfy(
                         pair -> {
                             associationsService.replaceAssociation(
-                                    graphIdentifier, associationPairMapper.toDTO(pair));
+                                    graphIdentifier,
+                                    datasetUuid,
+                                    associationPairMapper.toDTO(pair));
                             assertThat(storedGraph().isIsomorphicWith(original)).isTrue();
                         });
     }
