@@ -244,11 +244,12 @@ class ConstraintsFilesRESTControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void importFile_turtleNotUtf8_answersBadRequest() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"EQ.ttl", "EQ.nt"})
+    void importFile_notUtf8_answersBadRequest(String uploadName) throws Exception {
         mockMvc.perform(
                         multipart(FILES + "/import")
-                                .file(new MockMultipartFile("file", "EQ.ttl", null, NOT_UTF8)))
+                                .file(new MockMultipartFile("file", uploadName, null, NOT_UTF8)))
                 .andExpect(status().isBadRequest());
 
         assertThat(databasePort.listChanges("ws"))

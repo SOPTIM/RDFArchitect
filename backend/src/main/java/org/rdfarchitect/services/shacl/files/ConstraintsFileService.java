@@ -217,6 +217,10 @@ public class ConstraintsFileService
     }
 
     private static String asTurtle(byte[] content, Lang lang) {
+        if (lang.equals(Lang.NTRIPLES) && ConstraintsFile.decodeUtf8(content) == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "An N-Triples file has to be UTF-8.");
+        }
         try {
             var graph =
                     RDFParser.source(new ByteArrayInputStream(content))

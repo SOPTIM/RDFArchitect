@@ -55,7 +55,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 **File > Import > Constraints File (SHACL)** (Ctrl+Shift+I), **Import** on the constraints page, or **Constraints (SHACL) > Import File into Workspace** in the context menu of a schema adds a file to the workspace.
 
 - Accepted formats: Turtle (`.ttl`), RDF/XML (`.rdf`, `.xml`, `.owl`) and N-Triples (`.nt`). The file extension decides the format.
-- Turtle is kept as written. It must be UTF-8.
+- Turtle is kept as written. Turtle and N-Triples must be UTF-8.
 - RDF/XML and N-Triples are converted to Turtle once and stored as `<name>.ttl`.
 - Turtle that does not parse, for example because it uses a prefix it does not declare, is imported anyway, also when it replaces a file. The constraints page opens it and shows the error, as after [saving](#saving) such a text.
 - RDF/XML and N-Triples that do not parse are not imported.

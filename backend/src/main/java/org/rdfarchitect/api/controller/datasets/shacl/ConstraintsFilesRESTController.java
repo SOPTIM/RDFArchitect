@@ -195,8 +195,9 @@ public class ConstraintsFilesRESTController {
                         responseCode = "400",
                         description =
                                 "The upload is RDF/XML or N-Triples that does not parse, is"
-                                        + " Turtle but not UTF-8, its name is invalid, or only"
-                                        + " one of replaceFileId and replaceRevision is given."),
+                                        + " Turtle or N-Triples but not UTF-8, its name is"
+                                        + " invalid, or only one of replaceFileId and"
+                                        + " replaceRevision is given."),
                 @ApiResponse(responseCode = "404", description = "The file to replace is unknown."),
                 @ApiResponse(
                         responseCode = "409",

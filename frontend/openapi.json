@@ -11042,7 +11042,7 @@
                 }
               }
             },
-            "description" : "The upload is RDF/XML or N-Triples that does not parse, is Turtle but not UTF-8, its name is invalid, or only one of replaceFileId and replaceRevision is given."
+            "description" : "The upload is RDF/XML or N-Triples that does not parse, is Turtle or N-Triples but not UTF-8, its name is invalid, or only one of replaceFileId and replaceRevision is given."
           },
           "404" : {
             "content" : {
