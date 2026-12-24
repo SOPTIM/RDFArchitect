@@ -4,6 +4,10 @@ server:
   address: 127.0.0.1
   mime-mappings:
     webmanifest: application/manifest+json
+  servlet:
+    session:
+      cookie:
+        http-only: false
 fuseki:
   enabled: false
 snapshots:
