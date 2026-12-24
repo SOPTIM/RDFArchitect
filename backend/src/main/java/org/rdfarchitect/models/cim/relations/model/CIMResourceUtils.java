@@ -22,7 +22,6 @@ import lombok.experimental.UtilityClass;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
-import org.apache.jena.util.iterator.ExtendedIterator;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
@@ -63,8 +62,8 @@ public class CIMResourceUtils {
      * @param resources The resources to sort.
      * @return The resources in ascending order of their URI.
      */
-    public List<Resource> sortByUri(ExtendedIterator<Resource> resources) {
-        return resources.toList().stream()
+    public List<Resource> sortByUri(List<Resource> resources) {
+        return resources.stream()
                 .sorted(Comparator.comparing(resource -> String.valueOf(resource.getURI())))
                 .toList();
     }

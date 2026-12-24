@@ -18,7 +18,7 @@ ex:Switch
 
 ex:Bay
     rdf:type        rdfs:Class ;
-    rdfs:subClassOf ex:Area ;
+    rdfs:subClassOf ex:Yard ;
     rdfs:label      "Bay"@en .
 
 ex:Terminal
@@ -27,8 +27,13 @@ ex:Terminal
 
 ex:Line
     rdf:type        rdfs:Class ;
+    rdfs:subClassOf ex:Area ;
     rdfs:label      "Line"@en .
 
 ex:Area
     rdf:type        rdfs:Class ;
     rdfs:label      "Area"@en .
+
+ex:Yard
+    rdf:type        rdfs:Class ;
+    rdfs:label      "Yard"@en .

@@ -84,7 +84,7 @@ public class CIMClass extends CIMResource implements ICIMClass {
         var subClasses = new ArrayList<ICIMClass>();
         for (var res :
                 CIMResourceUtils.sortByUri(
-                        model.listSubjectsWithProperty(RDFS.subClassOf, resource))) {
+                        model.listSubjectsWithProperty(RDFS.subClassOf, resource).toList())) {
             subClasses.add(fromResource(schemaName, model, res));
         }
         return subClasses;
@@ -135,7 +135,7 @@ public class CIMClass extends CIMResource implements ICIMClass {
         var entries = new ArrayList<ICIMEnumEntry>();
         for (var entry :
                 CIMResourceUtils.sortByUri(
-                        getModel().listSubjectsWithProperty(RDF.type, jenaResource))) {
+                        getModel().listSubjectsWithProperty(RDF.type, jenaResource).toList())) {
             entries.add(new CIMEnumEntry(getSchemaName(), getModel(), entry));
         }
         return entries;
@@ -143,7 +143,9 @@ public class CIMClass extends CIMResource implements ICIMClass {
 
     private List<Resource> listDirectProperties() {
         return CIMResourceUtils.sortByUri(
-                        getModel().listSubjectsWithProperty(RDFS.domain, getJenaResource()))
+                        getModel()
+                                .listSubjectsWithProperty(RDFS.domain, getJenaResource())
+                                .toList())
                 .stream()
                 .filter(property -> getModel().contains(property, RDFA.uuid))
                 .toList();

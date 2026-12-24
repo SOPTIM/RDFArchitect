@@ -207,7 +207,7 @@ class QueryClassServiceTest {
 
         assertThat(relations.getClassesReferencingThisClass().get("superClasses"))
                 .extracting(ClassDTO::getLabel)
-                .containsExactly("Bay", "Line", "Switch", "Terminal", "Zone", "Area");
+                .containsExactly("Bay", "Line", "Switch", "Terminal", "Zone", "Area", "Yard");
     }
 
     private void loadSuperClasses() {
