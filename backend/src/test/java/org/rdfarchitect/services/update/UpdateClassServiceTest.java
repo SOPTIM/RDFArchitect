@@ -41,9 +41,9 @@ import org.apache.jena.util.ResourceUtils;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -480,7 +480,9 @@ class UpdateClassServiceTest {
     /** Saves a class as the editor does: with its own multiplicities and no empty texts. */
     private void saveUnchanged(String uri) {
         var cls = readClass(uri);
-        cls.setComment("".equals(cls.getComment()) ? null : cls.getComment());
+        if (cls.getComment() != null && cls.getComment().isEmpty()) {
+            cls.setComment(null);
+        }
         cls.getAttributes().forEach(a -> a.setMultiplicity(editorNotation(a.getMultiplicity())));
         for (var pair : cls.getAssociationPairs()) {
             for (var end : List.of(pair.getFrom(), pair.getTo())) {
@@ -549,59 +551,59 @@ class UpdateClassServiceTest {
     }
 
     /** Values a save must leave alone, one per case. */
-    static Stream<Arguments> valuesTheUserDoesNotEdit() {
+    static Stream<Named<String>> valuesTheUserDoesNotEdit() {
         var attribute = "rdfs:label \"a\"@en ; rdfs:domain ex:A ; cims:dataType ex:T";
         var inverse =
                 association(
                         "B.q", "A.p", "rdfs:label \"q\"@en ; rdfs:domain ex:B ; rdfs:range ex:A");
         return Stream.of(
-                Arguments.of(
+                Named.of(
                         "attribute with two labels",
                         attribute("A.a", attribute + " ; rdfs:label \"ah\"@de")),
-                Arguments.of(
+                Named.of(
                         "association with two labels",
                         inverse
                                 + association(
                                         "A.p",
                                         "B.q",
                                         "rdfs:label \"p\"@en , \"peh\"@de ; rdfs:domain ex:A ; rdfs:range ex:B")),
-                Arguments.of(
+                Named.of(
                         "attribute with two domains",
                         attribute("a", attribute + " ; rdfs:domain ex:B")),
-                Arguments.of(
+                Named.of(
                         "association with two domains",
                         inverse
                                 + association(
                                         "A.p",
                                         "B.q",
                                         "rdfs:label \"p\"@en ; rdfs:domain ex:A , ex:C ; rdfs:range ex:B")),
-                Arguments.of(
+                Named.of(
                         "fixed value with another datatype",
                         attribute("A.a", attribute + " ; cims:isFixed \"EUR\"^^xsd:currency")),
-                Arguments.of(
+                Named.of(
                         "fixed value with further statements",
                         attribute(
                                 "A.a",
                                 attribute
                                         + " ; cims:isFixed [ rdfs:Literal \"5\" ; ex:unit \"V\" ]")),
-                Arguments.of("empty comment", "ex:A rdfs:comment \"\" ."),
-                Arguments.of(
+                Named.of("empty comment", "ex:A rdfs:comment \"\" ."),
+                Named.of(
                         "range next to datatype",
                         attribute("A.a", attribute + " ; rdfs:range ex:B")),
-                Arguments.of(
+                Named.of(
                         "label in another language",
                         attribute(
                                 "A.a",
                                 "rdfs:label \"a\"@de ; rdfs:domain ex:A ; cims:dataType ex:T")),
-                Arguments.of("class with two labels", "ex:A rdfs:label \"Ah\"@de ."),
-                Arguments.of(
+                Named.of("class with two labels", "ex:A rdfs:label \"Ah\"@de ."),
+                Named.of(
                         "enum entry with another stereotype",
                         "ex:A cims:stereotype uml:enumeration . ex:A.x a ex:A ; rdfs:label \"x\"@en ; cims:stereotype \"European\" ."));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("valuesTheUserDoesNotEdit")
-    void replaceClass_unchangedClasses_keepStoredValues(String name, String statements) {
+    void replaceClass_unchangedClasses_keepStoredValues(String statements) {
         importTurtle(PREFIXES + cls("A") + cls("B") + cls("C") + statements);
 
         assertUnchangedSavesChangeNothing(Stream.of(EX + "A", EX + "B", EX + "C"));

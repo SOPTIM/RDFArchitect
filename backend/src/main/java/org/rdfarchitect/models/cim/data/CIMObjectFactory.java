@@ -69,7 +69,7 @@ public class CIMObjectFactory {
     /** Puts English labels first, then labels without a language. */
     private static final Comparator<RDFSLabel> SHOWN_LABEL_FIRST =
             Comparator.comparing((RDFSLabel label) -> !"en".equals(label.getLang()))
-                    .thenComparing(label -> !"".equals(label.getLang()))
+                    .thenComparing(label -> label.getLang() != null && !label.getLang().isEmpty())
                     .thenComparing(RDFSLabel::getValue);
 
     /**

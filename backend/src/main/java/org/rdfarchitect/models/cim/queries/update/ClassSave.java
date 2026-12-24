@@ -331,16 +331,19 @@ class ClassSave {
             AttributeValueNode shown,
             AttributeValueNode edited,
             boolean hasNewType) {
-        var newValue = edited == null ? "" : textOf(edited.getValue());
-        var isSameValue = newValue.equals(shown == null ? "" : textOf(shown.getValue()));
-        if (isSameValue && (!hasNewType || newValue.isEmpty())) {
+        var shownValue = shown == null ? "" : textOf(shown.getValue());
+        if (edited == null || textOf(edited.getValue()).isEmpty()) {
+            if (!shownValue.isEmpty()) {
+                deleteBlankNodes(stored.listProperties(predicate).toList());
+                stored.removeAll(predicate);
+            }
+            return;
+        }
+        if (edited.getValue().equals(shownValue) && !hasNewType) {
             return;
         }
         var wrapper = stored.getPropertyResourceValue(predicate);
-        if (newValue.isEmpty()) {
-            deleteBlankNodes(stored.listProperties(predicate).toList());
-            stored.removeAll(predicate);
-        } else if (wrapper != null) {
+        if (wrapper != null) {
             replace(wrapper, VALUE, edited.asLiteral());
         } else if (edited.isBlankNode()) {
             stored.addProperty(
