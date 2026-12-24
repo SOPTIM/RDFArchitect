@@ -29,6 +29,8 @@ import org.apache.jena.vocabulary.XSD;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.rendering.svelteflow.SvelteFlowDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.AssociationDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.AttributeDTO;
@@ -1562,25 +1564,36 @@ class RenderCIMFacadeCollectionSvelteFlowServiceTest {
                                 uuidIn(otherModel, "Child.OtherTerminals")));
     }
 
-    @Test
-    void renderUML_inverseNamesAnotherInverse_drawsEachEndOnce() {
+    @ParameterizedTest
+    @ValueSource(strings = {"c", "0"})
+    void renderUML_inverseNamesAnotherInverse_drawsEachEndOnce(String third) {
         var child = model.getResource(NS + "Child");
         addAssociation(child, child, "a", "a", "M:0..n", "Yes");
         addAssociation(child, child, "b", "b", "M:0..n", "No");
-        addAssociation(child, child, "c", "c", "M:0..n", "No");
+        addAssociation(child, child, third, third, "M:0..n", "No");
         model.getResource(NS + "a").addProperty(CIMS.inverseRoleName, model.getResource(NS + "b"));
         model.getResource(NS + "b").addProperty(CIMS.inverseRoleName, model.getResource(NS + "a"));
-        model.getResource(NS + "c").addProperty(CIMS.inverseRoleName, model.getResource(NS + "a"));
+        model.getResource(NS + third)
+                .addProperty(CIMS.inverseRoleName, model.getResource(NS + "a"));
 
-        var result =
+        var diagram =
                 (SvelteFlowDTO)
                         renderer.renderUML(facade, coreFilter(), null, List.of(), null, null);
+        var profile = new CIMProfileModel(GRAPH_URI, "#000000", "KW", facade);
+        var mergedDiagram = (SvelteFlowDTO) renderer.renderMergedUML(List.of(profile), null, null);
 
-        assertThat(result.getEdges())
-                .filteredOn(edge -> edge.getType().equals("association"))
-                .flatExtracting(
-                        edge -> edge.getData().getSourceObject(),
-                        edge -> edge.getData().getTargetObject())
-                .doesNotHaveDuplicates();
+        assertThat(List.of(diagram, mergedDiagram))
+                .allSatisfy(
+                        result ->
+                                assertThat(result.getEdges())
+                                        .filteredOn(edge -> edge.getType().equals("association"))
+                                        .filteredOn(
+                                                edge -> edge.getSource().equals(edge.getTarget()))
+                                        .flatExtracting(
+                                                edge -> edge.getData().getSourceAssociationLabel(),
+                                                edge -> edge.getData().getTargetAssociationLabel())
+                                        .filteredOn(Objects::nonNull)
+                                        .extracting(label -> ((EdgeLabelDTO) label).getText())
+                                        .containsExactlyInAnyOrder("a", "b", third));
     }
 }
