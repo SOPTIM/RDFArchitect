@@ -78,16 +78,17 @@ public class CIMClassUtils {
      * @return a set of all superClasses of the specified class
      */
     public Set<Resource> listSuperClasses(Resource classResource) {
-        var queue = new LinkedList<Resource>();
         var classes = new LinkedHashSet<Resource>();
-        queue.add(classResource);
-        while (!queue.isEmpty()) {
-            var superClasses = findDirectSuperClasses(queue.pop());
-            for (var superClass : superClasses) {
-                if (classes.add(superClass.asResource())) {
-                    queue.add(superClass.asResource());
-                }
-            }
+        var level = List.of(classResource);
+        while (!level.isEmpty()) {
+            level =
+                    CIMResourceUtils.sortByUri(
+                            level.stream()
+                                    .flatMap(cls -> findDirectSuperClasses(cls).stream())
+                                    .filter(superClass -> !classes.contains(superClass))
+                                    .distinct()
+                                    .toList());
+            classes.addAll(level);
         }
         return classes;
     }
@@ -102,7 +103,8 @@ public class CIMClassUtils {
         var ontology = classResource.getModel();
         return CIMResourceUtils.sortByUri(
                 ontology.listObjectsOfProperty(classResource, RDFS.subClassOf)
-                        .mapWith(RDFNode::asResource));
+                        .mapWith(RDFNode::asResource)
+                        .toList());
     }
 
     /**
