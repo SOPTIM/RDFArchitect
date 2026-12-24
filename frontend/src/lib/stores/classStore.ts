@@ -57,7 +57,7 @@ type Variant = "all" | "internalOnly";
 
 type VariantState = AsyncSlot<ClassUmlAdaptedDto[]>;
 
-type ClassDtoWithMetadata = ClassUmlAdaptedDto & { _detailsLoaded?: true };
+type ClassDtoWithMetadata = ClassUmlAdaptedDto & { _detailsLoaded?: boolean };
 
 type GraphClassState = {
     all: VariantState;
@@ -200,6 +200,48 @@ function createClassStore() {
                     data: nextList,
                     fetchedAt: Date.now(),
                     error: null,
+                };
+            };
+
+            return setGraphState(s, key, {
+                all: apply(current.all),
+                internalOnly: apply(current.internalOnly),
+            });
+        });
+    }
+
+    // Other classes name a class by its IRI, for example as superclass. After a rename their
+    // details are loaded again, so that saving one of them does not write the old IRI back.
+    function dropDetailsOnRename(
+        key: GraphKey,
+        classUUID: string,
+        renamed: ClassUmlAdaptedDto,
+    ) {
+        update(s => {
+            const current = s.byGraph.get(key);
+            if (!current) return s;
+
+            const apply = (variant: VariantState): VariantState => {
+                const previous =
+                    variant.data && findInVariant(variant.data, classUUID);
+                if (
+                    !variant.data ||
+                    !previous ||
+                    (previous.prefix === renamed.prefix &&
+                        previous.label === renamed.label)
+                ) {
+                    return variant;
+                }
+                return {
+                    ...variant,
+                    data: variant.data.map(c =>
+                        getId(c) === classUUID
+                            ? c
+                            : ({
+                                  ...c,
+                                  _detailsLoaded: false,
+                              } as ClassDtoWithMetadata),
+                    ),
                 };
             };
 
@@ -450,6 +492,7 @@ function createClassStore() {
         }
 
         const key = makeGraphKey(workspaceName, schemaName);
+        dropDetailsOnRename(key, classUUID, cls);
         mutateClassInPlace(key, classUUID, prev => ({
             ...prev,
             ...cls,

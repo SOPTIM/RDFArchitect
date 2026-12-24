@@ -29,7 +29,7 @@ import { withoutColon } from "$lib/utils/namespace.js";
  * @param {function(string)} getClassByUuid - A function that returns the class object of a given uuid or undefined if none is found
  * @param {function(string)} getDatatypeByUri - A function that returns the datatype object for a given URI
  * @param {function(string)} getPackageByUuid - A function that returns the package object for a given uuid or undefined if none is found
- * @returns {{uuid, prefix, label, package: {uuid: string, prefix: string, label: string}, superClass: {prefix: null, label: null}, comment, stereotypes: (ReactiveObjectsArrayWrapper<ReactiveValueWrapper<string>>|[]|string[]|*), attributes: Array<Object>, associationPairs: Array<Object>, enumEntries: Array<Object>}}
+ * @returns {{uuid, prefix, label, package: {uuid: string, prefix: string, label: string}, superClass: {prefix: string, label: string}|null, furtherSuperClasses: Array<{prefix: string, label: string}>, comment, stereotypes: (ReactiveObjectsArrayWrapper<ReactiveValueWrapper<string>>|[]|string[]|*), attributes: Array<Object>, associationPairs: Array<Object>, enumEntries: Array<Object>}}
  */
 export function mapReactiveClassToClassDto(
     cls,
@@ -42,7 +42,7 @@ export function mapReactiveClassToClassDto(
     }
 
     const pack = getPackageByUuid(cls.package);
-    const superClass = getClassByUuid(cls.superClass);
+    const superClasses = mapSuperClasses(cls, getClassByUuid);
     return {
         uuid: cls.uuid,
         prefix: cls.namespace,
@@ -55,12 +55,8 @@ export function mapReactiveClassToClassDto(
                       label: pack.label,
                   }
                 : null,
-        superClass: superClass
-            ? {
-                  prefix: superClass.prefix,
-                  label: superClass.label,
-              }
-            : null,
+        superClass: superClasses[0] ?? null,
+        furtherSuperClasses: superClasses.slice(1),
         comment: cls.comment,
         stereotypes: cls.stereotypes,
         attributes: mapReactiveAttributeListToAttributeDtoList(
@@ -78,6 +74,35 @@ export function mapReactiveClassToClassDto(
             cls.namespace + cls.label,
         ),
     };
+}
+
+/**
+ * Lists the selected superclass first, then the further ones. Without a selected one, the first
+ * further one takes its place.
+ */
+function mapSuperClasses(cls, getClassByUuid) {
+    const further = cls.furtherSuperClasses ?? [];
+    if (!cls.superClass) {
+        return further;
+    }
+    const selected = mapSelectedSuperClass(cls.superClass, getClassByUuid);
+    return [
+        selected,
+        ...further.filter(
+            ({ prefix, label }) =>
+                prefix + label !== selected.prefix + selected.label,
+        ),
+    ];
+}
+
+/** A superclass the schema does not contain is identified by its IRI instead of a uuid. */
+function mapSelectedSuperClass(uuidOrIri, getClassByUuid) {
+    const known = getClassByUuid(uuidOrIri);
+    if (known) {
+        return { prefix: known.prefix, label: known.label };
+    }
+    const { prefix, suffix } = new URI(uuidOrIri);
+    return { prefix, label: suffix };
 }
 
 /**

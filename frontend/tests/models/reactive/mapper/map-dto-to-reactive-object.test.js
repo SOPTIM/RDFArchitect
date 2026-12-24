@@ -18,7 +18,11 @@
 import { describe, expect, test } from "vitest";
 
 import { Class } from "$lib/models/dto/index.js";
-import { findSuperClass } from "$lib/models/reactive/mapper/map-dto-to-reactive-object.js";
+import {
+    findSuperClass,
+    mapClassDtoToReactiveClass,
+} from "$lib/models/reactive/mapper/map-dto-to-reactive-object.js";
+import { mapReactiveClassToClassDto } from "$lib/models/reactive/mapper/map-reactive-object-to-dto.js";
 
 const PREFIX = "http://example.org#";
 
@@ -66,4 +70,56 @@ describe("findSuperClass()", () => {
 
         expect(result.uuid).toBe("http://other.org#BaseClass");
     });
+});
+
+describe("mapReactiveClassToClassDto()", () => {
+    const superClass = label => ({ prefix: PREFIX, label });
+    const known = classes("Child", "Bay", "Line", "Zone");
+    const getClassByUuid = uuid => known.find(cls => cls.uuid === uuid);
+
+    function openChild() {
+        return mapClassDtoToReactiveClass(
+            {
+                uuid: "uuid-Child",
+                prefix: PREFIX,
+                label: "Child",
+                superClass: superClass("Bay"),
+                furtherSuperClasses: [superClass("Line"), superClass("Zone")],
+                stereotypes: [],
+                attributes: [],
+                associationPairs: [],
+                enumEntries: [],
+            },
+            { classes: known, namespaces: [], datatypes: [] },
+            getClassByUuid,
+        );
+    }
+
+    function superClassesOf(reactiveClass) {
+        const dto = mapReactiveClassToClassDto(
+            reactiveClass,
+            getClassByUuid,
+            () => undefined,
+            () => undefined,
+        );
+        return [dto.superClass, ...(dto.furtherSuperClasses ?? [])].map(
+            cls => cls?.label,
+        );
+    }
+
+    test.each([
+        ["untouched", "uuid-Bay", ["Bay", "Line", "Zone"]],
+        ["another one of them picked", "uuid-Zone", ["Zone", "Line"]],
+        ["cleared", null, ["Line", "Zone"]],
+        ["IRI outside the schema", `${PREFIX}New`, ["New", "Line", "Zone"]],
+    ])(
+        "mapReactiveClassToClassDto_severalSuperClasses_%s_keepsTheOthers",
+        (_, selected, expected) => {
+            const child = openChild();
+
+            child.superClass.value = selected;
+
+            expect(superClassesOf(child)).toEqual(expected);
+        },
+    );
 });

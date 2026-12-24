@@ -29,7 +29,9 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSSubClassOf;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Mapper(
         componentModel = "spring",
@@ -48,20 +50,23 @@ public interface ClassUMLAdaptedMapper {
     @Mapping(target = "label", source = "label.value")
     @Mapping(target = "comment", source = "comment.value")
     @Mapping(target = "superClass", source = "superClasses")
+    @Mapping(target = "furtherSuperClasses", source = "superClasses")
     ClassUMLAdaptedDTO toDTO(CIMClassUMLAdapted cimClassUMLAdapted);
 
     List<ClassUMLAdaptedDTO> toDTOList(List<CIMClassUMLAdapted> cimClassList);
 
     @Mapping(target = "uri", source = ".")
     @Mapping(target = "schemaName", ignore = true)
-    @Mapping(target = "superClasses", source = "superClass")
+    @Mapping(target = "superClasses", source = ".")
     CIMClassUMLAdapted toCIMObject(ClassUMLAdaptedDTO dto);
 
     List<CIMClassUMLAdapted> toCIMObjectList(List<ClassUMLAdaptedDTO> dtoList);
 
     /**
-     * The first superclass only, because this DTO nests one superclass to carry a single lineage.
-     * The graph may hold several; see {@link #buildSuperClasses}.
+     * Maps the first superclass, which the DTO nests to carry a single lineage.
+     *
+     * @param superClasses the direct superclasses of a class
+     * @return the first superclass, or {@code null} if there is none
      */
     default ClassUMLAdaptedDTO mapSuperClass(List<RDFSSubClassOf> superClasses) {
         if (superClasses == null || superClasses.isEmpty()) {
@@ -74,22 +79,50 @@ public interface ClassUMLAdaptedMapper {
                 .build();
     }
 
+    /**
+     * Maps the superclasses that {@link #mapSuperClass} leaves out.
+     *
+     * @param superClasses the direct superclasses of a class
+     * @return all superclasses except the first one
+     */
+    default List<SuperClassDTO> mapFurtherSuperClasses(List<RDFSSubClassOf> superClasses) {
+        if (superClasses == null) {
+            return List.of();
+        }
+        return superClasses.stream()
+                .skip(1)
+                .map(RDFSSubClassOf::getUri)
+                .map(uri -> new SuperClassDTO(uri.getPrefix(), uri.getSuffix()))
+                .toList();
+    }
+
     default URI buildURI(ClassUMLAdaptedDTO dto) {
         return new URI(dto.getPrefix() + dto.getLabel());
     }
 
     /**
-     * The superclasses a saved class keeps, which is the one this DTO carries and no more. A class
-     * imported with several loses the others the first time it is saved, the same way a package
-     * loses its parent and an association its stereotypes.
+     * Collects all superclasses a DTO names.
+     *
+     * @param dto the class
+     * @return the superclass and the further superclasses, each once
      */
     default List<RDFSSubClassOf> buildSuperClasses(ClassUMLAdaptedDTO dto) {
-        if (dto == null) {
-            return List.of();
+        var superClasses = new LinkedHashMap<URI, RDFSSubClassOf>();
+        if (dto.getSuperClass() != null) {
+            var superClass = dto.getSuperClass();
+            addSuperClass(superClasses, superClass.getPrefix(), superClass.getLabel());
         }
-        return List.of(
-                new RDFSSubClassOf(
-                        new URI(dto.getPrefix() + dto.getLabel()),
-                        new RDFSLabel(dto.getLabel(), "en")));
+        if (dto.getFurtherSuperClasses() != null) {
+            for (var superClass : dto.getFurtherSuperClasses()) {
+                addSuperClass(superClasses, superClass.getPrefix(), superClass.getLabel());
+            }
+        }
+        return List.copyOf(superClasses.values());
+    }
+
+    private static void addSuperClass(
+            Map<URI, RDFSSubClassOf> superClasses, String prefix, String label) {
+        var uri = new URI(prefix + label);
+        superClasses.putIfAbsent(uri, new RDFSSubClassOf(uri, new RDFSLabel(label, "en")));
     }
 }

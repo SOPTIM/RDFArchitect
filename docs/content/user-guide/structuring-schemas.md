@@ -59,7 +59,7 @@ Deleting classes, a package or the [profile header](/user-guide/profile-header) 
 | Class in a deleted package | **Delete**, **Keep**, **Move to default** | Delete |
 | Association to a deleted class | **Delete**, **Keep** | Keep |
 | Attribute with a deleted class as data type | **Delete**, **Keep** | Keep |
-| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** | Keep |
+| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** (only the deleted one) | Keep |
 
 ![The delete dialog for the package OperationalLimits, listing contained classes, associations, subclasses and attributes with a choice for each](/img/screenshots/delete-dialog.png)
 

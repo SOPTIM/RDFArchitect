@@ -19,6 +19,7 @@ package org.rdfarchitect.services.update.classes;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedDTO;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
@@ -32,9 +33,11 @@ import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSBelongsToCategory;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
+import org.rdfarchitect.models.cim.data.dto.relations.RDFSSubClassOf;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.services.ChangeDescriptions;
 import org.rdfarchitect.services.diagrams.CrossProfileUtils;
@@ -47,6 +50,7 @@ import org.rdfarchitect.services.dl.update.classlayout.UpdateDiagramObjectNameUs
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -100,10 +104,14 @@ public class UpdateClassService
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var graph = ctx.getRdfGraph();
-            var oldClassUri =
-                    CIMResourceUtils.findResourceForUuid(graph, newClass.getUuid()).getURI();
+            var oldClass = CIMResourceUtils.findResourceForUuid(graph, newClass.getUuid());
+            var oldClassUri = oldClass.getURI();
 
             var cimClass = classMapper.toCIMObject(newClass);
+            if (newClass.getFurtherSuperClasses() == null) {
+                cimClass.setSuperClasses(
+                        withFurtherSuperClassesOf(oldClass, cimClass.firstSuperClass()));
+            }
             assertNoPackageWithSameIri(graph, cimClass);
             var releasedUuid =
                     CIMUpdates.replaceClass(
@@ -132,6 +140,29 @@ public class UpdateClassService
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(describeClassUpdate(oldClassUri, newClass.getLabel()));
         }
+    }
+
+    /**
+     * Completes the superclass of a client that knows only one. A client sees the first superclass
+     * of the class, so a new one, or none, replaces that one. All others are kept.
+     */
+    private static List<RDFSSubClassOf> withFurtherSuperClassesOf(
+            Resource oldClass, RDFSSubClassOf superClass) {
+        var oldSuperClasses =
+                CIMClassUtils.findDirectSuperClasses(oldClass).stream()
+                        .map(resource -> new URI(resource.getURI()))
+                        .toList();
+        var result = new ArrayList<RDFSSubClassOf>();
+        if (superClass != null) {
+            result.add(superClass);
+        }
+        var isKnown = superClass != null && oldSuperClasses.contains(superClass.getUri());
+        oldSuperClasses.stream()
+                .skip(isKnown ? 0 : 1)
+                .filter(uri -> superClass == null || !uri.equals(superClass.getUri()))
+                .map(uri -> new RDFSSubClassOf(uri, new RDFSLabel(uri.getSuffix(), "en")))
+                .forEach(result::add);
+        return result;
     }
 
     /** Names a rename by both names, since that is the change the reader will be looking for. */

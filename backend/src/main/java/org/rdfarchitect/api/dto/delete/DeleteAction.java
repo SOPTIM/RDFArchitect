@@ -36,6 +36,7 @@ public enum DeleteAction {
 
     /**
      * Remove the {@code rdfs:subClassOf} triple from a class whose parent class is being deleted.
+     * If the class has several parents, those that are not deleted in the same request stay.
      */
     REMOVE_SUBCLASS_REFERENCE;
 }

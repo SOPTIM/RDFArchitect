@@ -25,8 +25,9 @@
     import { getControlButtonsForReactiveObject } from "$lib/models/reactive/utils/reactive-objects-control-button-utils.js";
     import { superClassFocusRequest } from "$lib/propertyEditorRequest.svelte.js";
     import { editorState } from "$lib/sharedState.svelte.js";
+    import { shortenIri } from "$lib/utils/iri.js";
 
-    let { superClass } = $props();
+    let { superClass, furtherSuperClasses = [] } = $props();
 
     const classEditorContext = getContext("classEditor");
     const id = uuid();
@@ -34,6 +35,16 @@
 
     let classes = $derived(classEditorContext.classes);
     let readonly = $derived(classEditorContext.readOnly);
+    let selectedIri = $derived.by(() => {
+        const cls = classEditorContext.getClassByUuid(superClass.value);
+        return cls ? cls.prefix + cls.label : superClass.value;
+    });
+    let furtherNames = $derived(
+        furtherSuperClasses
+            .map(({ prefix, label }) => prefix + label)
+            .filter(iri => iri !== selectedIri)
+            .map(iri => shortenIri(classEditorContext.namespaces, iri)),
+    );
 
     $effect(() => {
         const request = superClassFocusRequest.current;
@@ -76,5 +87,10 @@
             buttons={getControlButtonsForReactiveObject(superClass, readonly)}
         />
         <ViolationMessages violations={superClass.violations} />
+        {#if furtherNames.length > 0}
+            <p class="text-text-subtle text-sm wrap-anywhere">
+                Also derived from {furtherNames.join(", ")}
+            </p>
+        {/if}
     </td>
 </tr>
