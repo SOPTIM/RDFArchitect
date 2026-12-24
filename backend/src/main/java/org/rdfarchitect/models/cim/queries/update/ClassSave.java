@@ -208,8 +208,14 @@ class ClassSave {
 
     private Set<Resource> superClassesOf(CIMClass cimClass) {
         return cimClass.getSuperClasses().stream()
-                .map(superClass -> findClass(superClass.getUri(), null))
+                .map(superClass -> findSuperClass(superClass.getUri()))
                 .collect(Collectors.toSet());
+    }
+
+    /** Returns a stored superclass as it is, also if another class has its name as label. */
+    private Resource findSuperClass(URI uri) {
+        var superClass = model.createResource(uri.toString());
+        return cls.hasProperty(RDFS.subClassOf, superClass) ? superClass : findClass(uri, null);
     }
 
     // enum entries

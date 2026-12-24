@@ -718,6 +718,34 @@ class UpdateClassServiceTest {
         assertThat(export().isIsomorphicWith(expected)).isTrue();
     }
 
+    /**
+     * Class {@code ex:D} has a stored superclass whose IRI ends with the label of {@code ex:D} or
+     * of {@code ex:G}. A new superclass is still found by its label.
+     */
+    @ParameterizedTest
+    @CsvSource({"Base, Base, Base", "D, Ghost, Ghost", "D, Other, Tango"})
+    void replaceClass_superClassHasNameOfAnotherLabel_keepsStoredOneAndFindsNewOne(
+            String ownLabel, String sentLabel, String expectedName) {
+        importTurtle(
+                PREFIXES
+                        + cls("A")
+                        + "ex:D a rdfs:Class ; rdfs:label \"%s\"@en ;".formatted(ownLabel)
+                        + " rdfs:subClassOf ex:A , ex:Base , ex:Ghost ."
+                        + "ex:Base a rdfs:Class ; rdfs:label \"Foundation\"@en ."
+                        + "ex:G a rdfs:Class ; rdfs:label \"Ghost\"@en ."
+                        + "ex:Tango a rdfs:Class ; rdfs:label \"Other\"@en .");
+        var cls = readClass(EX + "D");
+        cls.setSuperClass(ClassUMLAdaptedDTO.builder().prefix(EX).label(sentLabel).build());
+
+        updateClassService.replaceClass(graphIdentifier, cls);
+
+        var exported = export();
+        assertThat(exported.getResource(EX + "D").listProperties(RDFS.subClassOf).toList())
+                .extracting(statement -> statement.getResource().getURI())
+                .contains(EX + expectedName)
+                .doesNotContain(EX + "D", EX + "G");
+    }
+
     @Test
     void replaceClass_whitespaceAroundLabelsRemoved_correctsLabelsAndKeepsIris() {
         var association = " ; rdfs:domain ex:K ; rdfs:range ex:K";
