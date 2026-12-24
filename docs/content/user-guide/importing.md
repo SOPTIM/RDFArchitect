@@ -63,15 +63,16 @@ The RDFS import and the [Git import](#git-import) decide by the content of a fil
 
 | Content | Becomes |
 | --- | --- |
-| Classes or properties | a schema |
+| Classes, properties or packages | a schema |
 | SHACL | a [constraints file](/user-guide/shacl) of the workspace |
 | Both | a schema and a constraints file, each with the whole content |
+| Neither, but a profile description (`prof:Profile`), such as `CGMES-EQ-PROF.rdf` | a constraints file |
 | Neither, but the SHACL prefix is declared, for example a file that only imports other SHACL files | a constraints file |
 | Neither | a schema |
 
 - A constraints file is named after its file, with the extension `.ttl`. A name entered for the schema does not apply to it. A name already taken gets a number appended; no constraints file is replaced.
 - Turtle is stored as written, other formats are converted to Turtle.
-- Turtle with SHACL that does not parse is stored as a constraints file and reported as a warning with the line of the error. If classes or properties were found before the error, or in any other format, the file is not imported.
+- Turtle with SHACL or a profile description that does not parse is stored as a constraints file and reported as a warning with the line of the error. If schema content was found before the error, or in any other format, the file is not imported.
 - Constraints files keep their own prefixes and are not part of [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
 - The result names the number of schemas and constraints files and says for each file what it became.
 - One import is one undo step.

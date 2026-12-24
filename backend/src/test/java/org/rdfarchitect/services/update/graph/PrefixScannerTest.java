@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.entry;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.rdfarchitect.services.update.graph.PrefixScanner.Content;
@@ -42,8 +43,10 @@ class PrefixScannerTest {
                 "CGMES-AP/CGMES/RDFS",
                 "CGMES-AP/CGMES/RDFS_Beta_501_Ed2_CD",
                 "CGMES-AP/CGMES/SHACL",
+                "CGMES-AP/CGMES/PROF",
                 "NC-AP/NCP/RDFS",
                 "NC-AP/NCP/SHACL",
+                "NC-AP/NCP/PROF",
                 "cgmes-v2-4/CGMES/Original/RDFS",
                 "cgmes-v2-4/CGMES/Enhanced/SHACL"
             })
@@ -63,11 +66,39 @@ class PrefixScannerTest {
                                 assertThat(scanned.readable()).isTrue();
                                 assertThat(scanned.content())
                                         .isEqualTo(
-                                                path.toString().contains("SHACL")
+                                                path.toString().matches(".*(SHACL|PROF).*")
                                                         ? Content.CONSTRAINTS
                                                         : Content.SCHEMA);
                             });
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ex:o a prof:Profile ; prof:hasToken 'EQ' ., CONSTRAINTS",
+        "ex:o a prof:Profile . ex:A a rdfs:Class ., SCHEMA",
+        "ex:o a prof:Profile . ex:p a rdf:Property ., SCHEMA",
+        "ex:o a prof:Profile . ex:Package a cims:ClassCategory ., SCHEMA",
+        "ex:Package a cims:ClassCategory ., SCHEMA",
+        "ex:o a owl:Ontology ., CONSTRAINTS"
+    })
+    void scan_profileTypeAndShaclPrefix_countOnlyWithoutSchemaStatements(
+            String statements, Content expected) {
+        var turtle =
+                """
+                @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix owl:  <http://www.w3.org/2002/07/owl#> .
+                @prefix cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#> .
+                @prefix prof: <http://www.w3.org/ns/dx/prof/> .
+                @prefix sh:   <http://www.w3.org/ns/shacl#> .
+                @prefix ex:   <http://example.com/> .
+                %s
+                """
+                        .formatted(statements);
+
+        assertThat(PrefixScanner.scan("file.ttl", file("file.ttl", turtle)).content())
+                .isEqualTo(expected);
     }
 
     @Test

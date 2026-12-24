@@ -25,6 +25,7 @@ import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.vocabulary.OWL2;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -106,11 +107,16 @@ final class PrefixScanner {
                         RDF.Property.getURI(),
                         OWL2.Class.getURI(),
                         OWL2.ObjectProperty.getURI(),
-                        OWL2.DatatypeProperty.getURI());
+                        OWL2.DatatypeProperty.getURI(),
+                        CIMS.classCategory.getURI());
+
+        /** The type of a profile in a PROF file, which lists the SHACL files of the profile. */
+        private static final String PROFILE_TYPE = "http://www.w3.org/ns/dx/prof/Profile";
 
         private final Map<String, String> prefixes = new LinkedHashMap<>();
         private boolean schema;
         private boolean constraints;
+        private boolean profile;
 
         /** Lets the last declaration win, as it would when parsing the file into a graph. */
         @Override
@@ -125,18 +131,20 @@ final class PrefixScanner {
                 var type = triple.getObject().getURI();
                 schema |= SCHEMA_TYPES.contains(type);
                 constraints |= type.startsWith(SHACL.getURI());
+                profile |= type.equals(PROFILE_TYPE);
             }
         }
 
         /**
-         * The official RDFS files declare the SHACL prefix too, so it only counts in a file without
-         * any schema or SHACL statement, such as one that only imports other SHACL files.
+         * A schema may be typed as a profile in its header, and the official RDFS files declare the
+         * SHACL prefix. So both count only in a file without any schema statement, such as a PROF
+         * file or one that only imports other SHACL files.
          */
         private Content content() {
             if (schema) {
                 return constraints ? Content.SCHEMA_AND_CONSTRAINTS : Content.SCHEMA;
             }
-            return constraints || prefixes.containsValue(SHACL.getURI())
+            return constraints || profile || prefixes.containsValue(SHACL.getURI())
                     ? Content.CONSTRAINTS
                     : Content.SCHEMA;
         }
