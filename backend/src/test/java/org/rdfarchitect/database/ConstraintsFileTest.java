@@ -32,6 +32,14 @@ class ConstraintsFileTest {
 
     private static final UUID ID = UUID.randomUUID();
 
+    /** What a text gets that ends where Jena fails to format its own message. */
+    private static final ParseError CUT_OFF =
+            new ParseError(
+                    -1,
+                    -1,
+                    "The parser stopped without a reason. The text may end in the middle of a"
+                            + " term.");
+
     @Test
     void constructor_turtleWithByteOrderMarkAndCrlf_keepsTextHashesItsUtf8BytesAndParses() {
         var text = "\uFEFF@prefix ex: <http://example.org/> .\r\nex:ä ex:b ex:c .\r\n";
@@ -54,7 +62,9 @@ class ConstraintsFileTest {
                         new ParseError(2, 11, "Unrecognized (expected an RDF Term): [DOT]")),
                 Arguments.of(
                         "@base <http://example.org:8o80/> .\n<a> <b> <c> .\n",
-                        new ParseError(-1, -1, "<http://example.org:8o80/> : Bad port")));
+                        new ParseError(-1, -1, "<http://example.org:8o80/> : Bad port")),
+                Arguments.of("<urn:a> <urn:b> \"c\"^^", CUT_OFF),
+                Arguments.of("@prefix ex: <http://example.org/> .\nex:a ex:b ex:c%2", CUT_OFF));
     }
 
     @ParameterizedTest

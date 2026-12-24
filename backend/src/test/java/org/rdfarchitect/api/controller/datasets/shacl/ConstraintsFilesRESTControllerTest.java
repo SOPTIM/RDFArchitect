@@ -270,6 +270,7 @@ class ConstraintsFilesRESTControllerTest {
                 "EQ.xyz        | turtle   | 415 | none",
                 "EQ            | turtle   | 415 | none",
                 "EQ.nt         | broken   | 400 | none",
+                "EQ.nt         | cut off  | 400 | none",
             })
     void importFile_uploadInEachFormat_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
@@ -279,6 +280,7 @@ class ConstraintsFilesRESTControllerTest {
                     case "ntriples" ->
                             "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n";
                     case "broken" -> "<urn:s> <urn:p>";
+                    case "cut off" -> "<urn:s> <urn:p> \"o\"^^";
                     default -> "\uFEFF" + TEXT;
                 };
 
