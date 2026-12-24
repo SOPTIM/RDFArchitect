@@ -175,6 +175,27 @@ class ProfileServiceTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "my%20file.ttl, my file.ttl, my file.ttl",
+        "my%20file.rdf, my file.ttl, my file.rdf",
+        "netz%C3%BCbersicht.ttl, netzübersicht.ttl, netzübersicht.ttl",
+        "my%20file.ttl, my%20file.ttl, my%20file.ttl",
+        "a+b.ttl, a+b.ttl, a+b.ttl",
+        "netz%FC.ttl, , netz%FC.ttl",
+        "100%zz.ttl, , 100%zz.ttl",
+    })
+    void listProfiles_encodedArtifactName_findsTheFileAndShowsTheReadableName(
+            String artifact, String stored, String shown) {
+        addFile(
+                "nc.ttl",
+                NC_STYLE.replace("<https://example.org/ae/1/eq.ttl>", "\"" + artifact + "\""));
+        var id = stored == null ? null : addFile(stored, "");
+
+        assertThat(service.listProfiles("ws").getFirst().files())
+                .containsExactly(new NamedFileDTO(shown, List.of("constraints"), id));
+    }
+
+    @ParameterizedTest
     @ValueSource(
             strings = {
                 "<urn:p> a prof:Profile",

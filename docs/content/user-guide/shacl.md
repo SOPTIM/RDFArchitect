@@ -44,7 +44,7 @@ A release describes its profiles in PROF files, such as `CGMES-EQ-PROF.rdf`. The
   - the files that a profile names but the workspace lacks, in gray and marked **missing**.
 - Below the select, the page counts the files that apply and those that are missing. **Show &lt;n&gt; files that no profile names** adds the files that belong to no profile of the workspace. PROF files are not counted there.
 - A schema belongs to a profile by the version IRI in its [profile header](/user-guide/profile-header). A schema without a version IRI, or with another one, is not offered.
-- A file belongs to a profile by its exact name. For a file that the import converts to Turtle, `<name>.ttl` counts too.
+- A file belongs to a profile by its exact name. Percent-encoded characters in the PROF file count as the characters they stand for: `my%20file.ttl` names `my file.ttl`. For a file that the import converts to Turtle, `<name>.ttl` counts too.
   - Renaming a file breaks the link: the name in the profile is then shown as missing, and the renamed file counts as named by no profile. Rename it back, or change the name in the PROF file.
 - The links follow every change to the files and schemas, also undo and redo. They are not stored.
 - RDFArchitect never downloads a file that a profile names.

@@ -34,7 +34,8 @@ public record ProfileDTO(
     /**
      * A constraints file as the profile names it.
      *
-     * @param name the last path segment of the artifact IRI
+     * @param name the last path segment of the artifact IRI, percent-decoded unless a file has the
+     *     name as written
      * @param roles {@code constraints}, {@code validation} or both
      * @param fileId the file of the workspace with this name, {@code null} if there is none
      */

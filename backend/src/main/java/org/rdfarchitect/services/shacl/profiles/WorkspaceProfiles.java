@@ -27,7 +27,9 @@ import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.data.dto.facade.header.CIMProfileHeaders;
 import org.rdfarchitect.shacl.profile.Profile;
 import org.rdfarchitect.shacl.profile.ProfileReader;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -51,6 +53,9 @@ public class WorkspaceProfiles {
     /** The extensions of the files the import converts to Turtle. */
     private static final Pattern CONVERTED_EXTENSION =
             Pattern.compile("\\.(rdf|xml|owl|nt)$", Pattern.CASE_INSENSITIVE);
+
+    /** What decoding puts in place of bytes that are not UTF-8. */
+    private static final char REPLACEMENT_CHARACTER = '\uFFFD';
 
     private record DescribedProfile(ConstraintsFile profFile, Profile profile) {}
 
@@ -91,6 +96,7 @@ public class WorkspaceProfiles {
                                                 .toList(),
                                         entry.profile().rolesByFileName().entrySet().stream()
                                                 .map(file -> namedFile(file, fileIds))
+                                                .sorted(Comparator.comparing(NamedFileDTO::name))
                                                 .toList()))
                 .sorted(Comparator.comparing(ProfileDTO::token))
                 .toList();
@@ -160,16 +166,33 @@ public class WorkspaceProfiles {
         return schemas;
     }
 
-    /** Finds the file by its exact name, or by the name the import gives it if it converts it. */
+    /** Finds the file by the name as written in the artifact IRI, then by the decoded name. */
     private NamedFileDTO namedFile(
             Map.Entry<String, Set<String>> named, Map<String, UUID> fileIds) {
-        var name = named.getKey();
+        var written = named.getKey();
+        var decoded = percentDecoded(written);
+        var roles = List.copyOf(named.getValue());
+        var fileId = fileIdOf(written, fileIds);
+        return fileId != null
+                ? new NamedFileDTO(written, roles, fileId)
+                : new NamedFileDTO(decoded, roles, fileIdOf(decoded, fileIds));
+    }
+
+    /** Finds a file by its exact name, or by the name the import gives it if it converts it. */
+    private UUID fileIdOf(String name, Map<String, UUID> fileIds) {
         var fileId = fileIds.get(name);
-        return new NamedFileDTO(
-                name,
-                List.copyOf(named.getValue()),
-                fileId != null
-                        ? fileId
-                        : fileIds.get(CONVERTED_EXTENSION.matcher(name).replaceFirst(".ttl")));
+        return fileId != null
+                ? fileId
+                : fileIds.get(CONVERTED_EXTENSION.matcher(name).replaceFirst(".ttl"));
+    }
+
+    /** Decodes a name from an IRI, which cannot hold a space. Keeps a name that is not encoded. */
+    private String percentDecoded(String name) {
+        try {
+            var decoded = UriUtils.decode(name, StandardCharsets.UTF_8);
+            return decoded.indexOf(REPLACEMENT_CHARACTER) < 0 ? decoded : name;
+        } catch (IllegalArgumentException _) {
+            return name;
+        }
     }
 }

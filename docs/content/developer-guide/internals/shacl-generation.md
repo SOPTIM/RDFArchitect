@@ -101,6 +101,6 @@ Which constraints files apply to a schema comes from the PROF files among them. 
   - A profile without a `prof:hasResource` is ignored. So is a file with more than `MAX_LINKS` links, because profiles that share resources multiply the answer.
 - `services/shacl/profiles/WorkspaceProfiles`: matches the profiles with the workspace.
   - Schema: a version IRI of its header (`CIMProfileHeaders`) equals the `owl:versionIRI` of the profile (CGMES) or the IRI of one of its resources with the role `vocabulary` (Network Codes). Class IRIs are not used, because profiles share them.
-  - File: its name equals the last path segment of the `prof:hasArtifact` of a resource with the role `constraints` or `validation`. For an artifact in a format the import converts, `<name>.ttl` matches too. Other roles are ignored.
+  - File: its name equals the last path segment of the `prof:hasArtifact` of a resource with the role `constraints` or `validation`, as written or percent-decoded as UTF-8. For an artifact in a format the import converts, `<name>.ttl` matches too. Other roles are ignored.
   - Artifact IRIs are never fetched.
 - `routes/shacl/profiles.js`: the lists of the constraints page, from the profiles and the files.
