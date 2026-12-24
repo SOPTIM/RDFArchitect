@@ -183,11 +183,12 @@
         }
         // Keep any model-selection params so a snapshot link can deep-link into a
         // workspace/schema/package or class (e.g. /?snapshot=...&class=<iri>).
-        // Without a workspace the editor would open the session's first one, which
-        // need not be the snapshot, so the link opens nothing in that case.
-        const workspace =
-            page.url.searchParams.get("workspace") ||
-            (await findSnapshotWorkspace(base64Token));
+        // Without a workspace of the session the editor would open the session's first
+        // one, which need not be the snapshot, so the link opens nothing in that case.
+        const workspace = await findLinkedWorkspace(
+            base64Token,
+            page.url.searchParams.get("workspace"),
+        );
         if (!workspace) {
             toastStore.error(
                 "Could not open snapshot",
@@ -211,19 +212,22 @@
     }
 
     /**
-     * The workspace a snapshot was loaded into: `SNAPSHOT_<workspace>_<token>`. `null` when the
-     * workspaces cannot be listed or none matches the token.
+     * The workspace a snapshot link opens: the requested one if the session has it, otherwise the
+     * one the snapshot was loaded into, `SNAPSHOT_<workspace>_<token>`. `null` when the workspaces
+     * cannot be listed or none matches.
      */
-    async function findSnapshotWorkspace(base64Token) {
+    async function findLinkedWorkspace(base64Token, requested) {
         const workspaces = (await workspaceStore.getWorkspaces(true)) ?? [];
+        const names = workspaces.map(workspace => workspace.label);
+        if (names.includes(requested)) {
+            return requested;
+        }
         return (
-            workspaces
-                .map(workspace => workspace.label)
-                .find(
-                    name =>
-                        name.startsWith("SNAPSHOT_") &&
-                        name.endsWith(`_${base64Token}`),
-                ) ?? null
+            names.find(
+                name =>
+                    name.startsWith("SNAPSHOT_") &&
+                    name.endsWith(`_${base64Token}`),
+            ) ?? null
         );
     }
 

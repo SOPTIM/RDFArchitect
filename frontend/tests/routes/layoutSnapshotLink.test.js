@@ -128,13 +128,18 @@ test("loadSnapshot_sessionHasOtherWorkspaces_opensTheSnapshotWorkspace", async (
 test.each([
     { name: "workspaceListFails_staysAndShowsAnError", workspaces: null },
     {
+        name: "workspaceListFailsAndLinkNamesWorkspace_staysAndShowsAnError",
+        workspaces: null,
+        parameters: "&workspace=Grid",
+    },
+    {
         name: "noSnapshotWorkspace_staysAndShowsAnError",
         workspaces: [{ label: "team-model" }],
     },
-])("loadSnapshot_$name", async ({ workspaces }) => {
+])("loadSnapshot_$name", async ({ workspaces, parameters = "" }) => {
     vi.mocked(workspaceStore.getWorkspaces).mockResolvedValue(workspaces);
 
-    await openLink(`http://localhost/?snapshot=${TOKEN}`);
+    await openLink(`http://localhost/?snapshot=${TOKEN}${parameters}`);
 
     expect(goto).not.toHaveBeenCalled();
     expect(toastStore.success).not.toHaveBeenCalled();
@@ -194,11 +199,28 @@ test.each([
     );
 });
 
-test("loadSnapshot_linkNamesWorkspace_opensItWithoutLookingUpTheSnapshot", async () => {
-    vi.mocked(workspaceStore.getWorkspaces).mockResolvedValue(null);
+test.each([
+    {
+        name: "linkNamesWorkspaceOfTheSession_opensIt",
+        requested: "team-model",
+        expected: "team-model",
+    },
+    {
+        name: "linkNamesUnknownWorkspace_opensTheSnapshotWorkspace",
+        requested: "Grid",
+        expected: SNAPSHOT_WORKSPACE,
+    },
+])("loadSnapshot_$name", async ({ requested, expected }) => {
+    vi.mocked(workspaceStore.getWorkspaces).mockResolvedValue([
+        { label: "team-model" },
+        { label: SNAPSHOT_WORKSPACE },
+    ]);
 
-    await openLink(`http://localhost/?snapshot=${TOKEN}&workspace=Grid`);
+    await openLink(
+        `http://localhost/?snapshot=${TOKEN}&workspace=${requested}&schema=EQ`,
+    );
 
-    expect(goto).toHaveBeenCalledExactlyOnceWith("/mainpage?workspace=Grid");
-    expect(toastStore.error).not.toHaveBeenCalled();
+    expect(goto).toHaveBeenCalledExactlyOnceWith(
+        `/mainpage?workspace=${expected}&schema=EQ`,
+    );
 });
