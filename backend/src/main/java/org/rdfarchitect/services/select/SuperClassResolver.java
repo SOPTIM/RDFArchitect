@@ -75,6 +75,8 @@ public class SuperClassResolver {
             return null;
         }
         var dto = umlAdaptedClassMapper.toDTO(superClassCim);
+        // Clients build the IRI of a superclass from prefix and label, and rdfs:label can differ.
+        dto.setLabel(superClassCim.getUri().getSuffix());
         var parentChain =
                 buildChain(graph, schemaName, prefixMapping, firstSuperClass(superClass), visited);
         if (parentChain != null) {
