@@ -37,6 +37,7 @@ import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.rdfarchitect.database.ConstraintsFile;
@@ -846,12 +847,14 @@ class ImportGraphsServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(
-            strings = {
-                "http://www.w3.org/ns/shacl#NodeShape",
-                "http://www.w3.org/2000/01/rdf-schema#Class"
-            })
-    void importGraphs_nTriplesNotUtf8_failsOnlyThatFile(String type) {
+    @CsvSource({
+        "latin1.nt, http://www.w3.org/ns/shacl#NodeShape, An N-Triples file has to be UTF-8.",
+        "latin1.nt, http://www.w3.org/2000/01/rdf-schema#Class, An N-Triples file has to be UTF-8.",
+        "latin1.ttl, http://www.w3.org/ns/shacl#NodeShape, A Turtle file has to be UTF-8.",
+        "latin1.ttl, http://www.w3.org/2000/01/rdf-schema#Class, A Turtle file has to be UTF-8."
+    })
+    void importGraphs_turtleOrNTriplesNotUtf8_failsOnlyThatFile(
+            String fileName, String type, String reason) {
         constraintsFiles();
         var latin1 =
                 """
@@ -873,13 +876,13 @@ class ImportGraphsServiceTest {
                 importGraphsUseCase.importGraphs(
                         "ds",
                         List.of(
-                                new MockMultipartFile("files", "latin1.nt", null, latin1),
+                                new MockMultipartFile("files", fileName, null, latin1),
                                 schemaFile("schema.ttl", CIM18)),
                         null,
                         listener);
 
-        assertThat(result.failedFileNames()).containsExactly("latin1.nt");
-        assertThat(reasons).containsExactly(entry(0, "An N-Triples file has to be UTF-8."));
+        assertThat(result.failedFileNames()).containsExactly(fileName);
+        assertThat(reasons).containsExactly(entry(0, reason));
         assertThat(result.importedSchemaNames()).containsExactly("schema");
         assertThat(result.importedConstraintsFileNames()).isEmpty();
     }

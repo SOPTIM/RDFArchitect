@@ -473,7 +473,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
             MultipartFile file,
             Set<String> reservedSchemaNames,
             ResolvedPrefixes resolved) {
-        requireUtf8NTriples(file);
+        requireUtf8(file);
         var schemaName =
                 ImportedSchemaNames.ensureUnique(
                         ImportedSchemaNames.normalize(
@@ -490,12 +490,16 @@ public class ImportGraphsService implements ImportGraphsUseCase {
                         bytesOf(file), PrefixScanner.languageOf(file.getOriginalFilename())));
     }
 
-    /** Refuses N-Triples whose malformed bytes Jena would replace without an error. */
-    private static void requireUtf8NTriples(MultipartFile file) {
-        if (PrefixScanner.languageOf(file.getOriginalFilename()).equals(Lang.NTRIPLES)
-                && ConstraintsFile.decodeUtf8(bytesOf(file)) == null) {
+    /** Refuses Turtle and N-Triples whose malformed bytes Jena would replace without an error. */
+    private static void requireUtf8(MultipartFile file) {
+        var lang = PrefixScanner.languageOf(file.getOriginalFilename());
+        var alwaysUtf8 = lang.equals(Lang.TURTLE) || lang.equals(Lang.NTRIPLES);
+        if (alwaysUtf8 && ConstraintsFile.decodeUtf8(bytesOf(file)) == null) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "An N-Triples file has to be UTF-8.");
+                    HttpStatus.BAD_REQUEST,
+                    lang.equals(Lang.TURTLE)
+                            ? "A Turtle file has to be UTF-8."
+                            : "An N-Triples file has to be UTF-8.");
         }
     }
 
