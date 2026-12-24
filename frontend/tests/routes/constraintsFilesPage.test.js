@@ -16,12 +16,16 @@
  */
 
 import { flushSync, mount, unmount } from "svelte";
+import { get } from "svelte/store";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { fetchWorkspaceFile } from "$lib/desktop/desktopApi.js";
 import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
+import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { saveFile } from "$lib/utils/fileUtils";
+import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
 import {
@@ -105,6 +109,18 @@ async function pressEnter(element) {
     await settle();
 }
 
+/** Lets a save run until the returned function is called with its outcome. */
+function holdSave() {
+    let finish;
+    files.saveText.mockReturnValueOnce(
+        new Promise(resolve => (finish = resolve)),
+    );
+    return async outcome => {
+        finish(outcome);
+        await settle();
+    };
+}
+
 async function submitName(opener, name, submit) {
     await click(opener);
     const input = document.querySelector("input[type=text]");
@@ -149,13 +165,27 @@ vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
     () => import("./TurtleEditorStub.svelte"),
 );
-vi.mock("$lib/stores/workspaceStore.ts", () => ({
-    workspaceStore: { isReadOnly: async () => false, invalidate: () => {} },
-}));
-vi.mock("$lib/workspaceState.svelte.js", async () => {
+vi.mock("$lib/stores/workspaceStore.ts", async () => {
+    const { writable } = await import("svelte/store");
+    const workspaces = writable({ data: null });
+    return {
+        workspaceStore: {
+            subscribe: workspaces.subscribe,
+            set: names =>
+                workspaces.set({ data: names.map(label => ({ label })) }),
+            getWorkspaces: vi.fn(async () => get(workspaces).data),
+            isReadOnly: vi.fn(async () => false),
+            invalidate: () => {},
+        },
+    };
+});
+vi.mock("$lib/workspaceState.svelte.js", async importOriginal => {
     const { editorState } = await import("$lib/sharedState.svelte.js");
+    const { workspaceState } = await importOriginal();
     return {
         workspaceState: {
+            rename: workspaceState.rename,
+            onRename: workspaceState.onRename,
             load: vi.fn(),
             activate: vi.fn(name =>
                 editorState.selectedWorkspace.updateValue(name),
@@ -186,6 +216,7 @@ vi.mock("$lib/utils/fileUtils", async importOriginal => ({
 }));
 
 beforeEach(async () => {
+    workspaceStore.set(["ws1", "ws2"]);
     files.listFiles.mockResolvedValue([A, B]);
     files.readFile.mockImplementation(async (_workspace, id) => ({
         text: `${id}\n`,
@@ -319,6 +350,58 @@ test("switchWorkspace_saveFails_keepsThePagesWorkspaceSelected", async () => {
 
     expect(editorState.selectedWorkspace.getValue()).toBe("ws1");
     expect(dialogTitles()).toContain("File changed elsewhere");
+});
+
+test("switchWorkspace_cancelAfterItWasDeletedElsewhere_leavesTheOtherSelected", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+    editorState.selectedWorkspace.updateValue("ws2");
+    await settle();
+
+    workspaceStore.set(["ws2"]);
+    await click("Cancel");
+
+    expect(editorState.selectedWorkspace.getValue()).toBe("ws2");
+    expect(editor().value).toBe("edited\n");
+});
+
+test("deleteWorkspace_unsavedEdits_dropsThemWithoutAsking", async () => {
+    await click("A.ttl");
+    await type("edited\n");
+
+    workspaceStore.set(["ws2"]);
+    editorState.reset();
+    await settle();
+
+    expect(dialogTitles()).not.toContain("Unsaved changes");
+    expect(heading()).toBeUndefined();
+    expect(workspaceState.activate).not.toHaveBeenCalledWith("ws1");
+});
+
+test("renameWorkspace_unsavedEditsAndRunningSave_keepsTheFileAndSavesToTheNewName", async () => {
+    workspaceStore.rename = vi.fn(async () => ({ error: null }));
+    const finishSave = holdSave();
+    await click("A.ttl");
+    await type("first\n");
+    await click("Save");
+
+    files.listFiles.mockResolvedValue([{ ...A, revision: "ra2" }, B]);
+    await workspaceState.rename("ws1", "new");
+    forceReloadTrigger.trigger();
+    await finishSave({ file: { ...A, revision: "ra2" } });
+    expect(dialogTitles()).not.toContain("Unsaved changes");
+    expect(heading()).toBe("A.ttl");
+    expect(document.body.textContent).toContain("Workspace new");
+
+    await type("second\n");
+    await click("Save");
+
+    expect(files.saveText).toHaveBeenLastCalledWith(
+        "new",
+        "a",
+        "second\n",
+        "ra2",
+    );
 });
 
 test.each([

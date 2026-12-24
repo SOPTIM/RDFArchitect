@@ -62,6 +62,8 @@
 
     /** The workspace whose files are listed. */
     let workspace = $state(null);
+    /** Counts the workspaces shown, so that a save can tell a switch from a rename. */
+    let visit = 0;
     let files = $state([]);
     let readOnly = $state(false);
     let filter = $state("");
@@ -116,7 +118,7 @@
         forceReloadTrigger.subscribe();
         const selected = editorState.selectedWorkspace.getValue();
         untrack(() => {
-            if (dirty && selected !== workspace) {
+            if (dirty && selected !== workspace && !isDeleted()) {
                 pendingAction = null;
                 askingForWorkspaceSwitch = true;
                 showUnsavedDialog = true;
@@ -140,7 +142,7 @@
             untrack(() => {
                 if (askingForWorkspaceSwitch) {
                     askingForWorkspaceSwitch = false;
-                    workspaceState.activate(workspace);
+                    void selectShownWorkspace();
                 }
             });
         }
@@ -205,16 +207,24 @@
                       keepsEdits: true,
                   },
               );
+        // The files of a renamed workspace keep their ids, so the open file stays as it is.
+        const stopFollowingRenames = workspaceState.onRename(
+            (name, newName) => {
+                workspace = workspace === name ? newName : workspace;
+            },
+        );
         return () => {
             stopSavingOnMoves();
             stopWarningOnClose();
             stopSavingOnCtrlS();
+            stopFollowingRenames();
         };
     });
 
     async function load(target) {
         const run = ++latestLoad;
         if (target !== workspace) {
+            visit++;
             workspace = target;
             files = [];
             close();
@@ -254,6 +264,22 @@
             openFile = current;
         } else if (!dirty) {
             close();
+        }
+    }
+
+    /** Whether the page's workspace was deleted here, which leaves nothing to save edits to. */
+    function isDeleted() {
+        return (
+            !editorState.selectedWorkspace.getValue() &&
+            $workspaceStore.data?.every(({ label }) => label !== workspace)
+        );
+    }
+
+    /** Selects the page's workspace again, unless it was deleted meanwhile. */
+    async function selectShownWorkspace() {
+        const workspaces = await workspaceStore.getWorkspaces(true);
+        if (workspaces?.some(({ label }) => label === workspace)) {
+            workspaceState.activate(workspace);
         }
     }
 
@@ -322,7 +348,7 @@
      *     not, unless the stale dialog says so
      */
     function save({ overwrite = false, refresh = true, quiet = false } = {}) {
-        const target = { workspace, fileId: openFile?.id };
+        const target = { visit, fileId: openFile?.id };
         const result = saves.then(() =>
             saveNow(target, { overwrite, refresh, quiet }),
         );
@@ -331,23 +357,21 @@
     }
 
     async function saveNow(target, { overwrite, refresh, quiet }) {
+        const isOpen = () =>
+            visit === target.visit && openFile?.id === target.fileId;
         // The file of this save was closed meanwhile, after its edits were saved or discarded.
-        if (workspace !== target.workspace || openFile?.id !== target.fileId) {
-            return { saved: true };
-        }
-        if (!dirty) {
+        if (!isOpen() || !dirty) {
             return { saved: true };
         }
         const sent = text;
         const outcome = await saveText(
-            target.workspace,
+            workspace,
             target.fileId,
             sent,
             overwrite ? "*" : loaded.revision,
         );
         // The editor may show another file by now; the reply must not become its saved state.
-        const stillOpen =
-            workspace === target.workspace && openFile?.id === target.fileId;
+        const stillOpen = isOpen();
         if (outcome.stale) {
             showStaleDialog = stillOpen;
             return { saved: false };
@@ -361,7 +385,7 @@
         if (stillOpen) {
             loaded = { text: sent, revision: outcome.file.revision };
         }
-        if (workspace === target.workspace) {
+        if (visit === target.visit) {
             replaceInList(outcome.file);
         }
         if (refresh) {
@@ -636,7 +660,7 @@
         }
         pendingAction = null;
         if (switching) {
-            workspaceState.activate(workspace);
+            await selectShownWorkspace();
         }
     }}
 />
