@@ -52,6 +52,7 @@
     {...restProps}
     size="w-full max-w-md"
     onkeydown={handleKeyDown}
+    onOpenChange={open => !open && onCancel()}
 >
     {#snippet title()}
         <span class="text-default-text text-lg leading-9 font-semibold">

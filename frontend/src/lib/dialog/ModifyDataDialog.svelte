@@ -19,6 +19,8 @@
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
 
+    import { beforeNavigate } from "$app/navigation";
+
     let {
         showDialog = $bindable(),
         onOpen = () => {},
@@ -62,6 +64,18 @@
         await saveChanges();
         onClose();
     }
+
+    // Opening the constraints page would take the dialog with it, so it asks as closing does.
+    beforeNavigate(navigation => {
+        if (
+            showDialog &&
+            hasChanges &&
+            navigation.to?.url.pathname === "/shacl"
+        ) {
+            navigation.cancel();
+            closeDialog(true);
+        }
+    });
 </script>
 
 <ActionDialog
