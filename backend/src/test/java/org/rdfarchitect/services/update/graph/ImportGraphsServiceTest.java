@@ -364,6 +364,7 @@ class ImportGraphsServiceTest {
                     schema:domainIncludes ex:A , ex:B .
                 ex:none a rdf:Property ; cims:stereotype uml:attribute ; cims:dataType ex:T ;
                     schema:domainIncludes ex:Missing .
+                ex:plain a rdf:Property ; rdfs:range ex:A ; schema:domainIncludes ex:A , ex:B .
                 """;
         var file =
                 new MockMultipartFile(
@@ -378,7 +379,7 @@ class ImportGraphsServiceTest {
 
         assertThat(result.warnings().getFirst().items())
                 .extracting(UncarriedItem::resource)
-                .containsExactlyInAnyOrder("two", "none");
+                .containsExactlyInAnyOrder("two", "none", "plain");
     }
 
     private MockMultipartFile schemaFile(String fileName, String cimNamespace) {

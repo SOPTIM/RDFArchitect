@@ -558,9 +558,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
         model.listSubjectsWithProperty(RDF.type, RDF.Property)
                 .filterKeep(Resource::isURIResource)
                 .filterKeep(property -> property.hasProperty(RDFS.domain))
-                .filterDrop(
-                        property -> property.hasProperty(CIMS.stereotype, CIMStereotypes.attribute))
-                .filterDrop(property -> property.hasProperty(CIMS.associationUsed))
+                .filterDrop(ImportGraphsService::isDisplayable)
                 .forEachRemaining(
                         property ->
                                 undisplayableProperties.add(
@@ -574,11 +572,17 @@ public class ImportGraphsService implements ImportGraphsUseCase {
         return undisplayableProperties;
     }
 
+    private static boolean isDisplayable(Resource property) {
+        return property.hasProperty(CIMS.stereotype, CIMStereotypes.attribute)
+                || property.hasProperty(CIMS.associationUsed);
+    }
+
     private Optional<String> domainIncludesWarning(Resource property) {
         if (!property.hasProperty(RDFS.domain)) {
             return Optional.of(NO_DERIVED_DOMAIN);
         }
-        if (DerivedDomainUtils.hasDerivedDomain(property)
+        if (isDisplayable(property)
+                && DerivedDomainUtils.hasDerivedDomain(property)
                 && DerivedDomainUtils.listIncludedClasses(property).size() > 1) {
             return Optional.of(
                     SHOWN_IN_ONE_CLASS.formatted(
