@@ -19,6 +19,7 @@ Other imports have their own pages: constraints files in [SHACL](/user-guide/sha
 - RDF/XML (`.rdf`), Turtle (`.ttl`), N-Triples (`.nt`). CGMES and ENTSO-E releases ship as RDF/XML and import as they are.
 - Several files at once, or a `.zip` archive. Every schema file in the archive, also in subfolders, becomes a schema of its own.
 - SHACL files, on their own or among the others. They become constraints files ([below](#shacl-files)).
+- N-Triples files must be UTF-8. Others are listed as failed.
 - Folders cannot be imported; pack them into a `.zip`.
 
 **Behavior:**
@@ -69,7 +70,7 @@ The RDFS import and the [Git import](#git-import) decide by the content of a fil
 | Neither | a schema |
 
 - A constraints file is named after its file, with the extension `.ttl`. A name entered for the schema does not apply to it. A name already taken gets a number appended; no constraints file is replaced.
-- Turtle is stored as written, other formats are converted to Turtle.
+- Turtle is stored as written, other formats are converted to Turtle. Turtle with SHACL that is not UTF-8 is not imported.
 - Turtle with SHACL that does not parse is stored as a constraints file and reported as a warning with the line of the error. If classes or properties were found before the error, or in any other format, the file is not imported.
 - Constraints files keep their own prefixes and are not part of [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
 - The result names the number of schemas and constraints files and says for each file what it became.

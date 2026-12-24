@@ -24,6 +24,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.riot.Lang;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.database.ConstraintsFile;
@@ -42,6 +43,7 @@ import org.rdfarchitect.services.update.graph.PrefixScanner.Content;
 import org.rdfarchitect.services.update.graph.PrefixScanner.ScannedFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -471,6 +473,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
             MultipartFile file,
             Set<String> reservedSchemaNames,
             ResolvedPrefixes resolved) {
+        requireUtf8NTriples(file);
         var schemaName =
                 ImportedSchemaNames.ensureUnique(
                         ImportedSchemaNames.normalize(
@@ -482,10 +485,23 @@ public class ImportGraphsService implements ImportGraphsUseCase {
     }
 
     private static ConstraintsFile.ParsedText parseConstraints(MultipartFile file) {
+        return ConstraintsFile.ParsedText.of(
+                ConstraintsFileService.turtleOf(
+                        bytesOf(file), PrefixScanner.languageOf(file.getOriginalFilename())));
+    }
+
+    /** Refuses N-Triples whose malformed bytes Jena would replace without an error. */
+    private static void requireUtf8NTriples(MultipartFile file) {
+        if (PrefixScanner.languageOf(file.getOriginalFilename()).equals(Lang.NTRIPLES)
+                && ConstraintsFile.decodeUtf8(bytesOf(file)) == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "An N-Triples file has to be UTF-8.");
+        }
+    }
+
+    private static byte[] bytesOf(MultipartFile file) {
         try {
-            return ConstraintsFile.ParsedText.of(
-                    ConstraintsFileService.turtleOf(
-                            file.getBytes(), PrefixScanner.languageOf(file.getOriginalFilename())));
+            return file.getBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

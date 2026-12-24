@@ -36,6 +36,8 @@ import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
@@ -819,6 +821,67 @@ class ImportGraphsServiceTest {
                             assertThat(item.reason()).contains("undeclared");
                         });
         assertThat(result.failedFileNames()).containsExactly("broken.rdf");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cim:Gadget.shape sh:name \"a\"^^", "cim:Gadget.shape sh:path sh:a%"})
+    void importGraphs_shaclTurtleEndsInTheMiddleOfATerm_storesItWithAWarning(String end) {
+        var files = constraintsFiles();
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(file("cut.ttl", SHACL + end), schemaFile("schema.ttl", CIM18)),
+                        null,
+                        GraphImportListener.NOOP);
+
+        assertThat(result.failedFileNames()).isEmpty();
+        assertThat(result.importedSchemaNames()).containsExactly("schema");
+        assertThat(result.importedConstraintsFileNames()).containsExactly("cut.ttl");
+        assertThat(fileNamed(files, "cut.ttl").text()).isEqualTo(SHACL + end);
+        assertThat(fileNamed(files, "cut.ttl").getParseError()).isNotNull();
+        assertThat(result.warnings())
+                .singleElement()
+                .satisfies(warning -> assertThat(warning.fileName()).isEqualTo("cut.ttl"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://www.w3.org/ns/shacl#NodeShape",
+                "http://www.w3.org/2000/01/rdf-schema#Class"
+            })
+    void importGraphs_nTriplesNotUtf8_failsOnlyThatFile(String type) {
+        constraintsFiles();
+        var latin1 =
+                """
+                <http://ex/a> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <%s> .
+                <http://ex/a> <http://www.w3.org/2000/01/rdf-schema#label> "Ger\u00e4t" .
+                """
+                        .formatted(type)
+                        .getBytes(StandardCharsets.ISO_8859_1);
+        var reasons = new HashMap<Integer, String>();
+        var listener =
+                new GraphImportListener() {
+                    @Override
+                    public void failed(int index, String reason) {
+                        reasons.put(index, reason);
+                    }
+                };
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(
+                                new MockMultipartFile("files", "latin1.nt", null, latin1),
+                                schemaFile("schema.ttl", CIM18)),
+                        null,
+                        listener);
+
+        assertThat(result.failedFileNames()).containsExactly("latin1.nt");
+        assertThat(reasons).containsExactly(entry(0, "An N-Triples file has to be UTF-8."));
+        assertThat(result.importedSchemaNames()).containsExactly("schema");
+        assertThat(result.importedConstraintsFileNames()).isEmpty();
     }
 
     @Test
