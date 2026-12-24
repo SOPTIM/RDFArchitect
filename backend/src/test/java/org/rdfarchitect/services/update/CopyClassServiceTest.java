@@ -26,6 +26,8 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFParser;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
@@ -966,6 +968,50 @@ class CopyClassServiceTest {
                         .isTrue();
             }
             assertThat(graph.contains(Node.ANY, RDFA.derivedDomain.asNode(), Node.ANY)).isFalse();
+        }
+    }
+
+    @Test
+    void copyClasses_spacesInMemberLabels_becomeUnderscoresInIris() {
+        var schema =
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+                PREFIX ex:   <http://example.org#>
+
+                ex:Box a rdfs:Class ; rdfs:label "Box"@en ;
+                    ex:uuid "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a11" .
+                ex:size a rdf:Property ; rdfs:label "size "@en ; rdfs:domain ex:Box ;
+                    cims:dataType ex:T ; cims:multiplicity cims:M:1 ;
+                    cims:stereotype <http://iec.ch/TC57/NonStandard/UML#attribute> .
+                ex:lies a rdf:Property ; rdfs:label "lies in"@en ; rdfs:domain ex:Box ;
+                    rdfs:range ex:Box ; cims:inverseRoleName ex:holds ;
+                    cims:AssociationUsed "Yes" ; cims:multiplicity cims:M:1 .
+                ex:holds a rdf:Property ; rdfs:label "holds"@en ; rdfs:domain ex:Box ;
+                    rdfs:range ex:Box ; cims:inverseRoleName ex:lies ;
+                    cims:AssociationUsed "No" ; cims:multiplicity cims:M:1 .
+                """;
+        var graph = GraphFactory.createDefaultGraph();
+        RDFParser.fromString(schema, Lang.TURTLE).parse(graph);
+        TestWorkspaces.createGraph(databasePort, graphIdentifier, graph);
+        var request = new PasteClassesRequestDTO();
+        request.setCopyAttributes(true);
+        request.setCopyAssociations(true);
+        request.setSources(List.of(defaultGraphSource("0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a11")));
+
+        copyClassService.copyClasses(request, graphIdentifier);
+
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var stored = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            assertThat(List.of("Box-Copy.size", "Box-Copy.lies_in"))
+                    .allMatch(
+                            name ->
+                                    stored.contains(
+                                            NodeFactory.createURI(PREFIX + name),
+                                            RDF.type.asNode(),
+                                            RDF.Property.asNode()));
         }
     }
 }
