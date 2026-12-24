@@ -147,7 +147,7 @@ class ClassSave {
         var shown =
                 Objects.requireNonNullElseGet(
                         fetcher.fetchCIMClass(classUuid.toString()), CIMClass::new);
-        if (isChanged(shown.getLabel(), edited.getLabel())
+        if (isRenamed(shown.getLabel(), edited.getLabel())
                 || !uriOf(cls).getPrefix().equals(edited.getUri().getPrefix())) {
             setNewUri(cls, edited.getUri());
         }
@@ -555,13 +555,14 @@ class ClassSave {
 
     // values
 
-    private static boolean isChanged(RDFSLabel shown, RDFSLabel edited) {
+    /** Checks for a new name. Whitespace around a label is not part of the IRI. */
+    private static boolean isRenamed(RDFSLabel shown, RDFSLabel edited) {
         return shown == null || !shown.getValue().strip().equals(edited.getValue().strip());
     }
 
     /** Writes a label in the language of the shown one. Labels in other languages stay. */
     private void editLabel(Resource stored, RDFSLabel shown, RDFSLabel edited) {
-        if (!isChanged(shown, edited)) {
+        if (shown != null && shown.getValue().equals(edited.getValue())) {
             return;
         }
         var language = shown == null ? edited.getLang() : shown.getLang();
@@ -649,7 +650,7 @@ class ClassSave {
             Resource newOwner) {
         var uri = uriOf(stored);
         var oldOwnerPart = uriOf(oldOwner).getSuffix() + ".";
-        if (isChanged(shownLabel, newLabel) || !uri.getPrefix().equals(newPrefix)) {
+        if (isRenamed(shownLabel, newLabel) || !uri.getPrefix().equals(newPrefix)) {
             setNewUri(stored, memberUri(newPrefix, newOwner, newLabel));
         } else if (uri.getSuffix().startsWith(oldOwnerPart)) {
             var name = uri.getSuffix().substring(oldOwnerPart.length());

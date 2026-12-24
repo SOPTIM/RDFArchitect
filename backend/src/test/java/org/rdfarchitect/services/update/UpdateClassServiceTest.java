@@ -691,17 +691,63 @@ class UpdateClassServiceTest {
         return model;
     }
 
-    @Test
-    void replaceClass_newNameBelongsToPropertyNotShown_throwsConflict() {
-        importSchema("B");
+    @ParameterizedTest
+    @ValueSource(strings = {"hidden", "noted"})
+    void replaceClass_newNameBelongsToResourceNotShown_throwsConflict(String takenName) {
+        importTurtle(SCHEMA.formatted("B") + "ex:C.noted ex:note \"no type\" .");
         var original = export();
         var cls = readClass(EX + "C");
-        cls.getAssociationPairs().getFirst().getFrom().setLabel("hidden");
+        cls.getAssociationPairs().getFirst().getFrom().setLabel(takenName);
 
         assertThatThrownBy(() -> updateClassService.replaceClass(graphIdentifier, cls))
-                .isInstanceOf(ResourceConflictException.class);
+                .isInstanceOf(ResourceConflictException.class)
+                .hasMessageContaining(EX + "C." + takenName);
 
         assertThat(export().isIsomorphicWith(original)).isTrue();
+    }
+
+    @Test
+    void replaceClass_newNameIsOnlyReferenced_takesOverIri() {
+        importTurtle(schemaWithMembers() + "ex:N rdfs:seeAlso ex:M.seen .");
+        var expected = withNewNames(export(), "M", Map.of("a", "seen"));
+        var cls = readClass(EX + "M");
+        cls.getAttributes().getFirst().setLabel("seen");
+
+        updateClassService.replaceClass(graphIdentifier, cls);
+
+        assertThat(export().isIsomorphicWith(expected)).isTrue();
+    }
+
+    @Test
+    void replaceClass_whitespaceAroundLabelsRemoved_correctsLabelsAndKeepsIris() {
+        var association = " ; rdfs:domain ex:K ; rdfs:range ex:K";
+        var schema =
+                PREFIXES
+                        + "ex:K a rdfs:Class ; rdfs:label \"K \"@en ; "
+                        + "cims:stereotype uml:enumeration . "
+                        + "ex:K.x a ex:K ; rdfs:label \"x \"@en ."
+                        + attribute(
+                                "K.a",
+                                "rdfs:label \" a\"@en ; rdfs:domain ex:K ; cims:dataType ex:T")
+                        + association("K.p", "K.q", "rdfs:label \"p\\t\"@en" + association)
+                        + association("K.q", "K.p", "rdfs:label \" q \"@en" + association);
+        importTurtle(schema);
+        var expected = export();
+        for (var label : expected.listStatements(null, RDFS.label, (RDFNode) null).toList()) {
+            label.changeObject(expected.createLiteral(label.getString().strip(), "en"));
+        }
+        var cls = readClass(EX + "K");
+        cls.setLabel(cls.getLabel().strip());
+        cls.getAttributes().forEach(a -> a.setLabel(a.getLabel().strip()));
+        cls.getEnumEntries().forEach(e -> e.setLabel(e.getLabel().strip()));
+        for (var pair : cls.getAssociationPairs()) {
+            pair.getFrom().setLabel(pair.getFrom().getLabel().strip());
+            pair.getTo().setLabel(pair.getTo().getLabel().strip());
+        }
+
+        updateClassService.replaceClass(graphIdentifier, cls);
+
+        assertThat(export().isIsomorphicWith(expected)).isTrue();
     }
 
     @Test

@@ -638,26 +638,26 @@ public class CIMUpdates {
     /**
      * Prepares the target URI of a rename for its new owner. A URI that is only referenced by other
      * resources carries a {@code rdfa:uuid} of its own; that identity is dropped so the renamed
-     * resource becomes the single owner of the URI. A URI that is still owned by another existing
-     * resource cannot be taken over.
+     * resource becomes the single owner of the URI. A URI with any other statement of its own
+     * cannot be taken over.
      *
      * @return the dropped uuid, or {@code null} if the uri carried no foreign identity.
      */
     UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
         var model = ModelFactory.createModelForGraph(graph);
         var resource = model.getResource(uri.toString());
+        if (!CIMResourceUtils.isExternalResource(resource)) {
+            throw new ResourceConflictException(
+                    "Cannot save "
+                            + uri
+                            + " because another resource with the same IRI already exists.");
+        }
         var foreignUuids =
                 resource.listProperties(RDFA.uuid).toList().stream()
                         .filter(stmt -> !stmt.getString().equals(newOwnerUuid.toString()))
                         .toList();
         if (foreignUuids.isEmpty()) {
             return null;
-        }
-        if (!CIMResourceUtils.isExternalResource(resource)) {
-            throw new ResourceConflictException(
-                    "Cannot save "
-                            + uri
-                            + " because another resource with the same IRI already exists.");
         }
         model.remove(foreignUuids);
         return UUID.fromString(foreignUuids.getFirst().getString());

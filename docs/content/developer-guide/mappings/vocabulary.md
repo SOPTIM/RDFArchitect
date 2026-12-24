@@ -77,7 +77,8 @@ A save runs in this order:
 
 Rules:
 
-- A new IRI that belongs to another resource of the schema is refused (HTTP 409).
+- A new IRI that has statements of its own in the schema is refused (HTTP 409). An IRI that is only referenced can be used.
+- Whitespace around a label is not part of the IRI. Removing it changes only the label.
 - The class comes from the UUID in the request, not from the IRI the editor builds from namespace and label.
 - Of several labels, the editor shows the English one, then one without a language, then the first in alphabetical order. An edited label keeps its language.
 - A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`.
