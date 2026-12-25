@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.database.ConstraintsFile;
+import org.rdfarchitect.database.ConstraintsFilesGraph;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
 import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
@@ -148,6 +150,27 @@ class WorkspaceTest {
         // Assert
         assertThat(workspace.listSchemaNames())
                 .containsExactlyInAnyOrder("my profile", "legacy", "legacy-2");
+    }
+
+    @Test
+    void constructor_datasetWithConstraintsFilesGraph_readsItAsFilesNotAsSchema() {
+        // Arrange
+        var file = new ConstraintsFile(UUID.randomUUID(), "EQ.ttl", "# rules\r\n");
+        var dataset = DatasetFactory.create();
+        dataset.getNamedModel(SchemaIri.of("EQ")).getGraph().add(TestRDFUtils.triple("a a a"));
+        dataset.addNamedModel(
+                ConstraintsFilesGraph.IRI, ConstraintsFilesGraph.write(List.of(file)));
+
+        // Act
+        Workspace workspace = new Workspace(WORKSPACE, dataset);
+
+        // Assert
+        assertThat(workspace.listSchemaNames()).containsExactly("EQ");
+        try (var transaction = workspace.begin(ReadWrite.READ)) {
+            assertThat(transaction.constraintsFiles()).containsExactly(entry(file.getId(), file));
+            assertThat(transaction.constraintsFiles().get(file.getId()).text())
+                    .isEqualTo("# rules\r\n");
+        }
     }
 
     @Test

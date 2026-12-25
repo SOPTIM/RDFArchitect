@@ -33,14 +33,26 @@ Frontend:
 
 - The schemas of the workspace, without `rdfa:uuid` triples. The editor adds new UUIDs on load.
 - The namespace prefixes of the workspace.
+- The [constraints files](/user-guide/shacl), with their ids, names and texts as stored.
 
-Not included: constraints files, layout, custom diagrams, colors, history. Layout and diagrams refer to UUIDs, which are not kept.
+All three are read in one read transaction, so a snapshot shows one state of the workspace.
+
+Not included: layout, custom diagrams, colors, history. Layout and diagrams refer to UUIDs, which are not kept.
+
+### Constraints files in a dataset {#constraints-files}
+
+`database/ConstraintsFilesGraph` writes and reads the reserved named graph `urn:rdfarchitect:shacl-files`:
+
+- One resource per file, `<urn:uuid:{id}>`, with `<urn:rdfarchitect:shacl-files#name>` and `<urn:rdfarchitect:shacl-files#text>` as `xsd:string` literals.
+- `Workspace(String, Dataset)` reads the graph into files and never turns it into a schema. This applies to loaded snapshots and to datasets a session loads on start. A dataset without the graph has no files.
+- A resource that does not make one valid file is skipped and logged: a subject that is no `urn:uuid:` IRI (upper or lower case), not exactly one name and one text, a literal that is no `xsd:string`, an invalid name, or an id or a name already taken.
+- A text that does not parse is loaded with its parse error.
 
 ## Fuseki adapter
 
 `FusekiSnapshotAdapter` uses the admin API (`FusekiHttpAdminProtocol`) and the SPARQL endpoints of the dataset. Loading is in `SessionDataStoreImpl.fetchSnapshot`.
 
-- Create: one `tdb2` dataset per snapshot. Each schema is a named graph `urn:rdfa:schema:<percent-encoded schema name>` (`SchemaIri`), written with the workspace prefixes in one write transaction. Each schema is read in its own transaction. On failure the dataset is deleted.
+- Create: one `tdb2` dataset per snapshot. Each schema is a named graph `urn:rdfa:schema:<percent-encoded schema name>` (`SchemaIri`), written with the workspace prefixes in one write transaction, together with the [constraints files graph](#constraints-files) if the workspace has files. On failure the dataset is deleted.
 - Load: prefixes come from the [prefixes service](/admin-guide/fuseki#prefixes-service). The load history is dropped ([Change History](/developer-guide/internals/change-history#changes-without-history)), so the snapshot opens with an empty changelog.
 - The admin API under `/$/` must be reachable from the backend: [admin endpoints](/admin-guide/fuseki#admin-endpoints).
 
@@ -53,9 +65,11 @@ Not included: constraints files, layout, custom diagrams, colors, history. Layou
 | create | Fuseki if `isAvailable()` (ping) succeeds; if the ping fails or Fuseki then throws a `DatabaseException`, the snapshot goes to memory. A warning is logged. |
 | load | memory first (its tokens are unknown to Fuseki), then Fuseki. A Fuseki error fails the load. |
 
-On create, errors count as unavailable because Fuseki can answer the ping and still refuse the admin API.
+On create, errors count as unavailable because Fuseki can answer the ping and still refuse the admin API. The workspace is read before the Fuseki dataset is created; a read failure that is no `DatabaseException` is not caught, because the in-memory adapter would read the same workspace.
 
 In-memory snapshots are shared by all sessions of the backend and lost on restart, so their links stop working.
+
+Opening an in-memory link again in the same session writes the snapshot into the existing copy: its schemas replace those of the same name, and its constraints files replace all files of the copy.
 
 ## Read-only
 
@@ -68,4 +82,4 @@ Fuseki itself is not protected: [read-only snapshots](/admin-guide/fuseki#read-o
 
 ## Tests
 
-In `backend/src/test/java/org/rdfarchitect/database/snapshots/`: `FallbackSnapshotAdapterTest`, `InMemorySnapshotAdapterTest`. `FusekiSnapshotAdapter` has no unit test.
+In `backend/src/test/java/org/rdfarchitect/database/snapshots/`: `FallbackSnapshotAdapterTest`, `FusekiSnapshotAdapterTest` (creating a snapshot against a stub Fuseki: which graphs are written), `InMemorySnapshotAdapterTest`. `ConstraintsFilesGraphTest` and `WorkspaceTest` cover how the constraints files graph is written and loaded.

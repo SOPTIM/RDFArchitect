@@ -107,7 +107,6 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 
 ## Limitations
 
-- [Snapshots](/user-guide/sharing) do not contain the constraints files. Send the workspace file when they matter.
 - RDFArchitect does not check whether a file's rules fit the schemas. A rule that names a class no schema has is kept and shown nowhere.
 
 ## Validating instance data

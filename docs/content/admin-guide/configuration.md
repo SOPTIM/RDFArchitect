@@ -33,7 +33,7 @@ Override any key at runtime, without rebuilding:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `database.http.endpoint` | `http://localhost:3030` | Fuseki base URL |
-| `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
+| `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. A dataset's graph `urn:rdfarchitect:shacl-files` becomes the workspace's constraints files, not a schema ([Constraints files in a dataset](/developer-guide/internals/snapshots#constraints-files)). `false`: sessions start empty and Fuseki is not asked |
 | `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
 | `git.import.enabled` | `true` | Import of workspaces from Git and its endpoint ([Git import](#git-import)) |

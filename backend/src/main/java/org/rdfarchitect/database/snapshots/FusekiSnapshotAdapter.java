@@ -22,13 +22,14 @@ import static org.rdfarchitect.database.snapshots.SnapshotUtils.findSnapshotName
 import static org.rdfarchitect.database.snapshots.SnapshotUtils.generateBase64Token;
 
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdfconnection.RDFConnection;
 import org.apache.jena.system.Txn;
 import org.rdfarchitect.config.DatabaseConfig;
+import org.rdfarchitect.database.ConstraintsFilesGraph;
 import org.rdfarchitect.database.DatabaseConnection;
 import org.rdfarchitect.database.DatabasePort;
-import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.SnapshotPort;
 import org.rdfarchitect.database.implementations.http.FusekiHttpAdminProtocol;
@@ -36,6 +37,9 @@ import org.rdfarchitect.exception.database.DataAccessException;
 import org.rdfarchitect.exception.database.FusekiServerException;
 import org.rdfarchitect.exception.database.SnapshotException;
 import org.rdfarchitect.rdf.graph.GraphUtils;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class FusekiSnapshotAdapter implements SnapshotPort {
 
@@ -66,22 +70,39 @@ public class FusekiSnapshotAdapter implements SnapshotPort {
         var base64Token = generateBase64Token();
         String snapshotName = constructSnapshotName(workspaceName, base64Token);
         String fusekiSnapshotURL = fusekiEndpoint + "/" + snapshotName;
+        var modelsByGraphIri = readWorkspace(workspaceName);
 
         fusekiHttpAdminProtocol.createDataset(snapshotName);
 
         try (RDFConnection conn = RDFConnection.connect(fusekiSnapshotURL)) {
-            Txn.executeWrite(
-                    conn,
-                    () -> {
-                        for (var schemaName : databasePort.listSchemaNames(workspaceName)) {
-                            transferGraph(conn, new GraphIdentifier(workspaceName, schemaName));
-                        }
-                    });
+            Txn.executeWrite(conn, () -> modelsByGraphIri.forEach(conn::put));
         } catch (Exception e) {
             fusekiHttpAdminProtocol.deleteDataset(snapshotName);
             throw new DataAccessException("Error creating dataset snapshot", e);
         }
         return base64Token;
+    }
+
+    /**
+     * Reads the schemas, their prefixes and the constraints files in one transaction, so that the
+     * snapshot shows one state of the workspace.
+     */
+    private Map<String, Model> readWorkspace(String workspaceName) {
+        var modelsByGraphIri = new LinkedHashMap<String, Model>();
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            for (var schemaName : transaction.schemaNames()) {
+                var copiedGraph = GraphUtils.deepCopy(transaction.graph(schemaName).getRdfGraph());
+                copiedGraph.getPrefixMapping().setNsPrefixes(transaction.prefixes());
+                GraphUtils.removeUUIDs(copiedGraph);
+                modelsByGraphIri.put(
+                        SchemaIri.of(schemaName), ModelFactory.createModelForGraph(copiedGraph));
+            }
+            var files = transaction.constraintsFiles().values();
+            if (!files.isEmpty()) {
+                modelsByGraphIri.put(ConstraintsFilesGraph.IRI, ConstraintsFilesGraph.write(files));
+            }
+        }
+        return modelsByGraphIri;
     }
 
     @Override
@@ -103,24 +124,5 @@ public class FusekiSnapshotAdapter implements SnapshotPort {
     @Override
     public boolean isAvailable() {
         return fusekiHttpAdminProtocol.ping();
-    }
-
-    private void transferGraph(RDFConnection conn, GraphIdentifier graphIdentifier) {
-        try (var transaction =
-                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
-            var ctx = transaction.graph(graphIdentifier.schemaName());
-            var copiedGraph = GraphUtils.deepCopy(ctx.getRdfGraph());
-            copiedGraph
-                    .getPrefixMapping()
-                    .setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
-
-            GraphUtils.removeUUIDs(copiedGraph);
-
-            conn.put(
-                    SchemaIri.of(graphIdentifier.schemaName()),
-                    ModelFactory.createModelForGraph(copiedGraph));
-        } catch (Exception e) {
-            throw new FusekiServerException(e.getMessage());
-        }
     }
 }

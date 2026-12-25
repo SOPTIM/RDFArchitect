@@ -30,11 +30,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.exception.database.DataAccessException;
 import org.rdfarchitect.exception.database.SnapshotException;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 class InMemorySnapshotAdapterTest {
 
@@ -146,6 +151,61 @@ class InMemorySnapshotAdapterTest {
         assertEquals(
                 "http://example.com/",
                 databasePort.getPrefixMapping(snapshotName).getNsPrefixURI("ex"));
+    }
+
+    @Test
+    void fetchSnapshot_workspaceWithFilesOnly_carriesTheFiles() {
+        SessionContext.setSessionId("session-a");
+        var files =
+                List.of(
+                        new ConstraintsFile(UUID.randomUUID(), "crlf.ttl", "# a\r\n# b\r\n"),
+                        new ConstraintsFile(UUID.randomUUID(), "broken.ttl", "ex:a ex:b"));
+        databasePort.createWorkspaceIfAbsent(DATASET);
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.WRITE)) {
+            files.forEach(file -> transaction.constraintsFiles().put(file.getId(), file));
+            transaction.commit("added the files");
+        }
+        var token = adapter.createSnapshot(DATASET);
+
+        SessionContext.setSessionId("session-b");
+        adapter.fetchSnapshot(token);
+
+        var snapshotName = SnapshotUtils.constructSnapshotName(DATASET, token);
+        try (var transaction = databasePort.beginTransaction(snapshotName, ReadWrite.READ)) {
+            assertEquals(Set.copyOf(files), Set.copyOf(transaction.constraintsFiles().values()));
+            assertEquals(
+                    "# a\r\n# b\r\n",
+                    transaction.constraintsFiles().get(files.getFirst().getId()).text());
+        }
+        assertFalse(databasePort.isWorkspaceEmpty(snapshotName));
+    }
+
+    @Test
+    void fetchSnapshot_openedAgainAfterEdits_hasExactlyTheSnapshotsFiles() {
+        SessionContext.setSessionId("session-a");
+        var shared = new ConstraintsFile(UUID.randomUUID(), "x.ttl", "# shared\n");
+        databasePort.createWorkspaceIfAbsent(DATASET);
+        try (var transaction = databasePort.beginTransaction(DATASET, ReadWrite.WRITE)) {
+            transaction.constraintsFiles().put(shared.getId(), shared);
+            transaction.commit("added x.ttl");
+        }
+        var token = adapter.createSnapshot(DATASET);
+        SessionContext.setSessionId("session-b");
+        adapter.fetchSnapshot(token);
+        var snapshotName = SnapshotUtils.constructSnapshotName(DATASET, token);
+        databasePort.enableEditing(snapshotName);
+        try (var transaction = databasePort.beginTransaction(snapshotName, ReadWrite.WRITE)) {
+            transaction.constraintsFiles().put(shared.getId(), shared.withName("y.ttl"));
+            var created = new ConstraintsFile(UUID.randomUUID(), "x.ttl", "# own\n");
+            transaction.constraintsFiles().put(created.getId(), created);
+            transaction.commit("renamed x.ttl to y.ttl and added x.ttl");
+        }
+
+        adapter.fetchSnapshot(token);
+
+        try (var transaction = databasePort.beginTransaction(snapshotName, ReadWrite.READ)) {
+            assertEquals(Set.of(shared), Set.copyOf(transaction.constraintsFiles().values()));
+        }
     }
 
     private void createSampleDataset() {
