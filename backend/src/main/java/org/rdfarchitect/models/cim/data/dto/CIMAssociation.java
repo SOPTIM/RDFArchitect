@@ -62,9 +62,7 @@ public class CIMAssociation {
      * opposite end.
      *
      * <p>Written but not yet read back: the select query does not bind them and the API carries no
-     * field for them, so {@code replaceAssociations} — which deletes every triple of both halves
-     * and rewrites them from this DTO — drops them on the first save. Closing that is the same work
-     * as moving the editing services onto the write facade.
+     * field for them. {@code replaceAssociations} leaves the stereotypes of a stored half alone.
      */
     @Builder.Default private List<CIMSStereotype> stereotypes = new ArrayList<>();
 }

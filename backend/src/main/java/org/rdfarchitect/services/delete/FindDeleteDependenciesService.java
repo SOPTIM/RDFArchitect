@@ -168,12 +168,15 @@ public class FindDeleteDependenciesService implements FindDeleteDependenciesUseC
                                                 CimResourceType.ATTRIBUTE,
                                                 AffectedResourceReason
                                                         .USES_DELETED_CLASS_AS_DATATYPE,
-                                                createResourceIdentifier(
-                                                        attr.getProperty(RDFS.domain)
-                                                                .getObject()
-                                                                .asResource()))
+                                                findDomain(attr))
                                         .setActions(childActions))
                 .toList();
+    }
+
+    /** Returns the class of an attribute, or {@code null} if the schema names none. */
+    private ResourceIdentifier findDomain(Resource attribute) {
+        var domain = attribute.getPropertyResourceValue(RDFS.domain);
+        return domain == null ? null : createResourceIdentifier(domain);
     }
 
     private List<AffectedResource> findAffectedAssociationsForClass(

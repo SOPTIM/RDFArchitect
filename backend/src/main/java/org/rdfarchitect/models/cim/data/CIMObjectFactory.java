@@ -33,7 +33,6 @@ import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSSubClassOf;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.CIMSDataType;
-import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
 
 import java.util.ArrayList;
@@ -414,17 +413,15 @@ public class CIMObjectFactory {
 
     /**
      * Creates a List of {@link CIMEnumEntry CIMEnumEntries} with one entry per URI. An entry with
-     * several stereotypes, labels or comments spans several rows; the first row is used.
+     * several stereotypes, labels or comments spans several rows.
      *
      * @param enumEntriesResultSet {@link ResultSet} with results bound to {@link CIMQueryVars}.
      * @return a list containing {@link CIMEnumEntry CIMEnumEntries}, in the order of the rows.
      */
     public static List<CIMEnumEntry> createCIMEnumEntryList(ResultSet enumEntriesResultSet) {
-        var entriesByUri = new LinkedHashMap<URI, CIMEnumEntry>();
-        while (enumEntriesResultSet.hasNext()) {
-            var entry = createCIMEnumEntry(enumEntriesResultSet.next());
-            entriesByUri.putIfAbsent(entry.getUri(), entry);
-        }
-        return new ArrayList<>(entriesByUri.values());
+        return firstPerKey(
+                createObjectList(enumEntriesResultSet, CIMObjectFactory::createCIMEnumEntry),
+                CIMEnumEntry::getUri,
+                Comparator.comparing(CIMEnumEntry::getLabel, SHOWN_LABEL_FIRST));
     }
 }

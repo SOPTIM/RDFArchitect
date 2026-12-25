@@ -65,6 +65,7 @@ export function mapClassDtoToReactiveClass(classDto, context, getClassByUuid) {
     const associations = mapAssociationDtoListToReactiveAssociationList(
         classDto.associationPairs,
         context.classes,
+        classDto.uuid,
     );
 
     const enumEntries = mapEnumEntryListToReactiveEnumEntryList(
@@ -127,6 +128,7 @@ export function mapSuperClassesToInherited(rootSuperClass, classes = []) {
                         mapAssociationDtoToReactiveAssociation(
                             association,
                             classes,
+                            node.uuid,
                         ),
                     ),
             ),
@@ -184,39 +186,45 @@ function mapAttributeDtoToReactiveAttribute(attributeDto) {
  * Maps an array of association pair DTOs to an array of reactive associations
  * @param {Array<Object>} associationPairs - Array of association pair DTOs
  * @param {Array} classes - Array of existing classes for resolving references
+ * @param {string} classUuid - The uuid of the class the associations belong to
  * @returns {Array<ReactiveAssociation>} Array of reactive association objects
  */
 function mapAssociationDtoListToReactiveAssociationList(
     associationPairs,
     classes,
+    classUuid,
 ) {
     return associationPairs.map(association =>
-        mapAssociationDtoToReactiveAssociation(association, classes),
+        mapAssociationDtoToReactiveAssociation(association, classes, classUuid),
     );
 }
 
 /**
  * Maps a single association DTO to a reactive association object
  * @param {Object} associationDto - The association data transfer object containing 'from' and 'to' properties
- * @param {Array} classes - Array of existing classes for resolving domain and target UUIDs
+ * @param {Array} classes - Array of existing classes for resolving the target UUID
+ * @param {string} classUuid - The uuid of the class the association belongs to
  * @returns {ReactiveAssociation} The reactive association object with parsed properties and inverse
  */
-function mapAssociationDtoToReactiveAssociation(associationDto, classes) {
+function mapAssociationDtoToReactiveAssociation(
+    associationDto,
+    classes,
+    classUuid,
+) {
     const fromMultiplicity = parseMultiplicity(
         associationDto.from.multiplicity,
     );
     const toMultiplicity = parseMultiplicity(associationDto.to.multiplicity);
-    const targetUuid = classes.find(
-        cls => cls.iri === associationDto.to.domain,
-    )?.uuid;
-    const domainUuid = classes.find(
-        cls => cls.iri === associationDto.from.domain,
-    )?.uuid;
+    const isSelfAssociation =
+        associationDto.to.domain === associationDto.from.domain;
+    const targetUuid = isSelfAssociation
+        ? classUuid
+        : classes.find(cls => cls.iri === associationDto.to.domain)?.uuid;
     return {
         uuid: associationDto.from.uuid,
         label: associationDto.from.label,
         namespace: associationDto.from.prefix,
-        domain: domainUuid,
+        domain: classUuid,
         target: targetUuid,
         multiplicityLowerBound: fromMultiplicity.lowerBound,
         multiplicityUpperBound: fromMultiplicity.upperBound,

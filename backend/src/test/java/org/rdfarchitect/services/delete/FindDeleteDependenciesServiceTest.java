@@ -23,9 +23,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.apache.jena.vocabulary.RDF;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.rdfarchitect.api.dto.delete.DeleteAction;
 import org.rdfarchitect.api.dto.delete.relations.AffectedAssociation;
+import org.rdfarchitect.api.dto.delete.relations.AffectedOwnedResource;
 import org.rdfarchitect.api.dto.delete.relations.AffectedResource;
 import org.rdfarchitect.api.dto.delete.relations.AffectedResource.AffectedResourceReason;
 import org.rdfarchitect.database.DatabasePort;
@@ -41,6 +44,8 @@ import org.rdfarchitect.database.GraphContext;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.database.inmemory.Workspace;
+import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUtils.CimResourceType;
 
 import java.io.IOException;
@@ -381,5 +386,26 @@ class FindDeleteDependenciesServiceTest {
         when(transaction.graph(anyString())).thenReturn(graph);
         when(databasePort.beginTransaction(anyString(), any(ReadWrite.class)))
                 .thenReturn(transaction);
+    }
+
+    @Test
+    void getDeleteDependencies_attributeWithoutDomainUsesDatatype_returnsAttributeWithoutDomain() {
+        try (var transaction = workspace.begin(ReadWrite.WRITE)) {
+            var model =
+                    ModelFactory.createModelForGraph(
+                            transaction.graph(GRAPH_IDENTIFIER.schemaName()).getRdfGraph());
+            model.createResource("http://example.org#noDomain", RDF.Property)
+                    .addProperty(CIMS.stereotype, CIMStereotypes.attribute)
+                    .addProperty(
+                            CIMS.datatype,
+                            model.getResource("http://iec.ch/TC57/CIM100#DatatypeClass"));
+            transaction.commit("added an attribute without domain");
+        }
+
+        assertThat(getDeleteDependencies(DATATYPE_CLASS_UUID).getChildren())
+                .filteredOn(child -> child.getResourceIdentifier().getLabel().equals("noDomain"))
+                .singleElement()
+                .extracting(child -> ((AffectedOwnedResource) child).getDomain())
+                .isNull();
     }
 }

@@ -24,6 +24,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -34,6 +35,7 @@ import org.rdfarchitect.models.changelog.ParticipantId;
 import org.rdfarchitect.models.changelog.ParticipantVersion;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.graph.DeltaCompressible;
 
 import java.lang.ref.Reference;
@@ -198,6 +200,19 @@ class ChangeLogEntryMapperTest {
                                 .containsExactly("before"));
         Reference.reachabilityFence(
                 List.of(firstAdditions, firstDeletions, secondAdditions, secondDeletions));
+    }
+
+    @Test
+    void mapTriples_derivedDomain_isLeftOut() {
+        var graph = graphOf(triple(ADDED));
+        var subject = NodeFactory.createURI(SUB);
+        var domain = NodeFactory.createURI(OBJ1);
+        graph.add(subject, RDFS.domain.asNode(), domain);
+        graph.add(subject, RDFA.derivedDomain.asNode(), domain);
+
+        assertThat(changeLogEntryMapper.mapTriples(graph))
+                .extracting(TripleDTO::getPredicate)
+                .containsExactly(PRED);
     }
 
     private static Triple triple(String object) {

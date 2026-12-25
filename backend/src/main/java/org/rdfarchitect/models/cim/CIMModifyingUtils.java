@@ -23,6 +23,8 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.Property;
+import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.Statement;
 import org.apache.jena.vocabulary.RDF;
@@ -30,6 +32,10 @@ import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
+
+import java.util.Comparator;
 
 @UtilityClass
 public class CIMModifyingUtils {
@@ -149,5 +155,48 @@ public class CIMModifyingUtils {
                                     RDFS.comment.asNode(),
                                     newComment.asTypedLiteral().asNode());
                         });
+    }
+
+    /**
+     * Leaves every class and property with one {@code rdfs:comment}, the one the editor shows. Of
+     * several, that is the first in alphabetical order; the others become {@link
+     * RDFA#furtherComment}.
+     *
+     * @param graph the graph holding the cim schema
+     */
+    public void separateFurtherComments(Graph graph) {
+        var model = ModelFactory.createModelForGraph(graph);
+        var resources =
+                model.listSubjectsWithProperty(RDFS.comment)
+                        .filterKeep(
+                                resource ->
+                                        resource.hasProperty(RDF.type, RDFS.Class)
+                                                || resource.hasProperty(RDF.type, RDF.Property))
+                        .toList();
+        for (var resource : resources) {
+            resource.listProperties(RDFS.comment).toList().stream()
+                    .sorted(Comparator.comparing(comment -> comment.getObject().toString()))
+                    .skip(1)
+                    .forEach(comment -> replacePredicate(comment, RDFA.furtherComment));
+        }
+    }
+
+    /**
+     * Removes everything from a stored schema that is not part of it: derived domains and the
+     * separation of further comments. UUIDs stay.
+     *
+     * @param graph the graph holding the cim schema
+     */
+    public void removeInternalStatements(Graph graph) {
+        DerivedDomainUtils.removeDerivedDomains(graph);
+        ModelFactory.createModelForGraph(graph)
+                .listStatements(null, RDFA.furtherComment, (RDFNode) null)
+                .toList()
+                .forEach(comment -> replacePredicate(comment, RDFS.comment));
+    }
+
+    private void replacePredicate(Statement statement, Property predicate) {
+        statement.getModel().add(statement.getSubject(), predicate, statement.getObject());
+        statement.remove();
     }
 }

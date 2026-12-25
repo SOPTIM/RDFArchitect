@@ -30,6 +30,15 @@ public interface UpdateAssociationsUseCase {
             UUID classUUID,
             List<AssociationPairDTO> associationPairList);
 
+    /**
+     * Replaces an association of a class and its inverse.
+     *
+     * @param graphIdentifier the schema that contains the class
+     * @param classUUID the UUID of the class the association belongs to; it decides, not the domain
+     *     of the association
+     * @param associationPair both ends with the values to save
+     * @return the UUIDs of both ends
+     */
     AssociationsService.AssociationUUIDs replaceAssociation(
-            GraphIdentifier graphIdentifier, AssociationPairDTO associationPair);
+            GraphIdentifier graphIdentifier, UUID classUUID, AssociationPairDTO associationPair);
 }

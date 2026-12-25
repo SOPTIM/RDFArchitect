@@ -23,6 +23,7 @@ import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.shared.JenaException;
 import org.rdfarchitect.exception.database.DataAccessException;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.rdfarchitect.rdf.graph.source.GraphSource;
 import org.springframework.web.multipart.MultipartFile;
@@ -58,6 +59,7 @@ public class GraphFileSourceImpl implements GraphSource {
             } else {
                 model.read(file.getInputStream(), null, lang.getName());
             }
+            DerivedDomainUtils.deriveDomains(model);
             graph = model.getGraph();
             if (graph == null) {
                 throw new DataAccessException("Unable to get graph from file " + fileName + ".");

@@ -88,7 +88,7 @@ public class ClassAllEnumEntriesRESTController {
 
         var newEnumEntryUUID =
                 replaceOrCreateEnumEntryUseCase.replaceOrCreateEnumEntry(
-                        graphIdentifier, enumEntry);
+                        graphIdentifier, UUID.fromString(classUUID), enumEntry);
 
         logger.info(
                 "Sending response to POST request: \"/api/workspaces/{{}}/schemas/{{}}/classes/{{}}/enumentries\" from \"{}\".",
