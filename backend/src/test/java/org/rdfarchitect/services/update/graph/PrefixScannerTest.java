@@ -101,6 +101,27 @@ class PrefixScannerTest {
                 .isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "ex:A a rdfs:Class ., SCHEMA",
+        "{ ex:A a rdfs:Class . }, SCHEMA",
+        "ex:S a sh:NodeShape ., CONSTRAINTS"
+    })
+    void scan_trigWithShaclPrefix_countsTheStatementsOfTheDefaultGraph(
+            String statements, Content expected) {
+        var trig =
+                """
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix sh:   <http://www.w3.org/ns/shacl#> .
+                @prefix ex:   <http://example.com/> .
+                %s
+                """
+                        .formatted(statements);
+
+        assertThat(PrefixScanner.scan("file.trig", file("file.trig", trig)).content())
+                .isEqualTo(expected);
+    }
+
     @Test
     void scan_turtle_readsEveryPrefixDeclaration() {
         var turtle =

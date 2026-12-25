@@ -22,6 +22,7 @@ import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.system.StreamRDFBase;
 import org.apache.jena.shacl.vocabulary.SHACL;
+import org.apache.jena.sparql.core.Quad;
 import org.apache.jena.vocabulary.OWL2;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
@@ -132,6 +133,16 @@ final class PrefixScanner {
                 schema |= SCHEMA_TYPES.contains(type);
                 constraints |= type.startsWith(SHACL.getURI());
                 profile |= type.equals(PROFILE_TYPE);
+            }
+        }
+
+        /**
+         * Counts the default graph of a TriG or N-Quads file, which the parser hands over as quads.
+         */
+        @Override
+        public void quad(Quad quad) {
+            if (quad.isDefaultGraph()) {
+                triple(quad.asTriple());
             }
         }
 
