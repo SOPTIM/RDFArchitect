@@ -35,6 +35,7 @@ import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.exception.database.ConstraintsFileNameTakenException;
 import org.rdfarchitect.services.shacl.files.CreateConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.DeleteConstraintsFileUseCase;
+import org.rdfarchitect.services.shacl.files.GetConstraintsFileRevisionUseCase;
 import org.rdfarchitect.services.shacl.files.GetConstraintsFileTextUseCase;
 import org.rdfarchitect.services.shacl.files.ImportConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.ListConstraintsFilesUseCase;
@@ -95,6 +96,7 @@ public class ConstraintsFilesRESTController {
     private final CreateConstraintsFileUseCase createConstraintsFileUseCase;
     private final ImportConstraintsFileUseCase importConstraintsFileUseCase;
     private final GetConstraintsFileTextUseCase getConstraintsFileTextUseCase;
+    private final GetConstraintsFileRevisionUseCase getConstraintsFileRevisionUseCase;
     private final ReplaceConstraintsFileTextUseCase replaceConstraintsFileTextUseCase;
     private final RenameConstraintsFileUseCase renameConstraintsFileUseCase;
     private final DeleteConstraintsFileUseCase deleteConstraintsFileUseCase;
@@ -301,6 +303,56 @@ public class ConstraintsFilesRESTController {
                 .headers(headers)
                 .eTag(file.getRevision())
                 .header(REVISION_HEADER, file.getRevision())
+                .contentType(TURTLE_UTF8)
+                .body(file.text());
+    }
+
+    @Operation(
+            summary = "Get an earlier text of a constraints file",
+            description =
+                    "Returns the text of a revision that the changelog names, also of a deleted"
+                            + " file or an undone change.",
+            tags = {"shacl"},
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        headers = @Header(name = HttpHeaders.ETAG, description = ETAG_DESCRIPTION),
+                        content = @Content(mediaType = TURTLE, schema = @Schema(type = "string"))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "The history does not hold this revision of the file.")
+            })
+    @GetMapping(path = "/{fileId}/revisions/{revision}", produces = TURTLE)
+    public ResponseEntity<String> getConstraintsFileRevision(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
+            @Parameter(description = "The name of the workspace.") @PathVariable
+                    String workspaceName,
+            @Parameter(description = "The id of the file.") @PathVariable UUID fileId,
+            @Parameter(description = "The revision of the text.") @PathVariable String revision) {
+        logger.info(
+                "Received GET request: \"" + FILES_PATH + "/{{}}/revisions/{{}}\" from \"{}\".",
+                workspaceName,
+                fileId,
+                revision,
+                originURL);
+        var file =
+                getConstraintsFileRevisionUseCase.getConstraintsFileRevision(
+                        workspaceName, fileId, revision);
+        logger.info(
+                "Sending response to GET request: \""
+                        + FILES_PATH
+                        + "/{{}}/revisions/{{}}\" to \"{}\".",
+                workspaceName,
+                fileId,
+                revision,
+                originURL);
+        return ResponseEntity.ok()
+                .eTag(file.getRevision())
                 .contentType(TURTLE_UTF8)
                 .body(file.text());
     }

@@ -30,6 +30,7 @@ import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.models.changelog.CapturedState;
 import org.rdfarchitect.models.changelog.ChangeLogParticipant;
 import org.rdfarchitect.models.changelog.ContextDelta;
+import org.rdfarchitect.models.changelog.FileChange;
 import org.rdfarchitect.models.changelog.ParticipantId;
 import org.rdfarchitect.models.changelog.ParticipantVersion;
 import org.rdfarchitect.models.changelog.ValueChange;
@@ -246,6 +247,39 @@ class ChangeLogEntryMapperTest {
                 () -> assertThat(value.getKey()).isEqualTo("ex"),
                 () -> assertThat(value.getBefore()).isNull(),
                 () -> assertThat(value.getAfter()).isEqualTo("http://example.org/"));
+    }
+
+    @Test
+    void toDTO_fileChangedAndRenamedInOneEntry_isOneChangeFromFirstToLast() {
+        var files = ParticipantId.ofWorkspace(ParticipantId.Kind.SHACL);
+        var owner = new UnsteppableParticipant();
+        var id = UUID.randomUUID();
+        var changed =
+                new ValueChange(
+                        "a.ttl", "a @ 1", "a @ 2", new FileChange(id, "a.ttl", "1", "a.ttl", "2"));
+        var renamed =
+                new ValueChange(
+                        "b.ttl", "a @ 2", "b @ 2", new FileChange(id, "a.ttl", "2", "b.ttl", "2"));
+        var entry =
+                new WorkspaceChangeLogEntry(
+                        UUID.randomUUID(),
+                        TIMESTAMP,
+                        "changed two things",
+                        List.of(ParticipantVersion.of(files, owner, UUID.randomUUID())),
+                        List.of(
+                                ContextDelta.ofValues(files, owner, List.of(changed)),
+                                ContextDelta.ofValues(files, owner, List.of(renamed))),
+                        false);
+
+        var dto = changeLogEntryMapper.toDTO(entry);
+
+        assertThat(dto.getContextDeltas().getFirst().getValues())
+                .containsExactly(
+                        new ValueChangeDTO(
+                                "b.ttl",
+                                "a @ 1",
+                                "b @ 2",
+                                new FileChangeDTO(id, "a.ttl", "1", "b.ttl", "2")));
     }
 
     @Test

@@ -34,9 +34,22 @@ function createFakeMonaco() {
         sizeListeners: [],
         position: null,
         revealedLine: null,
+        /** The diff editor, its models and options, and what is not disposed yet. */
+        diff: null,
     };
     const api = {
         editor: {
+            createModel: text => {
+                const model = createModel(text);
+                state.diff ??= { alive: new Set() };
+                state.diff.alive.add(model);
+                return {
+                    ...model,
+                    dispose: () => state.diff.alive.delete(model),
+                };
+            },
+            createDiffEditor: (_container, options) =>
+                createDiffEditor(state, options),
             create: (_container, options) => {
                 state.sizeListeners = [];
                 state.position = null;
@@ -66,6 +79,8 @@ function createModel(initial) {
 
     return {
         getValue: () => text,
+        getLineCount: () => text.split("\n").length,
+        getLineLength: line => text.split("\n")[line - 1].length,
         getEOL: () => "\n",
         getFullModelRange: () => ({}),
         getAlternativeVersionId: () => alternativeVersionId,
@@ -94,6 +109,31 @@ function createModel(initial) {
         },
         dispose: () => listeners.clear(),
     };
+}
+
+/** Computes no diff: a test hands one to `state.diff.finish`. */
+function createDiffEditor(state, options) {
+    let result = null;
+    let listener = () => {};
+    const editor = {
+        onDidUpdateDiff: given => {
+            listener = given;
+        },
+        getDiffComputationResult: () => result,
+        setModel: models => {
+            state.diff.models = models;
+        },
+        updateOptions: changed => Object.assign(options, changed),
+        goToDiff: () => {},
+        dispose: () => state.diff.alive.delete(editor),
+    };
+    state.diff.alive.add(editor);
+    state.diff.options = options;
+    state.diff.finish = finished => {
+        result = finished;
+        listener();
+    };
+    return editor;
 }
 
 function createEditor(state) {

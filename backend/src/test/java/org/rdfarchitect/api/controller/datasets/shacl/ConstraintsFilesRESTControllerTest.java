@@ -107,6 +107,7 @@ class ConstraintsFilesRESTControllerTest {
                                         service,
                                         service,
                                         service,
+                                        service,
                                         Mappers.getMapper(ConstraintsFileMapper.class)))
                         .setControllerAdvice(new GenericExceptionHandler())
                         .addFilters(corsOfWebConfig())
@@ -184,6 +185,22 @@ class ConstraintsFilesRESTControllerTest {
                         ConstraintsFilesRESTController.REVISION_HEADER,
                         HttpHeaders.ETAG,
                         HttpHeaders.CONTENT_DISPOSITION);
+    }
+
+    @Test
+    void getRevision_deletedFile_answersItsTextAndNotFoundForAnUnknownRevision() throws Exception {
+        var id = body(create("a.ttl", TEXT)).get("id").asText();
+        mockMvc.perform(delete(FILES + "/" + id)).andExpect(status().isNoContent());
+
+        var response =
+                mockMvc.perform(get(FILES + "/" + id + "/revisions/" + revisionOf(TEXT)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse();
+
+        assertThat(response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(TEXT);
+        mockMvc.perform(get(FILES + "/" + id + "/revisions/" + revisionOf("other")))
+                .andExpect(status().isNotFound());
     }
 
     @Test

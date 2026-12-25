@@ -54,6 +54,25 @@ export async function importConstraintsFile(request, workspace, file) {
 }
 
 /**
+ * Replaces the text of a constraints file.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change
+ *   lands in the session of the page
+ * @param {string} workspace name of the workspace
+ * @param {{id: string}} file the stored file
+ * @param {string} text the new text
+ * @returns {Promise<void>}
+ */
+export async function replaceConstraintsFileText(request, workspace, file, text) {
+  await ensureOk(
+    request.put(`${workspaceUrl(workspace)}/shacl/files/${file.id}`, {
+      headers: { 'If-Match': '*', 'Content-Type': 'text/turtle' },
+      data: text,
+    }),
+    'Constraints file not replaced',
+  );
+}
+
+/**
  * Sets the schema colors of a workspace, so that the colors of a screenshot do not depend on the
  * random colors the editor assigns.
  * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change

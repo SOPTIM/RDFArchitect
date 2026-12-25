@@ -95,6 +95,7 @@ How the layout is stored: [Diagram Layout](/developer-guide/mappings/diagram-lay
 `lib/monaco/` holds the Turtle editor:
 
 - `TurtleEditor.svelte` is a Monaco editor bound to `value`. It fills its parent, or, with `autoGrow`, is as tall as its text and leaves vertical scrolling to the page. A new `documentKey` opens `value` as another document, with an undo history of its own.
+- `TurtleDiffEditor.svelte` is a read-only line diff of two texts. Monaco computes it in its worker, with a time limit of 10 seconds.
 - `monaco.js` loads Monaco once, on first use, with the Turtle language, the editor contributions and the theme. Monaco cannot run during server-side rendering.
 - `textmate.js` and `syntaxes/` highlight Turtle, and the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
 - `theme.js` holds the editor colours, copied from the palette in `src/app.css`.
