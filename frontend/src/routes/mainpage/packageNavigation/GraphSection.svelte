@@ -328,7 +328,7 @@
                         faIcon={faUpload}
                         altText="Ctrl+Shift+I"
                     >
-                        Import File into Workspace
+                        Import Files into Workspace
                     </ContextMenu.Item.Button>
                     <ContextMenu.Item.Button
                         onSelect={() => {

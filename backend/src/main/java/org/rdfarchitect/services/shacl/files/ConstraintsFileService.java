@@ -26,10 +26,14 @@ import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RDFWriter;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
+import org.rdfarchitect.api.dto.shacl.RefusedUploadDTO;
+import org.rdfarchitect.api.dto.shacl.ReplacedRevisionDTO;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.database.ConstraintsFileNameTakenException;
+import org.rdfarchitect.exception.database.ConstraintsFileNamesTakenException;
+import org.rdfarchitect.exception.database.ConstraintsFilesRefusedException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.exception.database.RevisionMismatchException;
 import org.rdfarchitect.rdf.RDFFileLanguages;
@@ -38,18 +42,24 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class ConstraintsFileService
         implements ListConstraintsFilesUseCase,
                 CreateConstraintsFileUseCase,
-                ImportConstraintsFileUseCase,
+                ImportConstraintsFilesUseCase,
                 GetConstraintsFileTextUseCase,
                 ReplaceConstraintsFileTextUseCase,
                 RenameConstraintsFileUseCase,
@@ -84,46 +94,19 @@ public class ConstraintsFileService
     }
 
     @Override
-    public ConstraintsFile importConstraintsFile(
-            String workspaceName,
-            String fileName,
-            byte[] content,
-            UUID replaceFileId,
-            String replaceRevision) {
-        if ((replaceFileId == null) != (replaceRevision == null)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "replaceFileId and replaceRevision are given together or not at all.");
-        }
-        var baseName = FilenameUtils.getName(fileName);
-        var lang = RDFFileLanguages.of(baseName);
-        if (lang == null || !IMPORTED_LANGUAGES.contains(lang)) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-                    "'" + baseName + "' is not a Turtle, RDF/XML or N-Triples file.");
-        }
-        var imported =
-                lang.equals(Lang.TURTLE)
-                        ? new ConstraintsFile(UUID.randomUUID(), baseName, turtleText(content))
-                        : new ConstraintsFile(
-                                UUID.randomUUID(),
-                                FilenameUtils.removeExtension(baseName) + ".ttl",
-                                asTurtle(content, lang));
+    public List<ConstraintsFile> importConstraintsFiles(
+            String workspaceName, List<Upload> uploads, List<ReplacedRevisionDTO> replaced) {
+        // Read before the workspace is locked, because a whole release takes a while.
+        var files = readAll(uploads);
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
-            if (replaceFileId == null) {
-                requireFreeName(transaction, imported);
-                transaction.constraintsFiles().put(imported.getId(), imported);
-                transaction.commit("Created " + imported.getName());
-                return imported;
-            }
-            var current = find(transaction, replaceFileId);
-            if (!current.getName().equals(imported.getName())) {
-                throw new ConstraintsFileNameTakenException(
-                        current,
-                        "'%s' cannot replace '%s'."
-                                .formatted(imported.getName(), current.getName()));
-            }
-            return replace(transaction, current, replaceRevision, imported.parsedText());
+            var stored = replaceHolders(transaction, files, replaced);
+            stored.forEach(file -> transaction.constraintsFiles().put(file.getId(), file));
+            transaction.commit(
+                    "Imported "
+                            + (stored.size() == 1
+                                    ? stored.getFirst().getName()
+                                    : stored.size() + " constraints files"));
+            return stored;
         }
     }
 
@@ -205,6 +188,97 @@ public class ConstraintsFileService
                                             + holder.getName()
                                             + "' already exists.");
                         });
+    }
+
+    /**
+     * Reads the uploads into files with new ids.
+     *
+     * @return the files by the file name of their upload, in the order of the uploads
+     * @throws ConstraintsFilesRefusedException naming every upload that cannot be imported
+     */
+    private static Map<String, ConstraintsFile> readAll(List<Upload> uploads) {
+        var files = new LinkedHashMap<String, ConstraintsFile>();
+        var uploadsByName = new HashMap<String, String>();
+        var refused = new ArrayList<RefusedUploadDTO>();
+        for (var upload : uploads) {
+            try {
+                var file = read(upload);
+                var other = uploadsByName.putIfAbsent(file.getName(), upload.fileName());
+                if (other == null) {
+                    files.put(upload.fileName(), file);
+                } else {
+                    refused.add(
+                            new RefusedUploadDTO(
+                                    upload.fileName(),
+                                    "'%s' of this import would be stored as '%s' too."
+                                            .formatted(other, file.getName())));
+                }
+            } catch (ResponseStatusException e) {
+                refused.add(new RefusedUploadDTO(upload.fileName(), e.getReason()));
+            }
+        }
+        if (!refused.isEmpty()) {
+            throw new ConstraintsFilesRefusedException(refused);
+        }
+        return files;
+    }
+
+    private static ConstraintsFile read(Upload upload) {
+        var baseName = FilenameUtils.getName(upload.fileName());
+        var lang = RDFFileLanguages.of(baseName);
+        if (lang == null || !IMPORTED_LANGUAGES.contains(lang)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Not a Turtle, RDF/XML or N-Triples file.");
+        }
+        return lang.equals(Lang.TURTLE)
+                ? new ConstraintsFile(UUID.randomUUID(), baseName, turtleText(upload.content()))
+                : new ConstraintsFile(
+                        UUID.randomUUID(),
+                        FilenameUtils.removeExtension(baseName) + ".ttl",
+                        asTurtle(upload.content(), lang));
+    }
+
+    /** Returns the files to store, those that replace another file under its id. */
+    private static List<ConstraintsFile> replaceHolders(
+            WorkspaceTransaction transaction,
+            Map<String, ConstraintsFile> files,
+            List<ReplacedRevisionDTO> replaced) {
+        var holders =
+                transaction.constraintsFiles().values().stream()
+                        .collect(Collectors.toMap(ConstraintsFile::getName, Function.identity()));
+        var taken = new LinkedHashMap<String, ConstraintsFile>();
+        var changed = new ArrayList<String>();
+        var stored = new ArrayList<ConstraintsFile>();
+        files.forEach(
+                (uploadName, file) -> {
+                    var holder = holders.get(file.getName());
+                    if (holder == null) {
+                        stored.add(file);
+                    } else if (replaced.contains(
+                            new ReplacedRevisionDTO(holder.getId(), holder.getRevision()))) {
+                        stored.add(
+                                new ConstraintsFile(
+                                        holder.getId(), holder.getName(), file.parsedText()));
+                    } else if (replaced.stream()
+                            .anyMatch(other -> holder.getId().equals(other.fileId()))) {
+                        changed.add(holder.getName());
+                    } else {
+                        taken.put(uploadName, holder);
+                    }
+                });
+        if (!changed.isEmpty() || !taken.isEmpty()) {
+            // Nothing is changed yet, but a write transaction that has handed out the files logs a
+            // warning if it is closed without a commit or an abort.
+            transaction.abort();
+        }
+        if (!changed.isEmpty()) {
+            throw new RevisionMismatchException(
+                    "Changed since the given revision: " + String.join(", ", changed));
+        }
+        if (!taken.isEmpty()) {
+            throw new ConstraintsFileNamesTakenException(taken);
+        }
+        return stored;
     }
 
     private static String turtleText(byte[] content) {

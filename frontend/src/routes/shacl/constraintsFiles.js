@@ -21,7 +21,7 @@ import {
     createConstraintsFile,
     deleteConstraintsFile,
     getConstraintsFileText,
-    importConstraintsFile,
+    importConstraintsFiles,
     listConstraintsFiles,
     renameConstraintsFile,
     replaceConstraintsFileText,
@@ -207,24 +207,41 @@ export async function renameFile(workspaceName, fileId, name) {
 }
 
 /**
- * Imports a file as a new constraints file, or as the new text of the file it replaces.
+ * Imports files as constraints files in one change, all of them or none.
  *
  * @param {string} workspaceName the workspace
- * @param {File} file the uploaded file
- * @param {{id: string, revision: string} | null} replaced the file to replace, or null for a new one
- * @returns {Promise<WriteOutcome>} the outcome
+ * @param {File[]} files the uploaded files
+ * @param {{id: string, revision: string}[]} replaced the files whose text an upload of the same name may replace
+ * @returns {Promise<{files?: object[], taken?: object[], refused?: object[], stale?: boolean, error?: string}>}
+ *     exactly one field: the stored files' `ConstraintsFileDTO`s; the `TakenNameDTO`s of the names
+ *     other files hold; the `RefusedUploadDTO`s of the files that cannot be imported; `stale` if a
+ *     file to replace has another revision; or a message for the user
  */
-export async function importFile(workspaceName, file, replaced = null) {
-    const body = replaced
-        ? {
-              file,
-              replaceFileId: replaced.id,
-              replaceRevision: replaced.revision,
-          }
-        : { file };
-    return outcomeOf(
-        await importConstraintsFile({ path: { workspaceName }, body }),
-    );
+export async function importFiles(workspaceName, files, replaced = []) {
+    const replace = replaced.map(({ id, revision }) => ({
+        fileId: id,
+        revision,
+    }));
+    const { data, error, response } = await importConstraintsFiles({
+        path: { workspaceName },
+        body: {
+            file: files,
+            // One JSON part; the client would send an array as one part per entry.
+            replace: new Blob([JSON.stringify(replace)], {
+                type: "application/json",
+            }),
+        },
+    });
+    if (!error) {
+        return { files: data };
+    }
+    if (response?.status === 409) {
+        return { taken: error };
+    }
+    if (response?.status === 422) {
+        return { refused: error };
+    }
+    return outcomeOf({ error, response });
 }
 
 /**

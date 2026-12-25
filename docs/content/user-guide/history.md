@@ -15,7 +15,7 @@ Every change to a workspace is recorded in one history for the whole workspace, 
 | Schema content | classes, attributes, associations, enum entries, packages, profile header |
 | Schemas | importing, deleting, renaming |
 | Workspace | namespaces, [schema colors](/user-guide/working-across-schemas#schema-colors) |
-| Constraints | constraints files: creating, changing, renaming, deleting |
+| Constraints | constraints files: importing, creating, changing, renaming, deleting |
 | Diagrams | custom diagrams, diagram layout (not the layout a diagram gets when it is opened for the first time) |
 
 ## Undo and redo {#undo-redo}

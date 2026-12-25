@@ -22,7 +22,7 @@ import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import {
     createFile,
-    importFile,
+    importFiles,
     readFile,
     renameFile,
     saveText,
@@ -34,7 +34,7 @@ import { goto } from "$app/navigation";
 const api = vi.hoisted(() => ({
     createConstraintsFile: vi.fn(),
     getConstraintsFileText: vi.fn(),
-    importConstraintsFile: vi.fn(),
+    importConstraintsFiles: vi.fn(),
     renameConstraintsFile: vi.fn(),
     replaceConstraintsFileText: vi.fn(),
 }));
@@ -42,6 +42,8 @@ const api = vi.hoisted(() => ({
 const STORED = { id: "f1", name: "EQ.ttl", revision: "new" };
 const HOLDER = { id: "f2", name: "EQ.ttl", revision: "r2" };
 const UPLOAD = new File(["text"], "EQ.ttl");
+const TAKEN = { fileName: "EQ.ttl", holder: HOLDER };
+const REFUSED = { fileName: "EQ.ttl", reason: "Line 3: bad token" };
 
 function answer(status, body) {
     return status < 400
@@ -164,31 +166,46 @@ describe("constraintsFiles", () => {
             outcome: { conflict: HOLDER },
         },
         {
-            name: "importFile_replace_sendsFileAndRevision",
-            call: () => importFile("ws", UPLOAD, HOLDER),
-            sdk: "importConstraintsFile",
-            reply: answer(200, STORED),
-            request: {
-                body: {
-                    file: UPLOAD,
-                    replaceFileId: "f2",
-                    replaceRevision: "r2",
-                },
-            },
-            outcome: { file: STORED },
+            name: "importFiles_namesTaken_returnsThem",
+            call: () => importFiles("ws", [UPLOAD]),
+            sdk: "importConstraintsFiles",
+            reply: answer(409, [TAKEN]),
+            request: { body: { file: [UPLOAD], replace: expect.any(Blob) } },
+            outcome: { taken: [TAKEN] },
         },
         {
-            name: "importFile_doesNotParse_returnsBackendMessage",
-            call: () => importFile("ws", UPLOAD),
-            sdk: "importConstraintsFile",
-            reply: answer(400, { detail: "Line 3: bad token" }),
-            request: { body: { file: UPLOAD } },
-            outcome: { error: "Line 3: bad token" },
+            name: "importFiles_someRefused_returnsThem",
+            call: () => importFiles("ws", [UPLOAD]),
+            sdk: "importConstraintsFiles",
+            reply: answer(422, [REFUSED]),
+            request: {},
+            outcome: { refused: [REFUSED] },
+        },
+        {
+            name: "importFiles_fileToReplaceChanged_returnsStale",
+            call: () => importFiles("ws", [UPLOAD], [HOLDER]),
+            sdk: "importConstraintsFiles",
+            reply: answer(412, { detail: "stale" }),
+            request: {},
+            outcome: { stale: true },
         },
     ])("$name", async ({ call, sdk, reply, request, outcome }) => {
         api[sdk].mockResolvedValue(reply);
 
         expect(await call()).toEqual(outcome);
         expect(api[sdk]).toHaveBeenCalledWith(expect.objectContaining(request));
+    });
+
+    test("importFiles_replace_sendsIdsAndRevisionsAsOneJsonPart", async () => {
+        api.importConstraintsFiles.mockResolvedValue(answer(200, [STORED]));
+
+        expect(await importFiles("ws", [UPLOAD], [HOLDER])).toEqual({
+            files: [STORED],
+        });
+        const { replace } = api.importConstraintsFiles.mock.calls[0][0].body;
+        expect(replace.type).toBe("application/json");
+        expect(JSON.parse(await replace.text())).toEqual([
+            { fileId: "f2", revision: "r2" },
+        ]);
     });
 });

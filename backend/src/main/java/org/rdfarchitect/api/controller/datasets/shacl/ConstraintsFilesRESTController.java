@@ -20,6 +20,7 @@ package org.rdfarchitect.api.controller.datasets.shacl;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -30,13 +31,19 @@ import org.rdfarchitect.api.controller.DownloadHeaders;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileDTO;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileMapper;
 import org.rdfarchitect.api.dto.shacl.CreateConstraintsFileRequestDTO;
+import org.rdfarchitect.api.dto.shacl.RefusedUploadDTO;
 import org.rdfarchitect.api.dto.shacl.RenameConstraintsFileRequestDTO;
+import org.rdfarchitect.api.dto.shacl.ReplacedRevisionDTO;
+import org.rdfarchitect.api.dto.shacl.TakenNameDTO;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.exception.database.ConstraintsFileNameTakenException;
+import org.rdfarchitect.exception.database.ConstraintsFileNamesTakenException;
+import org.rdfarchitect.exception.database.ConstraintsFilesRefusedException;
 import org.rdfarchitect.services.shacl.files.CreateConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.DeleteConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.GetConstraintsFileTextUseCase;
-import org.rdfarchitect.services.shacl.files.ImportConstraintsFileUseCase;
+import org.rdfarchitect.services.shacl.files.ImportConstraintsFilesUseCase;
+import org.rdfarchitect.services.shacl.files.ImportConstraintsFilesUseCase.Upload;
 import org.rdfarchitect.services.shacl.files.ListConstraintsFilesUseCase;
 import org.rdfarchitect.services.shacl.files.RenameConstraintsFileUseCase;
 import org.rdfarchitect.services.shacl.files.ReplaceConstraintsFileTextUseCase;
@@ -64,6 +71,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -93,7 +101,7 @@ public class ConstraintsFilesRESTController {
 
     private final ListConstraintsFilesUseCase listConstraintsFilesUseCase;
     private final CreateConstraintsFileUseCase createConstraintsFileUseCase;
-    private final ImportConstraintsFileUseCase importConstraintsFileUseCase;
+    private final ImportConstraintsFilesUseCase importConstraintsFilesUseCase;
     private final GetConstraintsFileTextUseCase getConstraintsFileTextUseCase;
     private final ReplaceConstraintsFileTextUseCase replaceConstraintsFileTextUseCase;
     private final RenameConstraintsFileUseCase renameConstraintsFileUseCase;
@@ -173,50 +181,60 @@ public class ConstraintsFilesRESTController {
     }
 
     @Operation(
-            summary = "Import a constraints file",
+            summary = "Import constraints files",
             description =
-                    "Imports a Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) or N-Triples (.nt) file."
-                            + " Turtle is stored as written without a byte order mark; the other"
-                            + " formats are stored as Turtle under the base name with .ttl. With"
-                            + " replaceFileId and replaceRevision, the upload replaces the text of"
-                            + " that file, which needs the same name. Turtle that does not parse is"
-                            + " stored; its parse error is part of the response.",
+                    "Imports Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) and N-Triples (.nt) files in"
+                            + " one change, all of them or none. Turtle is stored as written"
+                            + " without a byte order mark; the other formats are stored as Turtle"
+                            + " under the base name with .ttl. An upload replaces the text of the"
+                            + " file that holds its name if replace names that file with its"
+                            + " current revision. Turtle that does not parse is stored; its parse"
+                            + " error is part of the response.",
             tags = {"shacl"},
             responses = {
                 @ApiResponse(
-                        responseCode = "201",
-                        description = "Created a file.",
-                        headers = @Header(name = HttpHeaders.ETAG, description = ETAG_DESCRIPTION)),
-                @ApiResponse(
                         responseCode = "200",
-                        description = "Replaced the text of a file.",
-                        headers = @Header(name = HttpHeaders.ETAG, description = ETAG_DESCRIPTION)),
+                        description =
+                                "The created and replaced files, in the order of the uploads."),
                 @ApiResponse(
                         responseCode = "400",
-                        description =
-                                "The upload is RDF/XML or N-Triples that does not parse, is"
-                                        + " Turtle or N-Triples but not UTF-8, its name is"
-                                        + " invalid, or only one of replaceFileId and"
-                                        + " replaceRevision is given."),
-                @ApiResponse(responseCode = "404", description = "The file to replace is unknown."),
+                        description = "No file is given, or replace is not a valid list."),
                 @ApiResponse(
                         responseCode = "409",
                         description =
-                                "Another file holds the name, or the file to replace has another"
-                                        + " name; the body describes that file.",
+                                "Files that replace does not name hold names of uploads; the body"
+                                        + " lists all of them.",
                         content =
                                 @Content(
-                                        schema =
-                                                @Schema(
-                                                        implementation =
-                                                                ConstraintsFileDTO.class))),
+                                        array =
+                                                @ArraySchema(
+                                                        schema =
+                                                                @Schema(
+                                                                        implementation =
+                                                                                TakenNameDTO
+                                                                                        .class)))),
                 @ApiResponse(
                         responseCode = "412",
-                        description = "The file to replace has another revision."),
-                @ApiResponse(responseCode = "415", description = "The extension is not supported.")
+                        description = "A file to replace has another revision."),
+                @ApiResponse(
+                        responseCode = "422",
+                        description =
+                                "Uploads cannot be imported: the extension is not supported, the"
+                                        + " name is invalid or that of another upload, RDF/XML or"
+                                        + " N-Triples does not parse, or Turtle or N-Triples is"
+                                        + " not UTF-8. The body lists all of them.",
+                        content =
+                                @Content(
+                                        array =
+                                                @ArraySchema(
+                                                        schema =
+                                                                @Schema(
+                                                                        implementation =
+                                                                                RefusedUploadDTO
+                                                                                        .class))))
             })
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ConstraintsFileDTO> importConstraintsFile(
+    public List<ConstraintsFileDTO> importConstraintsFiles(
             @Parameter(description = "The name/url of the inquirer.")
                     @RequestHeader(
                             value = HttpHeaders.ORIGIN,
@@ -225,35 +243,28 @@ public class ConstraintsFilesRESTController {
                     String originURL,
             @Parameter(description = "The name of the workspace.") @PathVariable
                     String workspaceName,
-            @Parameter(description = "The file to import.") @RequestParam("file")
-                    MultipartFile file,
-            @Parameter(description = "The id of the file whose text the upload replaces.")
-                    @RequestPart(value = "replaceFileId", required = false)
-                    String replaceFileId,
-            @Parameter(description = "The revision the file to replace has to have.")
-                    @RequestPart(value = "replaceRevision", required = false)
-                    String replaceRevision)
+            @Parameter(description = "The files to import.") @RequestParam("file")
+                    List<MultipartFile> files,
+            @Parameter(description = "The files whose text an upload may replace.")
+                    @RequestPart(value = "replace", required = false)
+                    List<ReplacedRevisionDTO> replace)
             throws IOException {
         logger.info(
                 "Received POST request: \"" + FILES_PATH + "/import\" from \"{}\".",
                 workspaceName,
                 originURL);
+        var uploads = new ArrayList<Upload>();
+        for (var file : files) {
+            uploads.add(new Upload(file.getOriginalFilename(), file.getBytes()));
+        }
         var imported =
-                importConstraintsFileUseCase.importConstraintsFile(
-                        workspaceName,
-                        file.getOriginalFilename(),
-                        file.getBytes(),
-                        replaceFileId == null ? null : uuid(replaceFileId),
-                        replaceRevision);
+                importConstraintsFilesUseCase.importConstraintsFiles(
+                        workspaceName, uploads, replace == null ? List.of() : replace);
         logger.info(
                 "Sending response to POST request: \"" + FILES_PATH + "/import\" to \"{}\".",
                 workspaceName,
                 originURL);
-        return withRevision(
-                replaceFileId == null
-                        ? ResponseEntity.status(HttpStatus.CREATED)
-                        : ResponseEntity.ok(),
-                imported);
+        return constraintsFileMapper.toDTOList(imported);
     }
 
     @Operation(
@@ -454,17 +465,30 @@ public class ConstraintsFilesRESTController {
                 .body(constraintsFileMapper.toDTO(e.getHolder()));
     }
 
+    @ExceptionHandler(ConstraintsFileNamesTakenException.class)
+    public ResponseEntity<List<TakenNameDTO>> handleNamesTaken(
+            ConstraintsFileNamesTakenException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(
+                        e.getHolders().entrySet().stream()
+                                .map(
+                                        taken ->
+                                                new TakenNameDTO(
+                                                        taken.getKey(),
+                                                        constraintsFileMapper.toDTO(
+                                                                taken.getValue())))
+                                .toList());
+    }
+
+    @ExceptionHandler(ConstraintsFilesRefusedException.class)
+    public ResponseEntity<List<RefusedUploadDTO>> handleRefused(
+            ConstraintsFilesRefusedException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(e.getRefused());
+    }
+
     private ResponseEntity<ConstraintsFileDTO> withRevision(
             ResponseEntity.BodyBuilder response, ConstraintsFile file) {
         return response.eTag(file.getRevision()).body(constraintsFileMapper.toDTO(file));
-    }
-
-    private static UUID uuid(String id) {
-        try {
-            return UUID.fromString(id);
-        } catch (IllegalArgumentException _) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'" + id + "' is no id.");
-        }
     }
 
     /**
