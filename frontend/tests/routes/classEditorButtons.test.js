@@ -14,10 +14,11 @@
  *    limitations under the License.
  */
 
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
+import { editorState } from "$lib/sharedState.svelte.js";
 import { classStore } from "$lib/stores/classStore.ts";
 
 import ClassEditorButtons from "../../src/routes/mainpage/classEditor/components/ClassEditorButtons.svelte";
@@ -25,6 +26,31 @@ import ClassEditorButtons from "../../src/routes/mainpage/classEditor/components
 let mounted = null;
 let target = null;
 let dialog = null;
+
+function mountButtons(props = {}) {
+    mounted = mount(ClassEditorButtons, {
+        target,
+        context: new Map([
+            [
+                "classEditor",
+                { readOnly: false, workspaceName: "Draft", schemaName: "a" },
+            ],
+        ]),
+        props: {
+            reactiveClass: {
+                isValid: true,
+                isModified: true,
+                associations: { isModified: false },
+                save: vi.fn(),
+            },
+            showDiscardSaveConfirmDialog: false,
+            pendingAction: null,
+            closeClassEditor: vi.fn(),
+            ...props,
+        },
+    });
+    flushSync();
+}
 
 function pressCtrlSWhileTyping() {
     return shortcutStore.handleEvent(
@@ -59,27 +85,6 @@ beforeEach(() => {
     vi.mocked(classStore.replaceClass).mockClear();
     target = document.createElement("div");
     document.body.appendChild(target);
-    mounted = mount(ClassEditorButtons, {
-        target,
-        context: new Map([
-            [
-                "classEditor",
-                { readOnly: false, workspaceName: "Draft", schemaName: "a" },
-            ],
-        ]),
-        props: {
-            reactiveClass: {
-                isValid: true,
-                isModified: true,
-                associations: { isModified: false },
-                save: vi.fn(),
-            },
-            showDiscardSaveConfirmDialog: false,
-            pendingAction: null,
-            closeClassEditor: vi.fn(),
-        },
-    });
-    flushSync();
 });
 
 afterEach(() => {
@@ -91,6 +96,8 @@ afterEach(() => {
 });
 
 describe("the class editor's Ctrl+S in a text field", () => {
+    beforeEach(() => mountButtons());
+
     test("handleEvent_typingWithClassChanges_savesTheClass", () => {
         expect(pressCtrlSWhileTyping()).toBe(true);
 
@@ -105,5 +112,46 @@ describe("the class editor's Ctrl+S in a text field", () => {
         expect(pressCtrlSWhileTyping()).toBe(false);
 
         expect(classStore.replaceClass).not.toHaveBeenCalled();
+    });
+});
+
+describe("the question about unsaved changes when another class is opened", () => {
+    async function answerSave() {
+        await vi.waitFor(() =>
+            expect(
+                document.querySelector('[title="Save changes"]'),
+            ).not.toBeNull(),
+        );
+        document.querySelector('[title="Save changes"]').click();
+    }
+
+    beforeEach(() => {
+        editorState.selectedClass.updateValue({ type: null, id: "c-1" });
+        mountButtons({
+            showDiscardSaveConfirmDialog: true,
+            workspaceOfClassToOpenNext: "Draft",
+            graphOfClassToOpenNext: "a",
+            classToOpenNext: "c-2",
+        });
+    });
+
+    test("handleSave_refusedByTheBackend_staysOnTheClass", async () => {
+        const refused = Promise.resolve({ error: { status: 409 } });
+        vi.mocked(classStore.replaceClass).mockReturnValueOnce(refused);
+
+        await answerSave();
+        await refused;
+        await tick();
+
+        expect(classStore.replaceClass).toHaveBeenCalledTimes(1);
+        expect(editorState.selectedClass.getProperty("id")).toBe("c-1");
+    });
+
+    test("handleSave_acceptedByTheBackend_opensTheOtherClass", async () => {
+        await answerSave();
+
+        await vi.waitFor(() =>
+            expect(editorState.selectedClass.getProperty("id")).toBe("c-2"),
+        );
     });
 });
