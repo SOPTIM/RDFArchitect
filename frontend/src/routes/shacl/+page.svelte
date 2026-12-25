@@ -20,15 +20,21 @@
         faDownload,
         faFileCirclePlus,
         faFloppyDisk,
+        faListCheck,
         faPen,
         faRotateLeft,
         faTrash,
         faUpload,
     } from "@fortawesome/free-solid-svg-icons";
     import { onMount, tick, untrack } from "svelte";
+    import { Fa } from "svelte-fa";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
     import FaIconButton from "$lib/components/FaIconButton.svelte";
+    import {
+        countBySeverity,
+        severityMeta,
+    } from "$lib/components/validation/validationIssues.js";
     import { PUBLIC_DESKTOP } from "$lib/config/runtime";
     import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
@@ -47,7 +53,10 @@
     import { workspaceState } from "$lib/workspaceState.svelte.js";
 
     import ConstraintsFileNameDialog from "./ConstraintsFileNameDialog.svelte";
+    import ConstraintsFileProblems from "./ConstraintsFileProblems.svelte";
     import {
+        checkAllFiles,
+        checkFile,
         createFile,
         deleteFile,
         listFiles,
@@ -84,6 +93,18 @@
     let showImportDialog = $state(false);
     let nameDialog = $state({ show: false, file: null });
 
+    /**
+     * The latest check of each file, by id: its `number` and `revision`, and `checking: true`,
+     * `failed: true`, `outdated: true` or the `result`, a `ConstraintsFileFindingsDTO`. Emptied on
+     * every reload, because a file's findings also depend on the other files and the schemas.
+     */
+    let checks = $state({});
+    /** Counts the checks, so that an answer never replaces that of a check started later. */
+    let latestCheck = 0;
+    /** The number of the last check started before `checks` was emptied. */
+    let lastForgottenCheck = 0;
+    let checkingAll = $state(false);
+
     /** Counts the loads, so that only the latest one changes what is shown. */
     let latestLoad = 0;
     /** Counts the opens, so that only the latest one changes the editor. */
@@ -110,6 +131,11 @@
         files.filter(file =>
             file.name.toLowerCase().includes(filter.trim().toLowerCase()),
         ),
+    );
+    const openFileCheck = $derived(
+        openFile && checks[openFile.id]?.revision === loaded.revision
+            ? checks[openFile.id]
+            : null,
     );
 
     // Another workspace selected while the open file has unsaved edits asks first; the file stays
@@ -235,6 +261,7 @@
             visit++;
             workspace = target;
             files = [];
+            forgetChecks();
             close();
         }
         if (!target) {
@@ -255,6 +282,7 @@
         }
         files = list;
         readOnly = !!isReadOnly;
+        forgetChecks();
         if (requested) {
             const { fileId, line } = requested;
             requested = null;
@@ -270,9 +298,17 @@
             await open(current.id);
         } else if (current) {
             openFile = current;
+            // Other files or the schemas may have changed, and its findings with them.
+            checkOpenFile();
         } else if (!dirty) {
             close();
         }
+    }
+
+    /** Drops the results of the checks, and the answers of those still running. */
+    function forgetChecks() {
+        checks = {};
+        lastForgottenCheck = latestCheck;
     }
 
     /** Whether the page's workspace was deleted here, which leaves nothing to save edits to. */
@@ -325,6 +361,7 @@
             openFile = files.find(file => file.id === fileId) ?? null;
             loaded = read;
             text = read.text;
+            checkOpenFile();
             if (line) {
                 await tick();
                 editor?.reveal(line);
@@ -409,7 +446,10 @@
             replaceInList(outcome.file);
         }
         if (refresh) {
+            // The reload checks the open file again.
             forceReloadTrigger.trigger();
+        } else if (stillOpen) {
+            checkOpenFile();
         }
         if (!outcome.file.parseError) {
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);
@@ -442,6 +482,89 @@
             handledAddress = "";
             await goto(page.url.pathname, { replace: true });
         }
+    }
+
+    /** Checks the stored text of the open file, unless it does not parse. */
+    async function checkOpenFile() {
+        if (!openFile || openFile.parseError) {
+            return;
+        }
+        const fileId = openFile.id;
+        const check = { number: ++latestCheck, revision: loaded.revision };
+        checks[fileId] = { ...check, checking: true };
+        const result = await checkFile(workspace, fileId);
+        if (!result) {
+            record(fileId, { ...check, failed: true });
+        } else if (result.revision !== check.revision) {
+            // The findings of a text stored elsewhere meanwhile don't match the lines shown here.
+            record(fileId, { ...check, outdated: true });
+        } else {
+            record(fileId, { ...check, result });
+        }
+    }
+
+    async function checkAll() {
+        const from = visit;
+        const number = ++latestCheck;
+        checkingAll = true;
+        const results = await checkAllFiles(workspace);
+        checkingAll = false;
+        if (visit !== from) {
+            return;
+        }
+        if (!results) {
+            toastStore.error("Could not check the files");
+            return;
+        }
+        if (number <= lastForgottenCheck) {
+            toastStore.info(
+                "Results outdated",
+                "The workspace changed during the check. Check all files again.",
+            );
+            return;
+        }
+        results.forEach(result =>
+            record(result.fileId, {
+                number,
+                revision: result.revision,
+                result,
+            }),
+        );
+        const withErrors = results.filter(
+            result => countBySeverity(result.findings).ERROR,
+        ).length;
+        toastStore.info(
+            "Checked all files",
+            `Files with errors: ${withErrors} of ${results.length}.`,
+        );
+    }
+
+    /**
+     * Keeps the answer of a check, unless the page was reloaded, a later check of the file started
+     * or the page shows another revision of it by now.
+     */
+    function record(fileId, check) {
+        if (
+            check.number <= lastForgottenCheck ||
+            check.number < checks[fileId]?.number
+        ) {
+            return;
+        }
+        const shownRevision =
+            fileId === openFile?.id
+                ? loaded.revision
+                : files.find(file => file.id === fileId)?.revision;
+        if (check.revision === shownRevision) {
+            checks[fileId] = check;
+        }
+    }
+
+    /** Returns the findings per severity of a file's check, if the check is of its listed revision. */
+    function countsOf(file) {
+        const check = checks[file.id];
+        return check?.result && check.revision === file.revision
+            ? countBySeverity(check.result.findings)
+            : null;
     }
 
     function replaceInList(file) {
@@ -532,6 +655,12 @@
                     callOnClick={() => (showImportDialog = true)}
                 />
             </div>
+            <FaIconButton
+                icon={faListCheck}
+                text={checkingAll ? "Checking …" : "Check all files"}
+                disabled={!files.length || checkingAll}
+                callOnClick={checkAll}
+            />
             <input
                 class="border-border bg-window-background h-8 rounded border px-2"
                 type="search"
@@ -544,20 +673,34 @@
                 aria-label="Files"
             >
                 {#each shownFiles as file (file.id)}
+                    {@const counts = countsOf(file)}
                     <li>
                         <button
-                            class="hover:bg-button-hover-background w-full cursor-pointer justify-start rounded px-2 py-1 text-left {file.id ===
+                            class="hover:bg-button-hover-background flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left {file.id ===
                             openFile?.id
                                 ? 'bg-button-hover-background font-semibold'
                                 : ''} {file.parseError ? 'text-red-text' : ''}"
                             title={file.parseError
                                 ? `${file.name}: does not parse`
-                                : file.name}
+                                : counts
+                                  ? `${file.name}: ${counts.ERROR} errors, ${counts.WARNING} warnings, ${counts.INFO} infos`
+                                  : file.name}
                             onclick={() =>
                                 file.id !== openFile?.id &&
                                 whenSaved(() => open(file.id))}
                         >
-                            <span class="min-w-0 truncate">{file.name}</span>
+                            <span class="min-w-0 flex-1 truncate">
+                                {file.name}
+                            </span>
+                            {#if counts?.ERROR}
+                                {@const meta = severityMeta("ERROR")}
+                                <span
+                                    class="flex shrink-0 items-center gap-1 text-xs {meta.text}"
+                                    aria-label={meta.pluralLabel}
+                                >
+                                    <Fa icon={meta.icon} />{counts.ERROR}
+                                </span>
+                            {/if}
                         </button>
                     </li>
                 {:else}
@@ -651,6 +794,13 @@
                         {readOnly}
                     />
                 </div>
+                {#if !openFile.parseError}
+                    <ConstraintsFileProblems
+                        check={openFileCheck}
+                        unsaved={dirty}
+                        onReveal={line => editor?.reveal(line)}
+                    />
+                {/if}
             </div>
         {:else}
             <div class="text-text-subtle p-4">

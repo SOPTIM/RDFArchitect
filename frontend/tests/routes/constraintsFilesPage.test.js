@@ -34,6 +34,7 @@ import {
 } from "../../src/lib/sharedState.svelte.js";
 import Page from "../../src/routes/shacl/+page.svelte";
 import { pageState } from "./pageState.svelte.js";
+import { revealed } from "./TurtleEditorStub.svelte";
 
 import { beforeNavigate, goto } from "$app/navigation";
 
@@ -46,14 +47,39 @@ const files = vi.hoisted(() => ({
     deleteFile: vi.fn(),
     importFile: vi.fn(),
     showFileOnPage: vi.fn(),
+    checkFile: vi.fn(),
+    checkAllFiles: vi.fn(),
 }));
 
 const A = { id: "a", name: "A.ttl", revision: "ra", parseError: null };
 const B = { id: "b", name: "B.ttl", revision: "rb", parseError: null };
+const UNKNOWN_CLASS = {
+    kind: "SCHEMA",
+    code: "UNKNOWN_CLASS",
+    severity: "ERROR",
+    message: "Unknown class",
+    term: "urn:x",
+    line: 7,
+    column: null,
+};
 const C = { id: "c", name: "C.ttl", revision: "rc", parseError: null };
 
 let mounted;
 let target;
+
+function findings(fileId, revision, found = []) {
+    return { fileId, revision, schemasChecked: true, findings: found };
+}
+
+function buttonContaining(text) {
+    return [...document.querySelectorAll("button")].find(element =>
+        element.textContent.includes(text),
+    );
+}
+
+function problems() {
+    return document.querySelector("[aria-label=Problems]").textContent;
+}
 
 async function settle() {
     for (let i = 0; i < 5; i++) {
@@ -228,6 +254,9 @@ beforeEach(async () => {
     });
     files.renameFile.mockResolvedValue({ file: { ...A, name: "C.ttl" } });
     files.deleteFile.mockResolvedValue(true);
+    files.checkFile.mockImplementation(async (_workspace, id) =>
+        findings(id, `r${id}`),
+    );
     editorState.selectedWorkspace.updateValue("ws1");
     await mountAt("/shacl");
 });
@@ -236,6 +265,7 @@ afterEach(() => {
     unmount(mounted);
     target.remove();
     document.body.innerHTML = "";
+    revealed.length = 0;
     vi.restoreAllMocks();
     vi.clearAllMocks();
 });
@@ -701,6 +731,163 @@ test("delete_otherFileEditedWhileDeleting_keepsThatFile", async () => {
     await settle();
 
     expect(editor().value).toBe("b edited\n");
+});
+
+test("checkOpenFile_findingWithLine_jumpsToItsLine", async () => {
+    files.checkFile.mockResolvedValueOnce(findings("a", "ra", [UNKNOWN_CLASS]));
+    await click("A.ttl");
+
+    buttonContaining("Unknown class").click();
+
+    expect(revealed).toEqual([7]);
+});
+
+test("checkOpenFile_requestFails_saysTheFileCouldNotBeChecked", async () => {
+    files.checkFile.mockResolvedValueOnce(null);
+
+    await click("A.ttl");
+
+    expect(problems()).toContain("could not be checked");
+    expect(problems()).not.toContain("No problems found");
+});
+
+test("checkOpenFile_answerForASavedOverRevision_isDropped", async () => {
+    let finishFirst;
+    files.checkFile
+        .mockImplementationOnce(
+            () => new Promise(resolve => (finishFirst = resolve)),
+        )
+        .mockResolvedValueOnce(findings("a", "ra2"));
+    await click("A.ttl");
+    await type("edited\n");
+    files.listFiles.mockResolvedValue([{ ...A, revision: "ra2" }, B]);
+    await click("Save");
+
+    finishFirst(findings("a", "ra", [UNKNOWN_CLASS]));
+    await settle();
+
+    expect(files.checkFile).toHaveBeenCalledTimes(2);
+    expect(problems()).toContain("No problems found");
+});
+
+test("load_reloadWithTheOpenFileUnchanged_checksItAgainAndForgetsOtherResults", async () => {
+    files.checkAllFiles.mockResolvedValue([
+        findings("a", "ra"),
+        findings("b", "rb", [UNKNOWN_CLASS]),
+    ]);
+    await click("A.ttl");
+    await click("Check all files");
+    expect(buttonContaining("B.ttl").title).toContain("1 errors");
+    const checks = files.checkFile.mock.calls.length;
+
+    forceReloadTrigger.trigger();
+    await settle();
+
+    expect(files.checkFile).toHaveBeenCalledTimes(checks + 1);
+    expect(buttonContaining("B.ttl").title).toBe("B.ttl");
+});
+
+test("checkOpenFile_answerForANewerStoredRevision_isNotShownAsFailure", async () => {
+    files.checkFile.mockResolvedValueOnce(
+        findings("a", "ra-elsewhere", [UNKNOWN_CLASS]),
+    );
+
+    await click("A.ttl");
+
+    expect(problems()).not.toContain("could not be checked");
+    expect(problems()).not.toContain("Unknown class");
+    expect(problems()).toContain("has changed since it was opened here");
+});
+
+test("checkOpenFile_schemasTheTermsWereNotCheckedAgainst_namesThem", async () => {
+    files.checkFile.mockResolvedValueOnce({
+        ...findings("a", "ra"),
+        skippedSchemas: ["Plain"],
+    });
+
+    await click("A.ttl");
+
+    expect(problems()).toContain("Not checked against Plain");
+});
+
+test("checkAll_reloadWhileItRuns_dropsItsOutdatedAnswer", async () => {
+    let finishCheck;
+    files.checkAllFiles.mockImplementationOnce(
+        () => new Promise(resolve => (finishCheck = resolve)),
+    );
+    await click("Check all files");
+    forceReloadTrigger.trigger();
+    await settle();
+
+    finishCheck([findings("a", "ra"), findings("b", "rb", [UNKNOWN_CLASS])]);
+    await settle();
+
+    expect(buttonContaining("B.ttl").title).toBe("B.ttl");
+    expect(button("Check all files").disabled).toBe(false);
+});
+
+test("checkAll_workspaceRenamedWhileItRuns_saysItsAnswerIsOutdated", async () => {
+    workspaceStore.rename = vi.fn(async () => ({ error: null }));
+    const info = vi.spyOn(toastStore, "info");
+    let finishCheck;
+    files.checkAllFiles.mockImplementationOnce(
+        () => new Promise(resolve => (finishCheck = resolve)),
+    );
+    await click("Check all files");
+    await workspaceState.rename("ws1", "new");
+    await settle();
+
+    finishCheck([findings("a", "ra"), findings("b", "rb")]);
+    await settle();
+
+    expect(info).toHaveBeenCalledWith("Results outdated", expect.anything());
+});
+
+test("checkOpenFile_reloadWhileItRuns_keepsTheAnswerOfTheLaterCheck", async () => {
+    let finishFirst;
+    files.checkFile
+        .mockImplementationOnce(
+            () => new Promise(resolve => (finishFirst = resolve)),
+        )
+        .mockResolvedValueOnce(findings("a", "ra"));
+    await click("A.ttl");
+    forceReloadTrigger.trigger();
+    await settle();
+
+    finishFirst(findings("a", "ra", [UNKNOWN_CLASS]));
+    await settle();
+
+    expect(files.checkFile).toHaveBeenCalledTimes(2);
+    expect(problems()).toContain("No problems found");
+});
+
+test("checkAll_openFileCheckedAfterItStarted_keepsTheLaterAnswer", async () => {
+    let finishCheck;
+    files.checkAllFiles.mockImplementationOnce(
+        () => new Promise(resolve => (finishCheck = resolve)),
+    );
+    await click("Check all files");
+    await click("A.ttl");
+
+    finishCheck([findings("a", "ra", [UNKNOWN_CLASS]), findings("b", "rb")]);
+    await settle();
+
+    expect(problems()).toContain("No problems found");
+});
+
+test("checkAll_filesWithErrors_showTheirErrorCount", async () => {
+    files.checkAllFiles.mockResolvedValue([
+        findings("a", "ra", [UNKNOWN_CLASS, { ...UNKNOWN_CLASS, line: 9 }]),
+        findings("b", "rb"),
+    ]);
+
+    await click("Check all files");
+
+    expect(buttonContaining("A.ttl").title).toBe(
+        "A.ttl: 2 errors, 0 warnings, 0 infos",
+    );
+    expect(buttonContaining("A.ttl").textContent).toContain("2");
+    expect(buttonContaining("B.ttl").textContent.trim()).toBe("B.ttl");
 });
 
 test("save_clickedTwice_savesOnce", async () => {

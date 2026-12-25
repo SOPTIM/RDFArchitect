@@ -70,6 +70,11 @@ public class GraphWithContext implements GraphContext {
     }
 
     @Override
+    public UUID getRdfGraphVersionId() {
+        return rdfGraph.versionIdAt(0);
+    }
+
+    @Override
     public DiagramLayoutDelta getDiagramLayout() {
         return diagramLayout;
     }

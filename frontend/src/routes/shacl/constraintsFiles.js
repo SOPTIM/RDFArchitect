@@ -20,8 +20,10 @@ import { tick } from "svelte";
 import {
     createConstraintsFile,
     deleteConstraintsFile,
+    getConstraintsFileFindings,
     getConstraintsFileText,
     importConstraintsFile,
+    listConstraintsFileFindings,
     listConstraintsFiles,
     renameConstraintsFile,
     replaceConstraintsFileText,
@@ -225,6 +227,33 @@ export async function importFile(workspaceName, file, replaced = null) {
     return outcomeOf(
         await importConstraintsFile({ path: { workspaceName }, body }),
     );
+}
+
+/**
+ * Checks the stored text of a constraints file.
+ *
+ * @param {string} workspaceName the workspace
+ * @param {string} fileId the file's id
+ * @returns {Promise<object | null>} the `ConstraintsFileFindingsDTO`, or null if the check failed
+ */
+export async function checkFile(workspaceName, fileId) {
+    const { data, error } = await getConstraintsFileFindings({
+        path: { workspaceName, fileId },
+    });
+    return error ? null : data;
+}
+
+/**
+ * Checks the stored text of every constraints file of a workspace.
+ *
+ * @param {string} workspaceName the workspace
+ * @returns {Promise<object[] | null>} a `ConstraintsFileFindingsDTO` per file, or null if the check failed
+ */
+export async function checkAllFiles(workspaceName) {
+    const { data, error } = await listConstraintsFileFindings({
+        path: { workspaceName },
+    });
+    return error ? null : data;
 }
 
 /**

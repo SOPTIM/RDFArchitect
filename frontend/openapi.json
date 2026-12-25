@@ -771,6 +771,70 @@
         },
         "type" : "object"
       },
+      "ConstraintsFileFindingDTO" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "column" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [
+              "SHACL",
+              "SCHEMA"
+            ],
+            "type" : "string"
+          },
+          "line" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "enum" : [
+              "ERROR",
+              "WARNING",
+              "INFO"
+            ],
+            "type" : "string"
+          },
+          "term" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ConstraintsFileFindingsDTO" : {
+        "properties" : {
+          "fileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "findings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ConstraintsFileFindingDTO"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "type" : "string"
+          },
+          "schemasChecked" : {
+            "type" : "boolean"
+          },
+          "skippedSchemas" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "ContextDeltaDTO" : {
         "properties" : {
           "additions" : {
@@ -11425,6 +11489,95 @@
           }
         },
         "summary" : "Replace the text of a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/files/{fileId}/findings" : {
+      "get" : {
+        "description" : "Checks the stored text of a constraints file. Jena reads the shapes, with the sh:declare prefix declarations of the other files, and the terms and the embedded SPARQL are checked against all schemas of the workspace. A file that does not parse has no findings.",
+        "operationId" : "getConstraintsFileFindings",
+        "parameters" : [
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The id of the file.",
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileFindingsDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileFindingsDTO"
+                }
+              }
+            },
+            "description" : "The file is unknown."
+          }
+        },
+        "summary" : "Check a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/findings" : {
+      "get" : {
+        "description" : "Checks the stored text of every constraints file, ordered by file name. Jena reads the shapes, with the sh:declare prefix declarations of the other files, and the terms and the embedded SPARQL are checked against all schemas of the workspace. A file that does not parse has no findings.",
+        "operationId" : "listConstraintsFileFindings",
+        "parameters" : [
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConstraintsFileFindingsDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Check all constraints files",
         "tags" : [
           "shacl"
         ]

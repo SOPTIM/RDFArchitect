@@ -15,11 +15,18 @@
   -
   -->
 
+<script module>
+    /** The lines `reveal` was asked to show, across all instances. */
+    export const revealed = [];
+</script>
+
 <script>
     // Stands in for TurtleEditor, whose Monaco does not run in jsdom.
     let { value = $bindable(), readOnly = false } = $props();
 
-    export function reveal() {}
+    export function reveal(line) {
+        revealed.push(line);
+    }
 </script>
 
 <textarea aria-label="Turtle" readonly={readOnly} bind:value></textarea>

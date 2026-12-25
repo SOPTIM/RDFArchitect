@@ -89,3 +89,4 @@ Hand-written SHACL lives in the workspace's constraints files, not in a schema.
 - `services/shacl/files/ConstraintsFileService`: the REST use cases under `/api/workspaces/{workspaceName}/shacl/files`.
 - `services/shacl/SHACLRelationsService`: runs `SHACLShapesFetcher` and `PropertyShapeToClassAssigner` on each file that parses, never on a merged graph, and adds each shape's line from `TurtleSubjectLines`.
   - It reads the schema once per request: `ClassShapeTargets` holds the class, its superclasses and their attributes and associations, and the inverse properties of a property. The work per file reads only the file's graph.
+- `services/shacl/files/ConstraintsFileFindingsService`: checks the files ([Validation](/developer-guide/internals/validation#constraints-files)).
