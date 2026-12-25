@@ -349,7 +349,7 @@ class ClassSave {
             return;
         }
         var wrapper = stored.getPropertyResourceValue(predicate);
-        if (wrapper != null) {
+        if (wrapper != null && wrapper.isAnon()) {
             replace(wrapper, VALUE, edited.asLiteral());
         } else if (edited.isBlankNode()) {
             stored.addProperty(
@@ -418,7 +418,10 @@ class ClassSave {
         }
         var ownDomain = stored.getPropertyResourceValue(RDFS.domain);
         var isOwner =
-                owner != null && (ownDomain == null || stored.hasProperty(RDFS.domain, owner));
+                owner != null
+                        && (ownDomain == null
+                                || ownDomain.isAnon()
+                                || stored.hasProperty(RDFS.domain, owner));
         ends.putIfAbsent(
                 edited.getUuid(),
                 new End(

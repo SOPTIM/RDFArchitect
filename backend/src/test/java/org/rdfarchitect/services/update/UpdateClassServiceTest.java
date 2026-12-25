@@ -559,6 +559,17 @@ class UpdateClassServiceTest {
                         "B.q", "A.p", "rdfs:label \"q\"@en ; rdfs:domain ex:B ; rdfs:range ex:A");
         return Stream.of(
                 Named.of(
+                        "blank node as domain of the inverse",
+                        association(
+                                        "A.p",
+                                        "B.q",
+                                        "rdfs:label \"p\"@en ; rdfs:domain ex:A ; rdfs:range ex:B")
+                                + association(
+                                        "B.q",
+                                        "A.p",
+                                        "rdfs:label \"q\"@en ; rdfs:range ex:A ; "
+                                                + "rdfs:domain [ ex:unionOf ( ex:B ex:A ) ]")),
+                Named.of(
                         "attribute with two labels",
                         attribute("A.a", attribute + " ; rdfs:label \"ah\"@de")),
                 Named.of(
@@ -1013,6 +1024,30 @@ class UpdateClassServiceTest {
                 .hasSize(newComment == null ? 1 : 2)
                 .anyMatch(comment -> comment.contains("[CIM context"))
                 .doesNotContain("A name given to the resource.");
+    }
+
+    @Test
+    void replaceClass_newValuesInsteadOfIris_leaveResourceWithThatIriUnchanged() {
+        importTurtle(
+                PREFIXES
+                        + cls("A")
+                        + cls("E")
+                        + "ex:E.x a ex:E ; rdfs:label \"x\"@en ."
+                        + attribute(
+                                "A.a",
+                                "rdfs:label \"a\"@en ; rdfs:domain ex:A ; rdfs:range ex:E ; "
+                                        + "cims:isFixed ex:E.x ; cims:isDefault ex:E.x"));
+        var expected = export();
+        var stored = expected.getResource(EX + "A.a");
+        stored.removeAll(CIMS.isFixed).removeAll(CIMS.isDefault);
+        stored.addProperty(CIMS.isFixed, "new").addProperty(CIMS.isDefault, "new");
+        var cls = readClass(EX + "A");
+        cls.getAttributes().getFirst().setFixedValue("new");
+        cls.getAttributes().getFirst().setDefaultValue("new");
+
+        updateClassService.replaceClass(graphIdentifier, cls);
+
+        assertThat(export().isIsomorphicWith(expected)).isTrue();
     }
 
     private static AttributeDTO titleOf(ClassUMLAdaptedDTO cls) {
