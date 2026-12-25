@@ -35,3 +35,16 @@ export async function describeError(error: unknown): Promise<string> {
         return String(error);
     }
 }
+
+/**
+ * Returns the message for a refused request. The backend writes the detail of a conflict (HTTP 409)
+ * for the user; the details of other errors are technical.
+ *
+ * @param error - The error of the API client
+ * @param fallback - The message for all other errors
+ * @returns The detail of a conflict, otherwise the fallback
+ */
+export function refusalMessage(error: unknown, fallback: string): string {
+    const problem = error as { detail?: string; status?: number } | null;
+    return (problem?.status === 409 && problem.detail) || fallback;
+}

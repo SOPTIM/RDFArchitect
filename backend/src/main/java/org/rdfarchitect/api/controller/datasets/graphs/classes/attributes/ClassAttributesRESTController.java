@@ -91,7 +91,9 @@ public class ClassAttributesRESTController {
 
         var graphIdentifier = new GraphIdentifier(workspaceName, schemaName);
 
-        var newAttributeUUID = updateAttributesUseCase.replaceAttribute(graphIdentifier, attribute);
+        var newAttributeUUID =
+                updateAttributesUseCase.replaceAttribute(
+                        graphIdentifier, UUID.fromString(classUUID), attribute);
 
         logger.info(
                 "Sending response to PUT request: \"/api/workspaces/{{}}/schemas/{{}}/classes/{{}}/attributes/{{}}\" to \"{}\".",

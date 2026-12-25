@@ -17,14 +17,24 @@
 
 import { describe, expect, test } from "vitest";
 
-import { Class } from "$lib/models/dto/index.js";
-import { findSuperClass } from "$lib/models/reactive/mapper/map-dto-to-reactive-object.js";
+import { Class, DataType } from "$lib/models/dto/index.js";
+import {
+    findSuperClass,
+    mapClassDtoToReactiveClass,
+} from "$lib/models/reactive/mapper/map-dto-to-reactive-object.js";
+import { mapReactiveClassToClassDto } from "$lib/models/reactive/mapper/map-reactive-object-to-dto.js";
 
 const PREFIX = "http://example.org#";
 
 function classes(...labels) {
     return labels.map(
-        label => new Class({ uuid: `uuid-${label}`, prefix: PREFIX, label }),
+        label =>
+            new Class({
+                uuid: `uuid-${label}`,
+                iri: PREFIX + label,
+                prefix: PREFIX,
+                label,
+            }),
     );
 }
 
@@ -65,5 +75,190 @@ describe("findSuperClass()", () => {
         });
 
         expect(result.uuid).toBe("http://other.org#BaseClass");
+    });
+});
+
+describe("classes whose label differs from their IRI", () => {
+    const CHILD_UUID = "0c9d8e7f-6a5b-4c3d-8e2f-1a0b9c8d7e6f";
+    const ZONE_UUID = "6b1e0f3a-4a55-4f8e-9a3c-1d2e3f4a5b6c";
+    const child = new Class({
+        uuid: CHILD_UUID,
+        iri: `${PREFIX}Child`,
+        prefix: PREFIX,
+        label: "Child",
+    });
+    const zone = new Class({
+        uuid: ZONE_UUID,
+        iri: `${PREFIX}DemoZone`,
+        prefix: PREFIX,
+        label: "Bereich",
+    });
+    const size = new DataType({
+        iri: `${PREFIX}DemoSize`,
+        prefix: PREFIX,
+        label: "Menge",
+        type: "PRIMITIVE",
+    });
+    const known = [child, zone];
+
+    test.each([
+        ["namedByIri", { iri: zone.iri, prefix: PREFIX, label: "Bereich" }],
+        ["namedByPrefixAndLabel", { prefix: PREFIX, label: "DemoZone" }],
+    ])("findSuperClass_%s_returnsKnownClass", (_, superClass) => {
+        expect(findSuperClass(known, { superClass })).toBe(zone);
+    });
+
+    test("mapReactiveClassToClassDto_referencesToThem_namesThemByIri", () => {
+        const dto = {
+            uuid: CHILD_UUID,
+            prefix: PREFIX,
+            label: "Child",
+            superClass: { iri: zone.iri, prefix: PREFIX, label: "Bereich" },
+            stereotypes: [],
+            attributes: [
+                {
+                    label: "size",
+                    prefix: PREFIX,
+                    multiplicity: "M:0..1",
+                    dataType: { prefix: PREFIX, label: "DemoSize" },
+                    stereotypes: [],
+                },
+            ],
+            associationPairs: [
+                {
+                    from: {
+                        label: "zone",
+                        prefix: PREFIX,
+                        multiplicity: "M:0..1",
+                        domain: child.iri,
+                    },
+                    to: {
+                        label: "child",
+                        prefix: PREFIX,
+                        multiplicity: "M:0..n",
+                        domain: zone.iri,
+                    },
+                },
+            ],
+            enumEntries: [],
+        };
+        const getClassByUuid = uuid => known.find(cls => cls.uuid === uuid);
+
+        const reactiveClass = mapClassDtoToReactiveClass(
+            dto,
+            {
+                classes: known,
+                namespaces: [{ prefix: "ex", uri: PREFIX }],
+                datatypes: [size],
+            },
+            getClassByUuid,
+        );
+        const saved = mapReactiveClassToClassDto(
+            reactiveClass,
+            getClassByUuid,
+            iri => (iri === size.iri ? size : undefined),
+            () => undefined,
+        );
+
+        const zoneReference = { prefix: PREFIX, label: "DemoZone" };
+        expect(reactiveClass.superClass.value).toBe(ZONE_UUID);
+        expect(reactiveClass.attributes.isValid).toBe(true);
+        expect(reactiveClass.associations.isValid).toBe(true);
+        expect(saved.superClass).toEqual(zoneReference);
+        expect(saved.attributes[0].dataType).toEqual({
+            prefix: PREFIX,
+            label: "DemoSize",
+            type: "PRIMITIVE",
+        });
+        expect(saved.associationPairs[0].from.range).toMatchObject(
+            zoneReference,
+        );
+        expect(saved.associationPairs[0].to.domain).toBe(zone.iri);
+    });
+
+    test("mapReactiveClassToClassDto_renamedClassWithSelfAssociation_namesTargetByIri", () => {
+        const end = label => ({
+            uuid: `uuid-${label}`,
+            prefix: PREFIX,
+            label,
+            multiplicity: "M:1",
+            domain: zone.iri,
+        });
+        const getClassByUuid = uuid => known.find(cls => cls.uuid === uuid);
+        const reactiveClass = mapClassDtoToReactiveClass(
+            {
+                uuid: ZONE_UUID,
+                prefix: PREFIX,
+                label: "Bereich",
+                stereotypes: [],
+                attributes: [],
+                associationPairs: [{ from: end("next"), to: end("previous") }],
+                enumEntries: [],
+            },
+            { classes: known, namespaces: [], datatypes: [] },
+            getClassByUuid,
+        );
+
+        reactiveClass.label.value = "New";
+        const saved = mapReactiveClassToClassDto(
+            reactiveClass,
+            getClassByUuid,
+            () => undefined,
+            () => undefined,
+        );
+
+        expect(saved.label).toBe("New");
+        expect(saved.associationPairs[0].from.range).toMatchObject({
+            prefix: PREFIX,
+            label: "DemoZone",
+        });
+        expect(saved.associationPairs[0].to.domain).toBe(zone.iri);
+    });
+});
+
+describe("mapClassDtoToReactiveClass()", () => {
+    const associationEnd = (label, domain) => ({
+        uuid: `uuid-${label}`,
+        prefix: PREFIX,
+        label,
+        domain,
+        multiplicity: "M:1",
+        associationUsed: true,
+    });
+
+    test("mapClassDtoToReactiveClass_labelDiffersFromIri_findsOwnClassOfAssociations", () => {
+        const context = { classes: classes("Label", "Target") };
+        const iri = PREFIX + "DiffersFromLabel";
+        const classDto = {
+            uuid: "uuid-Label",
+            prefix: PREFIX,
+            label: "Label",
+            stereotypes: [],
+            attributes: [],
+            enumEntries: [],
+            associationPairs: [
+                {
+                    from: associationEnd("target", iri),
+                    to: associationEnd("source", PREFIX + "Target"),
+                },
+                {
+                    from: associationEnd("next", iri),
+                    to: associationEnd("previous", iri),
+                },
+            ],
+        };
+
+        const result = mapClassDtoToReactiveClass(classDto, context, uuid =>
+            context.classes.find(cls => cls.uuid === uuid),
+        );
+
+        const ends = result.associations.values.map(association => [
+            association.domain.value,
+            association.target.value,
+        ]);
+        expect(ends).toEqual([
+            ["uuid-Label", "uuid-Target"],
+            ["uuid-Label", "uuid-Label"],
+        ]);
     });
 });

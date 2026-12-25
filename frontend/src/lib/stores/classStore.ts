@@ -47,7 +47,7 @@ import {
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
 import { graphStore } from "./graphStore";
 import { type GraphKey, loadSlot, makeGraphKey } from "./storeHelpers";
-import { describeError } from "./storeLogging";
+import { describeError, refusalMessage } from "./storeLogging";
 import { type AsyncSlot, createEmptySlot, type Result } from "./storeTypes";
 
 // Two cache slots per graph: the list endpoint may be called with or without
@@ -177,6 +177,19 @@ function createClassStore() {
     ): ClassesState {
         const current = getGraphState(state, key);
         return setGraphState(state, key, { ...current, [variant]: next });
+    }
+
+    // Whether a class is saved under an IRI other than the one in the store.
+    function changesIri(
+        key: GraphKey,
+        classUUID: string,
+        cls: ClassUmlAdaptedDto,
+    ): boolean {
+        const { all, internalOnly } = getGraphState(get(store), key);
+        const stored =
+            findInVariant(all.data, classUUID) ??
+            findInVariant(internalOnly.data, classUUID);
+        return !!stored?.iri && stored.iri !== `${cls.prefix}${cls.label}`;
     }
 
     // Apply a transformation to a single class (if it exists) in both variants.
@@ -445,16 +458,24 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace class classUUID="${classUUID}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Class could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Class could not be saved."),
+            );
             return { error };
         }
 
         const key = makeGraphKey(workspaceName, schemaName);
-        mutateClassInPlace(key, classUUID, prev => ({
-            ...prev,
-            ...cls,
-            uuid: classUUID,
-        }));
+        if (changesIri(key, classUUID, cls)) {
+            // Other classes in the store name this class by its IRI.
+            invalidateGraph(workspaceName, schemaName);
+        } else {
+            mutateClassInPlace(key, classUUID, prev => ({
+                ...prev,
+                ...cls,
+                uuid: classUUID,
+            }));
+        }
         // A CGMES 2.4.15 profile names itself on a class, and the navigation reads that name.
         graphStore.invalidateWorkspace(workspaceName);
         console.log(`${LOG_PREFIX} Replaced class classUUID="${classUUID}"`);
@@ -487,7 +508,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add attribute failed",
-                "Attribute could not be added.",
+                refusalMessage(error, "Attribute could not be added."),
             );
             return { error };
         }
@@ -546,7 +567,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace attribute uuid="${attribute.uuid}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Attribute could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Attribute could not be saved."),
+            );
             return { error };
         }
 
@@ -591,7 +615,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add enum entry failed.",
-                "Enum entry could not be created.",
+                refusalMessage(error, "Enum entry could not be created."),
             );
             return { error };
         }
@@ -647,7 +671,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace enum entry uuid="${enumEntry.uuid}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Enum entry could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Enum entry could not be saved."),
+            );
             return { error };
         }
 
@@ -688,7 +715,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add association failed",
-                "Association could not be created.",
+                refusalMessage(error, "Association could not be created."),
             );
             return { error };
         }
@@ -752,7 +779,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Save failed",
-                "Association could not be replaced.",
+                refusalMessage(error, "Association could not be replaced."),
             );
             return { error };
         }

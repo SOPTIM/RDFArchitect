@@ -345,6 +345,43 @@ class ImportGraphsServiceTest {
                 .containsExactlyInAnyOrder("color", "owner");
     }
 
+    @Test
+    void importGraphs_domainIncludes_reportsPropertiesNotShownInEveryClass() {
+        var schema =
+                """
+                @prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix cims:   <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#> .
+                @prefix uml:    <http://iec.ch/TC57/NonStandard/UML#> .
+                @prefix schema: <https://schema.org/> .
+                @prefix ex:     <http://example.com/> .
+
+                ex:A a rdfs:Class .
+                ex:B a rdfs:Class .
+                ex:one a rdf:Property ; cims:stereotype uml:attribute ; cims:dataType ex:T ;
+                    schema:domainIncludes ex:A .
+                ex:two a rdf:Property ; cims:stereotype uml:attribute ; cims:dataType ex:T ;
+                    schema:domainIncludes ex:A , ex:B .
+                ex:none a rdf:Property ; cims:stereotype uml:attribute ; cims:dataType ex:T ;
+                    schema:domainIncludes ex:Missing .
+                ex:plain a rdf:Property ; rdfs:range ex:A ; schema:domainIncludes ex:A , ex:B .
+                """;
+        var file =
+                new MockMultipartFile(
+                        "graph",
+                        "schema.ttl",
+                        "text/turtle",
+                        schema.getBytes(StandardCharsets.UTF_8));
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds", List.of(file), null, GraphImportListener.NOOP);
+
+        assertThat(result.warnings().getFirst().items())
+                .extracting(UncarriedItem::resource)
+                .containsExactlyInAnyOrder("two", "none", "plain");
+    }
+
     private MockMultipartFile schemaFile(String fileName, String cimNamespace) {
         var schema =
                 """

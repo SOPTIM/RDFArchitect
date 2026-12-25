@@ -44,6 +44,7 @@ public interface ClassUMLAdaptedMapper {
 
     ClassUMLAdaptedMapper INSTANCE = Mappers.getMapper(ClassUMLAdaptedMapper.class);
 
+    @Mapping(target = "iri", source = "uri")
     @Mapping(target = "prefix", source = "uri.prefix")
     @Mapping(target = "label", source = "label.value")
     @Mapping(target = "comment", source = "comment.value")
@@ -69,6 +70,7 @@ public interface ClassUMLAdaptedMapper {
         }
         var superClass = superClasses.getFirst();
         return ClassUMLAdaptedDTO.builder()
+                .iri(superClass.getUri().toString())
                 .prefix(superClass.getUri().getPrefix())
                 .label(superClass.getUri().getSuffix())
                 .build();
@@ -81,7 +83,7 @@ public interface ClassUMLAdaptedMapper {
     /**
      * The superclasses a saved class keeps, which is the one this DTO carries and no more. A class
      * imported with several loses the others the first time it is saved, the same way a package
-     * loses its parent and an association its stereotypes.
+     * loses its parent.
      */
     default List<RDFSSubClassOf> buildSuperClasses(ClassUMLAdaptedDTO dto) {
         if (dto == null) {

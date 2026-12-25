@@ -326,6 +326,50 @@ describe("ClassStore", () => {
     });
 
     // =========================================================================
+    describe("refused saves", () => {
+        const attribute = makeAttribute("a1");
+        const enumEntry = makeEnumEntry("e1");
+        const pair = makeAssociationPair("f1", "t1");
+        const saves = [
+            ["replaceClass", api.replaceClass, "c1", makeClass("c1")],
+            ["addAttribute", api.createAttribute, "c1", attribute],
+            ["replaceAttribute", api.replaceAttribute, "c1", attribute],
+            ["addEnumEntry", api.createEnumEntry, "c1", enumEntry],
+            ["replaceEnumEntry", api.replaceEnumEntry, "c1", enumEntry],
+            ["addAssociationPair", api.createAssociation, "c1", pair],
+            ["replaceAssociationPair", api.replaceAssociation, "c1", pair],
+        ] as const;
+
+        test.each(saves)(
+            "%s_conflict_showsReasonOfTheBackend",
+            async (method, apiCall, classUuid, body) => {
+                const error = { status: 409, detail: "A.b is already taken." };
+                vi.mocked(apiCall as typeof api.replaceClass).mockResolvedValue(
+                    err(error as never) as never,
+                );
+
+                await store[method](WORKSPACE, GRAPH, classUuid, body as never);
+
+                expect(toastStore.error).toHaveBeenCalledExactlyOnceWith(
+                    expect.any(String),
+                    "A.b is already taken.",
+                );
+            },
+        );
+
+        test("replaceClass_otherError_hidesTechnicalDetail", async () => {
+            const error = { status: 500, detail: "NullPointerException" };
+            vi.mocked(api.replaceClass).mockResolvedValue(err(error as never));
+
+            await store.replaceClass(WORKSPACE, GRAPH, "c1", makeClass("c1"));
+
+            expect(toastStore.error).toHaveBeenCalledExactlyOnceWith(
+                "Save failed",
+                "Class could not be saved.",
+            );
+        });
+    });
+
     describe("replaceClass", () => {
         test("updates the class in the store locally without invalidating the cache", async () => {
             const original = makeClass("uuid-1", "OriginalName");
@@ -367,6 +411,29 @@ describe("ClassStore", () => {
                 "Updated",
             );
             expect(all?.find(c => c.uuid === "uuid-1")?.label).toBe("Updated");
+        });
+
+        test("replaceClass_savedUnderOtherIri_loadsClassesAgain", async () => {
+            const original = {
+                ...makeClass("uuid-1", "Bereich"),
+                iri: "http://example.org#DemoZone",
+            };
+            const saved = { ...original, iri: "http://example.org#Bereich" };
+            vi.mocked(api.getClassList)
+                .mockResolvedValueOnce(ok([original]))
+                .mockResolvedValueOnce(ok([saved]));
+            vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));
+            await store.getClasses(WORKSPACE, GRAPH);
+
+            await store.replaceClass(
+                WORKSPACE,
+                GRAPH,
+                "uuid-1",
+                makeClass("uuid-1", "Bereich"),
+            );
+
+            const classes = await store.getClasses(WORKSPACE, GRAPH);
+            expect(classes).toEqual([saved]);
         });
 
         /** A CGMES 2.4.15 profile names itself on a class, so saving one can rename the schema. */

@@ -34,17 +34,14 @@ export async function saveApiAttributeToBackend(
               attribute,
           );
 
-    try {
-        if (!res.error) {
-            const attributeUUID = res.data;
-            console.log("Successfully saved attribute:", attributeUUID);
-            return { ok: true, attributeUUID };
-        }
-
+    if (res.error) {
         console.error("Could not save attribute:", res.error);
         return { ok: false, error: res.error };
-    } finally {
-        editorState.selectedClass.trigger();
-        editorState.selectedDiagram.trigger();
     }
+
+    const attributeUUID = res.data;
+    console.log("Successfully saved attribute:", attributeUUID);
+    editorState.selectedClass.trigger();
+    editorState.selectedDiagram.trigger();
+    return { ok: true, attributeUUID };
 }

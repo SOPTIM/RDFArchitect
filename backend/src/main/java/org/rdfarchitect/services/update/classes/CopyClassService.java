@@ -442,7 +442,7 @@ public class CopyClassService implements CopyClassUseCase {
                         attr ->
                                 CIMAttribute.builder()
                                         .uuid(UUID.randomUUID())
-                                        .uri(memberUri(cimClass, attr.getLabel()))
+                                        .uri(memberUri(cimClass.getUri(), attr.getLabel()))
                                         .label(attr.getLabel())
                                         .domain(ownDomain(cimClass))
                                         .multiplicity(attr.getMultiplicity())
@@ -473,7 +473,7 @@ public class CopyClassService implements CopyClassUseCase {
                         entry ->
                                 CIMEnumEntry.builder()
                                         .uuid(UUID.randomUUID())
-                                        .uri(memberUri(cimClass, entry.getLabel()))
+                                        .uri(memberUri(cimClass.getUri(), entry.getLabel()))
                                         .type(new RDFType(cimClass.getUri(), ownLabel(cimClass)))
                                         .label(entry.getLabel())
                                         .comment(entry.getComment())
@@ -482,12 +482,9 @@ public class CopyClassService implements CopyClassUseCase {
                 .toList();
     }
 
-    private URI memberUri(CIMClass cimClass, RDFSLabel memberLabel) {
-        return new URI(
-                cimClass.getUri().getPrefix()
-                        + cimClass.getUri().getSuffix()
-                        + "."
-                        + memberLabel.getValue());
+    /** Whitespace in a label, which an IRI cannot contain, becomes an underscore. */
+    private URI memberUri(URI classUri, RDFSLabel memberLabel) {
+        return new URI(classUri + "." + memberLabel.getValue().strip().replaceAll("\\s+", "_"));
     }
 
     private RDFSDomain ownDomain(CIMClass cimClass) {
@@ -550,13 +547,13 @@ public class CopyClassService implements CopyClassUseCase {
         return CIMAssociation.builder()
                 .uuid(UUID.randomUUID())
                 .label(newFromLabel)
-                .uri(new URI(newClass.getUri() + "." + newFromLabel.getValue()))
+                .uri(memberUri(newClass.getUri(), newFromLabel))
                 .comment(original.getComment())
                 .multiplicity(original.getMultiplicity())
                 .domain(ownDomain(newClass))
                 .range(new RDFSRange(rangeUri, batch.labelOf(range.getUri(), range.getLabel())))
                 .associationUsed(original.getAssociationUsed())
-                .inverseRoleName(new CIMSInverseRoleName(rangeUri + "." + newToLabel.getValue()))
+                .inverseRoleName(new CIMSInverseRoleName(memberUri(rangeUri, newToLabel)))
                 .build();
     }
 
@@ -571,7 +568,7 @@ public class CopyClassService implements CopyClassUseCase {
         return CIMAssociation.builder()
                 .uuid(UUID.randomUUID())
                 .label(newToLabel)
-                .uri(new URI(domainUri + "." + newToLabel.getValue()))
+                .uri(memberUri(domainUri, newToLabel))
                 .comment(original.getComment())
                 .multiplicity(original.getMultiplicity())
                 .domain(
@@ -580,7 +577,7 @@ public class CopyClassService implements CopyClassUseCase {
                 .range(new RDFSRange(newClass.getUri(), ownLabel(newClass)))
                 .associationUsed(original.getAssociationUsed())
                 .inverseRoleName(
-                        new CIMSInverseRoleName(newClass.getUri() + "." + newFromLabel.getValue()))
+                        new CIMSInverseRoleName(memberUri(newClass.getUri(), newFromLabel)))
                 .build();
     }
 

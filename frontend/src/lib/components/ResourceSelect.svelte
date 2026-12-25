@@ -22,9 +22,10 @@
 
     /**
      * Selects a resource, such as a class or a datatype, from a list or takes it as typed text.
-     * The list shows prefixed names, e.g. "cim:ACLineSegment", the field shows the label and the
-     * prefixed name as tooltip. Typed prefixed names, IRIs and unique labels resolve to the
-     * resource, other text is passed on with a known prefix expanded.
+     * The list shows prefixed names, e.g. "cim:ACLineSegment", followed by the label if they do not
+     * end in it. The field shows the label and the list text as tooltip. Typed prefixed names, IRIs
+     * and unique labels resolve to the resource, other text is passed on with a known prefix
+     * expanded.
      *
      * The value changes when an option is picked, on Enter and when the field loses focus, not on
      * every key press.
@@ -45,7 +46,11 @@
         /** Returns the label the field shows for a resource. */
         getLabel = resource => resource.label,
         /** Returns the text of a resource in the list. */
-        getOption = resource => shortenIri(namespaces, getIri(resource)),
+        getOption = resource => {
+            const name = shortenIri(namespaces, getIri(resource));
+            const label = getLabel(resource);
+            return name.endsWith(label) ? name : `${name} (${label})`;
+        },
         /** Returns the tooltip of a resource. */
         getTooltip = getOption,
         /** Orders the resources in the list, by label and then by list text unless given. */
@@ -118,11 +123,15 @@
         if (committedText === shownText) {
             return;
         }
-        const resolved = resolveText(committedText) || null;
-        if (resolved !== (value ?? null)) {
-            callOnChange(resolved);
+        select(resolveText(committedText));
+    }
+
+    function select(newValue) {
+        const selected = newValue || null;
+        if (selected !== (value ?? null)) {
+            callOnChange(selected);
         }
-        show(resolved);
+        show(selected);
     }
 
     function handleKeyDown(event) {
@@ -139,10 +148,10 @@
 
     /** Splits an option into its prefix with colon, or its namespace URI, and its local name. */
     function splitOption(option) {
-        const isPrefixedName = option !== getIri(resourcesByOption.get(option));
-        const end = isPrefixedName
-            ? option.indexOf(":") + 1
-            : Math.max(option.lastIndexOf("#"), option.lastIndexOf("/")) + 1;
+        const iri = getIri(resourcesByOption.get(option));
+        const end = option.startsWith(iri)
+            ? Math.max(iri.lastIndexOf("#"), iri.lastIndexOf("/")) + 1
+            : option.indexOf(":") + 1;
         return [option.slice(0, end), option.slice(end)];
     }
 </script>
@@ -172,7 +181,7 @@
         bind:value={text}
         optionValues={[...resourcesByOption.keys()]}
         item={item ?? resourceOption}
-        callOnSelect={commit}
+        callOnSelect={option => select(getValue(resourcesByOption.get(option)))}
         {tooltip}
         {highlight}
         {warn}

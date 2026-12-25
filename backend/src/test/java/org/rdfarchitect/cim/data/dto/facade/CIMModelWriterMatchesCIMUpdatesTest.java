@@ -241,10 +241,7 @@ class CIMModelWriterMatchesCIMUpdatesTest extends CIMUpdatesTestBase {
         var written = writtenByWriter(writer -> writer.writeAssociationPair(pair));
         var byUpdates = currentTestGraph();
 
-        // Both write the stereotypes: the field is new and CIMUpdates was taught to write it in the
-        // same breath. What is still missing is the read side — the select query does not bind them
-        // and the API has no field — so replaceAssociations rewrites a half without them and
-        // ofAggregate is gone on the first save regardless of who wrote it.
+        // Both write the stereotypes, although the API has no field for them.
         assertThat(
                         written.contains(
                                 written.createResource(pair.getFrom().getUri().toString()),

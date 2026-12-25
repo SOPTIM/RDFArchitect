@@ -23,9 +23,11 @@ import static org.mockito.Mockito.when;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.GraphDTO;
@@ -35,9 +37,11 @@ import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -382,4 +386,28 @@ class QueryDatasetServiceTest {
             transaction.commit("import");
         }
     }
+
+    @Test
+    void getDatasetSchema_propertyWithDerivedDomain_omitsDomainAndMarker() {
+        createGraph("derived", DERIVED_DOMAIN);
+
+        var exported =
+                service.getDatasetSchema(DATASET, RDFFormat.NQUADS)
+                        .toString(StandardCharsets.UTF_8);
+
+        assertThat(exported)
+                .contains("<https://schema.org/domainIncludes>")
+                .doesNotContain(RDFS.domain.getURI(), RDFA.derivedDomain.getURI());
+    }
+
+    /** A property as an import stores it that names its class with schema:domainIncludes. */
+    private static final String DERIVED_DOMAIN =
+            """
+            @prefix ex: <http://example.org/derived#> .
+
+            ex:size a <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> ;
+                <https://schema.org/domainIncludes> ex:Box ;
+                <http://www.w3.org/2000/01/rdf-schema#domain> ex:Box ;
+                <https://rdf-architect.soptim.de#derivedDomain> ex:Box .
+            """;
 }

@@ -17,6 +17,7 @@ Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writ
 | `dct` | `http://purl.org/dc/terms/` |
 | `dcat` | `http://www.w3.org/ns/dcat#` |
 | `owl` | `http://www.w3.org/2002/07/owl#` |
+| `schema` | `https://schema.org/`, also `http://schema.org/` |
 
 ## RDF and RDFS terms
 
@@ -25,9 +26,10 @@ Which RDFS and CIMS terms RDFArchitect reads and writes, and the triples it writ
 - `rdf:Property`: marks an attribute or association.
 - `rdfs:subClassOf`: the super class of a class.
 - `rdfs:domain`: the class an attribute or association belongs to.
+- `schema:domainIncludes`: read if a property has no `rdfs:domain`, see [Derived domain](#derived-domain).
 - `rdfs:range`: the enum class of an enum-typed attribute, or the target class of an association.
 - `rdfs:label`: the name of a resource.
-- `rdfs:comment`: the comment of a resource. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
+- `rdfs:comment`: the comment of a resource. If a class or property has several, the editor shows and edits one, initially the first in alphabetical order, and keeps the others as `RDFA.furtherComment`. The datatype it is written with depends on the user setting **Normalize comments to xsd:string**.
 - `rdfs:Literal`: wraps fixed and default values written as blank nodes.
 
 ## CIMS terms
@@ -51,6 +53,38 @@ Properties of the profile header that RDFArchitect knows (`KnownOntologyFields`)
 - `dcat:keyword`, `dcat:landingPage`, `dcat:theme`
 
 Editing the header: [Profile Header](/user-guide/profile-header).
+
+## Derived domain {#derived-domain}
+
+The class view, diagrams, search, comparison, migration and SHACL generation find the class of a property through a single `rdfs:domain`. For a property that has only `schema:domainIncludes`, `DerivedDomainUtils` adds one when a file is read:
+
+- Several `rdfs:domain` mean that an instance belongs to all of the classes, several `schema:domainIncludes` that it belongs to one of them. Only one class is therefore taken over: the first by IRI that is an `rdfs:Class` in the schema.
+- `https://rdf-architect.soptim.de#derivedDomain` names the same class and marks the `rdfs:domain` as derived.
+- Schema and workspace content exports and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
+- Workspace files and snapshots keep both. Schemas that a session loads from Fuseki get the derived domain on loading.
+- The migration treats a derived domain like a stated one.
+
+## Saving {#saving}
+
+`ClassSave` saves a class with its members, or single attributes, associations and enum entries. It compares every value with the one the editor shows and writes only those the user changed. All other statements stay, such as `schema:rangeIncludes`, the stereotypes of an association, a further `rdfs:domain` or the datatype of a fixed value.
+
+A save runs in this order:
+
+1. Delete the members the user removed.
+2. Write the changed values. All resources still have their stored IRIs.
+3. Apply all new IRIs at once, so that members can exchange their names.
+4. Add the new members.
+
+Rules:
+
+- A new IRI that has statements of its own in the schema is refused (HTTP 409). An IRI that is only referenced can be used.
+- Whitespace around a label is not part of the IRI. Removing it changes only the label.
+- The class comes from the UUID in the request, not from the IRI the editor builds from namespace and label.
+- Of several labels, the editor shows the English one, then one without a language, then the first in alphabetical order. An edited label keeps its language.
+- A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`.
+- The inverse of an association keeps its own class, target and `cims:inverseRoleName`. If the target of the association changes, the inverse moves to the new class if it names the association back.
+- Only members the class editor shows can be deleted. An association is deleted together with its inverse if that names it back. An end that another association of the class names as its inverse stays.
+- Exceptions: a class keeps only one of several `rdfs:subClassOf`. Packages are written anew.
 
 ## Triples per element
 
@@ -100,6 +134,7 @@ pre:{classLabel}.{attributeName}  rdf:type           rdf:Property ;             
 
 - An attribute has either `rdfs:range` (enum-typed) or `cims:dataType`, not both.
 - The prefix of an attribute can differ from the prefix of its class.
+- An existing attribute or association keeps its IRI until its prefix, label or class changes. An IRI without a `{classLabel}.` part, such as `dcterms:title`, does not depend on the class.
 - The multiplicity is usually `M:0..1` (optional) or `M:1..1` (required).
 - Whether new fixed and default values are written as blank nodes: `attributes.newValuesBlankNode` in [Configuration](/admin-guide/configuration).
 

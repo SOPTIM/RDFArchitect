@@ -31,6 +31,8 @@ If the class editor shows the same class, both editors work on the same unsaved 
 - **Abstract** marks the class as abstract. Use it instead of a stereotype.
 - **Stereotypes** suggests the stereotypes used in the schema and those the administrator configured ([Configuration](/admin-guide/configuration)).
 - A class with the `enumeration` stereotype has enum entries instead of attributes and associations.
+- The lists of **Derived from**, association targets and attribute types show prefixed names, such as `cim:ACLineSegment`. A label that differs from the IRI follows in parentheses, such as `ex:DemoZone (Bereich)`. A prefixed name, an IRI or a unique label can also be typed.
+- Of labels in several languages, the editor shows the English one. Without an English label it shows one without a language, otherwise the first in alphabetical order.
 - With the **Inherited Properties** filter on, each list starts with a collapsed row of inherited properties, grouped by the class they come from.
 
 ## Attributes and associations
@@ -57,5 +59,11 @@ Fields are checked while you type. **Save** stays disabled until all problems ar
 - a namespace that is not a valid IRI
 - a lower bound greater than the upper bound, or a bound that is not a whole number of 0 or more
 - a missing type or target
+
+A save is refused with a message, and the edits stay in the editor, if:
+
+- a new name is already taken by something the editor does not show
+- the class was deleted in the meantime, for example in another browser tab
+- an association was deleted together with its target class in the meantime
 
 Each save is one undoable step in the [history](/user-guide/history). Opening another class with unsaved changes asks whether to save or discard them. Deleting a class: [Delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages).

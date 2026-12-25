@@ -31,6 +31,7 @@ import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.database.inmemory.SessionDataStore;
+import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -189,6 +190,11 @@ public class CIMUpdatesTestBase {
             org.apache.jena.update.UpdateExecutionFactory.create(update, dataset).execute();
             transaction.commit("test change");
         }
+    }
+
+    protected UUID uuidOf(Graph graph, String uri) {
+        return CIMResourceUtils.findUuidForResource(
+                CIMResourceUtils.findResourceForUri(graph, uri));
     }
 
     /** Creates a workspace and a graph in it, the way an upload does. */

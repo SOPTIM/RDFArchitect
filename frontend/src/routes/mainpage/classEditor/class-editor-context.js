@@ -139,9 +139,7 @@ export function createClassEditorContextValue(getSource, openClass = () => {}) {
         },
         get getDatatypeByUri() {
             return function (uri) {
-                return data().datatypes.find(
-                    dt => dt.prefix + dt.label === uri,
-                );
+                return data().datatypes.find(dt => dt.iri === uri);
             };
         },
         get getPackageByUuid() {

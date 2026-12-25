@@ -381,14 +381,18 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                         continue;
                     }
                     var inverse = association.getInverseAssociation();
+                    // Several associations can name the same inverse. Only one edge shows it, as
+                    // labels are identified by their association end.
+                    var showsInverse = handledAssociationUris.add(inverse.getUri().toString());
                     handledAssociationUris.add(association.getUri().toString());
-                    handledAssociationUris.add(inverse.getUri().toString());
                     var labels =
                             SvelteFlowLabels.forAssociation(
-                                    associationEnd(
-                                            CrossProfileUtils.mergedUuid(
-                                                    inverse.getUri().toString()),
-                                            inverse),
+                                    showsInverse
+                                            ? associationEnd(
+                                                    CrossProfileUtils.mergedUuid(
+                                                            inverse.getUri().toString()),
+                                                    inverse)
+                                            : null,
                                     associationEnd(
                                             CrossProfileUtils.mergedUuid(
                                                     association.getUri().toString()),
@@ -410,7 +414,9 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                                             getAssociationUsedValue(
                                                     association.getAssociationUsed()))
                                     .useFromAssociation(
-                                            getAssociationUsedValue(inverse.getAssociationUsed()))
+                                            showsInverse
+                                                    && getAssociationUsedValue(
+                                                            inverse.getAssociationUsed()))
                                     .schemaName(source.schemaName())
                                     .graphKeyword(source.keyword())
                                     .color(source.color())
@@ -728,12 +734,12 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                     continue;
                 }
                 var to = from.getInverseAssociation();
+                var showsInverse = handledAssociationUris.add(to.getUri().toString());
+                handledAssociationUris.add(from.getUri().toString());
 
                 associationEdgeDTOList.add(
-                        assembleAssociationEdgeDTO(renderContext, cimClass, from, to));
-
-                handledAssociationUris.add(from.getUri().toString());
-                handledAssociationUris.add(to.getUri().toString());
+                        assembleAssociationEdgeDTO(
+                                renderContext, cimClass, from, to, showsInverse));
             }
         }
         return associationEdgeDTOList;
@@ -743,11 +749,12 @@ public class RenderCIMFacadeCollectionSvelteFlowService
             RenderContext renderContext,
             ICIMClass sourceClass,
             ICIMAssociation from,
-            ICIMAssociation to) {
+            ICIMAssociation to,
+            boolean showsInverse) {
         var layoutData = renderContext.layoutingData();
         var labels =
                 SvelteFlowLabels.forAssociation(
-                        associationEnd(to.getUuid(), to),
+                        showsInverse ? associationEnd(to.getUuid(), to) : null,
                         associationEnd(from.getUuid(), from),
                         layoutData);
         var edgeDataDTO =
@@ -759,7 +766,8 @@ public class RenderCIMFacadeCollectionSvelteFlowService
                         .sourceAssociationLabel(labels.sourceAssociationLabel())
                         .targetAssociationLabel(labels.targetAssociationLabel())
                         .useToAssociation(getAssociationUsedValue(from.getAssociationUsed()))
-                        .useFromAssociation(getAssociationUsedValue(to.getAssociationUsed()))
+                        .useFromAssociation(
+                                showsInverse && getAssociationUsedValue(to.getAssociationUsed()))
                         .edgePoints(
                                 SvelteFlowEdgePoints.forEdge(
                                         layoutData,
