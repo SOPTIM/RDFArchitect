@@ -37,7 +37,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 ### Unsaved changes
 
 - Opening another file, deleting the file, selecting another workspace or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
-- Undo, redo and restore save the open file first; undo then takes that save back.
+- Undo and restore save the open file first; undo then takes that save back. Redo stops with a message until the unsaved changes are discarded, because saving them would remove the changes that can be redone.
 - In the desktop app, **Save Workspace** (Ctrl+S, also while typing in the editor) saves the open file first, so the workspace file holds what the editor shows. If the file cannot be saved, for example because it was changed elsewhere, the workspace is not saved either.
 - **Cancel** on another workspace keeps the file open and selects its workspace again, so that menus and undo act on the workspace the page shows.
 - Renaming the workspace keeps the file open with its unsaved changes. Deleting the workspace deletes its files, so their unsaved changes are dropped without asking.

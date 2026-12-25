@@ -173,7 +173,7 @@
     onMount(() => {
         const stopSavingOnMoves = versionControlStore.registerUnsavedChanges({
             isBusy: () => false,
-            save: target => {
+            save: (target, move) => {
                 if (!dirty) {
                     return Promise.resolve(true);
                 }
@@ -181,6 +181,14 @@
                     toastStore.error(
                         "Unsaved edits",
                         `Save or discard the edits to "${openFile.name}" first.`,
+                    );
+                    return Promise.resolve(false);
+                }
+                if (move === "redo") {
+                    // A save would drop the changes that can be redone.
+                    toastStore.error(
+                        "Unsaved edits",
+                        `Discard the edits to "${openFile.name}" to redo.`,
                     );
                     return Promise.resolve(false);
                 }
