@@ -48,6 +48,8 @@ const files = vi.hoisted(() => ({
     showFileOnPage: vi.fn(),
 }));
 
+const loadLanguageContext = vi.hoisted(() => vi.fn(async () => null));
+
 const A = { id: "a", name: "A.ttl", revision: "ra", parseError: null };
 const B = { id: "b", name: "B.ttl", revision: "rb", parseError: null };
 const C = { id: "c", name: "C.ttl", revision: "rc", parseError: null };
@@ -130,6 +132,19 @@ async function submitName(opener, name, submit) {
     await click(submit);
 }
 
+/** Imports a file named C.ttl with the page's import dialog. */
+async function importC() {
+    await click("Import");
+    const input = document.querySelector("[role=dialog] input[type=file]");
+    Object.defineProperty(input, "files", {
+        value: [new File(["dct:x"], "C.ttl")],
+    });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    await click("Import");
+    await settle();
+}
+
 /** Opens the page at an address, as a link or a reload does. */
 async function mountAt(address) {
     pageState.url = new URL(address, "http://localhost");
@@ -161,6 +176,9 @@ function pressCtrlS() {
 }
 
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
+vi.mock("../../src/routes/shacl/languageContext.js", () => ({
+    loadLanguageContext,
+}));
 vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
     () => import("./TurtleEditorStub.svelte"),
@@ -314,15 +332,27 @@ test.each([
             expect(button("A.ttl")).toBeUndefined();
         },
     },
+    {
+        name: "import_succeeds_listsTheFileAndReloadsUndo",
+        act: async () => {
+            files.importFile.mockResolvedValue({ file: C });
+            files.listFiles.mockResolvedValue([A, B, C]);
+            await importC();
+        },
+        shows: () => expect(button("C.ttl")).toBeDefined(),
+    },
 ])("$name", async ({ act, shows }) => {
     await click("A.ttl");
     // The layout reloads undo and redo on this trigger.
     const reload = vi.spyOn(forceReloadTrigger, "trigger");
+    const loaded = loadLanguageContext.mock.calls.length;
 
     await act();
 
     shows();
     expect(reload).toHaveBeenCalled();
+    // A constraints file cannot change what completion and hover offer.
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded);
 });
 
 test("switchWorkspace_cancel_keepsThePagesWorkspaceSelected", async () => {
@@ -607,19 +637,13 @@ test("import_turtleThatDoesNotParse_opensTheFileWithItsError", async () => {
     files.showFileOnPage.mockImplementation((_workspace, id) =>
         navigateTo(`/shacl?file=${id}`),
     );
-    await click("Import");
     files.listFiles.mockResolvedValue([A, B, broken]);
-    const input = document.querySelector("[role=dialog] input[type=file]");
-    Object.defineProperty(input, "files", {
-        value: [new File(["dct:x"], "C.ttl")],
-    });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle();
+    const loaded = loadLanguageContext.mock.calls.length;
 
-    await click("Import");
-    await settle();
+    await importC();
 
     expect(heading()).toBe("C.ttl");
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded);
     expect(document.querySelector("[role=alert]").textContent).toContain(
         "does not parse (line 3, column 5)",
     );
@@ -805,4 +829,21 @@ test("leave_unsavedEdits_asksFirst", async () => {
     expect(toOtherFile.cancel).not.toHaveBeenCalled();
     await click("Discard");
     expect(goto).toHaveBeenCalledWith(new URL("/mainpage", "http://localhost"));
+});
+
+test.each([
+    { name: "reload_afterAnyChange_loadsLanguageContext", others: [] },
+    {
+        name: "reload_togetherWithASave_loadsLanguageContext",
+        others: [{ schemasUnchanged: true }],
+    },
+])("$name", async ({ others }) => {
+    const loaded = loadLanguageContext.mock.calls.length;
+
+    others.forEach(options => forceReloadTrigger.trigger(options));
+    forceReloadTrigger.trigger();
+    await settle();
+
+    expect(loadLanguageContext).toHaveBeenCalledTimes(loaded + 1);
+    expect(loadLanguageContext).toHaveBeenLastCalledWith("ws1");
 });

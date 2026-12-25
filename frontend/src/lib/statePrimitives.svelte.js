@@ -119,3 +119,30 @@ export class SimpleTrigger {
         });
     }
 }
+
+/**
+ * A trigger for a reload of everything that also fires a trigger for what depends on schemas and
+ * namespaces, unless the caller rules out that these changed.
+ */
+export class ReloadTrigger extends SimpleTrigger {
+    #schemaTrigger;
+
+    /**
+     * @param {SimpleTrigger} schemaTrigger fires along, unless schemas and namespaces are unchanged
+     */
+    constructor(schemaTrigger) {
+        super();
+        this.#schemaTrigger = schemaTrigger;
+    }
+
+    /**
+     * @param {{schemasUnchanged?: boolean}} [options] `schemasUnchanged`: the change cannot affect
+     *     any schema or namespace
+     */
+    trigger({ schemasUnchanged = false } = {}) {
+        super.trigger();
+        if (!schemasUnchanged) {
+            this.#schemaTrigger.trigger();
+        }
+    }
+}

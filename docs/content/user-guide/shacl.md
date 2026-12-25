@@ -84,9 +84,26 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 ### Turtle editor {#turtle-editor}
 
 - Turtle is highlighted, and so is the SPARQL inside `sh:select`, `sh:ask`, `sh:construct` and `sh:update`.
-- The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and word completion (Ctrl+Space).
+- The editor has undo and redo, find and replace (Ctrl+F, Ctrl+H), line comments (Ctrl+/), folding and [completion](#completion) (Ctrl+Space).
 - After an edit, the editor writes one line ending throughout (the one most lines use) and no byte order mark.
 - In the class and property views, each shape has its own editor, as tall as its text. Only the dialog scrolls vertically.
+
+### Completion and hover {#completion}
+
+On the [constraints page](#page), the editor knows the terms of all schemas of the workspace, the SHACL vocabulary and the XSD datatypes.
+
+- **Completion** opens while typing or with Ctrl+Space:
+  - After a prefix the file declares, for example `cim:`, it lists the classes, properties and enum entries of that namespace; after `sh:` the SHACL terms, after `xsd:` the datatypes.
+  - After `a`, `rdf:type`, `sh:class`, `sh:targetClass` and `rdfs:subClassOf`, it lists only classes.
+  - In a line that starts with `@prefix` or `PREFIX`, it lists the prefixes of the workspace ([Namespaces](/user-guide/namespaces)) and adds the namespace.
+  - The label stands next to a name it differs from. The details of the selected entry show its kind, the schemas that declare it and its comment (Ctrl+Space shows and hides them).
+  - Elsewhere, for example in a comment or after a prefix the file does not declare, it offers the words of the file.
+- **Hover** over a prefixed name or an IRI in `<…>` shows the label, the comment, the kind and the schemas that declare the term.
+- Terms of `rdf:`, `rdfs:` and `owl:` have neither completion nor hover, unless a schema declares them.
+- Labels and comments are shown as plain text, without HTML markup or links.
+- Both follow changes to the schemas and namespaces, also through undo, redo and restore. Unsaved edits of the class editor count once they are saved.
+- Read-only workspaces have hover, but no completion.
+- If several schemas declare a term, the label and the comment come from the first schema by name that has one.
 
 ## Datatypes of attributes {#datatypes}
 

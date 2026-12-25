@@ -771,6 +771,23 @@
         },
         "type" : "object"
       },
+      "ConstraintsVocabularyDTO" : {
+        "properties" : {
+          "schemas" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "terms" : {
+            "items" : {
+              "$ref" : "#/components/schemas/VocabularyTermDTO"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "ContextDeltaDTO" : {
         "properties" : {
           "additions" : {
@@ -3167,6 +3184,36 @@
           },
           "key" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "VocabularyTermDTO" : {
+        "properties" : {
+          "comment" : {
+            "type" : "string"
+          },
+          "iri" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [
+              "CLASS",
+              "PROPERTY",
+              "ENUM_ENTRY",
+              "INDIVIDUAL"
+            ],
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "schemas" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -11425,6 +11472,49 @@
           }
         },
         "summary" : "Replace the text of a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/vocabulary" : {
+      "get" : {
+        "description" : "Returns the classes, properties and enum entries of all schemas of the workspace, and the SHACL vocabulary, with their labels and comments.",
+        "operationId" : "getConstraintsVocabulary",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsVocabularyDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Get the vocabulary for constraints files",
         "tags" : [
           "shacl"
         ]
