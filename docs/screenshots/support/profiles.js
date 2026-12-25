@@ -38,5 +38,17 @@ const cgmesShacl = path.join(repoRoot, 'external/entsoe/CGMES-AP/CGMES/SHACL');
 export const CGMES_SHACL = {
   EquipmentSimple: path.join(cgmesShacl, '61970-600-2_Equipment-AP-Con-Simple-SHACL.ttl'),
   EquipmentComplex: path.join(cgmesShacl, '61970-301_Equipment-AP-Con-Complex-SHACL.ttl'),
+  TopologyInverse: path.join(
+    cgmesShacl,
+    '61970-600-2_Topology-AP-Con-Complex-InverseAssociation-SHACL.ttl',
+  ),
   TopologySimple: path.join(cgmesShacl, '61970-600-2_Topology-AP-Con-Simple-SHACL.ttl'),
+};
+
+const cgmesProf = path.join(repoRoot, 'external/entsoe/CGMES-AP/CGMES/PROF');
+
+/** CGMES 3.0 PROF files from the ENTSO-E CGMES-AP submodule. */
+export const CGMES_PROF = {
+  Equipment: path.join(cgmesProf, 'CGMES-EQ-PROF.rdf'),
+  Topology: path.join(cgmesProf, 'CGMES-TP-PROF.rdf'),
 };

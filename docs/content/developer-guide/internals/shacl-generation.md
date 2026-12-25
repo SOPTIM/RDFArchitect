@@ -88,4 +88,19 @@ Hand-written SHACL lives in the workspace's constraints files, not in a schema.
 - `database/inmemory/ConstraintsFileCollection`: the workspace's files as one history participant (`ParticipantId.Kind.SHACL`, workspace-scoped). It caches parsed graphs by revision (`WorkspaceTransaction.constraintsGraph`) and drops the graphs of revisions it no longer holds.
 - `services/shacl/files/ConstraintsFileService`: the REST use cases under `/api/workspaces/{workspaceName}/shacl/files`.
 - `services/shacl/SHACLRelationsService`: runs `SHACLShapesFetcher` and `PropertyShapeToClassAssigner` on each file that parses, never on a merged graph, and adds each shape's line from `TurtleSubjectLines`.
+  - `appliesVia` holds the tokens of the schema's profiles that name the file ([Profiles](#profiles)).
   - It reads the schema once per request: `ClassShapeTargets` holds the class, its superclasses and their attributes and associations, and the inverse properties of a property. The work per file reads only the file's graph.
+
+## Profiles {#profiles}
+
+Which constraints files apply to a schema comes from the PROF files among them. Nothing of it is stored; `GET /api/workspaces/{workspaceName}/shacl/profiles` and the dialogs read it in one read transaction.
+
+- `ConstraintsFile.isProfFile`: whether the text declares a `prof:Profile`, noted by the parse that also finds the parse error. Only these files are read for profiles.
+- `shacl/profile/ProfileReader`: reads the profiles from the cached graph of one file.
+  - Token: `prof:hasToken`, else `dcat:keyword`, `dcterms:title` or `rdfs:label`.
+  - A profile without a `prof:hasResource` is ignored. So is a file with more than `MAX_LINKS` links, because profiles that share resources multiply the answer.
+- `services/shacl/profiles/WorkspaceProfiles`: matches the profiles with the workspace.
+  - Schema: a version IRI of its header (`CIMProfileHeaders`) equals the `owl:versionIRI` of the profile (CGMES) or the IRI of one of its resources with the role `vocabulary` (Network Codes). Class IRIs are not used, because profiles share them.
+  - File: its name equals the last path segment of the `prof:hasArtifact` of a resource with the role `constraints` or `validation`, as written or percent-decoded as UTF-8. For an artifact in a format the import converts, `<name>.ttl` matches too. Other roles are ignored.
+  - Artifact IRIs are never fetched.
+- `routes/shacl/profiles.js`: the lists of the constraints page, from the profiles and the files.

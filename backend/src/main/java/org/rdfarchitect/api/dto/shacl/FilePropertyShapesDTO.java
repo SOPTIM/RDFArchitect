@@ -26,6 +26,11 @@ import java.util.UUID;
  * The property shapes of one constraints file that mention an attribute or association.
  *
  * @param namespaces the prefixes the file declares, as Turtle
+ * @param appliesVia the tokens of the schema's profiles that name the file, empty if none does
  */
 public record FilePropertyShapesDTO(
-        UUID fileId, String fileName, String namespaces, List<PropertyShape> propertyShapes) {}
+        UUID fileId,
+        String fileName,
+        String namespaces,
+        List<PropertyShape> propertyShapes,
+        List<String> appliesVia) {}

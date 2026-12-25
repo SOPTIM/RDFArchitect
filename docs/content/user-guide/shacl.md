@@ -34,6 +34,24 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 ![The constraints page with the official Equipment SHACL file opened at the shape ACLineSegment.r-datatype](/img/screenshots/constraints-files.png)
 
+### Files of a schema {#profiles}
+
+A release describes its profiles in PROF files, such as `CGMES-EQ-PROF.rdf`. They tell which SHACL files belong to which profile. [Import](#import) them like the SHACL files of the release. The list then shows an **Applies to** select below the filter, and marks the PROF files.
+
+- **All files** is selected first.
+- Each schema that belongs to a profile can be selected, for example "Equipment (EQ)". The list then shows:
+  - the files that a profile of the schema names, each with the role the profile gives it (**constraints** or **validation**);
+  - the files that a profile names but the workspace lacks, in gray and marked **missing**.
+- Below the select, the page counts the files that apply and those that are missing. **Show &lt;n&gt; files that no profile names** adds the files that belong to no profile of the workspace. PROF files are not counted there.
+- A schema belongs to a profile by the version IRI in its [profile header](/user-guide/profile-header). A schema without a version IRI, or with another one, is not offered.
+- A file belongs to a profile by its exact name. Percent-encoded characters in the PROF file count as the characters they stand for: `my%20file.ttl` names `my file.ttl`. For a file that the import converts to Turtle, `<name>.ttl` counts too.
+  - Renaming a file breaks the link: the name in the profile is then shown as missing, and the renamed file counts as named by no profile. Rename it back, or change the name in the PROF file.
+- The links follow every change to the files and schemas, also undo and redo. They are not stored.
+- RDFArchitect never downloads a file that a profile names.
+- A PROF file that does not parse, names no resource or holds more than 10,000 links to resources and files is treated as any other constraints file.
+
+![The constraints page with the files that apply to the schema Topology, their roles and the missing files](/img/screenshots/constraints-profiles.png)
+
 ### Unsaved changes
 
 - Opening another file, deleting the file, selecting another workspace or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
@@ -70,6 +88,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 **Constraints** in the [class editor](/user-guide/editing-classes) and the SHACL button in each property row show the shapes of a class or property. Both views are read-only.
 
 - **Constraints Files** lists, per constraints file, the shapes that mention the class or property, in the class view also those of its inherited properties. A file only appears if it holds such a shape. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
+- **Applies to &lt;schema&gt; (&lt;profile&gt;)** next to a file name marks a file that a [profile of the schema](#profiles) names. These files come first. A file without this mark only mentions the class or property.
 - **Generated Constraints** shows the shapes generated from the schema.
 - Until the shapes are loaded, both tabs show **Loading constraints…**; if they cannot be loaded, **The constraints could not be loaded.**
 - The file name opens the file on the constraints page. Unsaved changes of the class are asked about first. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.

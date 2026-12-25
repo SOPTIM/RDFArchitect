@@ -47,10 +47,23 @@ const files = vi.hoisted(() => ({
     importFile: vi.fn(),
     showFileOnPage: vi.fn(),
 }));
+const readProfiles = vi.hoisted(() => vi.fn());
 
 const A = { id: "a", name: "A.ttl", revision: "ra", parseError: null };
 const B = { id: "b", name: "B.ttl", revision: "rb", parseError: null };
 const C = { id: "c", name: "C.ttl", revision: "rc", parseError: null };
+const PROF = { id: "p", name: "P.ttl", revision: "rp", parseError: null };
+
+/** A profile that names A.ttl and a file the workspace lacks. */
+const PROFILE = {
+    token: "EQ",
+    profFileId: "p",
+    schemaNames: ["Equipment"],
+    files: [
+        { name: "A.ttl", roles: ["constraints"], fileId: "a" },
+        { name: "Lost.ttl", roles: ["validation"], fileId: null },
+    ],
+};
 
 let mounted;
 let target;
@@ -145,6 +158,20 @@ async function navigateTo(address) {
     await settle();
 }
 
+/** The rows of the file list, with their badges. */
+function listed() {
+    return [...document.querySelectorAll("ul[aria-label=Files] li")].map(row =>
+        row.textContent.trim().replace(/\s+/g, " "),
+    );
+}
+
+async function chooseSchema(value) {
+    const select = document.querySelector("select");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+}
+
 function heading() {
     return document.querySelector("h1")?.textContent.trim();
 }
@@ -161,6 +188,10 @@ function pressCtrlS() {
 }
 
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
+vi.mock("../../src/routes/shacl/profiles.js", async importOriginal => ({
+    ...(await importOriginal()),
+    readProfiles,
+}));
 vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
     () => import("./TurtleEditorStub.svelte"),
@@ -218,6 +249,7 @@ vi.mock("$lib/utils/fileUtils", async importOriginal => ({
 beforeEach(async () => {
     workspaceStore.set(["ws1", "ws2"]);
     files.listFiles.mockResolvedValue([A, B]);
+    readProfiles.mockResolvedValue([]);
     files.readFile.mockImplementation(async (_workspace, id) => ({
         text: `${id}\n`,
         revision: `r${id}`,
@@ -805,4 +837,53 @@ test("leave_unsavedEdits_asksFirst", async () => {
     expect(toOtherFile.cancel).not.toHaveBeenCalled();
     await click("Discard");
     expect(goto).toHaveBeenCalledWith(new URL("/mainpage", "http://localhost"));
+});
+
+test("schemaFilter_noProfFile_isNotShown", () => {
+    expect(document.querySelector("select")).toBeNull();
+    expect(listed()).toEqual(["A.ttl", "B.ttl"]);
+});
+
+test("schemaFilter_schemaChosen_listsItsFilesAndSaysWhatIsLeftOut", async () => {
+    files.listFiles.mockResolvedValue([A, B, PROF]);
+    readProfiles.mockResolvedValue([PROFILE]);
+    forceReloadTrigger.trigger();
+    await settle();
+    expect(listed()).toEqual(["A.ttl", "B.ttl", "P.ttl PROF"]);
+
+    await chooseSchema("Equipment");
+    expect(document.querySelector("option:checked").textContent.trim()).toBe(
+        "Equipment (EQ)",
+    );
+    expect(listed()).toEqual(["A.ttl constraints", "Lost.ttl missing"]);
+    expect(document.body.textContent).toContain(
+        "1 of 3 files apply, 1 missing.",
+    );
+
+    await click("Show 1 file that no profile names");
+    expect(listed()).toEqual([
+        "A.ttl constraints",
+        "B.ttl no profile",
+        "Lost.ttl missing",
+    ]);
+});
+
+test("schemaFilter_namedFileRenamed_showsItAsMissingAndNotNamed", async () => {
+    files.listFiles.mockResolvedValue([{ ...A, name: "Mine.ttl" }, B, PROF]);
+    const [named, lost] = PROFILE.files;
+    readProfiles.mockResolvedValue([
+        { ...PROFILE, files: [{ ...named, fileId: null }, lost] },
+    ]);
+    forceReloadTrigger.trigger();
+    await settle();
+
+    await chooseSchema("Equipment");
+    await click("Show 2 files that no profile names");
+
+    expect(listed()).toEqual([
+        "Mine.ttl no profile",
+        "B.ttl no profile",
+        "A.ttl missing",
+        "Lost.ttl missing",
+    ]);
 });

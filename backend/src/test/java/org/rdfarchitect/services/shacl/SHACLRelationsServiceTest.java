@@ -18,12 +18,16 @@
 package org.rdfarchitect.services.shacl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFParser;
+import org.apache.jena.riot.RDFWriter;
 import org.apache.jena.sparql.graph.GraphWrapper;
 import org.apache.jena.util.iterator.ExtendedIterator;
 import org.apache.jena.vocabulary.RDFS;
@@ -141,6 +145,26 @@ class SHACLRelationsServiceTest {
                 .allSatisfy(group -> assertThat(group.fileName()).isEqualTo(SHAPES));
         assertLinesPointAtTheShapes(
                 groups.stream().map(FilePropertyShapesDTO::propertyShapes).flatMap(List::stream));
+    }
+
+    @Test
+    void getSHACL_profileNamesAFile_marksItAndListsItFirst() throws IOException {
+        addFile("a-copy.ttl", shapesText);
+        addFile(
+                "prof.ttl",
+                Files.readString(CGMES.resolve("PROF/CGMES-TP-PROF.rdf"))
+                        .transform(SHACLRelationsServiceTest::rdfXmlAsTurtle)
+                        .replace("61970-600-2_Topology-AP-Con-Simple-SHACL.ttl", SHAPES));
+
+        var ofClass = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+        var ofProperty = service.getPropertySHACL(schema, uuidOf("TopologicalNode.BaseVoltage"));
+
+        assertThat(ofClass.custom())
+                .extracting(FileClassRelationsDTO::fileName, FileClassRelationsDTO::appliesVia)
+                .containsExactly(tuple(SHAPES, List.of("TP")), tuple("a-copy.ttl", List.of()));
+        assertThat(ofProperty.custom())
+                .extracting(FilePropertyShapesDTO::fileName, FilePropertyShapesDTO::appliesVia)
+                .containsExactly(tuple(SHAPES, List.of("TP")), tuple("a-copy.ttl", List.of()));
     }
 
     @ParameterizedTest
@@ -336,6 +360,12 @@ class SHACLRelationsServiceTest {
                                 throw e.getCause();
                             }
                         });
+    }
+
+    private static String rdfXmlAsTurtle(String text) {
+        return RDFWriter.source(RDFParser.fromString(text, Lang.RDFXML).toGraph())
+                .lang(Lang.TURTLE)
+                .asString();
     }
 
     private void addFile(String name, String text) {

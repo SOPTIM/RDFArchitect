@@ -35,6 +35,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.services.shacl.profiles.WorkspaceProfiles;
 import org.rdfarchitect.shacl.ClassShapeTargets;
 import org.rdfarchitect.shacl.PropertyShapeToClassAssigner;
 import org.rdfarchitect.shacl.SHACLFromCIMGenerator;
@@ -67,8 +68,11 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
 
     private final DatabasePort databasePort;
 
-    /** A constraints file that parses, with its graph as a model. */
-    private record ParsedFile(ConstraintsFile file, Model model) {
+    /**
+     * A constraints file that parses, with its graph as a model and the tokens of the schema's
+     * profiles that name it.
+     */
+    private record ParsedFile(ConstraintsFile file, Model model, List<String> appliesVia) {
 
         String namespaces() {
             return prefixesAsTurtle(model);
@@ -87,7 +91,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             ontology.setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
             var targets = ClassShapeTargets.of(ontology, classUUID);
             var custom =
-                    parsedFiles(transaction)
+                    parsedFiles(transaction, graphIdentifier.schemaName())
                             .map(
                                     parsed ->
                                             skipOnFailure(
@@ -114,7 +118,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             var inverseProperties =
                     ClassShapeTargets.inversePropertiesOf(ontology, property.getURI());
             var custom =
-                    parsedFiles(transaction)
+                    parsedFiles(transaction, graphIdentifier.schemaName())
                             .map(
                                     parsed ->
                                             skipOnFailure(
@@ -147,7 +151,11 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
         }
         setLines(shapes, parsed.lines());
         return new FilePropertyShapesDTO(
-                parsed.file().getId(), parsed.file().getName(), parsed.namespaces(), shapes);
+                parsed.file().getId(),
+                parsed.file().getName(),
+                parsed.namespaces(),
+                shapes,
+                parsed.appliesVia());
     }
 
     /** Returns the file's shapes that mention the class, {@code null} if there are none. */
@@ -171,7 +179,8 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                 relations.getNamespaces(),
                 relations.getNodeShapes(),
                 relations.getPropertyShapes(),
-                relations.getDerivedPropertyShapes());
+                relations.getDerivedPropertyShapes(),
+                parsed.appliesVia());
     }
 
     /**
@@ -210,11 +219,22 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
         shapes.forEach(shape -> shape.setLine(lines.get(shape.getId())));
     }
 
-    /** The files that parse, ordered by name. */
-    private static Stream<ParsedFile> parsedFiles(WorkspaceTransaction transaction) {
+    /** The files that parse, those that apply to the schema first, then ordered by name. */
+    private static Stream<ParsedFile> parsedFiles(
+            WorkspaceTransaction transaction, String schemaName) {
+        var tokensByFile = WorkspaceProfiles.tokensByFile(transaction, schemaName);
         return transaction.constraintsFiles().values().stream()
-                .sorted(Comparator.comparing(ConstraintsFile::getName))
-                .map(file -> new ParsedFile(file, modelOf(transaction, file)))
+                .sorted(
+                        Comparator.comparing(
+                                        (ConstraintsFile file) ->
+                                                !tokensByFile.containsKey(file.getId()))
+                                .thenComparing(ConstraintsFile::getName))
+                .map(
+                        file ->
+                                new ParsedFile(
+                                        file,
+                                        modelOf(transaction, file),
+                                        tokensByFile.getOrDefault(file.getId(), List.of())))
                 .filter(parsed -> parsed.model() != null);
     }
 
