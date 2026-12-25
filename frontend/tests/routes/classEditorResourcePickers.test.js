@@ -33,8 +33,15 @@ const EU = { prefix: "eu", uri: "http://iec.ch/TC57/CIM100-European#" };
 const CLASSES = [
     {
         uuid: "6b1e0f3a-4a55-4f8e-9a3c-1d2e3f4a5b6c",
+        iri: `${CIM.uri}ConductingEquipment`,
         prefix: CIM.uri,
         label: "ConductingEquipment",
+    },
+    {
+        uuid: "7c2f1a4b-5b66-4a9f-8b4d-2e3f4a5b6c7d",
+        iri: `${EU.uri}DemoZone`,
+        prefix: EU.uri,
+        label: "Bereich",
     },
 ];
 const PACKAGES = [
@@ -90,6 +97,22 @@ test("superClass_typedUniqueLabel_storesUuidOfClass", () => {
 
     expect(superClass.value).toBe(CLASSES[0].uuid);
     expect(superClass.isValid).toBe(true);
+});
+
+test("superClass_labelDiffersFromIri_listsNameOfIriWithLabel", () => {
+    const superClass = new ReactiveValueWrapper(null, isInvalidSuperClass);
+    render(SuperClass, { superClass });
+
+    type("bereich");
+    const listed = options().map(option =>
+        option.textContent.trim().replace(/:\s+/, ":"),
+    );
+    options()[0].click();
+    flushSync();
+
+    expect(listed).toEqual(["eu:DemoZone (Bereich)"]);
+    expect(superClass.value).toBe(CLASSES[1].uuid);
+    expect(input().value).toBe("Bereich");
 });
 
 test("package_openList_showsPrefixedNameWithColon", () => {

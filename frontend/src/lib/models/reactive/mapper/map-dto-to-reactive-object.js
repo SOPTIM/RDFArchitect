@@ -37,11 +37,12 @@ export function findSuperClass(classes, classDto) {
     if (!superClass) {
         return null;
     }
-    const uri = superClass.prefix + superClass.label;
+    const iri = superClass.iri ?? superClass.prefix + superClass.label;
     return (
-        classes.find(cls => cls.prefix + cls.label === uri) ??
+        classes.find(cls => cls.iri === iri) ??
         new Class({
-            uuid: uri,
+            uuid: iri,
+            iri,
             prefix: superClass.prefix,
             label: superClass.label,
         })
@@ -218,9 +219,7 @@ function mapAssociationDtoToReactiveAssociation(
         associationDto.to.domain === associationDto.from.domain;
     const targetUuid = isSelfAssociation
         ? classUuid
-        : classes.find(
-              cls => cls.prefix + cls.label === associationDto.to.domain,
-          )?.uuid;
+        : classes.find(cls => cls.iri === associationDto.to.domain)?.uuid;
     return {
         uuid: associationDto.from.uuid,
         label: associationDto.from.label,

@@ -31,6 +31,8 @@ If the class editor shows the same class, both editors work on the same unsaved 
 - **Abstract** marks the class as abstract. Use it instead of a stereotype.
 - **Stereotypes** suggests the stereotypes used in the schema and those the administrator configured ([Configuration](/admin-guide/configuration)).
 - A class with the `enumeration` stereotype has enum entries instead of attributes and associations.
+- The lists of **Derived from**, association targets and attribute types show prefixed names, such as `cim:ACLineSegment`. A label that differs from the IRI follows in parentheses, such as `ex:DemoZone (Bereich)`. A prefixed name, an IRI or a unique label can also be typed.
+- Of labels in several languages, the editor shows the English one. Without an English label it shows one without a language, otherwise the first in alphabetical order.
 - With the **Inherited Properties** filter on, each list starts with a collapsed row of inherited properties, grouped by the class they come from.
 
 ## Attributes and associations

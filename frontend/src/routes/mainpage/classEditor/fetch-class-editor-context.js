@@ -63,6 +63,7 @@ export async function getDataTypes(workspaceName, schemaName) {
     for (const xsdDatatype of xsd) {
         datatypes.push(
             new DataType({
+                iri: xsdDatatype.prefix + xsdDatatype.suffix,
                 prefix: xsdDatatype.prefix,
                 label: xsdDatatype.suffix,
                 type: DataTypeTypes.PRIMITIVE,
@@ -72,6 +73,7 @@ export async function getDataTypes(workspaceName, schemaName) {
     for (const primitiveDatatype of primitivesDto) {
         datatypes.push(
             new DataType({
+                iri: primitiveDatatype.iri,
                 prefix: primitiveDatatype.prefix,
                 label: primitiveDatatype.label,
                 type: DataTypeTypes.PRIMITIVE,
@@ -81,6 +83,7 @@ export async function getDataTypes(workspaceName, schemaName) {
     for (const datatype of dataTypesDto) {
         datatypes.push(
             new DataType({
+                iri: datatype.iri,
                 prefix: datatype.prefix,
                 label: datatype.label,
                 type: DataTypeTypes.RANGE,

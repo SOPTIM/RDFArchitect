@@ -47,6 +47,12 @@ public class ClassUMLAdaptedDTO {
      */
     private Boolean external;
 
+    /**
+     * The IRI of the class. The label can differ from its last part, for example a translated one.
+     * Ignored in requests, where prefix and label form the IRI.
+     */
+    private String iri;
+
     private String prefix;
 
     private String label;

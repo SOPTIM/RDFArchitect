@@ -735,7 +735,7 @@ class UpdateClassServiceTest {
      * of {@code ex:G}. A new superclass is still found by its label.
      */
     @ParameterizedTest
-    @CsvSource({"Base, Base, Base", "D, Ghost, Ghost", "D, Other, Tango"})
+    @CsvSource({"Base, Base, Base", "D, Ghost, Ghost", "D, Other, Tango", "Tango, Tango, Tango"})
     void replaceClass_superClassHasNameOfAnotherLabel_keepsStoredOneAndFindsNewOne(
             String ownLabel, String sentLabel, String expectedName) {
         importTurtle(
@@ -806,6 +806,32 @@ class UpdateClassServiceTest {
                                         .contains(pair.getFrom().getLabel()));
 
         updateClassService.replaceClass(graphIdentifier, dataset);
+
+        assertThat(export().isIsomorphicWith(expected)).isTrue();
+    }
+
+    /** Another class has the label of the renamed class as its IRI name. */
+    @Test
+    void replaceClass_renamedClassWithSelfAssociation_renamesBothEnds() {
+        var schema =
+                PREFIXES
+                        + cls("Two")
+                        + "ex:K a rdfs:Class ; rdfs:label \"%s\"@en ."
+                        + association(
+                                "K.p",
+                                "K.q",
+                                "rdfs:label \"p\"@en ; rdfs:domain ex:K ; rdfs:range ex:K")
+                        + association(
+                                "K.q",
+                                "K.p",
+                                "rdfs:label \"q\"@en ; rdfs:domain ex:K ; rdfs:range ex:K");
+        importTurtle(schema.formatted("New").replace("ex:K", "ex:New"));
+        var expected = export();
+        importTurtle(schema.formatted("Two"));
+        var cls = readClass(EX + "K");
+        cls.setLabel("New");
+
+        updateClassService.replaceClass(graphIdentifier, cls);
 
         assertThat(export().isIsomorphicWith(expected)).isTrue();
     }

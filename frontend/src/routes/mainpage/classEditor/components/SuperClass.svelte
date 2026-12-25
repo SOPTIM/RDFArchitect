@@ -69,7 +69,7 @@
             resources={classes}
             namespaces={classEditorContext.namespaces}
             getValue={cls => cls.uuid}
-            getIri={cls => cls.prefix + cls.label}
+            getIri={cls => cls.iri}
             findByValue={classEditorContext.getClassByUuid}
             callOnChange={newSuperClass => (superClass.value = newSuperClass)}
             {readonly}

@@ -65,6 +65,10 @@ class QueryClassServiceTest {
     private static final String ENUM_PATH = "src/test/java/org/rdfarchitect/services/select/";
     private static final String ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e2f";
     private static final String SUB_ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e30";
+    private static final String LABELS_CHILD_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e41";
+    private static final String LABELS_TWO_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e42";
+    private final GraphIdentifier labelsGraphIdentifier =
+            new GraphIdentifier("default", "http://example.org/labels");
     private final GraphIdentifier enumGraphIdentifier =
             new GraphIdentifier("default", "http://example.org/enums");
 
@@ -176,6 +180,44 @@ class QueryClassServiceTest {
     void listSuperClasses_classWithoutASuperClass_isEmpty() {
         assertThat(queryClassService.listSuperClasses(graphIdentifier, UUID.fromString(CLASS_UUID)))
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("lists a member once if its class or type has labels in several languages")
+    void getClassInformation_memberOfClassWithSeveralLabels_returnsMemberOnce() {
+        loadSeveralLabels();
+
+        var childDTO =
+                queryClassService.getClassInformation(
+                        labelsGraphIdentifier, LABELS_CHILD_UUID, true);
+        var twoDTO =
+                queryClassService.getClassInformation(labelsGraphIdentifier, LABELS_TWO_UUID, true);
+
+        assertThat(childDTO.getAttributes()).hasSize(1);
+        assertThat(childDTO.getAssociationPairs()).hasSize(1);
+        assertThat(twoDTO.getAssociationPairs()).hasSize(1);
+        assertThat(twoDTO.getLabel()).isEqualTo("Two");
+    }
+
+    @Test
+    @DisplayName("names the iri of a superclass whose label differs from it")
+    void getClassInformation_superClassLabelDiffersFromIri_returnsIri() {
+        loadSeveralLabels();
+
+        var classDTO =
+                queryClassService.getClassInformation(
+                        labelsGraphIdentifier, LABELS_CHILD_UUID, true);
+
+        assertThat(classDTO.getSuperClass().getIri()).isEqualTo(PREFIX + "DemoZone");
+    }
+
+    private void loadSeveralLabels() {
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(readMultipartFileFromFile(ENUM_PATH, "several-labels.ttl"))
+                        .setGraphName(labelsGraphIdentifier.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, labelsGraphIdentifier, graphSource.graph());
     }
 
     private void loadEnumEntries() {

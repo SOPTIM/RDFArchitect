@@ -303,9 +303,7 @@ export function isInvalidDatatypeUri(uri, compareDatatypes) {
     if (violations.length > 0) return violations;
     if (
         violations.length === 0 &&
-        !compareDatatypes.some(
-            datatype => datatype.prefix + datatype.label === uri,
-        )
+        !compareDatatypes.some(datatype => datatype.iri === uri)
     ) {
         violations.push("must be a valid input");
     }
