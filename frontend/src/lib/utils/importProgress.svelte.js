@@ -96,6 +96,22 @@ export function importedSchemaNamesOf(status) {
         .map(file => file.schemaName);
 }
 
+/**
+ * The constraints files a job has stored so far, read from a status the backend reported.
+ *
+ * @param {{files?: {constraintsFileName?: string|null}[]}|null|undefined} status
+ * @returns {string[]} the names of the stored constraints files
+ */
+export function importedConstraintsFileNamesOf(status) {
+    return (status?.files ?? [])
+        .map(file => file.constraintsFileName)
+        .filter(Boolean);
+}
+
+function counted(number, noun) {
+    return `${number} ${noun}${number === 1 ? "" : "s"}`;
+}
+
 function clampPercent(value) {
     if (!Number.isFinite(value)) return 0;
     return Math.min(100, Math.max(0, value));
@@ -130,10 +146,13 @@ export class ImportProgress {
     unit;
     phase = $state(ImportPhase.UPLOADING);
     uploadPercent = $state(0);
-    /** @type {{index: number, fileName: string, sizeBytes: number, state: string, schemaName: string|null, done: number, total: number, reason: string|null}[]} */
+    /** @type {{index: number, fileName: string, sizeBytes: number, state: string, schemaName: string|null, constraintsFileName: string|null, done: number, total: number, reason: string|null}[]} */
     files = $state([]);
     jobState = $state(JobState.RUNNING);
     importedSchemaNames = $state([]);
+    importedConstraintsFileNames = $derived(
+        importedConstraintsFileNamesOf(this),
+    );
     failedImports = $state([]);
     /**
      * What the import could not carry over as the file states it, by the file or profile it was
@@ -285,6 +304,7 @@ export class ImportProgress {
             sizeBytes: file.sizeBytes ?? -1,
             state: file.state ?? FileState.PENDING,
             schemaName: file.schemaName ?? null,
+            constraintsFileName: file.constraintsFileName ?? null,
             done: file.done ?? 0,
             total: file.total ?? 0,
             reason: file.reason ?? null,
@@ -403,21 +423,30 @@ export class ImportProgress {
         if (this.scanned) {
             return "No packages found";
         }
-        const imported = this.importedSchemaNames.length;
-        const schemas = `${imported} schema${imported === 1 ? "" : "s"}`;
+        const schemaCount = this.importedSchemaNames.length;
+        const constraintsCount = this.importedConstraintsFileNames.length;
+        const imported = schemaCount + constraintsCount;
+        const stored = [
+            (schemaCount > 0 || constraintsCount === 0) &&
+                counted(schemaCount, "schema"),
+            constraintsCount > 0 &&
+                counted(constraintsCount, "constraints file"),
+        ]
+            .filter(Boolean)
+            .join(" and ");
         if (this.jobState === JobState.FAILED) {
             return imported === 0
                 ? "Import failed"
-                : `Import failed after ${schemas}`;
+                : `Import failed after ${stored}`;
         }
         if (this.jobState === JobState.CANCELLED) {
             return imported === 0
                 ? "Import cancelled"
-                : `Import cancelled after ${schemas}`;
+                : `Import cancelled after ${stored}`;
         }
         if (this.failedImports.length > 0) {
-            return `Imported ${schemas}, ${this.failedImports.length} ${this.unit}(s) failed`;
+            return `Imported ${stored}, ${this.failedImports.length} ${this.unit}(s) failed`;
         }
-        return `Imported ${schemas}`;
+        return `Imported ${stored}`;
     }
 }

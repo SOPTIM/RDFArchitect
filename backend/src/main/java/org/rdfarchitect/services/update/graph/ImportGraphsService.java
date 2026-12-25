@@ -24,25 +24,35 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.riot.Lang;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.SchemaNames;
+import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.ChangeDescriptions;
+import org.rdfarchitect.services.shacl.files.ConstraintsFileService;
 import org.rdfarchitect.services.update.graph.ImportProgressListener.Outcome;
 import org.rdfarchitect.services.update.graph.ImportProgressListener.PlannedImport;
+import org.rdfarchitect.services.update.graph.PrefixScanner.Content;
 import org.rdfarchitect.services.update.graph.PrefixScanner.ScannedFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -50,6 +60,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -82,7 +94,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
         var negotiation = negotiatePrefixes(workspaceName, sources, listener, result);
 
         var reservedSchemaNames = loadExistingSchemaNames(workspaceName);
-        var parsed = new ArrayList<ParsedGraph>();
+        var parsed = new ArrayList<ParsedFile>();
         for (var source : sources) {
             importSource(result, parsed, source, reservedSchemaNames, listener, negotiation);
         }
@@ -112,19 +124,31 @@ public class ImportGraphsService implements ImportGraphsUseCase {
         var scanned = scan(sources);
         var unreadableIndices = failUnreadable(scanned, result, listener);
 
-        var readableFiles =
-                scanned.stream().map(ScanResult::scanned).filter(ScannedFile::readable).toList();
-        var comparison = PrefixComparer.compare(loadExistingPrefixes(workspaceName), readableFiles);
+        var contents =
+                scanned.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        scanResult -> scanResult.plannedFile().index(),
+                                        scanResult -> scanResult.scanned().content()));
+        // Constraints files are stored as text and keep the prefixes they declare.
+        var readableSchemas =
+                scanned.stream()
+                        .map(ScanResult::scanned)
+                        .filter(ScannedFile::readable)
+                        .filter(file -> file.content().hasSchema())
+                        .toList();
+        var comparison =
+                PrefixComparer.compare(loadExistingPrefixes(workspaceName), readableSchemas);
         var contested = comparison.stream().filter(PrefixComparison::contested).count();
         if (contested == 0) {
-            return new PrefixNegotiation(ResolvedPrefixes.none(), unreadableIndices);
+            return new PrefixNegotiation(ResolvedPrefixes.none(), unreadableIndices, contents);
         }
         logger.info(
                 "Import into dataset \"{}\" contests {} namespace prefix(es).",
                 workspaceName,
                 contested);
         var resolved = listener.awaitResolvedPrefixes(comparison);
-        return new PrefixNegotiation(resolved, unreadableIndices);
+        return new PrefixNegotiation(resolved, unreadableIndices, contents);
     }
 
     /** Reports the files the scan could not parse and returns where they sit in the plan. */
@@ -188,7 +212,8 @@ public class ImportGraphsService implements ImportGraphsUseCase {
 
     private ScanResult unscannable(PlannedFile plannedFile) {
         return new ScanResult(
-                plannedFile, new ScannedFile(plannedFile.fileName(), Map.of(), false));
+                plannedFile,
+                new ScannedFile(plannedFile.fileName(), Map.of(), false, Content.SCHEMA));
     }
 
     /**
@@ -350,7 +375,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
 
     private void importSource(
             ImportResult result,
-            List<ParsedGraph> parsed,
+            List<ParsedFile> parsed,
             PlannedSource source,
             Set<String> reservedSchemaNames,
             GraphImportListener listener,
@@ -369,7 +394,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
                         source.file(),
                         reservedSchemaNames,
                         listener,
-                        negotiation.resolved());
+                        negotiation);
             }
             return;
         }
@@ -395,53 +420,94 @@ public class ImportGraphsService implements ImportGraphsUseCase {
                                     InMemoryMultipartFile.of(plannedFile.fileName(), content),
                                     reservedSchemaNames,
                                     listener,
-                                    negotiation.resolved());
+                                    negotiation);
                         });
         failRemaining(result, unreached, listener, negotiation);
     }
 
     /**
-     * Imports one planned file. Storing the graph is what merges its prefixes into those of the
-     * dataset, so the decisions taken on them have to be applied to it first.
+     * Reads one planned file as a schema, as a constraints file or, if it holds both, as each of
+     * them in full. Storing the graph is what merges its prefixes into those of the dataset, so the
+     * decisions taken on them have to be applied to it first.
      */
     private void importPlannedFile(
             ImportResult result,
-            List<ParsedGraph> parsed,
+            List<ParsedFile> parsed,
             PlannedFile plannedFile,
             MultipartFile file,
             Set<String> reservedSchemaNames,
             GraphImportListener listener,
-            ResolvedPrefixes resolved) {
+            PrefixNegotiation negotiation) {
         if (listener.isCancelled()) {
             listener.finished(plannedFile.index(), Outcome.SKIPPED, null);
             return;
         }
         listener.started(plannedFile.index());
         try {
-            var schemaName =
-                    ImportedSchemaNames.ensureUnique(
-                            ImportedSchemaNames.normalize(
-                                    plannedFile.requestedSchemaName(), plannedFile.fileName()),
-                            reservedSchemaNames);
-
-            var graph = parseGraph(file, schemaName);
-            resolved.applyTo(graph.getPrefixMapping());
-
-            var undisplayableProperties = findUndisplayableProperties(graph);
+            var content = negotiation.contentOf(plannedFile);
+            var constraints = content.hasConstraints() ? parseConstraints(file) : null;
+            var schema =
+                    content.hasSchema()
+                            ? parseSchema(
+                                    plannedFile, file, reservedSchemaNames, negotiation.resolved())
+                            : null;
             // Reported as imported only once it is actually in the workspace, which happens after
             // everything has been read.
             parsed.add(
-                    new ParsedGraph(
-                            schemaName,
-                            graph,
-                            plannedFile.index(),
-                            plannedFile.fileName(),
-                            undisplayableProperties));
+                    new ParsedFile(
+                            plannedFile.index(), plannedFile.fileName(), schema, constraints));
+        } catch (ResponseStatusException exception) {
+            logger.warn("Unable to import '{}': {}", plannedFile.fileName(), exception.getReason());
+            result.failedFileNames().add(plannedFile.fileName());
+            listener.failed(plannedFile.index(), exception.getReason());
         } catch (RuntimeException exception) {
             logger.warn(
                     "Unable to import '{}': {}", plannedFile.fileName(), exception.getMessage());
             result.failedFileNames().add(plannedFile.fileName());
             listener.finished(plannedFile.index(), Outcome.FAILED, null);
+        }
+    }
+
+    private ParsedGraph parseSchema(
+            PlannedFile plannedFile,
+            MultipartFile file,
+            Set<String> reservedSchemaNames,
+            ResolvedPrefixes resolved) {
+        requireUtf8(file);
+        var schemaName =
+                ImportedSchemaNames.ensureUnique(
+                        ImportedSchemaNames.normalize(
+                                plannedFile.requestedSchemaName(), plannedFile.fileName()),
+                        reservedSchemaNames);
+        var graph = parseGraph(file, schemaName);
+        resolved.applyTo(graph.getPrefixMapping());
+        return new ParsedGraph(schemaName, graph, findUndisplayableProperties(graph));
+    }
+
+    private static ConstraintsFile.ParsedText parseConstraints(MultipartFile file) {
+        return ConstraintsFile.ParsedText.of(
+                ConstraintsFileService.turtleOf(
+                        bytesOf(file), PrefixScanner.languageOf(file.getOriginalFilename())));
+    }
+
+    /** Refuses Turtle and N-Triples whose malformed bytes Jena would replace without an error. */
+    private static void requireUtf8(MultipartFile file) {
+        var lang = PrefixScanner.languageOf(file.getOriginalFilename());
+        var alwaysUtf8 = lang.equals(Lang.TURTLE) || lang.equals(Lang.NTRIPLES);
+        if (alwaysUtf8 && ConstraintsFile.decodeUtf8(bytesOf(file)) == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    lang.equals(Lang.TURTLE)
+                            ? "A Turtle file has to be UTF-8."
+                            : "An N-Triples file has to be UTF-8.");
+        }
+    }
+
+    private static byte[] bytesOf(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -461,7 +527,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
     }
 
     /**
-     * Hangs every graph of this upload into the workspace at once.
+     * Hangs every graph and constraints file of this upload into the workspace at once.
      *
      * <p>Two things follow from doing it here rather than per file. The write lock is taken only
      * after everything is parsed, so the workspace stays readable while a large upload is being
@@ -474,7 +540,7 @@ public class ImportGraphsService implements ImportGraphsUseCase {
     private void swapIn(
             ImportResult result,
             String workspaceName,
-            List<ParsedGraph> parsed,
+            List<ParsedFile> parsed,
             ResolvedPrefixes resolved,
             GraphImportListener listener) {
         if (parsed.isEmpty()) {
@@ -484,49 +550,113 @@ public class ImportGraphsService implements ImportGraphsUseCase {
         // left read-only. Created at the first write, not up front: an import that writes nothing
         // leaves nothing behind, and a new workspace's prefixes cannot contest the first file's.
         databasePort.createWorkspaceIfAbsent(workspaceName);
+        var constraintsFiles = new HashMap<Integer, ConstraintsFile>();
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             resolved.rewriteWorkspacePrefixes(transaction.prefixes())
                     .ifPresent(transaction::setPrefixes);
-            for (var graph : parsed) {
-                transaction.deleteGraph(graph.uri());
-                transaction.createGraph(graph.uri(), graph.graph());
+            for (var file : parsed) {
+                if (file.schema() != null) {
+                    transaction.deleteGraph(file.schema().uri());
+                    transaction.createGraph(file.schema().uri(), file.schema().graph());
+                }
+                if (file.constraints() != null) {
+                    constraintsFiles.put(file.index(), storeConstraints(transaction, file));
+                }
             }
-            transaction.commit(importMessage(parsed));
+            transaction.commit(importMessage(parsed, constraintsFiles));
         } catch (RuntimeException exception) {
             logger.warn("Unable to store the imported graphs: {}", exception.getMessage());
-            for (var graph : parsed) {
-                result.failedFileNames().add(graph.fileName());
-                listener.finished(graph.index(), Outcome.FAILED, null);
+            for (var file : parsed) {
+                result.failedFileNames().add(file.fileName());
+                listener.finished(file.index(), Outcome.FAILED, null);
             }
             return;
         }
-        for (var graph : parsed) {
-            result.importedSchemaNames().add(graph.uri());
-            if (!graph.undisplayableProperties().isEmpty()) {
-                result.warnings()
-                        .add(
-                                new ImportWarning(
-                                        graph.fileName(),
-                                        graph.uri(),
-                                        graph.undisplayableProperties()));
+        for (var file : parsed) {
+            var constraintsFile = constraintsFiles.get(file.index());
+            if (constraintsFile != null) {
+                result.importedConstraintsFileNames().add(constraintsFile.getName());
+                addWarning(result, file, constraintsFile.getName(), parseErrorOf(constraintsFile));
+                listener.storedAsConstraintsFile(file.index(), constraintsFile.getName());
             }
-            listener.finished(graph.index(), Outcome.IMPORTED, graph.uri());
+            var schema = file.schema();
+            if (schema != null) {
+                result.importedSchemaNames().add(schema.uri());
+                addWarning(result, file, schema.uri(), schema.undisplayableProperties());
+            }
+            listener.finished(file.index(), Outcome.IMPORTED, schema == null ? null : schema.uri());
         }
     }
 
-    private static String importMessage(List<ParsedGraph> parsed) {
-        return parsed.size() == 1
-                ? ChangeDescriptions.actionOn("Imported", "schema", parsed.getFirst().uri())
-                : "Imported %d schemas".formatted(parsed.size());
+    /** Stores the constraints of a file under its name, numbered if the workspace has that name. */
+    private static ConstraintsFile storeConstraints(
+            WorkspaceTransaction transaction, ParsedFile file) {
+        var files = transaction.constraintsFiles();
+        var takenNames =
+                files.values().stream().map(ConstraintsFile::getName).collect(Collectors.toSet());
+        var name =
+                SchemaNames.uniqueFileName(
+                        ImportedSchemaNames.normalize(null, file.fileName()),
+                        "",
+                        ".ttl",
+                        takenNames);
+        var stored = new ConstraintsFile(UUID.randomUUID(), name, file.constraints());
+        files.put(stored.getId(), stored);
+        return stored;
     }
+
+    private static void addWarning(
+            ImportResult result, ParsedFile file, String storedName, List<UncarriedItem> items) {
+        if (!items.isEmpty()) {
+            result.warnings().add(new ImportWarning(file.fileName(), storedName, items));
+        }
+    }
+
+    private static List<UncarriedItem> parseErrorOf(ConstraintsFile file) {
+        var error = file.getParseError();
+        if (error == null) {
+            return List.of();
+        }
+        var place = error.line() < 0 ? file.getName() : "Line " + error.line();
+        return List.of(
+                new UncarriedItem(
+                        place,
+                        "stored as a constraints file, but not valid Turtle: " + error.message()));
+    }
+
+    private static String importMessage(
+            List<ParsedFile> parsed, Map<Integer, ConstraintsFile> constraintsFiles) {
+        var schemas = parsed.stream().map(ParsedFile::schema).filter(Objects::nonNull).toList();
+        if (constraintsFiles.isEmpty()) {
+            return schemas.size() == 1
+                    ? ChangeDescriptions.actionOn("Imported", "schema", schemas.getFirst().uri())
+                    : "Imported " + count(schemas.size(), "schema");
+        }
+        var files = count(constraintsFiles.size(), "constraints file");
+        return schemas.isEmpty()
+                ? "Imported " + files
+                : "Imported " + count(schemas.size(), "schema") + " and " + files;
+    }
+
+    private static String count(int number, String noun) {
+        return number + " " + noun + (number == 1 ? "" : "s");
+    }
+
+    /**
+     * A file that has been read but not yet stored in the workspace.
+     *
+     * @param schema the schema of the file, {@code null} if it holds constraints only
+     * @param constraints the constraints of the file, {@code null} if it holds none
+     */
+    private record ParsedFile(
+            int index,
+            String fileName,
+            ParsedGraph schema,
+            ConstraintsFile.ParsedText constraints) {}
 
     /** A graph that has been read but not yet hung into the workspace. */
     private record ParsedGraph(
-            String uri,
-            Graph graph,
-            int index,
-            String fileName,
-            List<UncarriedItem> undisplayableProperties) {}
+            String uri, Graph graph, List<UncarriedItem> undisplayableProperties) {}
 
     /** Why such a property stays invisible, which the warning carries as its reason. */
     private static final String NOT_DISPLAYABLE =
@@ -616,12 +746,20 @@ public class ImportGraphsService implements ImportGraphsUseCase {
     private record ScanResult(PlannedFile plannedFile, ScannedFile scanned) {}
 
     /**
-     * What the prefix scan settled: what to do with the prefixes, and which files already failed.
+     * What the prefix scan settled: what to do with the prefixes, which files already failed, and
+     * what the files hold.
      */
-    private record PrefixNegotiation(ResolvedPrefixes resolved, Set<Integer> unreadableIndices) {
+    private record PrefixNegotiation(
+            ResolvedPrefixes resolved,
+            Set<Integer> unreadableIndices,
+            Map<Integer, Content> contents) {
 
         private static PrefixNegotiation none() {
-            return new PrefixNegotiation(ResolvedPrefixes.none(), Set.of());
+            return new PrefixNegotiation(ResolvedPrefixes.none(), Set.of(), Map.of());
+        }
+
+        private Content contentOf(PlannedFile plannedFile) {
+            return contents.get(plannedFile.index());
         }
 
         private boolean isUnreadable(PlannedFile plannedFile) {

@@ -20,6 +20,7 @@ package org.rdfarchitect.services.update.graph;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.rdfarchitect.services.update.graph.PrefixScanner.Content;
 import org.rdfarchitect.services.update.graph.PrefixScanner.ScannedFile;
 
 import java.util.List;
@@ -184,6 +185,6 @@ class PrefixComparerTest {
     }
 
     private ScannedFile file(String fileName, Map<String, String> prefixes) {
-        return new ScannedFile(fileName, prefixes, true);
+        return new ScannedFile(fileName, prefixes, true, Content.SCHEMA);
     }
 }

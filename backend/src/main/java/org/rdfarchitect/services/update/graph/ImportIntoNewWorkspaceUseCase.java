@@ -45,9 +45,10 @@ public interface ImportIntoNewWorkspaceUseCase {
 
     /**
      * Starts a job that reads graph files from a source and imports them into a new workspace, and
-     * returns immediately. The job creates the workspace when it stores the first schema, and
-     * deletes it again if the import is cancelled, fails or imports no schema, before the job
-     * reports its end. A workspace that already existed when the job started is never deleted.
+     * returns immediately. The job creates the workspace when it stores the files, and deletes it
+     * again if the import is cancelled, fails or stores neither a schema nor a constraints file,
+     * before the job reports its end. A workspace that already existed when the job started is
+     * never deleted.
      *
      * @param workspaceName the name of the new workspace, which must not exist yet
      * @param source reads the files while the job is in the state {@code READING_SOURCE}

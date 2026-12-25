@@ -161,13 +161,14 @@ export class GitWorkspaceImport {
 
     /**
      * Ends the dialog's part in the import and opens the workspace if the import completed with at
-     * least one schema. Otherwise the backend has deleted it.
+     * least one schema or constraints file. Otherwise the backend has deleted it.
      */
     async dismiss() {
         const result = await this.job.dismiss();
         if (
             result?.state === JobState.COMPLETED &&
-            result.importedSchemaNames.length > 0
+            (result.importedSchemaNames.length > 0 ||
+                result.importedConstraintsFileNames.length > 0)
         ) {
             await workspaceStore.getWorkspaces(true);
             openImportedWorkspace(

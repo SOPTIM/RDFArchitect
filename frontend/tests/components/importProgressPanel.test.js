@@ -153,6 +153,35 @@ describe("ImportProgressPanel", () => {
         expect(panel.textContent).toContain("could not be imported");
     });
 
+    test("render_constraintsFilesStored_saysWhatEachFileBecame", () => {
+        const progress = new ImportProgress();
+        progress.uploaded();
+        const status = statusOf(
+            [
+                fileOf(0, "EQ.rdf", FileState.IMPORTED),
+                fileOf(1, "EQ-SHACL.rdf", FileState.IMPORTED, {
+                    schemaName: null,
+                    constraintsFileName: "EQ-SHACL.ttl",
+                }),
+                fileOf(2, "both.ttl", FileState.IMPORTED, {
+                    constraintsFileName: "both.ttl",
+                }),
+            ],
+            JobState.COMPLETED,
+        );
+        status.outcome.schemaNames = ["EQ", "both"];
+        progress.apply(status);
+
+        const text = textOf(render(progress));
+
+        expect(text).toContain("Imported 2 schemas and 2 constraints files");
+        expect(text).toContain("EQ.rdf schema");
+        expect(text).toContain(
+            "EQ-SHACL.rdf constraints file stored as EQ-SHACL.ttl",
+        );
+        expect(text).toContain("both.ttl schema and constraints file");
+    });
+
     test("says why a file could not be imported, where the import says", () => {
         const progress = new ImportProgress();
         progress.uploaded();

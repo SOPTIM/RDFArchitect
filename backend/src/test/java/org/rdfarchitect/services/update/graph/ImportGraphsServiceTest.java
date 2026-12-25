@@ -36,7 +36,11 @@ import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.services.update.graph.ImportGraphsUseCase.UncarriedItem;
@@ -49,9 +53,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -697,5 +703,202 @@ class ImportGraphsServiceTest {
         assertThat(result.failedFileNames()).isEmpty();
         assertThat(result.importedSchemaNames()).containsExactly("schema");
         assertThat(result.warnings()).isEmpty();
+    }
+
+    private static final String SHACL =
+            """
+            @prefix sh: <http://www.w3.org/ns/shacl#> .
+            @prefix cim: <http://iec.ch/TC57/2023/CIM-schema-cim18#> .
+
+            # A comment that stays.
+            cim:Gadget.shape a sh:NodeShape ; sh:targetClass cim:Gadget .
+            """;
+
+    private static final String SHACL_RDF_XML =
+            """
+            <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                     xmlns:sh="http://www.w3.org/ns/shacl#">
+              <sh:NodeShape rdf:about="http://example.com/shape"/>
+            </rdf:RDF>
+            """;
+
+    /** Lets the transaction hold the files and returns them. */
+    private Map<UUID, ConstraintsFile> constraintsFiles(ConstraintsFile... existing) {
+        var files = new HashMap<UUID, ConstraintsFile>();
+        for (var file : existing) {
+            files.put(file.getId(), file);
+        }
+        when(transaction.constraintsFiles()).thenReturn(files);
+        return files;
+    }
+
+    private static ConstraintsFile fileNamed(Map<UUID, ConstraintsFile> files, String name) {
+        return files.values().stream()
+                .filter(file -> file.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static MockMultipartFile file(String fileName, String text) {
+        return new MockMultipartFile(
+                "files", fileName, null, text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void importGraphs_schemasAndShaclInFilesAndZip_storesEachAsWhatItHolds() {
+        var files = constraintsFiles();
+        var entries = new LinkedHashMap<String, String>();
+        entries.put("SHACL/zipped.ttl", SHACL);
+        entries.put("RDFS/zipped-schema.ttl", "@prefix ex: <http://ex/> . ex:a ex:b ex:c .");
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(
+                                schemaFile("schema-SHACL.ttl", CIM18),
+                                file("rules.ttl", SHACL),
+                                zipFile("all.zip", entries)),
+                        null,
+                        GraphImportListener.NOOP);
+
+        assertThat(result.failedFileNames()).isEmpty();
+        assertThat(result.importedSchemaNames()).containsExactly("schema-SHACL", "zipped-schema");
+        assertThat(result.importedConstraintsFileNames())
+                .containsExactly("rules.ttl", "zipped.ttl");
+        assertThat(fileNamed(files, "rules.ttl").text()).isEqualTo(SHACL);
+        verify(transaction).commit("Imported 2 schemas and 2 constraints files");
+    }
+
+    @Test
+    void importGraphs_constraintsFileNameTaken_appendsANumber() {
+        constraintsFiles(new ConstraintsFile(UUID.randomUUID(), "rules.ttl", ""));
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(file("rules.ttl", SHACL), file("rules.rdf", SHACL_RDF_XML)),
+                        null,
+                        GraphImportListener.NOOP);
+
+        assertThat(result.importedConstraintsFileNames())
+                .containsExactly("rules-2.ttl", "rules-3.ttl");
+    }
+
+    @Test
+    void importGraphs_schemaAndShaclInOneFile_storesTheWholeFileAsBoth() {
+        var files = constraintsFiles();
+        var both = SHACL + "cim:Gadget a <http://www.w3.org/2000/01/rdf-schema#Class> .\n";
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds", List.of(file("both.ttl", both)), null, GraphImportListener.NOOP);
+
+        assertThat(result.importedSchemaNames()).containsExactly("both");
+        assertThat(result.importedConstraintsFileNames()).containsExactly("both.ttl");
+        assertThat(fileNamed(files, "both.ttl").text()).isEqualTo(both);
+    }
+
+    @Test
+    void importGraphs_shaclThatDoesNotParse_storesTurtleWithAWarningAndRefusesOthers() {
+        var files = constraintsFiles();
+        var broken = SHACL + "cim:Gadget.other a undeclared:Shape .\n";
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(
+                                file("broken.ttl", broken),
+                                file("broken.rdf", SHACL_RDF_XML.replace("</rdf:RDF>", ""))),
+                        null,
+                        GraphImportListener.NOOP);
+
+        assertThat(result.importedConstraintsFileNames()).containsExactly("broken.ttl");
+        assertThat(fileNamed(files, "broken.ttl").text()).isEqualTo(broken);
+        assertThat(result.warnings().getFirst().items())
+                .singleElement()
+                .satisfies(
+                        item -> {
+                            assertThat(item.resource()).isEqualTo("Line 6");
+                            assertThat(item.reason()).contains("undeclared");
+                        });
+        assertThat(result.failedFileNames()).containsExactly("broken.rdf");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"cim:Gadget.shape sh:name \"a\"^^", "cim:Gadget.shape sh:path sh:a%"})
+    void importGraphs_shaclTurtleEndsInTheMiddleOfATerm_storesItWithAWarning(String end) {
+        var files = constraintsFiles();
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(file("cut.ttl", SHACL + end), schemaFile("schema.ttl", CIM18)),
+                        null,
+                        GraphImportListener.NOOP);
+
+        assertThat(result.failedFileNames()).isEmpty();
+        assertThat(result.importedSchemaNames()).containsExactly("schema");
+        assertThat(result.importedConstraintsFileNames()).containsExactly("cut.ttl");
+        assertThat(fileNamed(files, "cut.ttl").text()).isEqualTo(SHACL + end);
+        assertThat(fileNamed(files, "cut.ttl").getParseError()).isNotNull();
+        assertThat(result.warnings())
+                .singleElement()
+                .satisfies(warning -> assertThat(warning.fileName()).isEqualTo("cut.ttl"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "latin1.nt, http://www.w3.org/ns/shacl#NodeShape, An N-Triples file has to be UTF-8.",
+        "latin1.nt, http://www.w3.org/2000/01/rdf-schema#Class, An N-Triples file has to be UTF-8.",
+        "latin1.ttl, http://www.w3.org/ns/shacl#NodeShape, A Turtle file has to be UTF-8.",
+        "latin1.ttl, http://www.w3.org/2000/01/rdf-schema#Class, A Turtle file has to be UTF-8."
+    })
+    void importGraphs_turtleOrNTriplesNotUtf8_failsOnlyThatFile(
+            String fileName, String type, String reason) {
+        constraintsFiles();
+        var latin1 =
+                """
+                <http://ex/a> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <%s> .
+                <http://ex/a> <http://www.w3.org/2000/01/rdf-schema#label> "Ger\u00e4t" .
+                """
+                        .formatted(type)
+                        .getBytes(StandardCharsets.ISO_8859_1);
+        var reasons = new HashMap<Integer, String>();
+        var listener =
+                new GraphImportListener() {
+                    @Override
+                    public void failed(int index, String reason) {
+                        reasons.put(index, reason);
+                    }
+                };
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds",
+                        List.of(
+                                new MockMultipartFile("files", fileName, null, latin1),
+                                schemaFile("schema.ttl", CIM18)),
+                        null,
+                        listener);
+
+        assertThat(result.failedFileNames()).containsExactly(fileName);
+        assertThat(reasons).containsExactly(entry(0, reason));
+        assertThat(result.importedSchemaNames()).containsExactly("schema");
+        assertThat(result.importedConstraintsFileNames()).isEmpty();
+    }
+
+    @Test
+    void importGraphs_constraintsFileWithOtherPrefixes_isNotAskedAbout() {
+        workspaceHolding("ds", CIM16);
+        constraintsFiles();
+
+        var listener = new RecordingListener(List.of());
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds", List.of(file("rules.ttl", SHACL)), null, listener);
+
+        assertThat(listener.comparison).isNull();
+        assertThat(result.importedConstraintsFileNames()).containsExactly("rules.ttl");
+        verify(transaction, never()).createGraph(anyString(), any(Graph.class));
     }
 }

@@ -35,7 +35,9 @@ In the job, state `READING_SOURCE`:
 6. Read the files directly in the folder that the service asks for: schema files (`RDFFileLanguages`) and `.zip`. Subfolders, symlinks and submodules are skipped. No such file is an error.
 7. Delete the temporary repository, also on errors.
 
-Then the job imports the files like an RDFS import. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
+Then the job imports the files like an RDFS import. It creates the workspace when it stores the files, and compares the prefixes of the schema files against an empty workspace. It deletes the workspace on its own thread if the import is cancelled, fails or stores neither a schema nor a constraints file, before it reports its end. A workspace that already existed when the job started is kept.
+
+`ImportGraphsService` stores each file as a schema, a constraints file or both. `PrefixScanner` decides this from the statements of the file while it reads the prefixes.
 
 The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the job like an RDFS import (`GET /imports/{jobId}`). **Cancel** also stops the fetch: `LimitingProgressMonitor` asks the job. If the job fails while it reads the repository, the dialog shows the form again with the error.
 

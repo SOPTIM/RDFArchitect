@@ -341,13 +341,16 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
         var result =
                 importGraphsUseCase.importGraphs(job.getWorkspaceName(), files, schemaNames, job);
         return new GraphsImported(
-                result.importedSchemaNames(), result.failedFileNames(), result.warnings());
+                result.importedSchemaNames(),
+                result.importedConstraintsFileNames(),
+                result.failedFileNames(),
+                result.warnings());
     }
 
     /**
-     * Deletes the workspace again unless the import stored a schema and was not cancelled, but only
-     * if this job created it. Runs on the job's thread, so nothing writes to the workspace after it
-     * is deleted.
+     * Deletes the workspace again unless the import stored a schema or constraints file and was not
+     * cancelled, but only if this job created it. Runs on the job's thread, so nothing writes to
+     * the workspace after it is deleted.
      */
     private GraphsImported importIntoNewWorkspace(ImportJob job, FileSource source) {
         job.readingSource();
@@ -370,7 +373,7 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
         var kept = false;
         try {
             var outcome = importGraphs(job, files, null);
-            kept = !job.isCancelled() && !outcome.schemaNames().isEmpty();
+            kept = !job.isCancelled() && !outcome.storedNothing();
             return kept
                     ? outcome
                     : new GraphsImported(List.of(), outcome.failedFileNames(), outcome.warnings());
@@ -429,9 +432,10 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
         return switch (outcome) {
             case PackagesScanned read -> read.packages().size() + " package(s) found";
             case GraphsImported imported ->
-                    "%d graph(s) imported, %d file(s) failed"
+                    "%d graph(s) and %d constraints file(s) imported, %d file(s) failed"
                             .formatted(
                                     imported.schemaNames().size(),
+                                    imported.constraintsFileNames().size(),
                                     imported.failedFileNames().size());
             case WorkspaceImported imported ->
                     imported.schemaNames().size() + " graph(s) imported from a workspace file";

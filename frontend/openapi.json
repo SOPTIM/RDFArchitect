@@ -1269,6 +1269,12 @@
           },
           {
             "properties" : {
+              "constraintsFileNames" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              },
               "failedFileNames" : {
                 "items" : {
                   "type" : "string"
@@ -1308,6 +1314,9 @@
       },
       "ImportFileStatus" : {
         "properties" : {
+          "constraintsFileName" : {
+            "type" : "string"
+          },
           "done" : {
             "format" : "int64",
             "type" : "integer"

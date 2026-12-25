@@ -79,12 +79,14 @@ public interface ImportJobUseCase {
      *
      * @param sizeBytes size of the file, or {@code -1} when a zip archive does not declare it
      * @param schemaName the name of the schema the file was imported as, {@code null} until it was
-     *     imported
+     *     imported, and for a file that holds constraints only
      * @param done how much of this step is behind it, {@code 0} for a step that cannot say
      * @param total how much there is in all, {@code 0} for a step that cannot say. Only one long
      *     pass over a file can; everything else is known by being finished or not
      * @param reason why the step failed, for whoever started the import. {@code null} unless the
      *     state is {@code FAILED}, and even then when the import gives no reason
+     * @param constraintsFileName the name of the constraints file the file was stored as, {@code
+     *     null} for a file without SHACL
      */
     record ImportFileStatus(
             int index,
@@ -94,7 +96,8 @@ public interface ImportJobUseCase {
             String schemaName,
             long done,
             long total,
-            String reason) {}
+            String reason,
+            String constraintsFileName) {}
 
     /**
      * Progress of an import job.

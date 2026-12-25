@@ -21,6 +21,7 @@ import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
 import { FileState, JobState } from "$lib/utils/importProgress.svelte.js";
+import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
 
@@ -96,6 +97,37 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.error).toBe('The branch "release" does not exist.');
         expect(gitImport.job.progress).toBeNull();
         expect(gitImport.branch).toBe("release");
+    });
+
+    test("dismiss_onlyConstraintsFilesImported_opensWorkspace", async () => {
+        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+            error: null,
+            data: { jobId: "job-1" },
+        });
+        vi.mocked(graphStore.getImportStatus).mockResolvedValue({
+            data: {
+                state: JobState.COMPLETED,
+                files: [
+                    {
+                        state: FileState.IMPORTED,
+                        constraintsFileName: "EQ-SHACL.ttl",
+                    },
+                ],
+            },
+        });
+        const activate = vi
+            .spyOn(workspaceState, "activate")
+            .mockReturnValue(undefined);
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "CGMES-AP";
+        await gitImport.start();
+        await vi.runAllTimersAsync();
+
+        await gitImport.dismiss();
+
+        expect(workspaceStore.getWorkspaces).toHaveBeenCalledWith(true);
+        expect(activate).toHaveBeenCalledWith("CGMES-AP");
     });
 
     test("dismiss_cancelledWhileRunning_doesNotOpenWorkspace", async () => {

@@ -23,7 +23,7 @@ All paths are relative to the backend, e.g. `https://<host>/api/session`.
 | `GET /api/workspaces/{workspaceName}/schemas` | Schemas of a workspace |
 | `GET /api/workspaces/{workspaceName}/schemas/{schemaName}/content` | Schema as RDF; the format follows `Accept` (`text/turtle`, `application/rdf+xml`, `application/n-triples`, `application/rdf+json`) |
 | `GET /api/workspaces/{workspaceName}/changes` | Change log of a workspace, see [below](#change-log) |
-| `POST /api/workspaces/{workspaceName}/schemas/content/imports` | Start importing schema files (multipart, field `files`) |
+| `POST /api/workspaces/{workspaceName}/schemas/content/imports` | Start importing schema files (multipart, field `files`); [SHACL files](/user-guide/importing#shacl-files) become constraints files |
 | `GET /api/workspaces/{workspaceName}/imports/{jobId}` | Progress of an import |
 | `DELETE /api/workspaces/{workspaceName}/imports/{jobId}` | Cancel an import |
 | `PUT /api/workspaces/{workspaceName}/imports/{jobId}/prefix-resolutions` | Resolve the prefix conflicts an import waits for |

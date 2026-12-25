@@ -48,12 +48,28 @@ public sealed interface ImportOutcome {
      * What importing RDF files wrote.
      *
      * @param schemaNames the names of the schemas that were imported
+     * @param constraintsFileNames the names of the constraints files that were stored
      * @param failedFileNames the original filenames of the files that could not be imported
      * @param warnings non-fatal warnings about content that was imported but cannot be displayed
      */
     record GraphsImported(
-            List<String> schemaNames, List<String> failedFileNames, List<ImportWarning> warnings)
+            List<String> schemaNames,
+            List<String> constraintsFileNames,
+            List<String> failedFileNames,
+            List<ImportWarning> warnings)
             implements ImportOutcome {
+
+        /** What an import that stored no constraints files produced. */
+        GraphsImported(
+                List<String> schemaNames,
+                List<String> failedFileNames,
+                List<ImportWarning> warnings) {
+            this(schemaNames, List.of(), failedFileNames, warnings);
+        }
+
+        boolean storedNothing() {
+            return schemaNames.isEmpty() && constraintsFileNames.isEmpty();
+        }
 
         /** What a graph import that never ran produced. */
         static GraphsImported nothing() {
