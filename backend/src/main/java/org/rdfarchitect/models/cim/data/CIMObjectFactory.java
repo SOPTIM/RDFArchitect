@@ -37,6 +37,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,6 +65,12 @@ public class CIMObjectFactory {
         }
         return objectList;
     }
+
+    /** Puts English labels first, then labels without a language. */
+    public static final Comparator<RDFSLabel> SHOWN_LABEL_FIRST =
+            Comparator.comparing((RDFSLabel label) -> !"en".equals(label.getLang()))
+                    .thenComparing(label -> label.getLang() != null && !label.getLang().isEmpty())
+                    .thenComparing(RDFSLabel::getValue);
 
     /**
      * Creates a {@link CIMClass} .
