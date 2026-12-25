@@ -770,11 +770,14 @@ class ClassSave {
         if (resource.equals(shown)) {
             return shown;
         }
-        if (resource.equals(cls) || newUriOf(cls).equals(uri) || hasName(cls, uri)) {
+        if (resource.equals(cls) || newUriOf(cls).equals(uri)) {
             return cls;
         }
         if (resource.hasProperty(RDF.type, RDFS.Class)) {
             return resource;
+        }
+        if (hasName(cls, uri)) {
+            return cls;
         }
         return model.listSubjectsWithProperty(RDF.type, RDFS.Class).toList().stream()
                 .filter(Resource::isURIResource)

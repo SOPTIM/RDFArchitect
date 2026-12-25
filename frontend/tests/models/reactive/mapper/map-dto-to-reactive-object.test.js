@@ -175,6 +175,45 @@ describe("classes whose label differs from their IRI", () => {
         );
         expect(saved.associationPairs[0].to.domain).toBe(zone.iri);
     });
+
+    test("mapReactiveClassToClassDto_renamedClassWithSelfAssociation_namesTargetByIri", () => {
+        const end = label => ({
+            uuid: `uuid-${label}`,
+            prefix: PREFIX,
+            label,
+            multiplicity: "M:1",
+            domain: zone.iri,
+        });
+        const getClassByUuid = uuid => known.find(cls => cls.uuid === uuid);
+        const reactiveClass = mapClassDtoToReactiveClass(
+            {
+                uuid: ZONE_UUID,
+                prefix: PREFIX,
+                label: "Bereich",
+                stereotypes: [],
+                attributes: [],
+                associationPairs: [{ from: end("next"), to: end("previous") }],
+                enumEntries: [],
+            },
+            { classes: known, namespaces: [], datatypes: [] },
+            getClassByUuid,
+        );
+
+        reactiveClass.label.value = "New";
+        const saved = mapReactiveClassToClassDto(
+            reactiveClass,
+            getClassByUuid,
+            () => undefined,
+            () => undefined,
+        );
+
+        expect(saved.label).toBe("New");
+        expect(saved.associationPairs[0].from.range).toMatchObject({
+            prefix: PREFIX,
+            label: "DemoZone",
+        });
+        expect(saved.associationPairs[0].to.domain).toBe(zone.iri);
+    });
 });
 
 describe("mapClassDtoToReactiveClass()", () => {

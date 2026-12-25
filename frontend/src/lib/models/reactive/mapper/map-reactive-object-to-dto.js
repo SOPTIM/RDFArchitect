@@ -216,9 +216,7 @@ export function mapReactiveAssociationToAssociationDto(
         prefix: cls.namespace,
         type: "RANGE",
     };
-    const targetClassDTO = isSelfAssociation
-        ? domainClass
-        : { ...mapClassReference(targetClass), type: "RANGE" };
+    const targetClassDTO = { ...mapClassReference(targetClass), type: "RANGE" };
     return {
         from: {
             uuid: association.uuid,
