@@ -49,6 +49,7 @@ Contents:
   - `name`: the workspace name
   - `readOnly`: whether editing was disabled
   - `schemas`: the schema names, one folder each under `schemas/`
+  - `git` (optional): where a workspace imported from Git came from, with `repositoryUrl`, `branch`, `path` (empty for the repository root) and `commitId`. Never holds a token. Missing for other workspaces. A link whose `repositoryUrl` the Git import would refuse (e.g. with a token in it) is left out with a notice
 - `namespaces.json`: the workspace's prefixes as a JSON object `prefix -> namespace`, sorted by prefix.
 - `colors.json`: the schema colors as a JSON object `schema name -> color`.
 - `diagrams.json` (workspace):
@@ -99,7 +100,7 @@ flowchart TD
 
 ## Compatibility {#compatibility}
 
-`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.0`, written to every manifest.
+`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.1`, written to every manifest.
 
 | File written in | Import |
 | --- | --- |

@@ -23,6 +23,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import org.rdfarchitect.api.dto.NamespaceDTO;
+import org.rdfarchitect.api.dto.git.GitLinkDTO;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 
 import java.util.List;
@@ -44,4 +45,9 @@ public class WorkspaceDTO {
     private List<CIMPrefixPair> prefixes;
 
     private List<NamespaceDTO> namespaces;
+
+    @Schema(
+            description =
+                    "Where the workspace was imported from in Git, null if it did not come from Git.")
+    private GitLinkDTO git;
 }

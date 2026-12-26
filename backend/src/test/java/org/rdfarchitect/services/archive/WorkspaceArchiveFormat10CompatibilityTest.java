@@ -70,6 +70,7 @@ class WorkspaceArchiveFormat10CompatibilityTest {
         var result = importArchive();
 
         assertThat(result.notices()).isEmpty();
+        assertThat(databasePort.getGitLink("imported")).isNull();
         assertThat(result.importedSchemaNames())
                 .containsExactly(
                         "61970-600-2_Header-AP-Voc-RDFS2020",

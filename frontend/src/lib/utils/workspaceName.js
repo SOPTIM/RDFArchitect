@@ -32,10 +32,49 @@ export function hasInvalidCharacters(name) {
 /**
  * The workspace name a file suggests: its name without the path and without the extension, with
  * anything a workspace cannot be called by replaced.
+ *
+ * @param {string} fileName the name or path of the file
+ * @returns {string} the suggested name
  */
 export function workspaceNameFrom(fileName) {
-    const lastSegment = (fileName ?? "").split(/[\\/]/).pop() ?? "";
-    const lastDot = lastSegment.lastIndexOf(".");
-    const base = lastDot > 0 ? lastSegment.slice(0, lastDot) : lastSegment;
-    return base.replace(/[/\\?#]/g, "_").trim();
+    const fileNameOnly = lastSegment(fileName);
+    const lastDot = fileNameOnly.lastIndexOf(".");
+    const base = lastDot > 0 ? fileNameOnly.slice(0, lastDot) : fileNameOnly;
+    return withValidCharacters(base);
+}
+
+/**
+ * Suggests the name of a workspace imported from Git: the last folder of the path, or the name of
+ * the repository if the path is empty.
+ *
+ * @param {string} repositoryUrl the clone URL of the repository
+ * @param {string} path the folder in the repository
+ * @returns {string} the suggested name, empty if neither gives one
+ */
+export function workspaceNameFromGit(repositoryUrl, path) {
+    const folder = lastSegment(path);
+    const name =
+        folder || lastSegment(urlPath(repositoryUrl)).replace(/\.git$/i, "");
+    return withValidCharacters(name);
+}
+
+function lastSegment(path) {
+    return (
+        (path ?? "")
+            .split(/[\\/]/)
+            .filter(segment => !["", ".", ".."].includes(segment.trim()))
+            .pop() ?? ""
+    );
+}
+
+function urlPath(url) {
+    try {
+        return decodeURIComponent(new URL(url.trim()).pathname);
+    } catch {
+        return "";
+    }
+}
+
+function withValidCharacters(name) {
+    return name.replace(new RegExp(INVALID_CHARACTERS, "g"), "_").trim();
 }

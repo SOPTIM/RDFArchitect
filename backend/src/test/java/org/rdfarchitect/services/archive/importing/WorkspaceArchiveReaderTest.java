@@ -142,7 +142,10 @@ class WorkspaceArchiveReaderTest {
         assertThat(problems)
                 .singleElement()
                 .asString()
-                .contains("format " + formatVersion, "RDFArchitect 1.2.3", "reads format 1.0");
+                .contains(
+                        "format " + formatVersion,
+                        "RDFArchitect 1.2.3",
+                        "reads format " + WorkspaceArchiveFormat.FORMAT_VERSION);
     }
 
     @Test
@@ -170,6 +173,25 @@ class WorkspaceArchiveReaderTest {
                 .singleElement()
                 .asString()
                 .contains("format 1.4", "left out");
+    }
+
+    @Test
+    void read_gitLinkWithTokenInUrl_isLeftOutWithANotice() {
+        var contents =
+                read(
+                        unzip(
+                                withManifest(
+                                        manifest ->
+                                                manifest.putObject("git")
+                                                        .put(
+                                                                "repositoryUrl",
+                                                                "https://user:secret@example.com/r.git")
+                                                        .put("branch", "main")
+                                                        .put("path", "")
+                                                        .put("commitId", "abc"))));
+
+        assertThat(contents.gitLink()).isNull();
+        assertThat(contents.notices()).singleElement().asString().contains("Git link");
     }
 
     @Test

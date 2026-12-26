@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class WorkspaceArchiveFormat {
 
-    public static final String FORMAT_VERSION = "1.0";
+    public static final String FORMAT_VERSION = "1.1";
 
     // Not .zip: the schema import unpacks every zip and would take layout.ttl for a schema.
     public static final String FILE_EXTENSION = ".rdfa";

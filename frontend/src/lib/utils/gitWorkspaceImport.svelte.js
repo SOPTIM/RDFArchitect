@@ -25,6 +25,13 @@ import {
     openImportedWorkspace,
 } from "./importJob.svelte.js";
 import { JobState } from "./importProgress.svelte.js";
+import { workspaceNameFromGit } from "./workspaceName.js";
+
+/**
+ * Set from a request until its job is followed or cancelled. Unlike `starting` it survives a reset
+ * and is shared by all dialogs, so that no dialog can start a second import while one is pending.
+ */
+const pendingRequest = $state({ active: false });
 
 /**
  * The "Workspace from Git" tab of the new workspace dialog: its fields, their checks, and the import
@@ -32,7 +39,6 @@ import { JobState } from "./importProgress.svelte.js";
  * workspace again if its import is cancelled, fails or imports nothing.
  */
 export class GitWorkspaceImport {
-    name = $state("");
     repositoryUrl = $state("");
     branch = $state("");
     path = $state("");
@@ -48,11 +54,21 @@ export class GitWorkspaceImport {
 
     /** Counts the resets, so that a start can tell that the dialog was closed while it fetched. */
     #resets = 0;
-    /**
-     * Set from the request until its job is followed or cancelled. Unlike `starting` it survives a
-     * reset, so that a reopened dialog cannot start a second import while the first is pending.
-     */
-    #requestPending = $state(false);
+
+    #typedName = $state("");
+    #nameEdited = $state(false);
+
+    /** The name the user typed, or the suggested one until they type one. */
+    get name() {
+        return this.#nameEdited
+            ? this.#typedName
+            : workspaceNameFromGit(this.repositoryUrl, this.path);
+    }
+
+    set name(value) {
+        this.#typedName = value;
+        this.#nameEdited = true;
+    }
 
     get nameError() {
         return newWorkspaceNameError(this.name, this.existingNames);
@@ -80,7 +96,7 @@ export class GitWorkspaceImport {
             !this.nameError &&
             isInvalidGitRepositoryUrl(this.repositoryUrl).length === 0 &&
             !this.starting &&
-            !this.#requestPending &&
+            !pendingRequest.active &&
             this.job.progress === null
         );
     }
@@ -96,7 +112,8 @@ export class GitWorkspaceImport {
         this.branch = "";
         this.path = "";
         this.token = "";
-        this.name = "";
+        this.#typedName = "";
+        this.#nameEdited = false;
         this.existingNames = existingNames;
         this.error = "";
         this.starting = false;
@@ -114,22 +131,28 @@ export class GitWorkspaceImport {
         const workspaceName = this.name.trim();
         this.error = "";
         this.starting = true;
-        this.#requestPending = true;
-        const result = await workspaceStore.startGitImport(workspaceName, {
-            repositoryUrl: this.repositoryUrl.trim(),
-            branch: this.branch.trim(),
-            path: this.path.trim(),
-            token: this.token.trim(),
-        });
-        if (resets !== this.#resets) {
-            if (result.data) {
-                await graphStore.cancelImport(workspaceName, result.data.jobId);
+        pendingRequest.active = true;
+        let result;
+        try {
+            result = await workspaceStore.startGitImport(workspaceName, {
+                repositoryUrl: this.repositoryUrl.trim(),
+                branch: this.branch.trim(),
+                path: this.path.trim(),
+                token: this.token.trim(),
+            });
+            if (resets !== this.#resets) {
+                if (result.data) {
+                    await graphStore.cancelImport(
+                        workspaceName,
+                        result.data.jobId,
+                    );
+                }
+                return;
             }
-            this.#requestPending = false;
-            return;
+        } finally {
+            pendingRequest.active = false;
         }
         this.starting = false;
-        this.#requestPending = false;
         if (result.error || !result.data) {
             this.error =
                 result.error?.message ??

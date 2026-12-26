@@ -20,14 +20,23 @@
 
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import EmptyStateCard from "$lib/components/EmptyStateCard.svelte";
-    import { PUBLIC_DESKTOP } from "$lib/config/runtime";
+    import {
+        PUBLIC_DESKTOP,
+        PUBLIC_GIT_IMPORT_ENABLED,
+    } from "$lib/config/runtime";
 
-    import NewWorkspaceDialog from "../../NewWorkspaceDialog.svelte";
+    import NewWorkspaceDialog, { Tab } from "../../NewWorkspaceDialog.svelte";
     import WorkspaceImportDialog from "../../WorkspaceImportDialog.svelte";
     import SchemaDropZone from "../SchemaDropZone.svelte";
 
     let showNewWorkspaceDialog = $state(false);
+    let newWorkspaceTab = $state(Tab.EMPTY);
     let showOpenWorkspaceDialog = $state(false);
+
+    function openNewWorkspaceDialog(tab) {
+        newWorkspaceTab = tab;
+        showNewWorkspaceDialog = true;
+    }
 </script>
 
 <SchemaDropZone
@@ -44,12 +53,22 @@
         <div class="flex flex-col items-center gap-2">
             <div class="w-52">
                 <ButtonControl
-                    callOnClick={() => (showNewWorkspaceDialog = true)}
+                    callOnClick={() => openNewWorkspaceDialog(Tab.EMPTY)}
                     height={9}
                 >
                     Create Workspace
                 </ButtonControl>
             </div>
+            {#if PUBLIC_GIT_IMPORT_ENABLED}
+                <div class="w-52">
+                    <ButtonControl
+                        callOnClick={() => openNewWorkspaceDialog(Tab.GIT)}
+                        height={9}
+                    >
+                        Create Workspace from Git
+                    </ButtonControl>
+                </div>
+            {/if}
             {#if PUBLIC_DESKTOP}
                 <div class="w-52">
                     <ButtonControl
@@ -64,7 +83,10 @@
     </EmptyStateCard>
 </SchemaDropZone>
 
-<NewWorkspaceDialog bind:showDialog={showNewWorkspaceDialog} />
+<NewWorkspaceDialog
+    bind:showDialog={showNewWorkspaceDialog}
+    initialTab={newWorkspaceTab}
+/>
 {#if PUBLIC_DESKTOP}
     <WorkspaceImportDialog bind:showDialog={showOpenWorkspaceDialog} />
 {/if}

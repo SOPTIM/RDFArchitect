@@ -48,6 +48,7 @@ A workspace file holds:
 - every schema with its profile header, custom SHACL, diagrams and layouts
 - the workspace's namespaces, workspace diagrams and schema colors
 - whether the workspace is read-only
+- for a workspace imported from Git: repository URL, branch, path and commit, but no token
 
 It does not hold the undo history.
 

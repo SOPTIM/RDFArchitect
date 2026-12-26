@@ -173,10 +173,7 @@
     </button>
 </div>
 
-<NewWorkspaceDialog
-    bind:showDialog={showNewWorkspaceDialog}
-    existingNames={workspaces.map(ws => ws.label)}
-/>
+<NewWorkspaceDialog bind:showDialog={showNewWorkspaceDialog} />
 
 <ImportDialog
     bind:showDialog={showImportDialog}
