@@ -247,6 +247,33 @@ class DeleteResourcesServiceTest {
     }
 
     @Test
+    void executeDeleteRequests_removeSubclassReferenceOfSeveral_keepsSuperClassesNotDeleted() {
+        var childClass = ResourceFactory.createResource(CIM_NS + "ChildClass");
+        var otherParent = ResourceFactory.createResource(CIM_NS + "AssociatedClass");
+        try (var transaction = workspace.begin(ReadWrite.WRITE)) {
+            transaction
+                    .graph(GRAPH_IDENTIFIER.schemaName())
+                    .getRdfGraph()
+                    .add(childClass.asNode(), RDFS.subClassOf.asNode(), otherParent.asNode());
+            transaction.commit("added a second superclass");
+        }
+
+        service.executeDeleteRequests(
+                GRAPH_IDENTIFIER,
+                List.of(
+                        request(PARENT_CLASS_UUID, DeleteAction.DELETE),
+                        request(CHILD_CLASS_UUID, DeleteAction.REMOVE_SUBCLASS_REFERENCE)));
+
+        var model = readModel();
+        try {
+            assertThat(model.listObjectsOfProperty(childClass, RDFS.subClassOf).toList())
+                    .containsExactly(otherParent);
+        } finally {
+            endRead();
+        }
+    }
+
+    @Test
     void executeDeleteRequests_removePackageReference_removesOnlyBelongsToCategoryTriple() {
         service.executeDeleteRequests(
                 GRAPH_IDENTIFIER,

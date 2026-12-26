@@ -28,6 +28,9 @@ If the class editor shows the same class, both editors work on the same unsaved 
 
 - **Label** and **Namespace** form the IRI of the class. The combination must be unique.
 - **Package** empty means the default package.
+- **Derived from** is the superclass. If a class has several, the field shows the first one by IRI and **Also derived from** lists the others.
+  - Changing or clearing the field replaces or removes only the superclass it shows. Saving keeps the others.
+  - After clearing the field and saving, it shows the next superclass.
 - **Abstract** marks the class as abstract. Use it instead of a stereotype.
 - **Stereotypes** suggests the stereotypes used in the schema and those the administrator configured ([Configuration](/admin-guide/configuration)).
 - A class with the `enumeration` stereotype has enum entries instead of attributes and associations.

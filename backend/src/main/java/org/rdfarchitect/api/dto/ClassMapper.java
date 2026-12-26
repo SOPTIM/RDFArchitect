@@ -22,9 +22,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSSubClassOf;
-import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 
 import java.util.Collections;
 import java.util.List;
@@ -45,14 +43,6 @@ public interface ClassMapper {
 
     List<ClassDTO> toDTOList(List<CIMClass> cimClassList);
 
-    @Mapping(target = "uri", source = ".")
-    @Mapping(target = "superClasses", source = "superClass")
-    @Mapping(target = "belongsToCategory", ignore = true)
-    // Wird separat behandelt
-    CIMClass toCIMObject(ClassDTO dto);
-
-    List<CIMClass> toCIMObjectList(List<ClassDTO> dtoList);
-
     default List<String> mapStereotypes(List<CIMSStereotype> stereotypes) {
         if (stereotypes == null || stereotypes.isEmpty()) {
             return Collections.emptyList();
@@ -61,9 +51,10 @@ public interface ClassMapper {
     }
 
     /**
-     * The first superclass only. A class may declare several and the graph keeps all of them, but
-     * the API has carried one since before that was possible, and the editor shows one. Saving a
-     * class therefore collapses it to this one; see the javadoc of {@link #buildSuperClasses}.
+     * Maps the first superclass, the only one this DTO carries.
+     *
+     * @param superClasses the direct superclasses of a class
+     * @return the first superclass, or {@code null} if there is none
      */
     default SuperClassDTO mapSuperClass(List<RDFSSubClassOf> superClasses) {
         if (superClasses == null || superClasses.isEmpty()) {
@@ -71,31 +62,5 @@ public interface ClassMapper {
         }
         var superClass = superClasses.getFirst();
         return new SuperClassDTO(superClass.getUri().getPrefix(), superClass.getUri().getSuffix());
-    }
-
-    default URI buildURI(ClassDTO dto) {
-        return new URI(dto.getPrefix() + dto.getLabel());
-    }
-
-    /**
-     * The superclasses a saved class keeps, which is the one the API carries and no more. A class
-     * imported with several therefore loses the others the first time it is saved — the same way a
-     * package loses its parent and an association its stereotypes, and to be resolved with them.
-     */
-    default List<RDFSSubClassOf> buildSuperClasses(SuperClassDTO dto) {
-        if (dto == null) {
-            return Collections.emptyList();
-        }
-        return List.of(
-                new RDFSSubClassOf(
-                        new URI(dto.getPrefix() + dto.getLabel()),
-                        new RDFSLabel(dto.getLabel(), "en")));
-    }
-
-    default List<CIMSStereotype> buildStereotypes(List<String> stereotypes) {
-        if (stereotypes == null || stereotypes.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return stereotypes.stream().map(CIMSStereotype::new).toList();
     }
 }
