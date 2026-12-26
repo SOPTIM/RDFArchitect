@@ -71,6 +71,24 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 
 To allow larger files, raise all three and the limit of every proxy in front of the backend ([Installation](/admin-guide/installation#file-upload-size)).
 
+### Logging {#logging}
+
+The backend and the desktop app log at `INFO` and above. For more detail, set the level of a logger and restart:
+
+| Key | Environment variable | Meaning |
+| --- | --- | --- |
+| `logging.level.org.rdfarchitect` | `LOGGING_LEVEL_ORG_RDFARCHITECT` | Level of RDFArchitect's own classes, for example `DEBUG` |
+| `logging.level.<package>` | `LOGGING_LEVEL_<PACKAGE>` | Level of a library, for example `LOGGING_LEVEL_ORG_APACHE_JENA=DEBUG` |
+| `logging.level.root` | `LOGGING_LEVEL_ROOT` | Level of everything without a level of its own |
+| `logging.config` | `LOGGING_CONFIG` | Path of a Log4j 2 configuration file that replaces the built-in one |
+
+- Levels: `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`.
+- The additional messages go to the same places as all others: stdout and the log files ([Logs](/admin-guide/troubleshooting#logs)).
+- `DEBUG` and `TRACE` write a lot, including SPARQL queries and their results, and slow the backend down. Prefer single packages to `root`, and reset the level afterwards.
+- With Docker Compose, add the variable to the `environment` of the backend.
+- An environment variable sets the level of packages only. For a single class, use `SPRING_APPLICATION_JSON`, for example `'{"logging":{"level":{"org.rdfarchitect.services.SearchService":"DEBUG"}}}'`.
+- Desktop app: `--logging.level.org.rdfarchitect=DEBUG` ([Command-line options](#desktop-options)). `logging.config` cannot be changed there.
+
 ## Frontend runtime config {#frontend}
 
 Set these variables on the frontend container. It writes them into `env.js` at start (`frontend/docker-entrypoint.sh`).
