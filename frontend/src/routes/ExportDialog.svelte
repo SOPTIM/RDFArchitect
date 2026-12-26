@@ -16,11 +16,13 @@
   -->
 
 <script>
+    import SelectEditControl from "$lib/components/SelectEditControl.svelte";
     import { PUBLIC_BACKEND_URL } from "$lib/config/runtime";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import GraphExport from "$lib/GraphExport.svelte";
+    import { CGMESVersion } from "$lib/models/cgmes-constants.js";
 
-    import NamespacesWithoutPrefixHint from "./NamespacesWithoutPrefixHint.svelte";
+    import SchemaValidationHint from "./SchemaValidationHint.svelte";
 
     let {
         showDialog = $bindable(),
@@ -28,10 +30,17 @@
         lockedSchemaName,
     } = $props();
 
+    const cgmesVersionOptions = [
+        { value: CGMESVersion.V3_0, label: "3.0" },
+        { value: CGMESVersion.V2_4_15, label: "2.4.15" },
+    ];
+
     let disablePrimary = $state(false);
     let workspaceName = $state(null);
     let schemaName = $state(null);
     let mediaType = $state();
+    let hasProfileHeader = $state(null);
+    let cgmesVersion = $state(CGMESVersion.V3_0);
     let graphExportComponent = $state(null);
     let onPrimary = $derived(
         graphExportComponent
@@ -47,6 +56,14 @@
                   )
             : null,
     );
+
+    $effect(() => {
+        if (hasProfileHeader !== null) {
+            cgmesVersion = hasProfileHeader
+                ? CGMESVersion.V3_0
+                : CGMESVersion.V2_4_15;
+        }
+    });
 </script>
 
 <ActionDialog
@@ -66,10 +83,26 @@
         bind:selectedWorkspaceName={workspaceName}
         bind:schemaName
         bind:selectedMediaType={mediaType}
+        bind:hasProfileHeader
     />
-    {#if mediaType?.mimeType === "application/rdf+xml"}
-        <div class="mx-2">
-            <NamespacesWithoutPrefixHint {workspaceName} {schemaName} />
+    <div class="mx-2 mt-2">
+        <label for="cgmesVersion" class="mb-1 block">CGMES Version</label>
+        <div class="w-32">
+            <SelectEditControl
+                id="cgmesVersion"
+                options={cgmesVersionOptions}
+                bind:value={cgmesVersion}
+                getOptionValue={o => o.value}
+                getOptionLabel={o => o.label}
+            />
         </div>
-    {/if}
+    </div>
+    <div class="mx-2">
+        <SchemaValidationHint
+            {workspaceName}
+            {schemaName}
+            {cgmesVersion}
+            isRdfXml={mediaType?.mimeType === "application/rdf+xml"}
+        />
+    </div>
 </ActionDialog>
