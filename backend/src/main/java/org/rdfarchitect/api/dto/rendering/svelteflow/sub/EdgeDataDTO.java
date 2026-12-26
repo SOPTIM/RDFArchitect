@@ -58,4 +58,10 @@ public class EdgeDataDTO {
      * ends, if pinned, and the bend points in between.
      */
     private List<EdgePointDTO> edgePoints;
+
+    /**
+     * Whether the editor still has to lay out the edge, i.e. route it: the edge is new in the
+     * diagram and was never laid out. An edge made straight on purpose does not need a layout.
+     */
+    private boolean needsLayout;
 }

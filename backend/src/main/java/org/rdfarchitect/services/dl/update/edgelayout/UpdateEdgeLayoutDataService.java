@@ -134,7 +134,8 @@ public class UpdateEdgeLayoutDataService implements UpdateEdgeLayoutUseCase {
      * has no layout data in the diagram yet gets it at 0;0, where it is shown without layout data.
      * Edges without a diagram object, e.g. in a diagram laid out before edges had them, get one.
      * Edges that are not part of the schema or that do not name both identified objects and both
-     * classes are ignored.
+     * classes are ignored. A stored edge no longer needs a layout, also when it is stored without
+     * points.
      *
      * @param diagramLayoutModel the diagram layout holding the diagram
      * @param diagramUUID the UUID of the diagram
@@ -166,6 +167,7 @@ public class UpdateEdgeLayoutDataService implements UpdateEdgeLayoutUseCase {
             var edgeDO = edgeDOs.get(keyOf(edge));
             if (edgeDO != null) {
                 applyEdgeLayout(diagramLayoutModel, diagramUUID, edgeDO, edge, gluePoints);
+                EdgeLayoutSync.markLaidOut(diagramLayoutModel, edgeDO.getMRID());
             }
         }
     }

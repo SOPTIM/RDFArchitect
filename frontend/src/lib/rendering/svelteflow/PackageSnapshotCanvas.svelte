@@ -32,7 +32,7 @@
     import InheritanceEdge from "./components/edge/InheritanceEdge.svelte";
     import {
         decorateEdges,
-        hasDefaultNodeLayout,
+        needsFullLayout,
     } from "./diagram/diagramElements.js";
     import { buildLabelNodes, LABEL_NODE_TYPE } from "./diagram/labelNodes.js";
     import { EDGE_INTERACTION_CONFIG } from "./interaction/edgeInteractionConfig.js";
@@ -66,7 +66,7 @@
 
     async function layoutOnce() {
         laidOut = true;
-        if (hasDefaultNodeLayout(nodes)) {
+        if (needsFullLayout(nodes)) {
             const { nodes: layoutedNodes } = await layoutDiagram(nodes, edges);
             nodes = [...layoutedNodes];
         }
