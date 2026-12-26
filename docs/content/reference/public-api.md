@@ -66,7 +66,7 @@ Workspaces belong to a backend session. Public operations work on the session of
 
 ## URLs {#urls}
 
-- Snapshot link: `/?snapshot=<token>`. It accepts the deep link parameters below and opens them after the snapshot is loaded.
+- Snapshot link: `/?snapshot=<token>`. It accepts the deep link parameters below and opens them after the snapshot is loaded. `workspace` is used if the session has a workspace of that name. Otherwise the link opens the loaded snapshot and looks up `schema`, `package` and `class` there.
 - Deep link: `/mainpage` with `workspace`, `schema`, `package` and `class` ([Deep links](/user-guide/sharing#deep-links)).
 - A loaded snapshot is a workspace named `SNAPSHOT_<workspace name>_<token>`.
 
