@@ -28,6 +28,14 @@ const MISSED_HEARTBEATS_UNTIL_STOPPED = 2;
 /** Delay after a write before the next heartbeat, so a burst of writes causes one. */
 const REFRESH_DELAY_MS = 200;
 
+/**
+ * What could not be saved before a workspace file was written: the name of the file, and the error
+ * to show, `null` where the component already shows why.
+ *
+ * @typedef {{name: string, error: string | null}} UnsavedEdits
+ */
+
+/** @type {Set<{check: () => boolean, save: ((workspaceName: string) => Promise<UnsavedEdits | null>) | null}>} */
 const unappliedEditChecks = new Set();
 
 /**
@@ -65,18 +73,39 @@ let releaseWindowLock = () => {};
 
 /**
  * Registers a check for edits not sent to the backend yet, such as those of an open class editor.
- * Closing the window asks first while a check returns true.
+ * Closing the window asks first while a check returns true. With `save`, saving a workspace to a
+ * file sends the edits first, see `saveUnappliedEdits`.
  *
  * @param {() => boolean} check
+ * @param {((workspaceName: string) => Promise<UnsavedEdits | null>) | null} [save] sends the edits
+ *     that belong to the workspace, if any; resolves to `null` once nothing is left unsent
  * @returns {() => void} removes the check
  */
-export function registerUnappliedEdits(check) {
-    unappliedEditChecks.add(check);
-    return () => unappliedEditChecks.delete(check);
+export function registerUnappliedEdits(check, save = null) {
+    const entry = { check, save };
+    unappliedEditChecks.add(entry);
+    return () => unappliedEditChecks.delete(entry);
 }
 
 function holdsUnappliedEdits() {
-    return [...unappliedEditChecks].some(check => check());
+    return [...unappliedEditChecks].some(({ check }) => check());
+}
+
+/**
+ * Sends the unapplied edits of a workspace that can be sent, one after another, before the
+ * workspace is saved to a file. Stops at the first that fails.
+ *
+ * @param {string} workspaceName the workspace about to be saved
+ * @returns {Promise<UnsavedEdits | null>} `null` once every one was sent, otherwise what was not
+ */
+export async function saveUnappliedEdits(workspaceName) {
+    for (const { save } of [...unappliedEditChecks]) {
+        const unsaved = save ? await save(workspaceName) : null;
+        if (unsaved) {
+            return unsaved;
+        }
+    }
+    return null;
 }
 
 /**

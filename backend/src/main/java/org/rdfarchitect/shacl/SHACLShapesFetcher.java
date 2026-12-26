@@ -21,19 +21,25 @@ import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
+import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shacl.vocabulary.SHACLM;
+import org.apache.jena.vocabulary.RDF;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.shacl.dto.NodeShape;
 import org.rdfarchitect.shacl.dto.PropertyShape;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class SHACLShapesFetcher {
 
@@ -44,65 +50,83 @@ public class SHACLShapesFetcher {
     }
 
     /**
-     * Returns a string representation of the SHACL shapes referencing a given property.
+     * Returns the property shapes of a property: every subject of {@code sh:path} whose path is the
+     * property, a list holding it, or the inverse of one of the given properties.
      *
-     * @param propertyUri the uri of the property
-     * @return a List of {@link PropertyShape} objects containing the string representation of the
-     *     SHACL shapes referencing the property
+     * @param propertyUri the IRI of the property
+     * @param inverseProperties the IRIs whose {@code sh:inversePath} reaches the property, see
+     *     {@link ClassShapeTargets#inversePropertiesOf}
+     * @return the property shapes, each with its triples and order
      */
-    public List<PropertyShape> getPropertyShapesOfProperty(Model ontology, String propertyUri) {
-        if (ontology == null) {
-            return Collections.emptyList();
-        }
-        var query =
-                """
-                PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                PREFIX  sh:   <http://www.w3.org/ns/shacl#>
-                PREFIX cims:    <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+    public List<PropertyShape> getPropertyShapesOfProperty(
+            String propertyUri, Collection<String> inverseProperties) {
+        var property = shaclModel.createResource(propertyUri);
+        var inverse = new HashSet<Resource>();
+        inverseProperties.forEach(uri -> inverse.add(shaclModel.createResource(uri)));
+        // Every subject of sh:path is a property shape, also without rdf:type sh:PropertyShape.
+        var shapes = new LinkedHashSet<Resource>();
+        shaclModel
+                .listStatements(null, SHACLM.path, (RDFNode) null)
+                .forEach(
+                        path -> {
+                            if (names(path.getObject(), property, inverse)) {
+                                shapes.add(path.getSubject());
+                            }
+                        });
+        return shapes.stream()
+                .map(
+                        shape -> {
+                            var propertyShapesModel = ModelFactory.createDefaultModel();
+                            propertyShapesModel.setNsPrefixes(shaclModel);
+                            copySHACLShapeToNewModel(shaclModel, propertyShapesModel, shape);
+                            return PropertyShape.builder()
+                                    .id(shape.toString())
+                                    .triples(
+                                            modelToTtlString(
+                                                    propertyShapesModel, propertyUri, false))
+                                    .order(getPropertyShapeOrder(propertyShapesModel))
+                                    .build();
+                        })
+                .collect(Collectors.toCollection(ArrayList::new));
+    }
 
-                SELECT DISTINCT ?propertyShape
-                WHERE {
-                    {
-                        ?propertyShape  sh:path <PROPERTY_URI>.
-                    }
-                    UNION
-                    {
-                        ?propertyShape  sh:path ?list.
-                        ?list (rdf:rest*/rdf:first) <PROPERTY_URI>.
-                    }
-                    UNION
-                    {
-                        ?propertyShape  sh:path [ sh:inversePath ?inverseRoleName  ].
-                        ?inverseRoleName cims:inverseRoleName <PROPERTY_URI> .
-                    }
-                    ?propertyShape  rdf:type  sh:PropertyShape.
-                }
-                """
-                        .replace("PROPERTY_URI", propertyUri);
-        var shaclModelWithOntology = ModelFactory.createUnion(shaclModel, ontology);
-        try (var qexec = QueryExecutionFactory.create(query, shaclModelWithOntology)) {
-            var results = qexec.execSelect();
-            var propertyShapes = new ArrayList<PropertyShape>();
-            results.forEachRemaining(
-                    querySolution -> {
-                        var propertyShapesModel = ModelFactory.createDefaultModel();
-                        propertyShapesModel.setNsPrefixes(shaclModel);
-                        copySHACLShapeToNewModel(
-                                shaclModel,
-                                propertyShapesModel,
-                                querySolution.get("?propertyShape"));
-                        var propertyShape =
-                                PropertyShape.builder()
-                                        .id(querySolution.get("?propertyShape").toString())
-                                        .triples(
-                                                modelToTtlString(
-                                                        propertyShapesModel, propertyUri, false))
-                                        .order(getPropertyShapeOrder(propertyShapesModel))
-                                        .build();
-                        propertyShapes.add(propertyShape);
-                    });
-            return propertyShapes;
+    /**
+     * Returns whether a path is the property, a list that holds it, or the inverse of one of the
+     * given properties.
+     */
+    private static boolean names(RDFNode path, Resource property, Set<Resource> inverse) {
+        if (path.equals(property)) {
+            return true;
         }
+        if (!path.isResource()) {
+            return false;
+        }
+        var node = path.asResource();
+        return node.listProperties(SHACLM.inversePath)
+                        .filterKeep(statement -> inverse.contains(statement.getObject()))
+                        .hasNext()
+                || listHolds(node, property);
+    }
+
+    /**
+     * Follows {@code rdf:rest} from {@code list}, also where it loops, looking for {@code member}.
+     */
+    private static boolean listHolds(Resource list, Resource member) {
+        var seen = new HashSet<Resource>();
+        var pending = new ArrayDeque<Resource>(List.of(list));
+        while (!pending.isEmpty()) {
+            var node = pending.pop();
+            if (!seen.add(node)) {
+                continue;
+            }
+            if (node.hasProperty(RDF.first, member)) {
+                return true;
+            }
+            node.listProperties(RDF.rest)
+                    .filterKeep(statement -> statement.getObject().isResource())
+                    .forEach(statement -> pending.push(statement.getResource()));
+        }
+        return false;
     }
 
     /**
@@ -132,16 +156,16 @@ public class SHACLShapesFetcher {
     /**
      * Returns a string representation a propertyShape and its constraints.
      *
-     * @param propertyShapeUri the uri of the property shape
+     * @param propertyShape the property shape, named or a blank node
      * @return a string representation of the property shape and its constraints
      */
-    public PropertyShape getPropertyShape(String propertyShapeUri) {
+    public PropertyShape getPropertyShape(Resource propertyShape) {
         var model = ModelFactory.createDefaultModel();
-        copySHACLShapeToNewModel(shaclModel, model, shaclModel.getResource(propertyShapeUri));
+        copySHACLShapeToNewModel(shaclModel, model, propertyShape);
         model.setNsPrefixes(shaclModel);
         return PropertyShape.builder()
-                .id(propertyShapeUri)
-                .triples(modelToTtlString(model, propertyShapeUri, false))
+                .id(propertyShape.toString())
+                .triples(modelToTtlString(model, propertyShape.toString(), false))
                 .order(getPropertyShapeOrder(model))
                 .build();
     }

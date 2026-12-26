@@ -69,4 +69,4 @@ Deep links work on the workspaces of your own browser session. Combined with a s
 
 - Snapshots cannot be deleted from the user interface. An administrator can delete them in the snapshot store ([Snapshot Store](/admin-guide/fuseki#delete-a-snapshot)).
 - Snapshots cannot be updated. To share a newer state, create a new snapshot.
-- A snapshot contains the schemas and namespaces only. Custom SHACL, custom diagrams and saved diagram layout are not included; send the workspace file when they matter.
+- A snapshot contains the schemas and namespaces only. Constraints files, custom diagrams and saved diagram layout are not included; send the workspace file when they matter.

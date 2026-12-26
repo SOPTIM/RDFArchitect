@@ -16,14 +16,7 @@
   -->
 
 <script>
-    import { onMount } from "svelte";
-
-    import { putShacl } from "$lib/api/generated/index.ts";
-    import { plainTextBody } from "$lib/api/plainTextBody.js";
-    import ButtonControl from "$lib/components/ButtonControl.svelte";
-    import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
-    import { editorState } from "$lib/sharedState.svelte.js";
 
     import SHACLNodeShapeEditor from "./editors/SHACLNodeShapeEditor.svelte";
     import ShaclPropertyShapeWrapperListEditor from "./editors/SHACLPropertyShapeWrapperListEditor.svelte";
@@ -33,7 +26,7 @@
         nodeShapesList,
         propertyShapesWrapperList,
         derivedPropertyShapesWrapperList,
-        readOnly = false,
+        fileId = null,
         expanded = true,
     } = $props();
 
@@ -41,136 +34,15 @@
     let showNodeShapes = $state(expanded);
     let showPropertyShapes = $state(expanded);
     let showDerivedPropertyShapes = $state(expanded);
-    let showUserInput = $state(false);
-
-    let localNamespaces = $state(namespaces);
-    let localNodeShapesList = $state();
-    let localPropertyShapesWrapperList = $state();
-    let localDerivedPropertyShapesList = $state();
-
-    let userInput = $state("");
-
-    let classWorkspaceName = $derived(
-        editorState.selectedClassWorkspace.getValue() ??
-            editorState.selectedWorkspace.getValue(),
-    );
-    let classSchemaName = $derived(
-        editorState.selectedClassGraph.getValue() ??
-            editorState.selectedGraph.getValue(),
-    );
-
-    onMount(() => setUpLocalLists());
-
-    function setUpLocalLists() {
-        if (nodeShapesList)
-            localNodeShapesList = JSON.parse(JSON.stringify(nodeShapesList));
-        if (propertyShapesWrapperList)
-            localPropertyShapesWrapperList = JSON.parse(
-                JSON.stringify(propertyShapesWrapperList),
-            );
-        if (derivedPropertyShapesWrapperList)
-            localDerivedPropertyShapesList = JSON.parse(
-                JSON.stringify(derivedPropertyShapesWrapperList),
-            );
-    }
-
-    function putChanges() {
-        const ttlString = buildTtlString(
-            localNamespaces,
-            localNodeShapesList,
-            localPropertyShapesWrapperList,
-        );
-        putShacl({
-            path: {
-                workspaceName: classWorkspaceName,
-                schemaName: classSchemaName,
-                classUUID: editorState.selectedClass.getProperty("id"),
-            },
-            ...plainTextBody(ttlString),
-        })
-            .then(res => {
-                if (!res.error) {
-                    console.log("successfully updated custom shacl of class.");
-                    toastStore.success(
-                        "SHACL shapes saved",
-                        "Custom SHACL shapes were saved.",
-                    );
-                } else {
-                    console.log("failed to update custom shacl of class.");
-                    toastStore.error(
-                        "Save failed",
-                        "Could not save custom SHACL shapes.",
-                    );
-                }
-            })
-            .catch(() => {
-                toastStore.error(
-                    "Save failed",
-                    "Could not save custom SHACL shapes.",
-                );
-            })
-            .finally(() => {
-                editorState.selectedClass.trigger();
-            });
-    }
-
-    function buildTtlString(
-        namespaces,
-        nodeShapesList,
-        propertyShapesWrapperList,
-    ) {
-        let ttlString = "";
-        if (namespaces) {
-            ttlString += namespaces;
-        }
-        if (nodeShapesList) {
-            for (const nodeShape of nodeShapesList) {
-                ttlString += nodeShape.triples;
-            }
-        }
-        if (propertyShapesWrapperList) {
-            for (const propertyShapeWrapper of propertyShapesWrapperList) {
-                for (const propertyShape of propertyShapeWrapper.propertyShapes) {
-                    ttlString += propertyShape.triples;
-                }
-            }
-        }
-        if (userInput) {
-            ttlString += userInput;
-        }
-        return ttlString;
-    }
-
-    function checkForChanges() {
-        return (
-            userInput ||
-            buildTtlString(
-                localNamespaces,
-                localNodeShapesList,
-                localPropertyShapesWrapperList,
-            ) !==
-                buildTtlString(
-                    namespaces,
-                    nodeShapesList,
-                    propertyShapesWrapperList,
-                )
-        );
-    }
 </script>
 
+<!--
+  @component
+  The shapes that concern one class, read-only. With `fileId`, each named shape links to its line
+  in that constraints file.
+-->
+
 <div class="flex h-fit flex-col">
-    <div>
-        {#if !readOnly && checkForChanges()}
-            <div class="w-fit">
-                <ButtonControl
-                    class="w-fit font-semibold italic hover:underline"
-                    callOnClick={putChanges}
-                >
-                    Save Changes
-                </ButtonControl>
-            </div>
-        {/if}
-    </div>
     <div>
         {#if namespaces && namespaces.length > 0}
             <button
@@ -182,48 +54,39 @@
                 namespaces:
             </button>
             {#if showNamespaces}
-                <TurtleEditor
-                    autoGrow
-                    {readOnly}
-                    bind:value={localNamespaces}
-                />
+                <TurtleEditor autoGrow readOnly value={namespaces} />
             {/if}
         {:else}
             <p class="text-default-text font-semibold">No namespaces found</p>
         {/if}
     </div>
     <div>
-        {#if localNodeShapesList && localNodeShapesList.length > 0}
+        {#if nodeShapesList?.length > 0}
             <button
                 class="w-fit font-semibold hover:cursor-pointer hover:underline"
                 onclick={() => (showNodeShapes = !showNodeShapes)}
             >
                 NodeShapes:
             </button>
-            {#if showNodeShapes && localNodeShapesList}
-                <SHACLNodeShapeEditor
-                    bind:nodeShapesList={localNodeShapesList}
-                    {readOnly}
-                />
+            {#if showNodeShapes}
+                <SHACLNodeShapeEditor {nodeShapesList} {fileId} />
             {/if}
         {:else}
             <p class="text-default-text font-semibold">No NodeShapes found</p>
         {/if}
     </div>
     <div>
-        {#if localPropertyShapesWrapperList && localPropertyShapesWrapperList.length > 0}
+        {#if propertyShapesWrapperList?.length > 0}
             <button
                 class="w-fit font-semibold hover:cursor-pointer hover:underline"
                 onclick={() => (showPropertyShapes = !showPropertyShapes)}
             >
                 PropertyShapes:
             </button>
-            {#if showPropertyShapes && localPropertyShapesWrapperList}
+            {#if showPropertyShapes}
                 <ShaclPropertyShapeWrapperListEditor
-                    bind:propertyShapesWrapperList={
-                        localPropertyShapesWrapperList
-                    }
-                    {readOnly}
+                    {propertyShapesWrapperList}
+                    {fileId}
                 />
             {/if}
         {:else}
@@ -233,7 +96,7 @@
         {/if}
     </div>
     <div>
-        {#if localDerivedPropertyShapesList && localDerivedPropertyShapesList.length > 0}
+        {#if derivedPropertyShapesWrapperList?.length > 0}
             <button
                 class="w-fit font-semibold hover:cursor-pointer hover:underline"
                 onclick={() =>
@@ -241,12 +104,10 @@
             >
                 derived PropertyShapes:
             </button>
-            {#if showDerivedPropertyShapes && localDerivedPropertyShapesList}
+            {#if showDerivedPropertyShapes}
                 <ShaclPropertyShapeWrapperListEditor
-                    bind:propertyShapesWrapperList={
-                        localDerivedPropertyShapesList
-                    }
-                    readOnly={true}
+                    propertyShapesWrapperList={derivedPropertyShapesWrapperList}
+                    {fileId}
                 />
             {/if}
         {:else}
@@ -255,18 +116,4 @@
             </p>
         {/if}
     </div>
-    {#if !readOnly}
-        <div class="mt-4">
-            {#if showUserInput}
-                <TurtleEditor autoGrow bind:value={userInput} />
-            {:else}
-                <button
-                    class="w-fit font-semibold hover:cursor-pointer hover:underline"
-                    onclick={() => (showUserInput = true)}
-                >
-                    add new custom shapes:
-                </button>
-            {/if}
-        </div>
-    {/if}
 </div>

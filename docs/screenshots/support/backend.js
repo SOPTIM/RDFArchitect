@@ -36,6 +36,24 @@ export async function importSchemas(request, workspace, schemas) {
 }
 
 /**
+ * Imports a SHACL file as a constraints file of a workspace.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the import
+ *   lands in the session of the page
+ * @param {string} workspace name of an existing workspace
+ * @param {string} file path of the SHACL file
+ * @returns {Promise<{id: string, name: string}>} the stored file
+ */
+export async function importConstraintsFile(request, workspace, file) {
+  const form = new FormData();
+  form.append('file', new Blob([await readFile(file)]), path.basename(file));
+  const response = await ensureOk(
+    request.post(`${workspaceUrl(workspace)}/shacl/files/import`, { multipart: form }),
+    'Constraints file not imported',
+  );
+  return response.json();
+}
+
+/**
  * Sets the schema colors of a workspace, so that the colors of a screenshot do not depend on the
  * random colors the editor assigns.
  * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change

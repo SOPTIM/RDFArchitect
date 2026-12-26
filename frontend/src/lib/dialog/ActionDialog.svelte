@@ -40,6 +40,9 @@
         primaryVariant,
         disablePrimary,
         closeOnPrimary = true,
+        // Whether Enter triggers the primary action wherever the focus is. Without it, Enter only
+        // activates the focused button.
+        confirmOnEnter = true,
         onPrimary,
         onOpen = () => {},
         onClose = () => {},
@@ -58,7 +61,7 @@
     }
 
     function handleConfirmShortcut(event) {
-        if (!showDialog) {
+        if (!showDialog || !confirmOnEnter) {
             return;
         }
 

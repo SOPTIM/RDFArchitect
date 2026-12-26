@@ -19,6 +19,7 @@ RDFArchitect keeps workspaces in memory while it runs ([Where your data lives](/
 Saving and opening are in the **File** menu. The context menu of the workspace tab has **Save Workspace** and **Save Workspace As...**.
 
 - **Save Workspace** asks for a file the first time, then writes to the same file. A workspace opened from a file is saved back to it.
+- Unsaved edits of the open file on the constraints page are saved first, before you are asked for a file ([Unsaved changes](/user-guide/shacl#unsaved-changes)). If that takes longer than a few seconds, the browser refuses to ask for a file; save again.
 - With the app installed from the installer, double-clicking a `.rdfa` file opens it, and starts RDFArchitect if needed.
 - The portable app does not register `.rdfa` files. Start it with the file as argument instead, for example `RDFArchitect.exe model.rdfa` on Windows ([Command-line options](/admin-guide/configuration#desktop-options)).
 - Writing back to the same file needs a browser that lets the page write files, such as Chrome, Edge or Chromium. A file opened by double-click is written back in every browser.
@@ -28,7 +29,7 @@ Saving and opening are in the **File** menu. The context menu of the workspace t
 
 - **Unsaved** in the toolbar marks the active workspace; click it to save. A dot marks every workspace tab with unsaved changes.
 - Undoing back to the saved state makes the workspace saved again.
-- Renaming a workspace marks it unsaved. A workspace without any schema is never marked unsaved.
+- Renaming a workspace marks it unsaved. A workspace with neither a schema nor a [constraints file](/user-guide/shacl) is never marked unsaved.
 
 </TabItem>
 <TabItem value="server" label="Server">
@@ -45,7 +46,8 @@ Saving and opening are in the **File** menu. The context menu of the workspace t
 
 A workspace file holds:
 
-- every schema with its profile header, custom SHACL, diagrams and layouts
+- every schema with its profile header, diagrams and layouts
+- the workspace's [constraints files](/user-guide/shacl), each with its text as written
 - the workspace's namespaces, workspace diagrams and schema colors
 - whether the workspace is read-only
 
@@ -58,8 +60,9 @@ It does not hold the undo history.
 
 **Compatibility:**
 
-- Files written by older versions of RDFArchitect open in newer ones.
+- Files written by older versions of RDFArchitect open in newer ones. Custom SHACL that such a file holds per schema becomes a constraints file named `<schema name>-shacl.ttl`.
 - A file written by a newer version opens with a notice if it only adds to the format; whatever this version does not know is left out.
+- Versions that read only format 1.0 leave out all constraints files of a file of format 1.1. They show only the general notice about a newer format, which does not name the constraints files.
 - A file whose format has changed incompatibly is refused, and the dialog says which format it has.
 
 The file is a zip archive; each schema in it is a Turtle file that can be used on its own. Format details: [Workspace File](/developer-guide/internals/workspace-file).

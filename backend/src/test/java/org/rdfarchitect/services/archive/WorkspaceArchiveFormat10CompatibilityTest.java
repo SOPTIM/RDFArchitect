@@ -20,7 +20,9 @@ package org.rdfarchitect.services.archive;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.rdfarchitect.services.archive.ArchiveFiles.assertContainsEverythingOf;
 import static org.rdfarchitect.services.archive.ArchiveFiles.json;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 import static org.rdfarchitect.services.archive.ArchiveFiles.unzip;
+import static org.rdfarchitect.services.archive.ArchiveFiles.zip;
 
 import org.apache.jena.query.ReadWrite;
 import org.junit.jupiter.api.AfterEach;
@@ -29,7 +31,9 @@ import org.junit.jupiter.api.Test;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
@@ -37,14 +41,18 @@ import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
 import org.rdfarchitect.services.update.graph.ImportProgressListener;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /** Every release has to import this archive: never regenerate it. Deleting this test drops 1.0. */
 class WorkspaceArchiveFormat10CompatibilityTest {
 
     private static final String ARCHIVE = "workspace-format-1.0.rdfa";
+    private static final String HEADER = "61970-600-2_Header-AP-Voc-RDFS2020";
 
     private DatabasePort databasePort;
     private byte[] archive;
@@ -77,14 +85,60 @@ class WorkspaceArchiveFormat10CompatibilityTest {
     }
 
     @Test
-    void keepsEverythingTheArchiveHolds() {
+    void
+            importWorkspace_formatOneZeroArchive_keepsEverythingAndTurnsCustomShaclIntoAConstraintsFile() {
         importArchive();
-
         var reexported =
                 new ExportWorkspaceService(databasePort, new AppVersionResolver("test"))
                         .exportWorkspace("imported");
+        new ImportWorkspaceService(databasePort)
+                .importWorkspace(
+                        "reimported",
+                        new ByteArrayInputStream(reexported),
+                        ImportProgressListener.NOOP);
 
-        assertContainsEverythingOf(unzip(archive), unzip(reexported));
+        var original = unzip(archive);
+        var customShacl = original.get("schemas/" + HEADER + "/shacl.ttl");
+        assertThat(constraintsFiles("imported"))
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.getName()).isEqualTo(HEADER + "-shacl.ttl");
+                            assertThat(turtle(file.text()).isIsomorphicWith(turtle(customShacl)))
+                                    .isTrue();
+                        });
+        assertThat(constraintsFiles("reimported")).isEqualTo(constraintsFiles("imported"));
+        // A reader of format 1.0 requires every file of the archive, shacl.ttl empty.
+        original.replaceAll(
+                (path, content) ->
+                        path.endsWith("/" + WorkspaceArchiveFormat.SHACL) ? "" : content);
+        assertContainsEverythingOf(original, unzip(reexported));
+    }
+
+    @Test
+    void importWorkspace_schemaNameTooLongForTheSuffix_namesTheConstraintsFileWithinTheLimit() {
+        var longName = "H".repeat(SchemaNames.MAX_LENGTH - 5);
+        var files = new TreeMap<String, String>();
+        unzip(archive)
+                .forEach(
+                        (path, content) ->
+                                files.put(
+                                        path.replace(HEADER, longName),
+                                        content.replace(HEADER, longName)));
+        archive = zip(files);
+
+        importArchive();
+
+        assertThat(constraintsFiles("imported"))
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.getName())
+                                    .startsWith("HHH")
+                                    .endsWith("-shacl.ttl")
+                                    .hasSizeLessThanOrEqualTo(SchemaNames.MAX_LENGTH);
+                            assertThat(SchemaNames.isValid(file.getName())).isTrue();
+                        });
     }
 
     @Test
@@ -124,11 +178,15 @@ class WorkspaceArchiveFormat10CompatibilityTest {
         assertThat(positions).isNotEmpty().containsValue("100.0,50.0");
     }
 
+    private List<ConstraintsFile> constraintsFiles(String workspaceName) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            return List.copyOf(transaction.constraintsFiles().values());
+        }
+    }
+
     private ImportWorkspaceUseCase.WorkspaceImportResult importArchive() {
         return new ImportWorkspaceService(databasePort)
                 .importWorkspace(
-                        "imported",
-                        new java.io.ByteArrayInputStream(archive),
-                        ImportProgressListener.NOOP);
+                        "imported", new ByteArrayInputStream(archive), ImportProgressListener.NOOP);
     }
 }

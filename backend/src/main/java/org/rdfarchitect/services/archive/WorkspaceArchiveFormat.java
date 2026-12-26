@@ -20,23 +20,29 @@ package org.rdfarchitect.services.archive;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class WorkspaceArchiveFormat {
 
-    public static final String FORMAT_VERSION = "1.0";
+    public static final String FORMAT_VERSION = "1.1";
 
     // Not .zip: the schema import unpacks every zip and would take layout.ttl for a schema.
     public static final String FILE_EXTENSION = ".rdfa";
 
     public static final String MANIFEST = "manifest.json";
     public static final String SCHEMA = "schema.ttl";
+
+    /** The custom SHACL of a schema in format 1.0, empty since format 1.1. */
     public static final String SHACL = "shacl.ttl";
+
     public static final String LAYOUT = "layout.ttl";
     public static final String DIAGRAMS = "diagrams.json";
     public static final String COLORS = "colors.json";
     public static final String NAMESPACES = "namespaces.json";
+    public static final String CONSTRAINTS_FILES = "shacl/";
+    public static final String CONSTRAINTS_FILES_INDEX = CONSTRAINTS_FILES + "index.json";
 
     // A schema name is a valid file name, so it names the folder of its schema as it is. The
     // folders get a directory of their own to never clash with the files at the top level.
@@ -47,6 +53,10 @@ public final class WorkspaceArchiveFormat {
 
     public static String schemaEntry(String schemaName, String file) {
         return SCHEMAS_DIRECTORY + schemaName + "/" + file;
+    }
+
+    public static String constraintsFileEntry(UUID id) {
+        return CONSTRAINTS_FILES + id + ".ttl";
     }
 
     public static String fileNameFor(String workspaceName) {

@@ -11,6 +11,7 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 - While the cursor is in a text field, the shortcuts are left to the field. These still work:
   - Esc
   - Save Class, outside dialogs
+  - Save Constraints File (server), outside dialogs
   - Open Workspace, Save Workspace and Save Workspace As (desktop app)
 - Undo and redo do not work while a dialog is open.
 
@@ -23,8 +24,8 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 | Save Workspace As (desktop app) | Ctrl+Shift+S |
 | Import Schema (RDFS) | Ctrl+I |
 | Export Schema (RDFS) | Ctrl+E |
-| Import Constraints (SHACL) | Ctrl+Shift+I |
-| Export Constraints (SHACL) | Ctrl+Shift+E |
+| Import Constraints File | Ctrl+Shift+I |
+| Export Generated Constraints (SHACL) | Ctrl+Shift+E |
 | Export Documentation | Ctrl+Alt+H |
 | Share Snapshot (server, if enabled) | Ctrl+Shift+S |
 | Settings | Ctrl+Alt+S |
@@ -36,6 +37,7 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 | Undo | Ctrl+Z |
 | Redo | Ctrl+Y or Ctrl+Shift+Z |
 | Save Class (while the class editor has changes) | Ctrl+S |
+| Save Constraints File (server, while the open file on the constraints page has changes; in the desktop app, Save Workspace saves it first) | Ctrl+S |
 | New Class | Shift+N |
 | New Package | Alt+N |
 | Edit Package | Ctrl+Shift+K |
@@ -60,7 +62,7 @@ Paste options: [Copy and paste classes](/user-guide/structuring-schemas#manage-c
 | Changelog | Ctrl+Shift+H |
 | Migrate Schema | Ctrl+Shift+M |
 | Validate Schema | Ctrl+Shift+D |
-| View Constraints (SHACL) | Ctrl+Shift+L |
+| Constraints Files | Ctrl+Shift+L |
 
 ## Diagram
 
@@ -92,3 +94,5 @@ Arranging classes and edges: [Arrange a diagram](/user-guide/diagrams#arrange-a-
 | Keyboard Shortcuts | ? |
 | Confirm a dialog | Enter |
 | Close a dialog | Esc |
+
+In **Unsaved changes** and **File changed elsewhere**, Enter activates the focused button. Right after opening, it saves in the first, if saving is offered, and closes the second without a decision.

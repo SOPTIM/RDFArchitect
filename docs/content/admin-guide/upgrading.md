@@ -41,6 +41,7 @@ Upgrade backend and frontend together; they are released as a pair.
 ## Data compatibility
 
 - **Workspace files (`.rdfa`):** older files open in newer versions. Files from a newer version: [Saving Workspaces](/user-guide/saving-workspaces#workspace-files). Format rules: [Workspace File](/developer-guide/internals/workspace-file#compatibility).
+- **Constraints files in older versions:** a version that reads only workspace file format 1.0 opens a file of format 1.1 with the general notice about a newer format and leaves out all its constraints files. The notice does not name them. Keep a copy of the constraints files, for example as downloads, before opening such a file in an older version.
 - **Exported schemas and SHACL** are standard RDF and do not depend on the RDFArchitect version.
 - **Snapshots in Fuseki** are plain RDF datasets and stay readable across versions.
 - **Desktop recovery copies** are workspace files and follow the same rules.

@@ -171,6 +171,11 @@ public class SessionDataStoreImpl implements SessionDataStore {
         return workspace(workspaceName).currentChangeId();
     }
 
+    @Override
+    public boolean isWorkspaceEmpty(String workspaceName) {
+        return workspace(workspaceName).isEmpty();
+    }
+
     private Workspace workspace(String workspaceName) {
         var workspace = findWorkspace(workspaceName);
         if (workspace == null) {

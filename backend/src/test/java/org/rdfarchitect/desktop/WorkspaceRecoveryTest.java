@@ -30,6 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
@@ -45,6 +46,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 class WorkspaceRecoveryTest {
 
@@ -124,6 +127,36 @@ class WorkspaceRecoveryTest {
                                 assertThat(file.getFileName().toString())
                                         .startsWith("Draft-")
                                         .endsWith(".rdfa"));
+    }
+
+    private void addConstraintsFile(String workspace) {
+        if (!databasePort.listDatasets().contains(workspace)) {
+            databasePort.createDataset(workspace);
+        }
+        try (var transaction = databasePort.beginTransaction(workspace, ReadWrite.WRITE)) {
+            var file = new ConstraintsFile(UUID.randomUUID(), "rules.ttl", "# kept\n");
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("Created rules.ttl");
+        }
+    }
+
+    @Test
+    void writeUnsaved_onlyConstraintsFiles_keepsCopyWithTheFiles() throws Exception {
+        var recovery = recovery();
+        addConstraintsFile("Rules");
+
+        writeFromAnotherThread(recovery);
+
+        assertThat(copies())
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.getFileName().toString()).startsWith("Rules-");
+                            try (var zip = new ZipFile(file.toFile())) {
+                                assertThat(zip.stream().map(ZipEntry::getName))
+                                        .contains("shacl/index.json");
+                            }
+                        });
     }
 
     @Test
@@ -225,6 +258,25 @@ class WorkspaceRecoveryTest {
         assertThat(copies())
                 .singleElement()
                 .satisfies(file -> assertThat(file.getFileName().toString()).startsWith("Draft-"));
+    }
+
+    @Test
+    void removeRestored_restoredWorkspaceWithOnlyConstraintsFiles_keepsItBeforeTheCopyGoes()
+            throws Exception {
+        var previous = recovery();
+        addConstraintsFile("Rules");
+        previous.close();
+        databasePort.deleteDataset("Rules");
+        var recovery = new WorkspaceRecovery(directory, databasePort, savedWorkspaces, export);
+        var id = recovery.previousRun().getFirst().id();
+        addConstraintsFile("Rules");
+
+        recovery.removeRestored(id, "Rules");
+
+        assertThat(recovery.previousRun()).isEmpty();
+        assertThat(copies())
+                .singleElement()
+                .satisfies(file -> assertThat(file.getFileName().toString()).startsWith("Rules-"));
     }
 
     @Test
