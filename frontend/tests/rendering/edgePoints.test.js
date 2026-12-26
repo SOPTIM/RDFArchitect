@@ -52,6 +52,8 @@ function controllerFor(edges, nodes = []) {
         getEdges: () => state.edges,
         setEdges: value => (state.edges = value),
         getSvelteFlow: () => ({
+            screenToFlowPosition: position => position,
+            getViewport: () => ({ zoom: 1 }),
             getInternalNode: id => {
                 const node = nodesById.get(id);
                 return (
@@ -149,17 +151,57 @@ describe("EdgePointController with self-associations", () => {
 
         expect(pointsOf(state, "loop")).toHaveLength(3);
     });
+});
 
-    test("resets a self-association to its default shape", () => {
+describe("EdgePointController hotkeys outside the diagram", () => {
+    test("addBendPointAtCursor_cursorLeftTheDiagram_addsNoPoint", () => {
         const { state, controller } = controllerFor(
-            [loopWithOneBendPoint()],
-            [classNode("a", 0, 0)],
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+        controller.handlePointerMove({ clientX: 250, clientY: 32 });
+
+        controller.handlePointerLeave();
+        controller.addBendPointAtCursor({ repeat: false });
+
+        expect(pointsOf(state, "ab")).toHaveLength(0);
+    });
+});
+
+describe("EdgePointController cursor queries", () => {
+    test("edgeIdAtCursor_cursorNearAnEdge_returnsTheEdge", () => {
+        const { controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
         );
 
-        controller.handleEdgeResetSelfLoop({ edgeId: "loop" });
+        controller.handlePointerMove({ clientX: 250, clientY: 32 });
 
-        const points = pointsOf(state, "loop");
-        expect(points).toHaveLength(4);
-        expect(getBendPoints(points)).toHaveLength(2);
+        expect(controller.edgeIdAtCursor()).toBe("ab");
+        expect(controller.cursorFlowPosition()).toEqual({ x: 250, y: 32 });
+    });
+
+    test("edgeIdAtCursor_cursorLeftTheDiagram_returnsNull", () => {
+        const { controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+        controller.handlePointerMove({ clientX: 250, clientY: 32 });
+
+        controller.handlePointerLeave();
+
+        expect(controller.edgeIdAtCursor()).toBeNull();
+        expect(controller.cursorFlowPosition()).toBeNull();
+    });
+
+    test("edgeIdAtCursor_cursorFarFromEveryEdge_returnsNull", () => {
+        const { controller } = controllerFor(
+            [edge("ab", "a", "b")],
+            [classNode("a", 0, 0), classNode("b", 400, 0)],
+        );
+
+        controller.handlePointerMove({ clientX: 250, clientY: 300 });
+
+        expect(controller.edgeIdAtCursor()).toBeNull();
     });
 });

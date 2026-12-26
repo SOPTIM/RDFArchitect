@@ -924,6 +924,22 @@
       },
       "DiagramLayoutDTO" : {
         "properties" : {
+          "action" : {
+            "enum" : [
+              "REROUTE_EDGE",
+              "REROUTE_ALL_EDGES",
+              "LAYOUT_CLASSES",
+              "RESET_LAYOUT"
+            ],
+            "type" : "string"
+          },
+          "actionClasses" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "allEdges" : {
             "type" : "boolean"
           },
