@@ -18,7 +18,10 @@
 import { describe, expect, test } from "vitest";
 
 import { Class } from "$lib/models/dto/index.js";
-import { findSuperClass } from "$lib/models/reactive/mapper/map-dto-to-reactive-object.js";
+import {
+    findSuperClass,
+    mapClassDtoToReactiveClass,
+} from "$lib/models/reactive/mapper/map-dto-to-reactive-object.js";
 
 const PREFIX = "http://example.org#";
 
@@ -65,5 +68,52 @@ describe("findSuperClass()", () => {
         });
 
         expect(result.uuid).toBe("http://other.org#BaseClass");
+    });
+});
+
+describe("mapClassDtoToReactiveClass()", () => {
+    const associationEnd = (label, domain) => ({
+        uuid: `uuid-${label}`,
+        prefix: PREFIX,
+        label,
+        domain,
+        multiplicity: "M:1",
+        associationUsed: true,
+    });
+
+    test("mapClassDtoToReactiveClass_labelDiffersFromIri_findsOwnClassOfAssociations", () => {
+        const context = { classes: classes("Label", "Target") };
+        const iri = PREFIX + "DiffersFromLabel";
+        const classDto = {
+            uuid: "uuid-Label",
+            prefix: PREFIX,
+            label: "Label",
+            stereotypes: [],
+            attributes: [],
+            enumEntries: [],
+            associationPairs: [
+                {
+                    from: associationEnd("target", iri),
+                    to: associationEnd("source", PREFIX + "Target"),
+                },
+                {
+                    from: associationEnd("next", iri),
+                    to: associationEnd("previous", iri),
+                },
+            ],
+        };
+
+        const result = mapClassDtoToReactiveClass(classDto, context, uuid =>
+            context.classes.find(cls => cls.uuid === uuid),
+        );
+
+        const ends = result.associations.values.map(association => [
+            association.domain.value,
+            association.target.value,
+        ]);
+        expect(ends).toEqual([
+            ["uuid-Label", "uuid-Target"],
+            ["uuid-Label", "uuid-Label"],
+        ]);
     });
 });

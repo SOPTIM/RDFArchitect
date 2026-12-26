@@ -28,5 +28,13 @@ public interface UpdateAttributesUseCase {
     void replaceAllAttributes(
             GraphIdentifier graphIdentifier, UUID classURI, List<AttributeDTO> attributeList);
 
-    UUID replaceAttribute(GraphIdentifier graphIdentifier, AttributeDTO attribute);
+    /**
+     * Replaces an attribute of a class.
+     *
+     * @param graphIdentifier the schema that contains the class
+     * @param classUUID the UUID of the class; it decides, not the domain of the attribute
+     * @param attribute the attribute with the values to save
+     * @return the UUID of the attribute
+     */
+    UUID replaceAttribute(GraphIdentifier graphIdentifier, UUID classUUID, AttributeDTO attribute);
 }

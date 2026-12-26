@@ -132,8 +132,8 @@ public class CIMQueries {
                         .addPrefixes(prefixMapping)
                         .setGraph(schemaName)
                         .setOrder()
-                        .setType(RDF.Property)
                         .setDomain(classUUID)
+                        .setType(RDF.Property)
                         .filterStereotypes(CIMStereotypes.attribute.getURI())
                         .build();
         var builder = new CIMQueryBuilder(baseQuery);
@@ -166,8 +166,8 @@ public class CIMQueries {
                         .setGraph(schemaName)
                         .addPrefixes(prefixMapping)
                         .setOrder()
-                        .setType(RDF.Property)
                         .setDomain(classUUID)
+                        .setType(RDF.Property)
                         .addWhereThisNotExists(
                                 CIMS.stereotype.getURI(), CIMStereotypes.attribute.getURI())
                         .build();
@@ -206,8 +206,8 @@ public class CIMQueries {
                         .setGraph(schemaName)
                         .addPrefixes(prefixMapping)
                         .setOrder()
-                        .setType(RDF.Property)
                         .setDomain(classUUID)
+                        .setType(RDF.Property)
                         .addWhereThisNotExists(
                                 CIMS.stereotype.getURI(), CIMStereotypes.attribute.getURI())
                         .build();

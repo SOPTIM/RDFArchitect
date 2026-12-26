@@ -81,7 +81,7 @@ public interface ClassUMLAdaptedMapper {
     /**
      * The superclasses a saved class keeps, which is the one this DTO carries and no more. A class
      * imported with several loses the others the first time it is saved, the same way a package
-     * loses its parent and an association its stereotypes.
+     * loses its parent.
      */
     default List<RDFSSubClassOf> buildSuperClasses(ClassUMLAdaptedDTO dto) {
         if (dto == null) {

@@ -98,10 +98,10 @@ public class AvailableNamespacesService implements ListAvailableNamespacesUseCas
         return schemaName == null ? transaction.schemaNames() : List.of(schemaName);
     }
 
-    /** Skips the uuid statements the editor adds to identify resources. */
+    /** Skips the statements the editor adds for internal use, such as uuids. */
     private static void collectIris(Graph graph, UsedIris usedIris) {
         graph.find()
-                .filterDrop(triple -> triple.getPredicate().equals(RDFA.uuid.asNode()))
+                .filterDrop(triple -> RDFA.isInternal(triple.getPredicate()))
                 .forEachRemaining(
                         triple -> {
                             usedIris.predicates().add(triple.getPredicate().getURI());

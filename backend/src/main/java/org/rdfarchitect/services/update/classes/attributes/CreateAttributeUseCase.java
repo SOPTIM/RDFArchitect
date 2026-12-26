@@ -24,5 +24,13 @@ import java.util.UUID;
 
 public interface CreateAttributeUseCase {
 
-    UUID createAttribute(GraphIdentifier graphIdentifier, AttributeDTO attribute);
+    /**
+     * Adds an attribute to a class.
+     *
+     * @param graphIdentifier the schema that contains the class
+     * @param classUUID the UUID of the class; it decides, not the domain of the attribute
+     * @param attribute the attribute to add
+     * @return the UUID of the new attribute
+     */
+    UUID createAttribute(GraphIdentifier graphIdentifier, UUID classUUID, AttributeDTO attribute);
 }

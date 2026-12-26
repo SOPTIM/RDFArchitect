@@ -35,6 +35,7 @@ import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUti
 import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUtils.CimResourceType;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMPropertyUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -189,10 +190,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
                     .filter(stmt -> stmt.getObject().isAnon())
                     .forEach(stmt -> queue.add(stmt.getObject().asResource()));
 
-            // Delete inverse association
-            var inverseStmt = current.getProperty(CIMS.inverseRoleName);
-            if (inverseStmt != null && inverseStmt.getObject().isResource()) {
-                var inverse = inverseStmt.getObject().asResource();
+            var inverse = findMutualInverse(current);
+            if (inverse != null) {
                 model.remove(inverse, CIMS.inverseRoleName, current);
                 queue.add(inverse);
             }
@@ -207,6 +206,14 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
                 current.listProperties().forEach(model::remove);
             }
         }
+    }
+
+    /** Returns the inverse of an association if that names the association as its inverse too. */
+    private Resource findMutualInverse(Resource association) {
+        var inverse = association.getPropertyResourceValue(CIMS.inverseRoleName);
+        return inverse != null && inverse.hasProperty(CIMS.inverseRoleName, association)
+                ? inverse
+                : null;
     }
 
     private boolean isReferencedElsewhere(Model model, Resource resource) {
@@ -249,6 +256,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
             return;
         }
 
+        DerivedDomainUtils.moveToOtherIncludedClass(resource);
+
         // Delete attributes
         model.listSubjectsWithProperty(RDFS.domain, resource)
                 .filterKeep(CIMPropertyUtils::isAttribute)
@@ -282,8 +291,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
     }
 
     /**
-     * Deletes an association and its inverse. Since associations reference each other via {@code
-     * cims:inverseRoleName}, the mutual references are removed first to prevent {@link
+     * Deletes an association and its mutual inverse. Since associations reference each other via
+     * {@code cims:inverseRoleName}, the mutual references are removed first to prevent {@link
      * #removeResource} from preserving stale UUID triples due to the circular reference.
      */
     private void deleteAssociation(ResolvedDeleteRequest resolved) {
@@ -294,9 +303,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
         var resource = resolved.resource();
         var model = resource.getModel();
 
-        var inverseStmt = resource.getProperty(CIMS.inverseRoleName);
-        if (inverseStmt != null && inverseStmt.getObject().isResource()) {
-            var inverse = inverseStmt.getObject().asResource();
+        var inverse = findMutualInverse(resource);
+        if (inverse != null) {
             // Break circular reference before deleting
             model.remove(inverse, CIMS.inverseRoleName, resource);
             model.remove(resource, CIMS.inverseRoleName, inverse);

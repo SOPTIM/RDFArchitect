@@ -270,6 +270,7 @@ public class QueryGraphService
                     .getPrefixMapping()
                     .setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
             GraphUtils.removeUUIDs(copiedGraph);
+            CIMModifyingUtils.removeInternalStatements(copiedGraph);
             CIMModifyingUtils.standardizePackagePrefix(
                     copiedGraph, UserSettingsContext.get().usePackagePrefix());
             var sortedModel = new CimSortedModel(ModelFactory.createModelForGraph(copiedGraph));
