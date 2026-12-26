@@ -22,6 +22,12 @@ ex:Terminal.terminalNumber
     cims:stereotype           <http://iec.ch/TC57/NonStandard/UML#attribute>, "European" ;
     <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a03" .
 
+ex:serialNumber
+    rdf:type                  rdf:Property ;
+    rdfs:label                "serialNumber"@en ;
+    cims:stereotype           <http://iec.ch/TC57/NonStandard/UML#attribute> ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a08" .
+
 ex:LooseTerminal
     rdf:type                  rdfs:Class ;
     rdfs:label                "LooseTerminal"@en ;
