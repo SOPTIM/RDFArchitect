@@ -19,8 +19,8 @@ package org.rdfarchitect.services;
 
 import lombok.RequiredArgsConstructor;
 
+import org.apache.jena.query.Query;
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.query.ResultSet;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemorySparqlExecutor;
@@ -47,81 +47,65 @@ public class SearchService implements SearchUseCase {
     private static final String INTERNAL_SEARCH_TEMPLATE = "search/internal-search";
     private static final String EXTERNAL_SEARCH_TEMPLATE = "search/external-search";
 
+    /** The parsed queries of one search. Parsing is slow, so all schemas share them. */
+    private record SearchQueries(Query internal, Query external) {}
+
     @Override
     public SearchResults search(String query, SearchFilter filter) {
-        List<SearchResult> internalSearchResults = new ArrayList<>();
-        List<SearchResult> externalSearchResults = new ArrayList<>();
+        var queries =
+                new SearchQueries(
+                        createQuery(INTERNAL_SEARCH_TEMPLATE, query, filter),
+                        createQuery(EXTERNAL_SEARCH_TEMPLATE, query, filter));
+        var results = new SearchResults(new ArrayList<>(), new ArrayList<>());
 
         if (filter.getWorkspaceName() != null) {
-            searchDataset(
-                    filter.getWorkspaceName(),
-                    query,
-                    filter,
-                    internalSearchResults,
-                    externalSearchResults);
+            searchDataset(filter.getWorkspaceName(), filter.getSchemaName(), queries, results);
         } else {
             for (var workspaceName : databasePort.listDatasets()) {
-                searchDataset(
-                        workspaceName, query, filter, internalSearchResults, externalSearchResults);
+                searchDataset(workspaceName, filter.getSchemaName(), queries, results);
             }
         }
 
-        return new SearchResults(internalSearchResults, externalSearchResults);
+        return results;
     }
 
-    public void searchDataset(
+    private void searchDataset(
             String workspaceName,
-            String query,
-            SearchFilter filter,
-            List<SearchResult> searchResults,
-            List<SearchResult> externalSearchResults) {
-        if (filter.getSchemaName() != null) {
-            searchGraph(
-                    new GraphIdentifier(workspaceName, filter.getSchemaName()),
-                    query,
-                    filter,
-                    searchResults,
-                    externalSearchResults);
+            String schemaNameFilter,
+            SearchQueries queries,
+            SearchResults results) {
+        if (schemaNameFilter != null) {
+            searchGraph(new GraphIdentifier(workspaceName, schemaNameFilter), queries, results);
             return;
         }
 
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             for (String schemaName : transaction.schemaNames()) {
-                searchGraph(
-                        new GraphIdentifier(workspaceName, schemaName),
-                        query,
-                        filter,
-                        searchResults,
-                        externalSearchResults);
+                searchGraph(new GraphIdentifier(workspaceName, schemaName), queries, results);
             }
         }
     }
 
-    public void searchGraph(
-            GraphIdentifier graphIdentifier,
-            String query,
-            SearchFilter filter,
-            List<SearchResult> searchResults,
-            List<SearchResult> externalSearchResults) {
-        searchResults.addAll(
-                SearchResultObjectFactory.createSearchResultObjectList(
-                        graphIdentifier,
-                        runSearch(INTERNAL_SEARCH_TEMPLATE, graphIdentifier, query, filter)));
-        externalSearchResults.addAll(
-                SearchResultObjectFactory.createSearchResultObjectList(
-                        graphIdentifier,
-                        runSearch(EXTERNAL_SEARCH_TEMPLATE, graphIdentifier, query, filter)));
+    private void searchGraph(
+            GraphIdentifier graphIdentifier, SearchQueries queries, SearchResults results) {
+        results.internalSearchResults().addAll(runSearch(queries.internal(), graphIdentifier));
+        results.externalSearchResults().addAll(runSearch(queries.external(), graphIdentifier));
     }
 
-    private ResultSet runSearch(
-            String template, GraphIdentifier graphIdentifier, String query, SearchFilter filter) {
-        var searchQuery = SparqlTemplateLoader.loadTemplate(template);
-        searchQuery.setLiteral("searchTerm", query);
+    private List<SearchResult> runSearch(Query query, GraphIdentifier graphIdentifier) {
+        var resultSet =
+                InMemorySparqlExecutor.executeSingleQuery(
+                        databasePort, graphIdentifier, query, null);
+        return SearchResultObjectFactory.createSearchResultObjectList(graphIdentifier, resultSet);
+    }
+
+    private static Query createQuery(String template, String searchTerm, SearchFilter filter) {
+        var query = SparqlTemplateLoader.loadTemplate(template);
+        query.setLiteral("searchTerm", searchTerm);
         var packageUUID = filter.getPackageUUID();
-        searchQuery.setLiteral("packageFilterMode", packageFilterMode(packageUUID));
-        searchQuery.setLiteral("filterPackageUUID", Objects.requireNonNullElse(packageUUID, ""));
-        return InMemorySparqlExecutor.executeSingleQuery(
-                databasePort, graphIdentifier, searchQuery.asQuery(), null);
+        query.setLiteral("packageFilterMode", packageFilterMode(packageUUID));
+        query.setLiteral("filterPackageUUID", Objects.requireNonNullElse(packageUUID, ""));
+        return query.asQuery();
     }
 
     private static String packageFilterMode(String packageUUID) {

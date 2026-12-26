@@ -49,3 +49,19 @@ ex:Switch.switchOpen
     rdfs:domain               ex:Switch ;
     cims:stereotype           <http://iec.ch/TC57/NonStandard/UML#attribute>, "European" ;
     <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a07" .
+
+ex:Package_OtherExternal
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a09" .
+
+ex:Bay
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "Bay"@en ;
+    cims:belongsToCategory    ex:Package_OtherExternal ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a0a" .
+
+ex:Switch.feederBay
+    rdf:type                  rdf:Property ;
+    rdfs:label                "feederBay"@en ;
+    rdfs:domain               ex:Switch ;
+    rdfs:range                ex:Bay ;
+    <http://example.org#uuid> "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a0b" .
