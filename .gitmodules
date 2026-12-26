@@ -1,3 +1,10 @@
-[submodule "external/entsoe-application-profiles-library"]
-	path = external/entsoe-application-profiles-library
+[submodule "external/entsoe/CGMES-AP"]
+	path = external/entsoe/CGMES-AP
+	url = https://github.com/entsoe/CGMES-AP.git
+[submodule "external/entsoe/NC-AP"]
+	path = external/entsoe/NC-AP
+	url = https://github.com/entsoe/NC-AP.git
+[submodule "external/entsoe/cgmes-v2-4"]
+	path = external/entsoe/cgmes-v2-4
 	url = https://github.com/entsoe/application-profiles-library.git
+	branch = cgmes-v2-4

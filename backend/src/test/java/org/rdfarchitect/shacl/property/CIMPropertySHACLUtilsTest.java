@@ -39,7 +39,7 @@ import java.util.Map;
 /** The {@code sh:order} a generated property shape gets. */
 class CIMPropertySHACLUtilsTest {
 
-    private static final String LIBRARY = "../external/entsoe-application-profiles-library/";
+    private static final String LIBRARY = "../external/entsoe/";
 
     /**
      * What the order is: the property's position among the used properties of its class, sorted
@@ -84,11 +84,11 @@ class CIMPropertySHACLUtilsTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "CGMES/CurrentRelease/RDFS/61970-600-2_Equipment-AP-Voc-RDFS2020.rdf",
-                "CGMES/CurrentRelease/RDFS/61970-600-2_Dynamics-AP-Voc-RDFS2020.rdf",
-                "CGMES/CurrentRelease/RDFS/61970-600-2_GeographicalLocation-AP-Voc-RDFS2020.rdf",
-                "NCP/CurrentRelease/RDFS/RemedialAction-AP-Voc-RDFS2020.rdf",
-                "NCP/CurrentRelease/RDFS/DatasetMetadata-AP-Voc-RDFS2020.rdf"
+                "CGMES-AP/CGMES/RDFS/61970-600-2_Equipment-AP-Voc-RDFS2020.rdf",
+                "CGMES-AP/CGMES/RDFS/61970-600-2_Dynamics-AP-Voc-RDFS2020.rdf",
+                "CGMES-AP/CGMES/RDFS/61970-600-2_GeographicalLocation-AP-Voc-RDFS2020.rdf",
+                "NC-AP/NCP/RDFS/RemedialAction-AP-Voc-RDFS2020.rdf",
+                "NC-AP/NCP/RDFS/DatasetMetadata-AP-Voc-RDFS2020.rdf"
             })
     void everyPropertyOfAnOfficialProfileGetsTheOrderTheQueryGives(String file) {
         var ontology = ModelFactory.createDefaultModel();

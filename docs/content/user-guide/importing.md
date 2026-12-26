@@ -4,9 +4,9 @@ title: Importing
 
 # Importing
 
-Bring schemas into a workspace: from RDFS files, or from an Enterprise Architect model.
+Bring schemas into a workspace: from RDFS files, from a Git repository, or from an Enterprise Architect model.
 
-Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). Both imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
+Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). The RDFS and XMI imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
 
@@ -29,6 +29,31 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 - If the files declare a prefix differently from the workspace, the dialog asks how to resolve it: [Prefix conflicts](/user-guide/namespaces#prefix-conflicts).
 - At the end the dialog lists files that could not be read, and properties that were imported but are not shown in the editor (properties without the CIM attribute stereotype or association data).
 - A read-only workspace takes no imports ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
+
+## Import a workspace from Git {#git-import}
+
+Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs).
+
+**Fields:**
+
+- **Name:** the name of the new workspace.
+- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name or token in it is refused; enter the token in **Token**.
+- **Branch:** empty for the default branch of the repository.
+- **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
+- **Token:** a personal or project access token, only for private repositories. Works with GitHub and GitLab, not with Bitbucket Cloud. Use a token that can only read this one repository.
+
+**Behavior:**
+
+- Only the newest commit of the branch is fetched, without history.
+- Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
+- The token is sent to the RDFArchitect server with this import only. RDFArchitect does not store it: not in the browser, not in the workspace, not in workspace files. If the browser offers to save it as a password, decline. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
+- While the repository is read, the dialog shows **Reading the repository...**. **Cancel** stops reading.
+- After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
+- A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
+
+**Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog next to the fields, and no workspace is created.
+
+Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
 
 ## Drop files onto the editor {#drop-files}
 
