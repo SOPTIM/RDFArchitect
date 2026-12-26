@@ -54,6 +54,10 @@ function renderedEdge(edgePoints) {
     };
 }
 
+vi.mock("$lib/stores/versionControlStore.ts", () => ({
+    versionControlStore: { refreshAfterSave: vi.fn(result => result) },
+}));
+
 vi.mock("$lib/api/generated/index.ts", () => ({}));
 
 describe("decorateEdges", () => {
