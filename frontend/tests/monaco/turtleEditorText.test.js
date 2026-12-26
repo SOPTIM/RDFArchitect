@@ -83,3 +83,30 @@ test("undo_afterTextArrivingAfterItsKey_keepsNewText", async () => {
 
     expect(props.value).toBe("two\n");
 });
+
+test("edit_boundValue_readsTextFromModelOnce", async () => {
+    const props = await showEditor({ value: "one\n", documentKey: 1 });
+    const model = fake.state.model;
+    const getValue = vi.spyOn(model, "getValue");
+
+    model.pushEditOperations([], [{ text: "one two\n" }]);
+    await settle();
+
+    expect(props.value).toBe("one two\n");
+    expect(getValue).toHaveBeenCalledTimes(1);
+});
+
+test("setValue_textTypedBeforeDiscard_showsItAgain", async () => {
+    const props = await showEditor({ value: "one\n", documentKey: 1 });
+    const model = fake.state.model;
+
+    model.pushEditOperations([], [{ text: "typed\n" }]);
+    await settle();
+    props.value = "one\n";
+    await settle();
+    expect(model.getValue()).toBe("one\n");
+
+    props.value = "typed\n";
+    await settle();
+    expect(model.getValue()).toBe("typed\n");
+});
