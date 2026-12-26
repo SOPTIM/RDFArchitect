@@ -104,6 +104,7 @@
         shortcutsUnregister.forEach(unregister => unregister());
     });
 
+    /** Resolves to whether the backend accepted the save. */
     function saveChanges() {
         const classDto = mapReactiveClassToClassDto(
             reactiveClass,
@@ -111,10 +112,11 @@
             classEditorContext.getDatatypeByUri,
             classEditorContext.getPackageByUuid,
         );
-        saveChangesToBackend(classDto);
+        const saved = saveChangesToBackend(classDto);
         datatypesStore.invalidateGraph(workspaceName, schemaName);
         if (reactiveClass.associations.isModified)
             classStore.invalidateGraph(workspaceName, schemaName);
+        return saved;
     }
 
     async function saveChangesToBackend(classDto) {
@@ -131,6 +133,7 @@
             editorState.selectedDiagram.trigger();
             forceReloadTrigger.trigger();
         }
+        return !error;
     }
 
     export function saveFromShortcut() {
@@ -160,8 +163,8 @@
         }
     }
 
-    function handleSave() {
-        saveChanges();
+    async function handleSave() {
+        if (!(await saveChanges())) return;
         editorState.selectedClassWorkspace.updateValue(
             workspaceOfClassToOpenNext,
         );
