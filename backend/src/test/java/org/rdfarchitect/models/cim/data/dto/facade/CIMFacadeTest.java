@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
@@ -29,6 +30,8 @@ import org.apache.jena.vocabulary.XSD;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSAssociationUsed;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSMultiplicity;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
@@ -158,6 +161,55 @@ class CIMFacadeTest {
         assertThat(breaker.getLabel().getValue()).isEqualTo("Breaker");
         assertThat(breaker.getLabel().getLang()).isEqualTo("en");
         assertThat(breaker.getComment().getValue()).isEqualTo("A breaker");
+    }
+
+    private void replaceValues(String localName, Property property, String... values) {
+        var resource = model.getResource(NS + localName);
+        resource.removeAll(property);
+        for (var value : values) {
+            var parts = value.split("@");
+            resource.addProperty(property, parts[0], parts.length > 1 ? parts[1] : "");
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Schalter@de, Breaker@en, Breaker, en",
+        "Abzweig@de, Breaker, Breaker, ''",
+        "Schalter@de, Disjoncteur@fr, Disjoncteur, fr"
+    })
+    void getLabel_labelsInTwoLanguages_returnsEnglishThenUntaggedThenFirstAlphabetically(
+            String first, String second, String expectedValue, String expectedLanguage) {
+        replaceValues("Breaker", RDFS.label, first, second);
+
+        var label = breaker().getLabel();
+
+        assertThat(label.getValue()).isEqualTo(expectedValue);
+        assertThat(label.getLang()).isEqualTo(expectedLanguage);
+    }
+
+    @Test
+    void getLabel_categoryWithLabelsInTwoLanguages_returnsEnglishLabel() {
+        replaceValues("CorePackage", RDFS.label, "Basis@de", "Core@en");
+
+        assertThat(breaker().getBelongsToCategory().getLabel().getValue()).isEqualTo("Core");
+    }
+
+    @Test
+    void getComment_severalComments_returnsFirstAlphabetically() {
+        replaceValues("Breaker", RDFS.comment, "Ein Schalter@de", "A breaker@en");
+
+        assertThat(breaker().getComment().getValue()).isEqualTo("A breaker");
+    }
+
+    @Test
+    void isRenderable_attributeWithLabelsInTwoLanguages_returnsTrue() {
+        replaceValues("Breaker.value", RDFS.label, "Wert@de", "value@en");
+
+        var attribute = breaker().getAttributes().getFirst();
+
+        assertThat(attribute.isRenderable()).isTrue();
+        assertThat(attribute.getLabel().getValue()).isEqualTo("value");
     }
 
     @Test
