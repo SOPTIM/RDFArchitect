@@ -29,8 +29,11 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.system.PrefixEntry;
 import org.apache.jena.shacl.ShaclValidator;
 import org.apache.jena.shacl.lib.ShLib;
+import org.apache.jena.shacl.validation.ReportEntry;
 import org.apache.jena.shacl.validation.Severity;
+import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shacl.vocabulary.SHACLM;
+import org.apache.jena.vocabulary.RDF;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -387,6 +390,85 @@ class SHACLFromCIMGeneratorTest {
                     .hasToString("<http://iec.ch/TC57/CIM100#Parent.parentAtt>");
             assertThat(entry1.message())
                     .isEqualTo("The datatype is not literal or it violates the xsd datatype.");
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_compoundAttributeAsBlankNode_passes(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("compoundAttributeAsBlankNode.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_dataTypeViolationChildCompoundAttIsLiteral_fails(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("dataTypeViolationChildCompoundAtt.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.conforms()).isFalse();
+            assertThat(report.getEntries())
+                    .extracting(ReportEntry::sourceConstraintComponent)
+                    .containsExactlyInAnyOrder(
+                            SHACL.ClassConstraintComponent, SHACL.NodeKindConstraintComponent);
+            assertThat(report.getEntries())
+                    .allSatisfy(
+                            entry -> {
+                                assertThat(entry.severity()).isEqualTo(Severity.Violation);
+                                assertThat(entry.focusNode().getURI())
+                                        .isEqualTo("http://example.org/instances#child1");
+                                assertThat(entry.resultPath())
+                                        .hasToString(
+                                                "<http://iec.ch/TC57/CIM100#Child.childCompoundAtt>");
+                                assertThat(entry.message())
+                                        .isEqualTo(
+                                                "Blank node (compound datatype) violation. Either it is not a blank node (nested structure, compound datatype) or it is not the right class.");
+                            });
+        }
+
+        @Test
+        void generate_statementAttribute_checksXmlLiteral() {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true).generate();
+
+            // Assert
+            var shape =
+                    shacl.getResource(PREFIX_ENTRY.getUri() + "Child.childStatementsAtt-datatype");
+            assertThat(shape.getPropertyResourceValue(SHACLM.datatype).getURI())
+                    .isEqualTo(RDF.xmlLiteral.getURI());
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_unknownTypeAttributeWithValues_passes(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("unknownTypeAttributeWithValues.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
         }
     }
 
