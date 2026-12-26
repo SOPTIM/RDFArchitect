@@ -109,11 +109,16 @@ describe("mapReactiveClassToClassDto()", () => {
 
     test.each([
         ["untouched", "uuid-Bay", ["Bay", "Line", "Zone"]],
-        ["another one of them picked", "uuid-Zone", ["Zone", "Line"]],
+        ["another one of them picked", "uuid-Zone", ["Line", "Zone"]],
         ["cleared", null, ["Line", "Zone"]],
-        ["IRI outside the schema", `${PREFIX}New`, ["New", "Line", "Zone"]],
+        ["IRI outside the schema", `${PREFIX}New`, ["Line", "New", "Zone"]],
+        [
+            "IRI without # and /",
+            "urn:example:Parent",
+            ["Line", "Zone", "urn:example:Parent"],
+        ],
     ])(
-        "mapReactiveClassToClassDto_severalSuperClasses_%s_keepsTheOthers",
+        "mapReactiveClassToClassDto_severalSuperClasses_%s_keepsTheOthersInIriOrder",
         (_, selected, expected) => {
             const child = openChild();
 

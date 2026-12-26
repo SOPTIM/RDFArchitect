@@ -21,6 +21,7 @@ import { ReactiveClass } from "$lib/models/reactive/models/reactive-class.svelte
 import { ReactiveEnumEntry } from "$lib/models/reactive/models/reactive-enum-entry.svelte.js";
 import { ReactiveNamespace } from "$lib/models/reactive/models/reactive-namespace.svelte.js";
 import { ReactivePackage } from "$lib/models/reactive/models/reactive-package.svelte.js";
+import { uriSuffix } from "$lib/utils/iri.js";
 import { withoutColon } from "$lib/utils/namespace.js";
 
 /**
@@ -76,23 +77,18 @@ export function mapReactiveClassToClassDto(
     };
 }
 
-/**
- * Lists the selected superclass first, then the further ones. Without a selected one, the first
- * further one takes its place.
- */
+/** Lists the superclasses by IRI, like the backend, which returns the first one as superClass. */
 function mapSuperClasses(cls, getClassByUuid) {
     const further = cls.furtherSuperClasses ?? [];
     if (!cls.superClass) {
         return further;
     }
     const selected = mapSelectedSuperClass(cls.superClass, getClassByUuid);
+    const iriOf = ({ prefix, label }) => prefix + label;
     return [
         selected,
-        ...further.filter(
-            ({ prefix, label }) =>
-                prefix + label !== selected.prefix + selected.label,
-        ),
-    ];
+        ...further.filter(other => iriOf(other) !== iriOf(selected)),
+    ].sort((one, other) => (iriOf(one) < iriOf(other) ? -1 : 1));
 }
 
 /** A superclass the schema does not contain is identified by its IRI instead of a uuid. */
@@ -101,8 +97,9 @@ function mapSelectedSuperClass(uuidOrIri, getClassByUuid) {
     if (known) {
         return { prefix: known.prefix, label: known.label };
     }
-    const { prefix, suffix } = new URI(uuidOrIri);
-    return { prefix, label: suffix };
+    const label = uriSuffix(uuidOrIri);
+    const prefix = uuidOrIri.slice(0, uuidOrIri.length - label.length);
+    return { prefix, label };
 }
 
 /**
