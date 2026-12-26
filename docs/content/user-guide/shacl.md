@@ -20,7 +20,7 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 ## View and edit
 
 - SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
-- The class view also lists the classes that refer to this class.
+- The class view also lists the classes that refer to this class, and its superclasses, closest first.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
