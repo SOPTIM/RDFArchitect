@@ -110,7 +110,7 @@ class SHACLRelationsServiceTest {
     void getSHACLToClassRelations_listsOnlyTheFilesThatMentionTheClass_withLines() {
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .singleElement()
                 .satisfies(
                         file -> {
@@ -130,7 +130,7 @@ class SHACLRelationsServiceTest {
                 propertiesOf("TopologicalNode").stream()
                         .flatMap(
                                 property ->
-                                        service.getPropertySHACL(schema, property).custom().stream())
+                                        service.getPropertySHACL(schema, property).files().stream())
                         .toList();
 
         assertThat(groups)
@@ -165,13 +165,13 @@ class SHACLRelationsServiceTest {
 
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .extracting(FileClassRelationsDTO::fileName)
                 .containsExactly(SHAPES, "inline.ttl");
-        assertThat(result.custom().getLast().propertyShapes())
+        assertThat(result.files().getLast().propertyShapes())
                 .extracting(PropertyShapesWrapper::getLabel)
                 .containsExactlyInAnyOrder(labels.split(", "));
-        assertThat(result.custom().getLast().propertyShapes())
+        assertThat(result.files().getLast().propertyShapes())
                 .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
                 .allSatisfy(
                         shape -> {
@@ -200,7 +200,7 @@ class SHACLRelationsServiceTest {
 
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .filteredOn(file -> file.fileName().equals("subjects.ttl"))
                 .singleElement()
                 .satisfies(
@@ -231,7 +231,7 @@ class SHACLRelationsServiceTest {
         var classView = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
         var nameView = service.getPropertySHACL(schema, uuidOf("IdentifiedObject.name"));
 
-        assertThat(classView.custom())
+        assertThat(classView.files())
                 .filteredOn(file -> file.fileName().equals("closed.ttl"))
                 .singleElement()
                 .satisfies(
@@ -251,7 +251,7 @@ class SHACLRelationsServiceTest {
                                                             .contains("sh:minCount"));
                             assertThat(file.derivedPropertyShapes()).isEmpty();
                         });
-        assertThat(nameView.custom())
+        assertThat(nameView.files())
                 .extracting(FilePropertyShapesDTO::fileName)
                 .doesNotContain("closed.ttl");
     }
@@ -269,7 +269,7 @@ class SHACLRelationsServiceTest {
 
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .filteredOn(file -> file.fileName().equals("subjects.ttl"))
                 .singleElement()
                 .satisfies(
@@ -298,7 +298,7 @@ class SHACLRelationsServiceTest {
 
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .filteredOn(file -> file.fileName().equals("ordered.ttl"))
                 .flatExtracting(FileClassRelationsDTO::propertyShapes)
                 .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
@@ -322,7 +322,7 @@ class SHACLRelationsServiceTest {
         schemaReads.set(0);
         var result = counted.getSHACLToClassRelations(schema, topologicalNode);
 
-        assertThat(result.custom()).hasSize(4);
+        assertThat(result.files()).hasSize(4);
         assertThat(schemaReads.get()).isEqualTo(readsWithOneFile);
     }
 
@@ -343,7 +343,7 @@ class SHACLRelationsServiceTest {
                 service.getPropertySHACL(
                         schema, uuidOf("TopologicalNode.ConnectivityNodeContainer"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .filteredOn(file -> file.fileName().equals("inline.ttl"))
                 .singleElement()
                 .satisfies(

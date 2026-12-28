@@ -40,7 +40,7 @@ const NAMED = { uuid: { value: "u1" }, label: { value: "A" } };
 /** What each dialog's request answers with when one file mentions the class or property. */
 const MENTIONED_BY = {
     getShaclRelatedToClass: fileName => ({
-        custom: [
+        files: [
             {
                 ...FILE,
                 fileName,
@@ -52,7 +52,7 @@ const MENTIONED_BY = {
         generated: { nodeShapes: [], propertyShapes: [] },
     }),
     getAssociationShacl: fileName => ({
-        custom: [{ ...FILE, fileName, propertyShapes: [SHAPE] }],
+        files: [{ ...FILE, fileName, propertyShapes: [SHAPE] }],
         generated: [],
     }),
 };
@@ -157,7 +157,7 @@ test.each([
         props: { workspaceName: "ws", schemaName: "eq", reactiveClass: NAMED },
         sdk: "getShaclRelatedToClass",
         data: {
-            custom: [
+            files: [
                 {
                     ...FILE,
                     nodeShapes: [
@@ -185,7 +185,7 @@ test.each([
         props: { property: NAMED, classUuidOverride: "c1" },
         sdk: "getAssociationShacl",
         data: {
-            custom: [{ ...FILE, propertyShapes: [SHAPE, ANONYMOUS] }],
+            files: [{ ...FILE, propertyShapes: [SHAPE, ANONYMOUS] }],
             generated: [],
         },
         hrefs: ["/shacl?file=f1", "/shacl?file=f1&line=12"],

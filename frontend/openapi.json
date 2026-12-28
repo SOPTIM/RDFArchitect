@@ -628,7 +628,7 @@
       },
       "ClassSHACLDTO" : {
         "properties" : {
-          "custom" : {
+          "files" : {
             "items" : {
               "$ref" : "#/components/schemas/FileClassRelationsDTO"
             },
@@ -1384,7 +1384,7 @@
           "errorMessage" : {
             "type" : "string"
           },
-          "custom" : {
+          "files" : {
             "items" : {
               "$ref" : "#/components/schemas/ImportFileStatus"
             },
@@ -2092,7 +2092,7 @@
       },
       "PropertySHACLDTO" : {
         "properties" : {
-          "custom" : {
+          "files" : {
             "items" : {
               "$ref" : "#/components/schemas/FilePropertyShapesDTO"
             },

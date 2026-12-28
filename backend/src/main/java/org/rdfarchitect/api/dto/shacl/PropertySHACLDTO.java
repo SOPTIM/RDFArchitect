@@ -24,8 +24,7 @@ import java.util.List;
 /**
  * The SHACL property shapes that mention an attribute or association.
  *
- * @param custom the shapes of each constraints file that mentions the property, ordered by file
- *     name
+ * @param files the shapes of each constraints file that mentions the property, ordered by file name
  * @param generated the shapes generated from the schema
  */
-public record PropertySHACLDTO(List<FilePropertyShapesDTO> custom, List<PropertyShape> generated) {}
+public record PropertySHACLDTO(List<FilePropertyShapesDTO> files, List<PropertyShape> generated) {}
