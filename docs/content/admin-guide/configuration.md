@@ -81,8 +81,9 @@ The backend and the desktop app log at `INFO` and above. For more detail, set th
 - Levels: `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`.
 - The additional messages go to the same places as all others: stdout and the log files ([Logs](/admin-guide/troubleshooting#logs)).
 - `DEBUG` and `TRACE` write a lot, including SPARQL queries and their results, and slow the backend down. Prefer single packages to `root`, and reset the level afterwards.
+- **Warning:** with `root` or the Tomcat packages (`org.apache.catalina`, `org.apache.coyote`, `org.apache.tomcat`) at `TRACE`, the log contains the session cookie of each request. Anyone who can read it can take over the session. Do not share such a log, and delete it afterwards.
 - With Docker Compose, add the variable to the `environment` of the backend.
-- An environment variable sets the level of packages only. For a single class, use `SPRING_APPLICATION_JSON`, for example `'{"logging":{"level":{"org.rdfarchitect.services.SearchService":"DEBUG"}}}'`.
+- An environment variable sets the level of packages only. For a single class, use `SPRING_APPLICATION_JSON`, for example `'{"logging":{"level":{"org.rdfarchitect.database.inmemory.TransactionCoordinator":"DEBUG"}}}'`.
 - Desktop app: `--logging.level.org.rdfarchitect=DEBUG` ([Command-line options](#desktop-options)). `logging.config` cannot be changed there.
 
 ## Frontend runtime config {#frontend}
