@@ -61,6 +61,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - RDF/XML and N-Triples are converted to Turtle once and stored as `<name>.ttl`.
 - Turtle that does not parse, for example because it uses a prefix it does not declare, is imported anyway, also when it replaces a file. The constraints page opens it and shows the error, as after [saving](#saving) such a text.
 - RDF/XML and N-Triples that do not parse are not imported.
+- A file name that is not allowed is changed: characters such as `;` and `:` become `_`, a name Windows reserves gets a `_` (`CON.ttl` becomes `CON_.ttl`), and a long name is cut to 200 characters.
 - If the workspace already has a file with this name, RDFArchitect asks whether to replace it. Replacing changes its text; undo brings the old text back.
 
 Workspace files of earlier versions hold custom SHACL per schema. Opening such a file turns each schema's custom SHACL into a constraints file named `<schema name>-shacl.ttl` ([Workspace files](/user-guide/saving-workspaces#workspace-files)).
