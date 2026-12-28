@@ -9,7 +9,7 @@ Reference document for manual testing. Verify the areas relevant to your change 
 - Dialogs pre-select current dataset/graph
 - Required fields are validated in dialogs
 - Discarding unsaved changes opens a confirm dialog
-- Leaving the editor for another page with unsaved changes opens the same dialog, once
+- Leaving the editor for another page with unsaved changes asks once
 
 ## Global MenuBar
 
