@@ -151,6 +151,7 @@
             namespaces.save();
             forceReloadTrigger.trigger();
         }
+        return !error;
     }
 
     /**

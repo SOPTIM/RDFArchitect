@@ -24,7 +24,7 @@ A single property can also be edited directly from the diagram, without the clas
 
 If the class editor shows the same class, both editors work on the same unsaved state.
 
-If a save fails, the editor stays open with the input. The same applies to the dialogs for packages, namespaces, schema colors and the profile header.
+If a save fails, the editor stays open with the input. The same applies to the dialogs for editing packages, namespaces, schema colors and the profile header.
 
 ## Class
 

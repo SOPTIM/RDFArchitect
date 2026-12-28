@@ -43,6 +43,7 @@
         if (saved) {
             originalColor = color;
         }
+        return saved;
     }
 
     function discardColor() {

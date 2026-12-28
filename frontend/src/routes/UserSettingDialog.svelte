@@ -77,6 +77,7 @@
         }
         showDialog = false;
         forceReloadTrigger.trigger();
+        return true;
     }
 </script>
 

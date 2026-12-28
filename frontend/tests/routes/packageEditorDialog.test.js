@@ -55,6 +55,12 @@ async function open(
     await vi.waitFor(() => expect(document.body.textContent).toContain(title));
 }
 
+function type(input, value) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+}
+
 function button(label) {
     return [...document.querySelectorAll("button")].find(
         candidate => candidate.textContent.trim() === label,
@@ -122,6 +128,29 @@ describe("PackageEditorDialog", () => {
                 }),
             ),
         );
+    });
+
+    test("saveOnClose_newPackageAccepted_closesTheDialog", async () => {
+        packageStore.savePackage.mockResolvedValue({ error: null, data: "p" });
+        await open(false, null, "New Package");
+        await vi.waitFor(() => expect(button("Save")).toBeDefined());
+        const [label, namespace] = document.querySelectorAll("input");
+        type(label, "Topology");
+        type(namespace, "cim");
+        await vi.waitFor(() => expect(button("Save").disabled).toBe(false));
+
+        document.querySelector('[role="dialog"] button').click();
+        await vi.waitFor(() =>
+            expect(
+                document.querySelector('[title="Save changes"]')?.disabled,
+            ).toBe(false),
+        );
+        document.querySelector('[title="Save changes"]').click();
+
+        await vi.waitFor(() =>
+            expect(document.querySelector('[role="dialog"]')).toBeNull(),
+        );
+        expect(packageStore.savePackage).toHaveBeenCalledTimes(1);
     });
 
     test("viewPackage_externalPackageInReadOnlyWorkspace_hasNoCreateButton", async () => {

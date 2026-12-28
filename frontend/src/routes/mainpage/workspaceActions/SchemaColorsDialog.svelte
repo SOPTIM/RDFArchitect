@@ -84,10 +84,10 @@
             workspaceName,
             schemaColorMap,
         );
-        if (!saved) {
-            return;
+        if (saved) {
+            snapshotOriginal();
         }
-        snapshotOriginal();
+        return saved;
     }
 
     function discardColors() {

@@ -24,7 +24,8 @@
         onOpen = () => {},
         onClose = () => {},
         size,
-        saveChanges = () => {},
+        /** Returns or resolves to true once the changes are saved. */
+        saveChanges = () => true,
         discardChanges = () => {},
         hasChanges = false,
         isValid = true,
@@ -58,9 +59,7 @@
     }
 
     async function saveAndClose() {
-        await saveChanges();
-        // A refused save leaves the changes in place.
-        if (hasChanges) return;
+        if (!(await saveChanges())) return;
         showDialog = false;
         onClose();
     }
