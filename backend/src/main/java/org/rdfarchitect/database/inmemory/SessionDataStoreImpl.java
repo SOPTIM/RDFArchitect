@@ -42,6 +42,7 @@ import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
 import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphSourceBuilderImpl;
 
@@ -357,6 +358,16 @@ public class SessionDataStoreImpl implements SessionDataStore {
     @Override
     public void disableEditing(String workspaceName) {
         workspace(workspaceName).setReadOnly(true);
+    }
+
+    @Override
+    public GitLink getGitLink(String workspaceName) {
+        return workspace(workspaceName).getGitLink();
+    }
+
+    @Override
+    public void setGitLink(String workspaceName, GitLink gitLink) {
+        workspace(workspaceName).setGitLink(gitLink);
     }
 
     /**

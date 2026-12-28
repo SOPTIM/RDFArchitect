@@ -10,7 +10,7 @@ How a workspace is imported from a Git repository. User view: [Import a workspac
 
 - `api/controller/datasets/GitImportRESTController`: `POST /api/workspaces/{workspaceName}/git-imports` with `GitImportRequestDTO` (`repositoryUrl`, `branch`, `path`, `token`). Registered only with `git.import.enabled`.
 - `services/git/importing/ImportWorkspaceFromGitService`: maps the DTO to `GitImportRequest` (`GitImportRequestMapper`), checks, reads the folder and starts the import job.
-- `services/git/importing/GitRepositoryUrls`: accepts only `https` and `http` URLs with a host, without user info.
+- `services/git/importing/GitRepositoryUrls`: accepts only `https` and `http` URLs with a host, without user info, query or fragment.
 - `git/GitRepositoryPort`: the way to Git repositories, with the domain types `GitSource` (repository, branch, folder), `GitCredentials`, `GitFolder` and `GitFile`.
 - `git/jgit/JGitRepositoryAdapter`: implements the port with JGit. JGit is used only in `git/jgit/`:
   - `GitBranchResolver` resolves the branch with `ls-remote` before anything is fetched.
@@ -35,7 +35,7 @@ In the job, state `READING_SOURCE`:
 6. Read the files directly in the folder that the service asks for: schema files (`RDFFileLanguages`) and `.zip`. Subfolders, symlinks and submodules are skipped. No such file is an error.
 7. Delete the temporary repository, also on errors.
 
-Then the job imports the files like an RDFS import. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
+Then the job imports the files like an RDFS import. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
 
 The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the job like an RDFS import (`GET /imports/{jobId}`). **Cancel** also stops the fetch: `LimitingProgressMonitor` asks the job. If the job fails while it reads the repository, the dialog shows the form again with the error.
 

@@ -207,6 +207,16 @@ describe("isInvalidGitRepositoryUrl", () => {
     });
 
     it.each([
+        "https://github.com/entsoe/CGMES-AP.git#main",
+        "https://gitlab.example.com/group/project.git?private_token=secret",
+        "https://github.com/entsoe/CGMES-AP.git?",
+    ])("isInvalidGitRepositoryUrl_queryOrFragment_isRejected", url => {
+        expect(isInvalidGitRepositoryUrl(url)).toEqual([
+            "must not contain a query or fragment",
+        ]);
+    });
+
+    it.each([
         "https://oauth2:glpat-secret@gitlab.example.com/group/project.git",
         "https://glpat-secret@gitlab.example.com/group/project.git",
     ])("isInvalidGitRepositoryUrl_credentialsInUrl_pointsToTokenField", url => {
