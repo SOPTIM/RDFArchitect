@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 
 Give others a workspace, or link straight to a class.
 
-A workspace is shared by sending its [workspace file](/user-guide/saving-workspaces#workspace-files) (`.rdfa`). On a server, a snapshot link works too. Deep links open a specific diagram or class in the editor.
+A workspace is shared by sending its [workspace file](/user-guide/saving-workspaces#workspace-files) (`.rdfa`). For a workspace imported from Git, the file contains the repository URL, which can reveal an internal host name. On a server, a snapshot link works too. Deep links open a specific diagram or class in the editor.
 
 ## Share a workspace {#share-a-workspace}
 

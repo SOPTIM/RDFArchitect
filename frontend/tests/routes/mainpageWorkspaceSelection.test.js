@@ -57,6 +57,7 @@ vi.mock("$lib/stores/workspaceStore.ts", async () => {
             set: state.set,
             getWorkspaces: vi.fn(),
             isReadOnly: vi.fn().mockResolvedValue(false),
+            getGitLink: vi.fn().mockResolvedValue(null),
         },
     };
 });

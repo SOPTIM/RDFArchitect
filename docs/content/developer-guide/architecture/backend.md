@@ -66,7 +66,7 @@ Services live in `services/<feature>/`. One service implements several use cases
 
 ## The Git port {#git-port}
 
-`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Details: [Git Import](/developer-guide/internals/git-import).
+`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Where a workspace came from is stored as `models/git/GitLink` through `DatabasePort`, so that the database side does not depend on the Git port. Details: [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
