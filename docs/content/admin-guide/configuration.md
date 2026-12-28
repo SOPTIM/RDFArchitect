@@ -153,7 +153,6 @@ The desktop app runs the backend with the profile `desktop` (`application-deskto
 
 - listens on `127.0.0.1` only;
 - `fuseki.enabled` and `snapshots.enabled` are `false`, so it needs no Fuseki;
-- `server.servlet.session.cookie.http-only` is `false`;
 - Swagger UI is off.
 
 ### Command-line options {#desktop-options}
