@@ -75,7 +75,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 - The file name opens the file on the constraints page. Unsaved changes of the class are asked about first. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
 - A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
-- The class view also lists the classes that refer to this class.
+- The class view also lists the classes that refer to this class, and its superclasses, closest first.
 
 **Constraints (SHACL) > View Generated** in the context menu of a schema shows the generated shapes of the whole schema.
 

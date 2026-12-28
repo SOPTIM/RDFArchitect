@@ -30,6 +30,7 @@ import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -109,7 +110,8 @@ public class CIMClassRelationFinder {
     }
 
     /**
-     * Finds all super classes of a given class uuid.
+     * Finds all super classes of a given class uuid, in the order of {@link
+     * CIMClassUtils#listSuperClasses}.
      *
      * @param classUUID the uuid of the class
      * @return a set of cim classes
@@ -128,7 +130,7 @@ public class CIMClassRelationFinder {
                                                 .getObject()
                                                 .asLiteral()
                                                 .getString()))
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /**

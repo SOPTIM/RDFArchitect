@@ -31,6 +31,7 @@ Snapshots are not available in the desktop app.
 - The link is the only access control: anyone who has it can open the snapshot.
 - The recipient needs network access to the same RDFArchitect instance. The snapshot is a link, not a file.
 - The snapshot opens read-only. **Enable Editing** makes the opened copy editable; the stored snapshot does not change ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
+- The link opens the snapshot, also when the session holds other workspaces.
 - Snapshots are kept in the server's snapshot store. If it is not available, they are kept in memory and stop working when the server restarts ([Snapshot Store](/admin-guide/fuseki)).
 
 A workspace file can also be exported and sent, as in the desktop app.
@@ -63,7 +64,7 @@ https://<host>/mainpage?workspace=<name>&schema=<name>&package=<uuid|iri|default
 - A CIM term is often declared in several schemas. Without `schema` the first match opens.
 - A term that no schema in the session contains shows **Not found**.
 
-Deep links work on the workspaces of your own browser session. Combined with a snapshot link, the snapshot is loaded first and then the term is opened: `/?snapshot=<token>&class=<iri>`.
+Deep links work on the workspaces of your own browser session. Combined with a snapshot link, the snapshot is loaded first and then the term is opened in it: `/?snapshot=<token>&class=<iri>`.
 
 ## Limitations
 

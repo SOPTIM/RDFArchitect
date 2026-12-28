@@ -40,8 +40,8 @@ import java.util.stream.Stream;
  *
  * <p>Those formats hold a graph's custom SHACL in the graph's {@code shacl.ttl} and require that
  * file, so the export writes it empty. The import turns one with triples into a constraints file
- * named {@code <schema>-shacl.ttl}, written as Turtle by Jena, because they do not hold the original
- * text. The name is shortened or numbered where it would be too long or is taken.
+ * named {@code <schema>-shacl.ttl}, written as Turtle by Jena, because they do not hold the
+ * original text. The name is shortened or numbered where it would be too long or is taken.
  */
 public final class ConstraintsFilesPart
         implements WorkspaceFilePart<WorkspaceTransaction, List<ConstraintsFile>> {
