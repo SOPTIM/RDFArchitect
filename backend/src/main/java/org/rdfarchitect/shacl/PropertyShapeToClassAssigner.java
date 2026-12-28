@@ -67,7 +67,7 @@ public class PropertyShapeToClassAssigner {
     /**
      * Returns the property shapes of the class, grouped by property.
      *
-     * @return the groups, sorted by the order of their first shape, then by label
+     * @return the groups, sorted by the lowest order of their shapes, then by label
      */
     public List<PropertyShapesWrapper> getPropertyShapes() {
         return getPropertyShapes(targets.target());
@@ -158,8 +158,8 @@ public class PropertyShapeToClassAssigner {
     }
 
     /**
-     * Returns the {@code sh:property} shapes of the node shapes with {@code sh:targetClass} of the
-     * class, of those typed {@code sh:NodeShape} only if {@code typedOnly}.
+     * Returns the {@code sh:property} shapes with a constraint of the node shapes with {@code
+     * sh:targetClass} of the class, of those typed {@code sh:NodeShape} only if {@code typedOnly}.
      */
     private Set<Resource> propertyShapesOf(ClassShapeTargets.Target target, boolean typedOnly) {
         var shapes = new LinkedHashSet<Resource>();
@@ -171,7 +171,9 @@ public class PropertyShapeToClassAssigner {
                         node ->
                                 node.listProperties(SHACLM.property)
                                         .filterKeep(property -> property.getObject().isResource())
-                                        .forEach(property -> shapes.add(property.getResource())));
+                                        .mapWith(property -> property.getResource())
+                                        .filterDrop(SHACLShapesFetcher::holdsOnlyAPath)
+                                        .forEach(shapes::add));
         return shapes;
     }
 

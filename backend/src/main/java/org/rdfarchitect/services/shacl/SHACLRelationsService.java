@@ -192,8 +192,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
         var assigner = new PropertyShapeToClassAssigner(shacl, targets);
         return SHACLToClassRelations.builder()
                 .namespaces(prefixesAsTurtle(shacl))
-                .nodeShapes(
-                        new SHACLShapesFetcher(shacl).getNodeShapesOfClass(targets.target().uri()))
+                .nodeShapes(new SHACLShapesFetcher(shacl).getNodeShapesOfClass(targets.target()))
                 .propertyShapes(assigner.getPropertyShapes())
                 .derivedPropertyShapes(assigner.getDerivedPropertyShapes())
                 .build();

@@ -17,9 +17,9 @@
 
 package org.rdfarchitect.shacl;
 
-import org.apache.jena.query.QueryExecutionFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.ResourceFactory;
@@ -43,6 +43,10 @@ import java.util.stream.Collectors;
 
 public class SHACLShapesFetcher {
 
+    /** What leads from a path to the paths it is made of. */
+    private static final Set<Property> PATH_MEMBERS =
+            Set.of(RDF.first, RDF.rest, SHACLM.alternativePath);
+
     private final Model shaclModel;
 
     public SHACLShapesFetcher(Model shaclModel) {
@@ -51,7 +55,9 @@ public class SHACLShapesFetcher {
 
     /**
      * Returns the property shapes of a property: every subject of {@code sh:path} whose path is the
-     * property, a list holding it, or the inverse of one of the given properties.
+     * property or the inverse of one of the given properties, or holds one of them in a list or in
+     * {@code sh:alternativePath}. Shapes without a constraint are left out, see {@link
+     * #holdsOnlyAPath}.
      *
      * @param propertyUri the IRI of the property
      * @param inverseProperties the IRIs whose {@code sh:inversePath} reaches the property, see
@@ -69,7 +75,8 @@ public class SHACLShapesFetcher {
                 .listStatements(null, SHACLM.path, (RDFNode) null)
                 .forEach(
                         path -> {
-                            if (names(path.getObject(), property, inverse)) {
+                            if (names(path.getObject(), property, inverse)
+                                    && !holdsOnlyAPath(path.getSubject())) {
                                 shapes.add(path.getSubject());
                             }
                         });
@@ -91,40 +98,43 @@ public class SHACLShapesFetcher {
     }
 
     /**
-     * Returns whether a path is the property, a list that holds it, or the inverse of one of the
-     * given properties.
+     * Returns whether a property shape holds nothing but its {@code sh:path}, as in the lists of
+     * allowed properties of {@code sh:closed} node shapes.
+     *
+     * @param propertyShape the property shape in its graph
+     * @return whether the shape has a path and no other statement
      */
-    private static boolean names(RDFNode path, Resource property, Set<Resource> inverse) {
-        if (path.equals(property)) {
-            return true;
-        }
-        if (!path.isResource()) {
-            return false;
-        }
-        var node = path.asResource();
-        return node.listProperties(SHACLM.inversePath)
-                        .filterKeep(statement -> inverse.contains(statement.getObject()))
-                        .hasNext()
-                || listHolds(node, property);
+    static boolean holdsOnlyAPath(Resource propertyShape) {
+        return propertyShape.hasProperty(SHACLM.path)
+                && propertyShape.listProperties().toList().stream()
+                        .allMatch(statement -> statement.getPredicate().equals(SHACLM.path));
     }
 
     /**
-     * Follows {@code rdf:rest} from {@code list}, also where it loops, looking for {@code member}.
+     * Returns whether a path is the property or the inverse of one of the given properties, or
+     * holds one of them in a list or in {@code sh:alternativePath}. The path may loop.
      */
-    private static boolean listHolds(Resource list, Resource member) {
-        var seen = new HashSet<Resource>();
-        var pending = new ArrayDeque<Resource>(List.of(list));
+    private static boolean names(RDFNode path, Resource property, Set<Resource> inverse) {
+        var seen = new HashSet<RDFNode>();
+        var pending = new ArrayDeque<RDFNode>(List.of(path));
         while (!pending.isEmpty()) {
             var node = pending.pop();
-            if (!seen.add(node)) {
-                continue;
-            }
-            if (node.hasProperty(RDF.first, member)) {
+            if (node.equals(property)) {
                 return true;
             }
-            node.listProperties(RDF.rest)
-                    .filterKeep(statement -> statement.getObject().isResource())
-                    .forEach(statement -> pending.push(statement.getResource()));
+            if (!node.isResource() || !seen.add(node)) {
+                continue;
+            }
+            for (var statement : node.asResource().listProperties().toList()) {
+                var predicate = statement.getPredicate();
+                if (predicate.equals(SHACLM.inversePath)
+                        && inverse.contains(statement.getObject())) {
+                    return true;
+                }
+                if (PATH_MEMBERS.contains(predicate)) {
+                    pending.push(statement.getObject());
+                }
+            }
         }
         return false;
     }
@@ -171,43 +181,39 @@ public class SHACLShapesFetcher {
     }
 
     /**
-     * Returns a string representation of the SHACL shapes referencing a given association.
+     * Returns the node shapes that target a class with {@code sh:targetClass}, or the subjects of
+     * one of its properties with {@code sh:targetSubjectsOf}.
      *
-     * @param classUri the uri of the association
-     * @return a List of {@link PropertyShape} objects containing the string representation of the
-     *     SHACL shapes referencing the association
+     * @param target the class with its properties
+     * @return the node shapes, each with its triples
      */
-    public List<NodeShape> getNodeShapesOfClass(String classUri) {
-        var query =
-                """
-                PREFIX  rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-                PREFIX  sh:   <http://www.w3.org/ns/shacl#>
+    public List<NodeShape> getNodeShapesOfClass(ClassShapeTargets.Target target) {
+        var shapes = new LinkedHashSet<Resource>();
+        addSubjects(SHACLM.targetClass, target.uri(), shapes);
+        target.attributes().forEach(uri -> addSubjects(SHACLM.targetSubjectsOf, uri, shapes));
+        target.associations()
+                .forEach(
+                        association ->
+                                addSubjects(SHACLM.targetSubjectsOf, association.uri(), shapes));
+        return shapes.stream()
+                .filter(shape -> shape.hasProperty(RDF.type, SHACLM.NodeShape))
+                .map(
+                        shape -> {
+                            var nodeShapeModel = ModelFactory.createDefaultModel();
+                            nodeShapeModel.setNsPrefixes(shaclModel);
+                            copySHACLShapeToNewModel(shaclModel, nodeShapeModel, shape);
+                            return NodeShape.builder()
+                                    .id(shape.toString())
+                                    .triples(modelToTtlString(nodeShapeModel, target.uri(), false))
+                                    .build();
+                        })
+                .toList();
+    }
 
-                SELECT DISTINCT ?nodeShape
-                WHERE {
-                    ?nodeShape  rdf:type  sh:NodeShape;
-                                sh:targetClass <CLASS_URI>.
-                }
-                """
-                        .replace("CLASS_URI", classUri);
-        try (var qexec = QueryExecutionFactory.create(query, shaclModel)) {
-            var results = qexec.execSelect();
-            var nodeShapes = new ArrayList<NodeShape>();
-            results.forEachRemaining(
-                    querySolution -> {
-                        var nodeShapeModel = ModelFactory.createDefaultModel();
-                        nodeShapeModel.setNsPrefixes(shaclModel);
-                        copySHACLShapeToNewModel(
-                                shaclModel, nodeShapeModel, querySolution.get("?nodeShape"));
-                        var nodeShape =
-                                NodeShape.builder()
-                                        .id(querySolution.get("?nodeShape").toString())
-                                        .triples(modelToTtlString(nodeShapeModel, classUri, false))
-                                        .build();
-                        nodeShapes.add(nodeShape);
-                    });
-            return nodeShapes;
-        }
+    private void addSubjects(Property property, String objectUri, Set<Resource> subjects) {
+        shaclModel
+                .listSubjectsWithProperty(property, shaclModel.createResource(objectUri))
+                .forEach(subjects::add);
     }
 
     /**

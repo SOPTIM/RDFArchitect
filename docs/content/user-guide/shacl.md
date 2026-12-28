@@ -73,7 +73,9 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 - **Generated Constraints** shows the shapes generated from the schema.
 - Until the shapes are loaded, both tabs show **Loading constraints…**; if they cannot be loaded, **The constraints could not be loaded.**
 - The file name opens the file on the constraints page. Unsaved changes of the class are asked about first. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
-- A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
+- A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. It belongs to every property its path names, also in a list, in `sh:alternativePath` or as `sh:inversePath` of the opposite association. Shapes that hold nothing but `sh:path`, as in the property lists of `sh:closed` shapes, are left out.
+- The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
+- The NodeShapes of the class view are those with `sh:targetClass` of the class or `sh:targetSubjectsOf` one of its attributes or associations.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 - The class view also lists the classes that refer to this class, and its superclasses, closest first.
 
