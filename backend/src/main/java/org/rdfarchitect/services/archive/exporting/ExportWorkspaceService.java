@@ -20,6 +20,7 @@ package org.rdfarchitect.services.archive.exporting;
 import org.apache.jena.query.ReadWrite;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.services.archive.ArchivedGitLink;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 import org.rdfarchitect.services.archive.WorkspaceArchiveManifest;
 import org.rdfarchitect.services.archive.parts.GraphScope;
@@ -47,6 +48,7 @@ public class ExportWorkspaceService implements ExportWorkspaceUseCase {
     @Override
     public byte[] exportWorkspace(String workspaceName) {
         var readOnly = databasePort.isReadOnly(workspaceName);
+        var gitLink = ArchivedGitLink.of(databasePort.getGitLink(workspaceName));
         var bytes = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(bytes);
                 var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
@@ -66,7 +68,8 @@ public class ExportWorkspaceService implements ExportWorkspaceUseCase {
                             Instant.now().toString(),
                             workspaceName,
                             readOnly,
-                            schemaNames);
+                            schemaNames,
+                            gitLink);
             out.writeJson(WorkspaceArchiveFormat.MANIFEST, manifest);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

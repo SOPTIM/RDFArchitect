@@ -42,8 +42,12 @@ public record InMemoryMultipartFile(
 
     /** Reads {@code stream} fully and wraps it as a file named {@code fileName}. */
     public static InMemoryMultipartFile of(String fileName, InputStream stream) throws IOException {
-        return new InMemoryMultipartFile(
-                fileName, fileName, guessContentType(fileName), stream.readAllBytes());
+        return of(fileName, stream.readAllBytes());
+    }
+
+    /** Wraps {@code content} as a file named {@code fileName}, without copying it. */
+    public static InMemoryMultipartFile of(String fileName, byte[] content) {
+        return new InMemoryMultipartFile(fileName, fileName, guessContentType(fileName), content);
     }
 
     /** Copies {@code file}, so that the copy stays readable after the request has ended. */

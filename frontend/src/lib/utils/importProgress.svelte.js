@@ -38,6 +38,7 @@ export const FileState = {
 /** How the job as a whole ended, mirroring the states of the backend. */
 export const JobState = {
     RUNNING: "RUNNING",
+    READING_SOURCE: "READING_SOURCE",
     SCANNING_PREFIXES: "SCANNING_PREFIXES",
     AWAITING_PREFIX_RESOLUTION: "AWAITING_PREFIX_RESOLUTION",
     COMPLETED: "COMPLETED",
@@ -58,6 +59,7 @@ export const OutcomeKind = {
 /** Which phase a job state puts the import in; everything else has it finished. */
 const PHASE_BY_JOB_STATE = {
     [JobState.RUNNING]: ImportPhase.IMPORTING,
+    [JobState.READING_SOURCE]: ImportPhase.IMPORTING,
     [JobState.SCANNING_PREFIXES]: ImportPhase.IMPORTING,
     [JobState.AWAITING_PREFIX_RESOLUTION]: ImportPhase.RESOLVING,
 };
@@ -252,6 +254,9 @@ export class ImportProgress {
             case ImportPhase.RESOLVING:
                 return "Waiting for your decision on the namespace prefixes…";
             case ImportPhase.IMPORTING: {
+                if (this.jobState === JobState.READING_SOURCE) {
+                    return "Reading the repository...";
+                }
                 if (this.jobState === JobState.SCANNING_PREFIXES) {
                     return "Checking the namespace prefixes…";
                 }

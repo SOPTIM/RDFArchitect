@@ -31,6 +31,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
 import org.rdfarchitect.services.update.graph.ImportProgressListener;
@@ -94,6 +95,24 @@ class WorkspaceArchiveRoundTripTest {
                     .isNotEmpty()
                     .isEqualTo(cgmes.positionsOfFirstPackage("original", schemaName));
         }
+    }
+
+    @Test
+    void importedWorkspace_keepsTheGitLink() {
+        cgmes.build("original", List.of(CgmesWorkspace.HEADER));
+        var gitLink =
+                new GitLink(
+                        "https://git.example.com/profiles.git",
+                        "main",
+                        "rdfs",
+                        "0123456789abcdef0123456789abcdef01234567");
+        databasePort.setGitLink("original", gitLink);
+        var exported = exportService.exportWorkspace("original");
+
+        importService.importWorkspace(
+                "imported", new ByteArrayInputStream(exported), ImportProgressListener.NOOP);
+
+        assertThat(databasePort.getGitLink("imported")).isEqualTo(gitLink);
     }
 
     @Test

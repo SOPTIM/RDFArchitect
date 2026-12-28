@@ -20,21 +20,27 @@ flowchart TD
     svc["services/: service implementations"]
     dbp["database/DatabasePort"]
     snp["database/SnapshotPort"]
+    gitp["git/GitRepositoryPort"]
     mem["database/inmemory/: InMemoryDatabaseAdapter"]
     fb["database/snapshots/: FallbackSnapshotAdapter"]
     http["database/implementations/http/: HttpConnectionImpl"]
+    jgit["git/jgit/: JGitRepositoryAdapter"]
     fuseki[("Apache Jena Fuseki")]
+    githost[("Git hosts")]
 
     ctl --> uc
     ctl --> dto
     svc -. implements .-> uc
     svc --> dbp
     svc --> snp
+    svc --> gitp
     mem -. implements .-> dbp
     fb -. implements .-> snp
     mem --> http
     fb --> http
     http --> fuseki
+    jgit -. implements .-> gitp
+    jgit --> githost
 ```
 
 Naming in the code is older than the terms in the app: a workspace is often called *dataset* (`WorkspaceRESTController`, `ListDatasetsUseCase`) and a schema *graph* (`GraphIdentifier`, `ListGraphsUseCase`).
@@ -57,6 +63,10 @@ Services live in `services/<feature>/`. One service implements several use cases
 - `database/implementations/http/` talks to Fuseki over the SPARQL 1.1 protocol and the Graph Store Protocol (`HttpConnectionImpl`).
 - With `fuseki.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
 - Snapshots go through `SnapshotPort`: Fuseki first, in memory as fallback. Details: [Snapshots](/developer-guide/internals/snapshots).
+
+## The Git port {#git-port}
+
+`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Where a workspace came from is stored as `models/git/GitLink` through `DatabasePort`, so that the database side does not depend on the Git port. Details: [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
@@ -85,6 +95,10 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 - Parameterised queries live in `src/main/resources/sparql-templates/` and are loaded with `SparqlTemplateLoader`. No queries built by string concatenation in Java.
 - A new `.sparql` file starts with a `#` comment that says what it does and which parameters it expects.
+- Queries over a whole schema should not contain a hash join. For a hash join, Jena reads all matches of one operand in the schema, in the worst case again for every result row.
+  - `Algebra.optimize(Algebra.compile(query))` shows the plan. Hash joins appear as `join` and `leftjoin`; `sequence` and `conditional` look up each row instead.
+  - A typical cause is an `OPTIONAL` nested in another one that binds a variable which can already be bound. A `UNION` in a nested group can cause one too.
+  - `SearchServiceTest` checks the plans of the search queries.
 - The migration templates in `sparql-templates/migration/`: [Migration](/developer-guide/internals/migration).
 
 ## Apache Jena
@@ -97,12 +111,13 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 ## Import jobs {#import-jobs}
 
-Schema files (`GraphBulkContentRESTController`), Enterprise Architect XMI (`XmiImportRESTController`) and workspace files (`WorkspaceFileRESTController`) are imported as jobs (`ImportJobUseCase`, `ImportJob`):
+Schema files (`GraphBulkContentRESTController`, and `GitImportRESTController` for files read from Git), Enterprise Architect XMI (`XmiImportRESTController`) and workspace files (`WorkspaceFileRESTController`) are imported as jobs (`ImportJobUseCase`, `ImportJob`):
 
 - The upload returns a job id at once; the work runs in the background.
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
+- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or imports no schema.
 
 ```mermaid
 stateDiagram-v2
