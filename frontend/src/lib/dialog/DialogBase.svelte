@@ -28,6 +28,7 @@
         size = "w-2/5 max-w-2/5",
         closeOnInteractOutside = true,
         onkeydown,
+        onclickcapture,
         children,
     } = $props();
 
@@ -120,6 +121,7 @@
             data-dialog-layer
             class="border-border bg-window-background fixed top-1/2 left-1/2 z-40 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded border border-solid p-2 shadow outline-none {size}"
             {onkeydown}
+            {onclickcapture}
             onfocusin={event => (lastFocused = event.target)}
             {@attach keepFocusOnRemoval}
             onEscapeKeydown={handleEscapeKeydown}

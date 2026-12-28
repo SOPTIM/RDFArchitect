@@ -147,6 +147,18 @@
         forceReloadTrigger.trigger();
     }
 
+    /**
+     * Ignores the second click of a double click on a button. The first click can change the step,
+     * which puts another button under the pointer.
+     *
+     * @param {MouseEvent} event
+     */
+    function ignoreRepeatedClick(event) {
+        if (event.detail > 1 && event.target.closest("button")) {
+            event.stopPropagation();
+        }
+    }
+
     function closeDialog() {
         showDialog = false;
         onClose();
@@ -158,7 +170,8 @@
     {onOpen}
     {onClose}
     {...dialogProps}
-    closeOnInteractOutside={!(showsGitTab && gitImport.hasInput)}
+    closeOnInteractOutside={false}
+    onclickcapture={ignoreRepeatedClick}
     title="New Workspace"
 >
     {#if PUBLIC_GIT_IMPORT_ENABLED && gitProgress === null}

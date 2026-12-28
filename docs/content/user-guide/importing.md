@@ -45,7 +45,7 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 
 Press **Enter** in a text field to continue or on a focused button to activate it. Use **Back** to return one step or **Edit** to jump to a completed step. A name you entered stays in place when you change folders. Continuing with a different repository URL clears the branch and the folder.
 
-Once a repository URL or token is entered, a click outside the dialog does not close it. Use **Cancel**, **X** or **Escape**.
+A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape**.
 
 The workspace name defaults to the last path segment or the repository name for the root.
 

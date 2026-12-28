@@ -124,7 +124,19 @@ test("enter_focusedFieldRemoved_doesNotReachTheCloseButton", async () => {
     expect(onPrimary).toHaveBeenCalledOnce();
 });
 
-test("enter_dialogWithoutButtons_closesIt", async () => {
+test("enter_editableDialogWithoutPrimaryButton_staysOpen", async () => {
+    const onClose = vi.fn();
+    render(ActionDialog, { showDialog: true, primaryLabel: null, onClose });
+    await nextFrame();
+
+    pressEnter(document.activeElement);
+    flushSync();
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialogs()).toHaveLength(1);
+});
+
+test("enter_readonlyDialog_closesIt", async () => {
     const onClose = vi.fn();
     render(ActionDialog, { showDialog: true, readonly: true, onClose });
     await nextFrame();

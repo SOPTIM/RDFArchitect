@@ -78,11 +78,6 @@ export class GitWorkspaceImport {
         return violations.length > 0 ? `URL ${violations[0]}` : "";
     }
 
-    /** Whether closing the dialog would lose something the user entered. */
-    get hasInput() {
-        return this.repositoryUrl.trim() !== "" || this.token.trim() !== "";
-    }
-
     /** Whether a token would be sent to the Git host without encryption. */
     get sendsTokenUnencrypted() {
         return (

@@ -62,7 +62,7 @@
         if (onCloseResult || onCloseResult === undefined) closeDialog();
     }
 
-    /** Runs the primary action on Enter, or closes a dialog that has none. */
+    /** Runs the primary action on Enter, or closes a read-only dialog. */
     function handleConfirmShortcut(event) {
         if (!showDialog) {
             return;
@@ -82,7 +82,7 @@
         }
 
         if (!primaryButtonExists || readonly) {
-            if (event.target === event.currentTarget) {
+            if (readonly && event.target === event.currentTarget) {
                 event.preventDefault();
                 closeUnlessRefused();
             }
