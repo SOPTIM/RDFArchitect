@@ -18,8 +18,8 @@
 <script>
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
 
-    import SHACLNodeShapeEditor from "./editors/SHACLNodeShapeEditor.svelte";
-    import ShaclPropertyShapeWrapperListEditor from "./editors/SHACLPropertyShapeWrapperListEditor.svelte";
+    import SHACLNodeShapeView from "./views/SHACLNodeShapeView.svelte";
+    import SHACLPropertyShapeWrapperListView from "./views/SHACLPropertyShapeWrapperListView.svelte";
 
     let {
         namespaces,
@@ -69,7 +69,7 @@
                 NodeShapes:
             </button>
             {#if showNodeShapes}
-                <SHACLNodeShapeEditor {nodeShapesList} {fileId} />
+                <SHACLNodeShapeView {nodeShapesList} {fileId} />
             {/if}
         {:else}
             <p class="text-default-text font-semibold">No NodeShapes found</p>
@@ -84,7 +84,7 @@
                 PropertyShapes:
             </button>
             {#if showPropertyShapes}
-                <ShaclPropertyShapeWrapperListEditor
+                <SHACLPropertyShapeWrapperListView
                     {propertyShapesWrapperList}
                     {fileId}
                 />
@@ -105,7 +105,7 @@
                 derived PropertyShapes:
             </button>
             {#if showDerivedPropertyShapes}
-                <ShaclPropertyShapeWrapperListEditor
+                <SHACLPropertyShapeWrapperListView
                     propertyShapesWrapperList={derivedPropertyShapesWrapperList}
                     {fileId}
                 />
