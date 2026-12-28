@@ -118,6 +118,53 @@ describe("GitWorkspaceImport", () => {
         }
     });
 
+    test("next_repositoryUrlChanged_clearsBranchAndPathOnlyForAnotherRepository", async () => {
+        gitImport.repositoryUrl = URL;
+        await gitImport.next();
+        gitImport.branch = "release";
+        gitImport.path = "CGMES/RDFS";
+
+        gitImport.edit("repository");
+        gitImport.repositoryUrl = `${URL}x`;
+        gitImport.repositoryUrl = URL;
+        await gitImport.next();
+        expect(gitImport.branch).toBe("release");
+        expect(gitImport.path).toBe("CGMES/RDFS");
+
+        gitImport.edit("repository");
+        gitImport.repositoryUrl = "https://github.com/entsoe/NC-AP.git";
+        await gitImport.next();
+        expect(gitImport.branch).toBe("");
+        expect(gitImport.path).toBe("");
+    });
+
+    test("start_backendRefuses_focusesTheNameAgain", async () => {
+        workspaceStore.startGitImport.mockResolvedValue({
+            error: new Error("The workspace exists."),
+        });
+        gitImport.repositoryUrl = URL;
+        gitImport.step = "name";
+        const target = document.createElement("div");
+        document.body.appendChild(target);
+        const app = mount(GitWorkspaceFields, { target, props: { gitImport } });
+        try {
+            flushSync();
+            const started = gitImport.start();
+            flushSync();
+            const input = target.querySelector("input");
+            expect(input.disabled).toBe(true);
+            // jsdom keeps the focus on a disabled field, browsers do not.
+            input.blur();
+            await started;
+            flushSync();
+
+            expect(document.activeElement).toBe(input);
+        } finally {
+            await unmount(app);
+            target.remove();
+        }
+    });
+
     test("name_notEdited_followsPath", () => {
         gitImport.repositoryUrl = URL;
         gitImport.path = "CGMES/RDFS";

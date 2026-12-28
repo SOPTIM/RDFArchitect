@@ -27,8 +27,9 @@
 
     const fieldId = $derived(id + gitImport.step);
 
+    // The field is disabled while a request runs and loses the focus.
     $effect(() => {
-        document.getElementById(fieldId)?.focus();
+        if (!gitImport.starting) document.getElementById(fieldId)?.focus();
     });
 </script>
 
@@ -60,7 +61,7 @@
 
 {#snippet summary(step, label, value, detail = undefined)}
     <div class="border-border flex items-center gap-2 border-b py-2">
-        <Fa icon={faCheck} class="text-green" />
+        <Fa icon={faCheck} class="text-green-text" />
         <div class="min-w-0 flex-1">
             <div class="text-nav-secondary-text text-xs">
                 {label}{detail ? " · " + detail : ""}

@@ -57,12 +57,14 @@
         }
     }
 
+    function closeUnlessRefused() {
+        const onCloseResult = onClose();
+        if (onCloseResult || onCloseResult === undefined) closeDialog();
+    }
+
+    /** Runs the primary action on Enter, or closes a dialog that has none. */
     function handleConfirmShortcut(event) {
         if (!showDialog) {
-            return;
-        }
-
-        if (!primaryButtonExists || readonly) {
             return;
         }
 
@@ -76,6 +78,14 @@
         }
 
         if (event.metaKey || event.ctrlKey || event.altKey) {
+            return;
+        }
+
+        if (!primaryButtonExists || readonly) {
+            if (event.target === event.currentTarget) {
+                event.preventDefault();
+                closeUnlessRefused();
+            }
             return;
         }
 
@@ -140,11 +150,7 @@
                 <div class="size-8">
                     <FaIconButton
                         variant="contrast"
-                        callOnClick={() => {
-                            let onCloseRes = onClose();
-                            if (onCloseRes || onCloseRes === undefined)
-                                closeDialog();
-                        }}
+                        callOnClick={closeUnlessRefused}
                         icon={faXmark}
                     />
                 </div>

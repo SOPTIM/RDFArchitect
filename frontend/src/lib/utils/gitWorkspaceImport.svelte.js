@@ -40,8 +40,9 @@ export class GitWorkspaceImport {
     step = $state("repository");
     #pending = $state.raw(null);
     starting = $derived(this.#pending !== null);
-    #url = $state("");
-
+    repositoryUrl = $state("");
+    /** The repository the branch and the folder were entered for. */
+    #confirmedUrl = "";
     branch = $state("");
     path = $state("");
     token = $state("");
@@ -51,18 +52,6 @@ export class GitWorkspaceImport {
     error = $state("");
     job = new ImportJobRunner(progress => this.#showReadError(progress));
     #typedName = $state(null);
-
-    get repositoryUrl() {
-        return this.#url;
-    }
-
-    set repositoryUrl(value) {
-        if (value !== this.#url) {
-            this.branch = "";
-            this.path = "";
-            this.#url = value;
-        }
-    }
 
     /** The name the user typed, or the suggested one until they type one. */
     get name() {
@@ -87,6 +76,11 @@ export class GitWorkspaceImport {
         }
         const violations = isInvalidGitRepositoryUrl(this.repositoryUrl);
         return violations.length > 0 ? `URL ${violations[0]}` : "";
+    }
+
+    /** Whether closing the dialog would lose something the user entered. */
+    get hasInput() {
+        return this.repositoryUrl.trim() !== "" || this.token.trim() !== "";
     }
 
     /** Whether a token would be sent to the Git host without encryption. */
@@ -130,7 +124,22 @@ export class GitWorkspaceImport {
             this.step = "name";
             return;
         }
-        this.step = this.step === "repository" ? "branch" : "folder";
+        if (this.step === "repository") {
+            this.#confirmRepository();
+            this.step = "branch";
+            return;
+        }
+        this.step = "folder";
+    }
+
+    /** Clears the branch and the folder if they were entered for another repository. */
+    #confirmRepository() {
+        const url = this.repositoryUrl.trim();
+        if (url !== this.#confirmedUrl) {
+            this.branch = "";
+            this.path = "";
+            this.#confirmedUrl = url;
+        }
     }
 
     #beginRequest() {
@@ -157,6 +166,9 @@ export class GitWorkspaceImport {
     reset(existingNames = []) {
         this.edit("repository");
         this.repositoryUrl = "";
+        this.#confirmedUrl = "";
+        this.branch = "";
+        this.path = "";
         this.token = "";
         this.#typedName = null;
         this.existingNames = existingNames;

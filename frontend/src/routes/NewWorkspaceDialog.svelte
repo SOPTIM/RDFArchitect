@@ -158,6 +158,7 @@
     {onOpen}
     {onClose}
     {...dialogProps}
+    closeOnInteractOutside={!(showsGitTab && gitImport.hasInput)}
     title="New Workspace"
 >
     {#if PUBLIC_GIT_IMPORT_ENABLED && gitProgress === null}
