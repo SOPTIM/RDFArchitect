@@ -130,20 +130,32 @@ public final class WorkspaceArchiveReader {
                 manifest.readOnly(), readGitLink(manifest.git()), graphs, workspaceParts, notices);
     }
 
-    /** Leaves out a link whose URL a Git import would refuse, e.g. one with a token in it. */
+    /**
+     * Leaves out an incomplete link and one whose URL a Git import would refuse, e.g. one with a
+     * token in it.
+     */
     private GitLink readGitLink(ArchivedGitLink git) {
         if (git == null) {
             return null;
         }
+        if (!git.isComplete()) {
+            return leaveOutGitLink("is incomplete");
+        }
         try {
             GitRepositoryUrls.check(git.repositoryUrl());
         } catch (GitImportException _) {
-            notices.add(
-                    WorkspaceArchiveFormat.MANIFEST
-                            + ": the Git link has an invalid repository URL and was left out.");
-            return null;
+            return leaveOutGitLink("has an invalid repository URL");
         }
         return git.toGitLink();
+    }
+
+    private GitLink leaveOutGitLink(String reason) {
+        notices.add(
+                WorkspaceArchiveFormat.MANIFEST
+                        + ": the Git link "
+                        + reason
+                        + " and was left out.");
+        return null;
     }
 
     private WorkspaceArchiveManifest readManifest() {

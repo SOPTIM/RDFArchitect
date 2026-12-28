@@ -17,10 +17,21 @@
 
 package org.rdfarchitect.services.archive;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+
 import org.rdfarchitect.models.git.GitLink;
 
-/** The Git link of a workspace as it is stored in the manifest. */
-public record ArchivedGitLink(String repositoryUrl, String branch, String path, String commitId) {
+/**
+ * The Git link of a workspace as it is stored in the manifest. Every field may be missing, so that
+ * an incomplete link does not reject the whole file.
+ */
+public record ArchivedGitLink(
+        @JsonSetter(nulls = Nulls.SET) String repositoryUrl,
+        @JsonSetter(nulls = Nulls.SET) String branch,
+        @JsonSetter(nulls = Nulls.SET) String path,
+        @JsonSetter(nulls = Nulls.SET) String commitId) {
 
     /** Returns the stored form of a Git link, or {@code null} if there is none. */
     public static ArchivedGitLink of(GitLink gitLink) {
@@ -29,6 +40,12 @@ public record ArchivedGitLink(String repositoryUrl, String branch, String path, 
         }
         return new ArchivedGitLink(
                 gitLink.repositoryUrl(), gitLink.branch(), gitLink.path(), gitLink.commitId());
+    }
+
+    /** Returns whether no field is missing. */
+    @JsonIgnore
+    public boolean isComplete() {
+        return repositoryUrl != null && branch != null && path != null && commitId != null;
     }
 
     public GitLink toGitLink() {

@@ -194,6 +194,31 @@ class WorkspaceArchiveReaderTest {
         assertThat(contents.notices()).singleElement().asString().contains("Git link");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"repositoryUrl", "branch", "path", "commitId"})
+    void read_gitLinkWithMissingField_isLeftOutWithANotice(String missingField) {
+        var contents =
+                read(
+                        unzip(
+                                withManifest(
+                                        manifest ->
+                                                manifest.putObject("git")
+                                                        .put(
+                                                                "repositoryUrl",
+                                                                "https://example.com/r.git")
+                                                        .put("branch", "main")
+                                                        .put("path", "")
+                                                        .put("commitId", "abc")
+                                                        .remove(missingField))));
+
+        assertThat(contents.graphs()).hasSize(2);
+        assertThat(contents.gitLink()).isNull();
+        assertThat(contents.notices())
+                .singleElement()
+                .asString()
+                .contains("Git link", "incomplete");
+    }
+
     @Test
     void read_filesTheManifestDoesNotAskFor_areIgnored() {
         archive.put("README.md", "Exported for the review.");
