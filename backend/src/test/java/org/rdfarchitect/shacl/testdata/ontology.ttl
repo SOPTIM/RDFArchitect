@@ -11,6 +11,20 @@ cim:Child.childEnumAtt
     cims:multiplicity  cims:M:1..1;
     cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
 
+cim:Child.childUriAtt
+    rdf:type           rdf:Property;
+    rdfs:domain        cim:Child;
+    rdfs:label         "childUriAtt"@en;
+    cims:dataType      cim:URI;
+    cims:multiplicity  cims:M:0..n;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:URI
+    rdf:type                rdfs:Class;
+    rdfs:label              "URI"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Primitive" .
+
 cim:Parent.parentAtt
     rdf:type  rdf:Property;
     rdfs:domain        cim:Parent;

@@ -37,7 +37,7 @@ One generator per shape type in `shacl/property/shapegenerator/`, each with a bu
 | Generator | Builder | IRI suffix | Applies to | Content |
 | --- | --- | --- | --- | --- |
 | `CardinalityPropertyShapeFromCIMPropertyGenerator` | `CardinalityPropertyShapeBuilder` | `-cardinality` | attributes, used associations | `sh:minCount` if lower bound is above 0, `sh:maxCount` if bounded. No shape for `0..*`. |
-| `DatatypePropertyShapeFromCIMAttributeGenerator` | `DatatypePropertyShapeBuilder` | `-datatype` | attributes | primitive: `sh:datatype` + `sh:nodeKind sh:Literal`; enumeration: `sh:in` (enum entries) + `sh:nodeKind sh:IRI` |
+| `DatatypePropertyShapeFromCIMAttributeGenerator` | `DatatypePropertyShapeBuilder` | `-datatype` | attributes | primitive: `sh:datatype` + `sh:nodeKind sh:Literal`, for `xsd:anyURI` in `sh:or` with `sh:nodeKind sh:IRI`; enumeration: `sh:in` (enum entries) + `sh:nodeKind sh:IRI` |
 | `ValueTypePropertyShapeFromCIMAssociationGenerator` | `ValueTypePropertyShapeBuilder` | `-valueType` | used associations | `sh:path (association rdf:type)`, `sh:in` the target class and its instantiable subclasses, `sh:nodeKind sh:IRI` |
 | `CIMAssociationToHasTypePropertyShapeConverter` | `HasTypePropertyShapeBuilder` | `-hasType` | used associations | nested node shape: the target needs an `rdf:type`. Severity `sh:Warning`. |
 | `InverseCardinalityPropertyShapeFromCIMAssociationGenerator` | `InverseCardinalityPropertyShapeBuilder` | `-InverseCardinality` | associations whose inverse end is used and whose target is instantiable or has subclasses | `sh:path [ sh:inversePath <inverse role> ]`, bounds from this end's multiplicity |
