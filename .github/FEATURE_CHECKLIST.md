@@ -9,13 +9,14 @@ Reference document for manual testing. Verify the areas relevant to your change 
 - Dialogs pre-select current dataset/graph
 - Required fields are validated in dialogs
 - Discarding unsaved changes opens a confirm dialog
+- Leaving the editor for another page with unsaved changes opens the same dialog, once
 
 ## Global MenuBar
 
 - Navigate to home page
-- File menu: Import / Export Schema & Constraints, Settings, Share Snapshot, Delete Dataset/Schema
+- File menu: Import / Export Schema, Import Constraints File (SHACL), Export Generated Constraints (SHACL), Settings, Share Snapshot, Delete Dataset/Schema
 - Edit menu: New Class/Package, Copy class, Paste (4 variants), Edit/View Profile header & Package, Undo/Redo (Ctrl+Z / Ctrl+Y), Enable/Disable editing, Manage namespaces, Delete Profile header/Package
-- View menu: Changelog, Compare Schemas, Schema Migration, Full Constraints (SHACL)
+- View menu: Changelog, Compare Schemas, Schema Migration, Constraints Files
 - Help menu: Help link, Submit Feedback link, About
 
 ## Welcome Page
@@ -43,7 +44,7 @@ Reference document for manual testing. Verify the areas relevant to your change 
 - Context menus act on the correct node (dataset/schema/package/class)
 - Hover labels show prefixes when configured
 - Dataset context menu: Add schema, Import schema, New Dataset Diagram, Share Snapshot, Enable/Disable editing, Manage namespaces, Delete dataset
-- Schema context menu: New package, New Profile Diagram, Undo/Redo, Create/Edit/Delete profile header, Changelog, Compare, Migrate schema, Constraints import/export/full view, Export schema, Delete schema
+- Schema context menu: New package, New Profile Diagram, Undo/Redo, Create/Edit/Delete profile header, Changelog, Compare, Migrate schema, Constraints (SHACL): Import File into Workspace, Export Generated, View Generated, Export schema, Delete schema
 - Package context menu: Create class, Add to Profile/Dataset Diagram, Paste class, View/Edit package, Copy URL, Delete package
 - Class context menu: Show in diagram, Copy class, Constraints, Add to Profile/Dataset Diagram, Delete class
 - Multi-select classes: Ctrl/Cmd+click toggles a class, Shift+click selects a range
@@ -99,8 +100,7 @@ Reference document for manual testing. Verify the areas relevant to your change 
 - Delete, Save, Discard, Close
 - Attribute Editor
 - Association Editor
-- Attribute/association Constraints View
-- Class Constraints View
+- Attribute/association Constraints View and Class Constraints View: read-only, tabs Constraints Files and Generated Constraints, links to file and line
 
 ## Editor – Delete Dialog
 
@@ -125,6 +125,16 @@ Reference document for manual testing. Verify the areas relevant to your change 
 ## Prefixes Page
 
 - View, add, remove and edit namespaces
+
+## Constraints Page
+
+- File list with filter; New, Import (Turtle, RDF/XML, N-Triples), Rename, Download, Delete
+- Edit, Save (Ctrl+S), Discard; parse error with Go to line
+- Importing a file with a name that is taken asks before replacing
+- Unsaved changes ask before opening another file, leaving the page or switching the workspace
+- Saving a file changed elsewhere offers Reload or Overwrite
+- Undo, redo and restore cover the files
+- Read-only workspace: files can be viewed, not changed
 
 ## Changelog Page
 
