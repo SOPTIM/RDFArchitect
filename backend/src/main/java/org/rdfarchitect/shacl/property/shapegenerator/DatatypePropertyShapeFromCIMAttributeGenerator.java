@@ -82,12 +82,16 @@ public class DatatypePropertyShapeFromCIMAttributeGenerator
                     CIMAttributeUtils.listEnumDatatypeEntries(attribute).stream()
                             .map(Resource::getURI)
                             .toList());
-        } else if (CIMAttributeUtils.isStatementAttribute(attribute)) {
-            // RDF/XML parsers read rdf:parseType="Statements" as an rdf:XMLLiteral.
-            propertyShapeBuilder.setPrimitiveDatatype(XMLLiteralType.rdfXMLLiteral);
-        } else if (CIMAttributeUtils.hasCompoundDatatype(attribute)) {
-            propertyShapeBuilder.setCompoundClassUri(
-                    attribute.getProperty(CIMS.datatype).getResource().getURI());
+        } else {
+            // A type with both stereotypes, such as rdf:Statement, accepts either form.
+            if (CIMAttributeUtils.isStatementAttribute(attribute)) {
+                // RDF/XML parsers read rdf:parseType="Statements" as an rdf:XMLLiteral.
+                propertyShapeBuilder.setPrimitiveDatatype(XMLLiteralType.rdfXMLLiteral);
+            }
+            if (CIMAttributeUtils.hasCompoundDatatype(attribute)) {
+                propertyShapeBuilder.setCompoundClassUri(
+                        attribute.getProperty(CIMS.datatype).getResource().getURI());
+            }
         }
         // For any other type the shape has no datatype constraint. It still declares the path, so
         // closed node shapes accept the attribute.

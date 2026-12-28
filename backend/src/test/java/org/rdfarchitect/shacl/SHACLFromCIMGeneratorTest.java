@@ -33,7 +33,6 @@ import org.apache.jena.shacl.validation.ReportEntry;
 import org.apache.jena.shacl.validation.Severity;
 import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shacl.vocabulary.SHACLM;
-import org.apache.jena.vocabulary.RDF;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -441,19 +440,48 @@ class SHACLFromCIMGeneratorTest {
                             });
         }
 
-        @Test
-        void generate_statementAttribute_checksXmlLiteral() {
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_nestedDifferenceSet_passes(boolean closed) {
             // Arrange
             var ontology = readFile("ontology.ttl");
+            var instance = readFile("nestedDifferenceSet.ttl");
 
             // Act
-            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true).generate();
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
 
             // Assert
-            var shape =
-                    shacl.getResource(PREFIX_ENTRY.getUri() + "Child.childStatementsAtt-datatype");
-            assertThat(shape.getPropertyResourceValue(SHACLM.datatype).getURI())
-                    .isEqualTo(RDF.xmlLiteral.getURI());
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_dataTypeViolationNestedDifferenceSet_fails(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("dataTypeViolationNestedDifferenceSet.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.getEntries())
+                    .hasSize(4)
+                    .allSatisfy(
+                            entry -> {
+                                assertThat(entry.severity()).isEqualTo(Severity.Violation);
+                                assertThat(entry.sourceConstraintComponent())
+                                        .isEqualTo(SHACL.OrConstraintComponent);
+                                assertThat(entry.resultPath())
+                                        .hasToString(
+                                                "<http://iec.ch/TC57/CIM100#Difference.statement>");
+                                assertThat(entry.message())
+                                        .isEqualTo(
+                                                "The value is neither a literal of the required datatype nor a blank node (nested structure, compound datatype) of the right class.");
+                            });
         }
 
         @ParameterizedTest

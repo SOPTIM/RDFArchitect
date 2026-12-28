@@ -49,6 +49,8 @@ public class DatatypePropertyShapeBuilder {
             "The datatype is not an IRI (Internationalized Resource Identifier) or its enumerated value is not part of the profile.";
     private static final String MESSAGE_TEXT_COMPOUND =
             "Blank node (compound datatype) violation. Either it is not a blank node (nested structure, compound datatype) or it is not the right class.";
+    private static final String MESSAGE_TEXT_LITERAL_OR_COMPOUND =
+            "The value is neither a literal of the required datatype nor a blank node (nested structure, compound datatype) of the right class.";
 
     private static final Literal DESCRIPTION = ResourceFactory.createPlainLiteral(DESCRIPTION_TEXT);
     private static final Literal DESCRIPTION_UNCHECKED =
@@ -59,6 +61,8 @@ public class DatatypePropertyShapeBuilder {
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_ENUMERATION);
     private static final Literal MESSAGE_COMPOUND =
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_COMPOUND);
+    private static final Literal MESSAGE_LITERAL_OR_COMPOUND =
+            ResourceFactory.createPlainLiteral(MESSAGE_TEXT_LITERAL_OR_COMPOUND);
 
     // Set by user
     private PrefixEntry prefixEntry;
@@ -99,27 +103,40 @@ public class DatatypePropertyShapeBuilder {
         propertyShape.addProperty(
                 asProperty(SHACL.severity), shaclModel.asRDFNode(SHACL.Violation));
 
-        if (primitiveDatatype != null) {
+        if (primitiveDatatype != null && compoundClassUri != null) {
             propertyShape.addProperty(
-                    asProperty(SHACL.datatype),
-                    shaclModel.createResource(primitiveDatatype.getURI()));
+                    asProperty(SHACL.or),
+                    shaclModel.createList(
+                            addLiteralConstraints(shaclModel.createResource()),
+                            addCompoundConstraints(shaclModel.createResource())));
+            propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_LITERAL_OR_COMPOUND);
+        } else if (primitiveDatatype != null) {
+            addLiteralConstraints(propertyShape);
             propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_PRIMITIVE);
-            propertyShape.addProperty(
-                    asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.Literal));
         } else if (datatypeUris != null) {
             var datatypes = datatypeUris.stream().map(shaclModel::createResource).iterator();
             propertyShape.addProperty(asProperty(SHACL.in), shaclModel.createList(datatypes));
             propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_ENUMERATION);
             propertyShape.addProperty(asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.IRI));
         } else if (compoundClassUri != null) {
-            propertyShape.addProperty(
-                    asProperty(SHACL.class_), shaclModel.createResource(compoundClassUri));
+            addCompoundConstraints(propertyShape);
             propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_COMPOUND);
-            propertyShape.addProperty(
-                    asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.BlankNode));
         }
 
         return propertyShape;
+    }
+
+    private Resource addLiteralConstraints(Resource shape) {
+        return shape.addProperty(
+                        asProperty(SHACL.datatype),
+                        shaclModel.createResource(primitiveDatatype.getURI()))
+                .addProperty(asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.Literal));
+    }
+
+    private Resource addCompoundConstraints(Resource shape) {
+        return shape.addProperty(
+                        asProperty(SHACL.class_), shaclModel.createResource(compoundClassUri))
+                .addProperty(asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.BlankNode));
     }
 
     private Property asProperty(Node predicate) {

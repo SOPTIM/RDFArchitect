@@ -141,3 +141,31 @@ cim:EnumClass.entry2
 cim:Package_Profile1
     rdf:type  cims:ClassCategory;
     rdfs:label  "Profile1"@en .
+
+cim:DifferenceSet
+    rdf:type             rdfs:Class;
+    rdfs:label              "DifferenceSet"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         <http://iec.ch/TC57/NonStandard/UML#concrete> .
+
+cim:DifferenceSet.forwardDifference
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:DifferenceSet;
+    rdfs:label         "forwardDifference"@en;
+    cims:dataType      cim:Difference;
+    cims:multiplicity  cims:M:0..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:Difference
+    rdf:type             rdfs:Class;
+    rdfs:label              "Difference"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Compound", <http://iec.ch/TC57/NonStandard/UML#concrete> .
+
+cim:Difference.statement
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:Difference;
+    rdfs:label         "statement"@en;
+    cims:dataType      cim:Statements;
+    cims:multiplicity  cims:M:1..n;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
