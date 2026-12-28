@@ -50,6 +50,7 @@ A workspace file holds:
 - the workspace's [constraints files](/user-guide/shacl), each with its text as written
 - the workspace's namespaces, workspace diagrams and schema colors
 - whether the workspace is read-only
+- for a workspace imported from Git: repository URL, branch, path and commit, but no token
 
 It does not hold the undo history.
 
@@ -62,7 +63,7 @@ It does not hold the undo history.
 
 - Files written by older versions of RDFArchitect open in newer ones. Custom SHACL that such a file holds per schema becomes a constraints file named `<schema name>-shacl.ttl`.
 - A file written by a newer version opens with a notice if it only adds to the format; whatever this version does not know is left out.
-- Versions that read only format 1.0 leave out all constraints files of a file of format 1.1. They show only the general notice about a newer format, which does not name the constraints files.
+- Versions that read only up to format 1.1 leave out all constraints files of a file of format 1.2. They show only the general notice about a newer format, which does not name the constraints files.
 - A file whose format has changed incompatibly is refused, and the dialog says which format it has.
 
 The file is a zip archive; each schema in it is a Turtle file that can be used on its own. Format details: [Workspace File](/developer-guide/internals/workspace-file).

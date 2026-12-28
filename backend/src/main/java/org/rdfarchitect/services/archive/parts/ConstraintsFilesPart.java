@@ -35,13 +35,13 @@ import java.util.stream.Stream;
 
 /**
  * The constraints files of the workspace: {@code shacl/index.json} lists their ids and names,
- * ordered by name, and {@code shacl/<id>.ttl} holds each stored text. Files of format 1.0 have no
- * {@code shacl/} folder.
+ * ordered by name, and {@code shacl/<id>.ttl} holds each stored text. Files of formats 1.0 and 1.1
+ * have no {@code shacl/} folder.
  *
- * <p>Format 1.0 holds a graph's custom SHACL in the graph's {@code shacl.ttl} and requires that
+ * <p>Those formats hold a graph's custom SHACL in the graph's {@code shacl.ttl} and require that
  * file, so the export writes it empty. The import turns one with triples into a constraints file
- * named {@code <schema>-shacl.ttl}, written as Turtle by Jena, because format 1.0 does not hold the
- * original text. The name is shortened or numbered where it would be too long or is taken.
+ * named {@code <schema>-shacl.ttl}, written as Turtle by Jena, because they do not hold the original
+ * text. The name is shortened or numbered where it would be too long or is taken.
  */
 public final class ConstraintsFilesPart
         implements WorkspaceFilePart<WorkspaceTransaction, List<ConstraintsFile>> {

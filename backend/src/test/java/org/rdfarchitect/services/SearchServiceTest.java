@@ -76,6 +76,15 @@ class SearchServiceTest {
     }
 
     @Test
+    void search_propertyWithoutDomain_skipsProperty() {
+        var results = search("Number", null);
+
+        assertThat(results)
+                .extracting(result -> result.getLabel().getValue())
+                .containsExactly("terminalNumber");
+    }
+
+    @Test
     void search_defaultPackageFilter_returnsOnlyResourcesWithoutPackage() {
         var results = search("Terminal", "default");
 
