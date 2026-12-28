@@ -150,6 +150,21 @@ test.each([
     expect(text()).not.toContain("Loading constraints");
 });
 
+test("propertyDialog_unsavedProperty_saysThatItCouldNotBeLoaded", async () => {
+    editorState.selectedWorkspace.updateValue("ws");
+    mountDialog(SHACLPropertySpecificDialog, {
+        property: { ...NAMED, uuid: { value: null } },
+        classUuidOverride: "c1",
+    });
+
+    await vi.waitFor(() =>
+        expect(document.body.textContent).toContain(
+            "The constraints could not be loaded.",
+        ),
+    );
+    expect(api.getAssociationShacl).not.toHaveBeenCalled();
+});
+
 test.each([
     {
         name: "classDialog_fileMentionsClass_linksFileAndShapeLines",

@@ -155,7 +155,10 @@
                     )}
             >
                 {#if !shacl.current}
-                    <ConstraintsLoadStatus failed={shacl.failed} />
+                    <!-- An unsaved property has no uuid, so nothing is loaded for it. -->
+                    <ConstraintsLoadStatus
+                        failed={shacl.failed || !property.uuid.value}
+                    />
                 {:else if showGeneratedShacl}
                     {@render shapes(
                         shacl.current.generatedNamespaces,
