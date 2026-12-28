@@ -22,14 +22,23 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
+import org.apache.jena.sparql.algebra.Algebra;
+import org.apache.jena.sparql.algebra.Op;
+import org.apache.jena.sparql.algebra.OpVisitorBase;
+import org.apache.jena.sparql.algebra.OpWalker;
+import org.apache.jena.sparql.algebra.op.OpJoin;
+import org.apache.jena.sparql.algebra.op.OpLeftJoin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.models.cim.queries.templates.SparqlTemplateLoader;
 import org.rdfarchitect.models.search.SearchFilter;
 import org.rdfarchitect.models.search.data.ResultType;
 import org.rdfarchitect.models.search.data.SearchResult;
@@ -38,6 +47,7 @@ import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSource
 
 import utils.TestWorkspaces;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,6 +55,7 @@ class SearchServiceTest {
 
     private static final String PATH = "src/test/java/org/rdfarchitect/services/";
     private static final String CORE_PACKAGE_UUID = "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a01";
+    private static final String EXTERNAL_PACKAGE_UUID = "0c8e1a52-2f6b-4b8e-9a51-3e7d6c5b4a05";
     private final GraphIdentifier graphIdentifier =
             new GraphIdentifier("default", "http://example.org/search");
 
@@ -111,6 +122,44 @@ class SearchServiceTest {
                 .containsExactlyInAnyOrder(
                         tuple("Switch", ResultType.CLASS),
                         tuple("switchOpen", ResultType.ATTRIBUTE));
+    }
+
+    @Test
+    void search_associationBetweenTwoExternalPackages_returnsPackageOfItsClass() {
+        var results = searchAll("feederBay", null).externalSearchResults();
+
+        assertThat(results)
+                .extracting(SearchResult::getType, SearchResult::getPackageUUID)
+                .containsExactly(
+                        tuple(ResultType.ASSOCIATION, UUID.fromString(EXTERNAL_PACKAGE_UUID)));
+    }
+
+    /** A hash join reads the whole schema for its second operand, in the worst case per match. */
+    @ParameterizedTest
+    @ValueSource(strings = {"search/internal-search", "search/external-search"})
+    void searchTemplate_optimizedPlan_containsNoHashJoin(String template) {
+        var query = SparqlTemplateLoader.loadTemplate(template);
+        query.setLiteral("searchTerm", "terminal");
+        query.setLiteral("packageFilterMode", "any");
+        query.setLiteral("filterPackageUUID", "");
+
+        var hashJoins = new ArrayList<Op>();
+        var plan = Algebra.optimize(Algebra.compile(query.asQuery()));
+        OpWalker.walk(
+                plan,
+                new OpVisitorBase() {
+                    @Override
+                    public void visit(OpJoin join) {
+                        hashJoins.add(join);
+                    }
+
+                    @Override
+                    public void visit(OpLeftJoin join) {
+                        hashJoins.add(join);
+                    }
+                });
+
+        assertThat(hashJoins).isEmpty();
     }
 
     @Test
