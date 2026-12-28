@@ -37,7 +37,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 ### Unsaved changes
 
 - Opening another file, deleting the file, selecting another workspace or leaving the page with unsaved changes asks **Save**, **Discard** or **Cancel**.
-- Undo, redo and restore save the open file first; undo then takes that save back.
+- Undo and restore save the open file first; undo then takes that save back. Redo stops with a message until the unsaved changes are discarded, because saving them would remove the changes that can be redone.
 - In the desktop app, **Save Workspace** (Ctrl+S, also while typing in the editor) saves the open file first, so the workspace file holds what the editor shows. If the file cannot be saved, for example because it was changed elsewhere, the workspace is not saved either.
 - **Cancel** on another workspace keeps the file open and selects its workspace again, so that menus and undo act on the workspace the page shows.
 - Renaming the workspace keeps the file open with its unsaved changes. Deleting the workspace deletes its files, so their unsaved changes are dropped without asking.
@@ -77,7 +77,7 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 - The file name opens the file on the constraints page. Unsaved changes of the class are asked about first. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
 - A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
-- The class view also lists the classes that refer to this class.
+- The class view also lists the classes that refer to this class, and its superclasses, closest first.
 
 **Constraints (SHACL) > View Generated** in the context menu of a schema shows the generated shapes of the whole schema.
 

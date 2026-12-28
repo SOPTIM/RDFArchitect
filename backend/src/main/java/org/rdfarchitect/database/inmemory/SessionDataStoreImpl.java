@@ -40,6 +40,7 @@ import org.rdfarchitect.models.changelog.HistoryPosition;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphSourceBuilderImpl;
 
 import java.util.ArrayList;
@@ -353,6 +354,16 @@ public class SessionDataStoreImpl implements SessionDataStore {
     @Override
     public void disableEditing(String workspaceName) {
         workspace(workspaceName).setReadOnly(true);
+    }
+
+    @Override
+    public GitLink getGitLink(String workspaceName) {
+        return workspace(workspaceName).getGitLink();
+    }
+
+    @Override
+    public void setGitLink(String workspaceName, GitLink gitLink) {
+        workspace(workspaceName).setGitLink(gitLink);
     }
 
     /**

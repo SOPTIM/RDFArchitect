@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class WorkspaceArchiveFormat {
 
-    public static final String FORMAT_VERSION = "1.1";
+    public static final String FORMAT_VERSION = "1.2";
 
     // Not .zip: the schema import unpacks every zip and would take layout.ttl for a schema.
     public static final String FILE_EXTENSION = ".rdfa";
@@ -34,7 +34,7 @@ public final class WorkspaceArchiveFormat {
     public static final String MANIFEST = "manifest.json";
     public static final String SCHEMA = "schema.ttl";
 
-    /** The custom SHACL of a schema in format 1.0, empty since format 1.1. */
+    /** The custom SHACL of a schema up to format 1.1, empty since format 1.2. */
     public static final String SHACL = "shacl.ttl";
 
     public static final String LAYOUT = "layout.ttl";

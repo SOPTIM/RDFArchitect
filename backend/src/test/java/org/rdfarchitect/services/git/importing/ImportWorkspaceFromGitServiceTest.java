@@ -37,6 +37,7 @@ import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitRepositoryPort;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.update.graph.ImportGraphsService;
 import org.rdfarchitect.services.update.graph.ImportJobService;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.ImportJobStatus;
@@ -96,6 +97,22 @@ class ImportWorkspaceFromGitServiceTest {
     }
 
     @Test
+    void importWorkspaceFromGit_schemaImported_linksTheWorkspaceToTheCommit() {
+        var jobId =
+                service(folderWith("Profile.ttl", CIM16_SCHEMA))
+                        .importWorkspaceFromGit(WORKSPACE, REQUEST);
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.getGitLink(WORKSPACE))
+                .isEqualTo(
+                        new GitLink(
+                                "https://example.com/profiles.git",
+                                "main",
+                                "RDFS",
+                                "0".repeat(40)));
+    }
+
+    @Test
     void importWorkspaceFromGit_nothingImported_leavesNoWorkspace() {
         var jobId =
                 service(folderWith("Broken.rdf", "not rdf"))
@@ -132,7 +149,7 @@ class ImportWorkspaceFromGitServiceTest {
     }
 
     @Test
-    void importWorkspaceFromGit_onlyShaclFiles_keepsTheWorkspaceWithTheConstraintsFiles() {
+    void importWorkspaceFromGit_onlyShaclFiles_keepsAndLinksTheWorkspaceWithTheConstraintsFiles() {
         var shacl =
                 "@prefix sh: <http://www.w3.org/ns/shacl#> . <http://example.com/a> a sh:NodeShape .";
 
@@ -143,6 +160,7 @@ class ImportWorkspaceFromGitServiceTest {
         assertThat(status.state()).isEqualTo(JobState.COMPLETED);
         assertThat(status.files().getFirst().constraintsFileName()).isEqualTo("Rules.ttl");
         assertThat(database.listSchemaNames(WORKSPACE)).isEmpty();
+        assertThat(database.getGitLink(WORKSPACE).commitId()).isEqualTo("0".repeat(40));
         try (var transaction = database.beginTransaction(WORKSPACE, ReadWrite.READ)) {
             assertThat(transaction.constraintsFiles().values())
                     .singleElement()

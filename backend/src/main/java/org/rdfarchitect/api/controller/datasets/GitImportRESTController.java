@@ -53,7 +53,7 @@ public class GitImportRESTController {
     @Operation(
             summary = "Import a workspace from Git",
             description =
-                    "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. The token is used for this import only and is not stored.",
+                    "Starts a job that reads the RDFS files, SHACL files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. SHACL files become constraints files of the workspace. The workspace is created when the files are stored and deleted again if the import is cancelled, fails or stores neither a schema nor a constraints file. The token is used for this import only and is not stored.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(responseCode = "202", description = "Import started"),

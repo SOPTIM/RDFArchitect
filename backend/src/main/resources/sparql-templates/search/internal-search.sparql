@@ -30,11 +30,17 @@ WHERE {
     ?uri rdfs:domain ?domainURI .
     ?domainURI rdfs:label ?domainLabel .
     ?domainURI <http://example.org#uuid> ?domainUUID
-    OPTIONAL {
-      ?domainURI cims:belongsToCategory ?packageURI .
-      ?packageURI rdfs:label ?packageLabel .
-      ?packageURI <http://example.org#uuid> ?packageUUID
-    }
+  }
+
+  # Repeats the domain pattern instead of nesting this block in the one above. For a nested block,
+  # Jena reads the domains of all properties for every search.
+  OPTIONAL {
+    ?uri rdfs:domain ?domainURI .
+    ?domainURI rdfs:label ?domainLabel .
+    ?domainURI <http://example.org#uuid> ?domainUUID .
+    ?domainURI cims:belongsToCategory ?packageURI .
+    ?packageURI rdfs:label ?packageLabel .
+    ?packageURI <http://example.org#uuid> ?packageUUID
   }
 
   OPTIONAL { ?uri cims:stereotype ?stereotype }
@@ -61,6 +67,10 @@ WHERE {
       ?somePackage rdfs:label ?somePackageLabel .
     }
   )
+
+  # Skips properties without a domain class in the schema, such as properties that only have
+  # schema:domainIncludes. The editor shows a property only in its class.
+  FILTER(?typeURI != rdf:Property || BOUND(?domainURI))
 
   FILTER(
     ?packageFilterMode = "any"

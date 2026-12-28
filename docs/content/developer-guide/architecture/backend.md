@@ -66,7 +66,7 @@ Services live in `services/<feature>/`. One service implements several use cases
 
 ## The Git port {#git-port}
 
-`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Details: [Git Import](/developer-guide/internals/git-import).
+`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Where a workspace came from is stored as `models/git/GitLink` through `DatabasePort`, so that the database side does not depend on the Git port. Details: [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
@@ -95,6 +95,10 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 - Parameterised queries live in `src/main/resources/sparql-templates/` and are loaded with `SparqlTemplateLoader`. No queries built by string concatenation in Java.
 - A new `.sparql` file starts with a `#` comment that says what it does and which parameters it expects.
+- Queries over a whole schema should not contain a hash join. For a hash join, Jena reads all matches of one operand in the schema, in the worst case again for every result row.
+  - `Algebra.optimize(Algebra.compile(query))` shows the plan. Hash joins appear as `join` and `leftjoin`; `sequence` and `conditional` look up each row instead.
+  - A typical cause is an `OPTIONAL` nested in another one that binds a variable which can already be bound. A `UNION` in a nested group can cause one too.
+  - `SearchServiceTest` checks the plans of the search queries.
 - The migration templates in `sparql-templates/migration/`: [Migration](/developer-guide/internals/migration).
 
 ## Apache Jena
@@ -113,7 +117,7 @@ Schema files (`GraphBulkContentRESTController`, and `GitImportRESTController` fo
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
-- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or imports no schema.
+- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or stores neither a schema nor a constraints file.
 
 ```mermaid
 stateDiagram-v2

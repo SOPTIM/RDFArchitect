@@ -493,7 +493,7 @@ class ImportJobServiceTest {
 
         var jobId =
                 service.startImportIntoNewWorkspace(
-                        DATASET, cancelled -> List.of(graphFile("first.ttl")));
+                        DATASET, cancelled -> sourceFiles(graphFile("first.ttl")));
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
         assertThat(database.listDatasets()).doesNotContain(DATASET);
@@ -512,10 +512,49 @@ class ImportJobServiceTest {
 
         var jobId =
                 service.startImportIntoNewWorkspace(
-                        DATASET, cancelled -> List.of(graphFile("first.ttl")));
+                        DATASET, cancelled -> sourceFiles(graphFile("first.ttl")));
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
         assertThat(database.listDatasets()).contains(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_workspaceKeptCallbackThrows_completesAndKeepsTheWorkspace() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service = jobServiceWith(database, new ImportGraphsService(database));
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled ->
+                                new ImportIntoNewWorkspaceUseCase.SourceFiles(
+                                        List.of(graphFile("first.ttl")),
+                                        workspaceName -> {
+                                            throw new IllegalStateException("renamed meanwhile");
+                                        }));
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.listDatasets()).contains(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_workspaceCreatedWhileReading_doesNotCallWorkspaceKept() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service = jobServiceWith(database, new ImportGraphsService(database));
+        var keptCalls = new AtomicInteger();
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled -> {
+                            database.createDataset(DATASET);
+                            return new ImportIntoNewWorkspaceUseCase.SourceFiles(
+                                    List.of(graphFile("first.ttl")),
+                                    workspaceName -> keptCalls.incrementAndGet());
+                        });
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(keptCalls).hasValue(0);
     }
 
     @Test
@@ -558,6 +597,53 @@ class ImportJobServiceTest {
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.CANCELLED);
         assertThat(database.listDatasets()).doesNotContain(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_cancelledAfterConstraintsWereStored_leavesNoWorkspace() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        var importGraphs = new ImportGraphsService(database);
+        var stored = new CountDownLatch(1);
+        service =
+                jobServiceWith(
+                        database,
+                        (workspaceName, files, schemaNames, listener) -> {
+                            var result =
+                                    importGraphs.importGraphs(
+                                            workspaceName, files, schemaNames, listener);
+                            stored.countDown();
+                            await().atMost(TIMEOUT).until(listener::isCancelled);
+                            return result;
+                        });
+        var shacl =
+                new MockMultipartFile(
+                        "files",
+                        "rules.ttl",
+                        "text/turtle",
+                        "<http://ex/s> a <http://www.w3.org/ns/shacl#NodeShape> ."
+                                .getBytes(StandardCharsets.UTF_8));
+        var keptCalls = new AtomicInteger();
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled ->
+                                new ImportIntoNewWorkspaceUseCase.SourceFiles(
+                                        List.of(shacl),
+                                        workspaceName -> keptCalls.incrementAndGet()));
+        awaitLatch(stored);
+        assertThat(database.listDatasets()).contains(DATASET);
+        service.cancel(DATASET, jobId);
+
+        var status = awaitFinished(jobId);
+        assertThat(status.state()).isEqualTo(JobState.CANCELLED);
+        assertThat(graphsImported(status).constraintsFileNames()).isEmpty();
+        assertThat(database.listDatasets()).doesNotContain(DATASET);
+        assertThat(keptCalls).hasValue(0);
+    }
+
+    private static ImportIntoNewWorkspaceUseCase.SourceFiles sourceFiles(MultipartFile file) {
+        return new ImportIntoNewWorkspaceUseCase.SourceFiles(List.of(file), workspaceName -> {});
     }
 
     private static ImportJobService jobServiceWith(
