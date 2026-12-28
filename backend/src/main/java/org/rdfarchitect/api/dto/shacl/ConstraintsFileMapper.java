@@ -25,11 +25,28 @@ import java.util.List;
 @Mapper(componentModel = "spring")
 public interface ConstraintsFileMapper {
 
+    /**
+     * Maps a constraints file without its text.
+     *
+     * @param file the file
+     * @return the file as sent to the client
+     */
     ConstraintsFileDTO toDTO(ConstraintsFile file);
 
+    /**
+     * Maps constraints files without their texts.
+     *
+     * @param files the files
+     * @return the files as sent to the client, in the same order
+     */
     List<ConstraintsFileDTO> toDTOList(List<ConstraintsFile> files);
 
-    /** Maps an unknown line or column, {@code -1}, to {@code null}. */
+    /**
+     * Maps a parse error, with an unknown line or column, {@code -1}, as {@code null}.
+     *
+     * @param error the parse error, {@code null} if the text parses
+     * @return the parse error as sent to the client, {@code null} if there is none
+     */
     default ConstraintsFileDTO.ParseErrorDTO toDTO(ConstraintsFile.ParseError error) {
         if (error == null) {
             return null;
