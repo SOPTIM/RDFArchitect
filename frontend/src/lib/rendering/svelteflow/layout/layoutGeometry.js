@@ -305,6 +305,10 @@ function cellKeysOf(box, margin) {
     return keys;
 }
 
+function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+}
+
 /**
  * The keys of the grid cells a segment runs through. Unlike the cells of its box, these are only
  * the cells along the line, which matters for long diagonal segments. A pixel of slack keeps cells
@@ -320,8 +324,8 @@ function cellKeysAlong(from, to) {
     const firstColumn = Math.floor((left.x - CELL_SLACK) / INDEX_CELL_SIZE);
     const lastColumn = Math.floor((right.x + CELL_SLACK) / INDEX_CELL_SIZE);
     for (let column = firstColumn; column <= lastColumn; column++) {
-        const startX = Math.max(left.x, column * INDEX_CELL_SIZE);
-        const endX = Math.min(right.x, (column + 1) * INDEX_CELL_SIZE);
+        const startX = clamp(column * INDEX_CELL_SIZE, left.x, right.x);
+        const endX = clamp((column + 1) * INDEX_CELL_SIZE, left.x, right.x);
         const startY = left.y + slope * (startX - left.x);
         const endY = left.y + slope * (endX - left.x);
         const firstRow = Math.floor(

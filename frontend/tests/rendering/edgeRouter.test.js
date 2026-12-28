@@ -59,6 +59,73 @@ function blockedDiagram() {
 }
 
 describe("routeEdges", () => {
+    test("routeEdges_sourceWalledInWithNarrowGaps_routesThroughAGapWithoutCrossingAClass", () => {
+        const walls = [];
+        for (const column of [0, 1, 2]) {
+            for (const row of [0, 1, 2]) {
+                if (column !== 1 || row !== 1) {
+                    walls.push(
+                        classNode(`w${column}${row}`, column * 110, row * 60),
+                    );
+                }
+            }
+        }
+        const nodes = [
+            classNode("a", 110, 60),
+            ...walls,
+            classNode("c", 700, 60),
+        ];
+
+        const points = routeEdges(
+            nodes,
+            [association("e", "a", "c")],
+            new Set(["e"]),
+        ).get("e");
+
+        const wallRects = walls.map(rectOf);
+        for (const [from, to] of segmentsOf(points)) {
+            expect(
+                wallRects.some(rect => segmentHitsRect(from, to, rect)),
+            ).toBe(false);
+        }
+    });
+
+    test("routeEdges_twoEdgesBetweenTheSameClasses_runsThemSideBySide", () => {
+        const nodes = [classNode("a", 0, 0), classNode("c", 400, 0)];
+        const inheritance = {
+            ...association("i", "c", "a"),
+            type: "inheritance",
+        };
+
+        const routes = routeEdges(
+            nodes,
+            [association("e", "a", "c"), inheritance],
+            new Set(["e", "i"]),
+        );
+
+        const first = routes.get("e");
+        const second = routes.get("i");
+        expect(first).not.toEqual(second);
+        expect(isOnBorder(second[0], rectOf(nodes[1]))).toBe(true);
+        expect(isOnBorder(second.at(-1), rectOf(nodes[0]))).toBe(true);
+        const firstY = first[0].y;
+        expect(second.every(point => Math.abs(point.y - firstY) >= 20)).toBe(
+            true,
+        );
+    });
+
+    test("routeEdges_newEdgeBesideAnExistingOne_runsBesideIt", () => {
+        const nodes = [classNode("a", 0, 0), classNode("c", 400, 0)];
+
+        const points = routeEdges(
+            nodes,
+            [association("old", "a", "c"), association("new", "c", "a")],
+            new Set(["new"]),
+        ).get("new");
+
+        expect(points.every(point => Math.abs(point.y - 25) >= 20)).toBe(true);
+    });
+
     test("routeEdges_freeStraightLine_returnsBorderToBorderLine", () => {
         const nodes = [classNode("a", 0, 0), classNode("c", 400, 0)];
 
@@ -204,12 +271,16 @@ describe("prepareRouting", () => {
         const { fixedPaths } = prepareRouting(nodes, [edge], new Set());
 
         expect(fixedPaths).toEqual([
-            [
-                { x: 50, y: 25 },
-                { x: 200, y: -100 },
-                { x: 300, y: -100 },
-                { x: 450, y: 25 },
-            ],
+            {
+                source: "a",
+                target: "c",
+                points: [
+                    { x: 50, y: 25 },
+                    { x: 200, y: -100 },
+                    { x: 300, y: -100 },
+                    { x: 450, y: 25 },
+                ],
+            },
         ]);
     });
 
@@ -257,6 +328,19 @@ describe("compareEdges", () => {
 });
 
 describe("createSegmentIndex", () => {
+    test("crossings_nearlyVerticalSegmentNextToACellBorder_staysWithinTheSegment", () => {
+        const index = createSegmentIndex([
+            [
+                { x: 0, y: 500 },
+                { x: 800, y: 500 },
+            ],
+        ]);
+
+        expect(
+            index.crossings({ x: 400.5, y: 0 }, { x: 400.5 + 1e-9, y: 1000 }),
+        ).toBe(1);
+    });
+
     test("crossings_longDiagonalsAndCellBorders_countsLikeCheckingEverySegment", () => {
         let seed = 7;
         const random = () => {

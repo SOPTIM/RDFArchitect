@@ -63,11 +63,10 @@ export async function computePartialLayout({
     classIds = new Set(),
     edgeIds = new Set(),
 }) {
-    const diagram = prepareDiagram(classNodes, edges, classIds);
-    if (diagram.targets.some(({ id }) => !diagram.rects.get(id).width)) {
-        throw new Error("Classes can only be placed once they are measured.");
-    }
-    const positions = placeGroups(diagram, await proposePositions(diagram));
+    const positions =
+        classIds.size > 0
+            ? await placeClasses(classNodes, edges, classIds)
+            : new Map();
     const placedNodes = classNodes.map(node =>
         positions.has(node.id)
             ? { ...node, position: positions.get(node.id) }
@@ -145,6 +144,15 @@ async function routeEdgesInBackground(classNodes, edges, edgeIds) {
     } finally {
         worker.terminate();
     }
+}
+
+/** Places the given classes next to the classes they are connected with, see {@link computePartialLayout}. */
+async function placeClasses(classNodes, edges, classIds) {
+    const diagram = prepareDiagram(classNodes, edges, classIds);
+    if (diagram.targets.some(({ id }) => !diagram.rects.get(id).width)) {
+        throw new Error("Classes can only be placed once they are measured.");
+    }
+    return placeGroups(diagram, await proposePositions(diagram));
 }
 
 /** Collects what the placement needs, sorted, so that the result never depends on the input order. */

@@ -23,7 +23,7 @@
  */
 
 import { distanceToSegment } from "../components/edge/edgeUtils.ts";
-import { PARTIAL_LAYOUT_CONFIG } from "./layoutConfig.js";
+import { LAYOUT_SPACING, PARTIAL_LAYOUT_CONFIG } from "./layoutConfig.js";
 import {
     boundingBox,
     centerOf,
@@ -38,8 +38,15 @@ import {
     segmentHitsRect,
 } from "./layoutGeometry.js";
 
-const { classMargin, bendPenalty, crossingPenalty, corridorMargins } =
-    PARTIAL_LAYOUT_CONFIG.routing;
+const MAX_PARALLEL_SHIFTS = 4;
+
+const {
+    classMargin,
+    narrowClassMargin,
+    bendPenalty,
+    crossingPenalty,
+    corridorMargins,
+} = PARTIAL_LAYOUT_CONFIG.routing;
 
 /**
  * Routes the given edges around all classes, from the border of the source class to the border of
@@ -65,7 +72,7 @@ export function routeEdges(classNodes, edges, edgeIds) {
  * @param {Array} edges the edges of the diagram
  * @param {Set<string>} edgeIds the ids of the edges to route
  * @returns {{classes: Array, fixedPaths: Array, edgesToRoute: Array}} the class rectangles, the
- *     courses of the edges that stay as they are, and the edges to route
+ *     courses of the edges that stay as they are with their classes, and the edges to route
  */
 export function prepareRouting(classNodes, edges, edgeIds) {
     const rects = new Map(classNodes.map(node => [node.id, rectOf(node)]));
@@ -77,7 +84,11 @@ export function prepareRouting(classNodes, edges, edgeIds) {
         classes: [...rects.values()],
         fixedPaths: edges
             .filter(edge => !edgeIds.has(edge.id) && connectsTwoClasses(edge))
-            .map(edge => edgePathOf(edge, rects)),
+            .map(edge => ({
+                source: edge.source,
+                target: edge.target,
+                points: edgePathOf(edge, rects),
+            })),
         edgesToRoute: edges
             .filter(edge => edgeIds.has(edge.id) && connectsTwoClasses(edge))
             .sort(compareEdges)
@@ -86,7 +97,9 @@ export function prepareRouting(classNodes, edges, edgeIds) {
 }
 
 /**
- * Routes the edges of data collected by {@link prepareRouting}, one after another.
+ * Routes the edges of data collected by {@link prepareRouting}, one after another. An edge between
+ * two classes that are already connected by another edge runs beside it, like ELK places parallel
+ * edges, see {@link besideParallelEdges}.
  *
  * @param {{classes: Array, fixedPaths: Array, edgesToRoute: Array}} prepared the collected data
  * @returns {Map<string, Array<{x: number, y: number, role: "source"|"bend"|"target"}>>} the
@@ -95,20 +108,121 @@ export function prepareRouting(classNodes, edges, edgeIds) {
 export function routePrepared({ classes, fixedPaths, edgesToRoute }) {
     const rects = new Map(classes.map(rect => [rect.id, rect]));
     const classIndex = createGridIndex(classes);
-    const segments = createSegmentIndex(fixedPaths);
+    const segments = createSegmentIndex(fixedPaths.map(path => path.points));
+    const pathsBetween = new Map();
+    const addPathBetween = (edge, points) => {
+        const key = pairKeyOf(edge);
+        pathsBetween.set(key, [...(pathsBetween.get(key) ?? []), points]);
+    };
+    fixedPaths.forEach(path => addPathBetween(path, path.points));
     const routes = new Map();
     for (const edge of edgesToRoute) {
-        const points = routeInCorridor(
-            rects.get(edge.source),
-            rects.get(edge.target),
-            classes,
+        const source = rects.get(edge.source);
+        const target = rects.get(edge.target);
+        const points = besideParallelEdges(
+            routeInCorridor(source, target, classes, classIndex, segments),
+            source,
+            target,
+            pathsBetween.get(pairKeyOf(edge)) ?? [],
             classIndex,
-            segments,
         );
         segments.addPath(points);
+        addPathBetween(edge, points);
         routes.set(edge.id, withRoles(points));
     }
     return routes;
+}
+
+function pairKeyOf({ source, target }) {
+    return source < target ? `${source}|${target}` : `${target}|${source}`;
+}
+
+/**
+ * Moves a route beside the courses of the other edges between the same two classes, so every edge
+ * stays visible: like ELK, the edges get docking points next to each other and run in parallel,
+ * `LAYOUT_SPACING.edgeToEdge` apart. Tries ever larger shifts to both sides and keeps the route
+ * as it is if every shift would leave a class or run through one.
+ */
+function besideParallelEdges(points, source, target, parallels, classIndex) {
+    if (parallels.length === 0) {
+        return points;
+    }
+    const spacing = LAYOUT_SPACING.edgeToEdge;
+    for (let step = 0; step <= MAX_PARALLEL_SHIFTS; step++) {
+        for (const side of step === 0 ? [0] : [1, -1]) {
+            const candidate =
+                step === 0
+                    ? points
+                    : shiftedRoute(
+                          points,
+                          side * step * spacing,
+                          source,
+                          target,
+                      );
+            if (
+                candidate &&
+                !parallels.some(path =>
+                    runsAlong(candidate, path, spacing / 2),
+                ) &&
+                (step === 0 ||
+                    !runsThroughClass(candidate, source, target, classIndex))
+            ) {
+                return candidate;
+            }
+        }
+    }
+    return points;
+}
+
+/**
+ * The route moved sideways by `distance`, from center to center, cut at the borders of its
+ * classes again; null if a moved end leaves its class.
+ */
+function shiftedRoute(points, distance, source, target) {
+    const course = [centerOf(source), ...points.slice(1, -1), centerOf(target)];
+    const normals = course.slice(1).map((to, i) => {
+        const dx = to.x - course[i].x;
+        const dy = to.y - course[i].y;
+        const length = Math.hypot(dx, dy) || 1;
+        return { x: -dy / length, y: dx / length };
+    });
+    const shifted = course.map((point, i) => {
+        const before = normals[i - 1] ?? normals[i];
+        const after = normals[i] ?? normals[i - 1];
+        const scale =
+            distance /
+            Math.max(1 + before.x * after.x + before.y * after.y, 0.1);
+        return {
+            x: point.x + (before.x + after.x) * scale,
+            y: point.y + (before.y + after.y) * scale,
+        };
+    });
+    const start = shifted[0];
+    const end = shifted.at(-1);
+    if (!isInside(start, source) || !isInside(end, target)) {
+        return null;
+    }
+    return [
+        exitPoint(source, start, shifted[1]),
+        ...shifted.slice(1, -1),
+        exitPoint(target, end, shifted.at(-2)),
+    ];
+}
+
+/** Whether every segment of a route runs within `distance` of another course. */
+function runsAlong(points, course, distance) {
+    return points.slice(1).every((to, i) => {
+        const middle = {
+            x: (points[i].x + to.x) / 2,
+            y: (points[i].y + to.y) / 2,
+        };
+        return course
+            .slice(1)
+            .some(
+                (end, j) =>
+                    distanceToSegment(middle, course[j], end) < distance,
+            );
+    });
 }
 
 /**
@@ -129,7 +243,10 @@ function stableKeyOf(edge) {
     return `${edge.type}:${edge.data?.sourceObject ?? edge.source}>${edge.data?.targetObject ?? edge.target}`;
 }
 
-/** Tries ever wider corridors until a route runs through no class, see `corridorMargins`. */
+/**
+ * Tries ever wider corridors until a route runs through no class, see `corridorMargins`, and then
+ * once more with `narrowClassMargin` before it falls back to a route through a class.
+ */
 function routeInCorridor(source, target, classes, classIndex, segments) {
     const span = boundingBox([source, target]);
     let fallback = null;
@@ -137,24 +254,42 @@ function routeInCorridor(source, target, classes, classIndex, segments) {
         const obstacles = (
             margin === Infinity ? classes : classIndex.near(span, margin)
         ).filter(rect => rect.id !== source.id && rect.id !== target.id);
-        const points = routeAround(source, target, obstacles, segments, margin);
+        const points = routeAround(
+            source,
+            target,
+            obstacles,
+            segments,
+            margin,
+            classMargin,
+        );
         if (points && !runsThroughClass(points, source, target, classIndex)) {
             return points;
         }
         fallback = points ?? fallback;
+    }
+    const narrow = routeAround(
+        source,
+        target,
+        classes.filter(rect => rect.id !== source.id && rect.id !== target.id),
+        segments,
+        Infinity,
+        narrowClassMargin,
+    );
+    if (narrow && !runsThroughClass(narrow, source, target, classIndex)) {
+        return narrow;
     }
     return fallback ?? straightLine(source, target);
 }
 
 /**
  * The cheapest path from the center of the source to the center of the target over the corners of
- * the obstacles within `band` of the straight line between them, cut at the borders of source and
- * target.
+ * the obstacles within `band` of the straight line between them, each grown by `clearance`, cut at
+ * the borders of source and target.
  */
-function routeAround(source, target, obstacles, segments, band) {
+function routeAround(source, target, obstacles, segments, band, clearance) {
     const start = centerOf(source);
     const end = centerOf(target);
-    const blockers = obstacles.map(rect => inflate(rect, classMargin));
+    const blockers = obstacles.map(rect => inflate(rect, clearance));
     const blockerIndex = createGridIndex(blockers);
     const isBlocked = point =>
         blockerIndex

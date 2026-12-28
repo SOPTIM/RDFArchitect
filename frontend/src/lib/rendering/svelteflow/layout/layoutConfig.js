@@ -79,6 +79,11 @@ export const PARTIAL_LAYOUT_CONFIG = {
     routing: {
         /** Distance a routed edge keeps to the classes it passes. */
         classMargin: 20,
+        /**
+         * Smaller distance for a last try when no corridor has a route with `classMargin`, e.g. when
+         * a class stands closer than that next to the source or the target.
+         */
+        narrowClassMargin: 4,
         /** Extra cost per bend point, so that a route with fewer bends wins over a slightly shorter one. */
         bendPenalty: 40,
         /** Extra cost for crossing an edge that stays as it is. */
