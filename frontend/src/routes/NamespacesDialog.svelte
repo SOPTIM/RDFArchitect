@@ -127,9 +127,6 @@
     }
 
     async function saveNamespaces() {
-        namespaces.values
-            .filter(namespace => namespace.markedForRemoval)
-            .forEach(namespace => namespaces.remove(namespace, true));
         // Colon normalization: add trailing ":" if missing
         namespaces.values.forEach(namespace => {
             if (
@@ -139,17 +136,19 @@
                 namespace.prefix.value = namespace.prefix.value + ":";
             }
         });
-        namespaces?.save();
-        const plainReactiveNamespaces = namespaces.getPlainObject();
-        const namespaceDTOs = plainReactiveNamespaces.map(namespace => {
-            return mapReactiveNamespaceToNamespaceDto(namespace);
-        });
+        const namespaceDTOs = namespaces.values
+            .filter(namespace => !namespace.markedForRemoval)
+            .map(namespace => mapReactiveNamespaceToNamespaceDto(namespace));
         const { error } = await workspaceStore.saveNamespaces(
             workspaceName,
             namespaceDTOs,
         );
 
         if (!error) {
+            namespaces.values
+                .filter(namespace => namespace.markedForRemoval)
+                .forEach(namespace => namespaces.remove(namespace, true));
+            namespaces.save();
             forceReloadTrigger.trigger();
         }
     }

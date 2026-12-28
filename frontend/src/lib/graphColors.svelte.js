@@ -139,6 +139,10 @@ function createSchemaColors() {
             const saved = await put(workspaceName, colorsByGraph);
             if (!saved) {
                 byWorkspace[workspaceName] = previous;
+                toastStore.error(
+                    "Save failed",
+                    `Could not save the schema colors for "${workspaceName}".`,
+                );
                 return false;
             }
             refreshIfSchemaColorsVisible();
@@ -187,7 +191,7 @@ async function put(workspaceName, colorsByGraph) {
                 `Failed to save schema colors for "${workspaceName}"`,
             );
         }
-        return true;
+        return !error;
     } catch (err) {
         console.error(
             `Failed to save schema colors for "${workspaceName}"`,

@@ -217,6 +217,19 @@ test("save_withMarkedNamespace_savesWithoutIt", async () => {
     ]);
 });
 
+test("saveOnClose_refusedByTheBackend_keepsTheDialogOpenWithTheInput", async () => {
+    workspaceStore.saveNamespaces.mockResolvedValue({ error: { status: 409 } });
+    await open();
+    await type(rowOf(UNUSED).querySelectorAll("input")[0], "renamed:");
+
+    await click(document.querySelector('[role="dialog"] button'));
+    await click(document.querySelector('[title="Save changes"]'));
+
+    expect(workspaceStore.saveNamespaces).toHaveBeenCalledTimes(1);
+    expect(rowOf(UNUSED)?.querySelectorAll("input")[0].value).toBe("renamed:");
+    expect(buttonWithText("No Changes")).toBeUndefined();
+});
+
 test("typeIri_namespaceWithoutPrefix_isSuggested", async () => {
     await open();
     await click(document.querySelector('[title="Add namespace"]'));

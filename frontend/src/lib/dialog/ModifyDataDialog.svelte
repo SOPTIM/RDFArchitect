@@ -58,8 +58,10 @@
     }
 
     async function saveAndClose() {
-        showDialog = false;
         await saveChanges();
+        // A refused save leaves the changes in place.
+        if (hasChanges) return;
+        showDialog = false;
         onClose();
     }
 </script>

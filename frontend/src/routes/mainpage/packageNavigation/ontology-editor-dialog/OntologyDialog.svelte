@@ -127,7 +127,12 @@
     async function save() {
         loadingOntology = true;
         try {
-            await saveOntology(workspace, schemaName, ontologyObject);
+            const { error } = await saveOntology(
+                workspace,
+                schemaName,
+                ontologyObject,
+            );
+            if (error) return;
             const ontology = await getOntology();
             if (ontology) {
                 ontologyObject = new ReactiveOntology(
@@ -169,13 +174,13 @@
     async function saveOntology(workspaceName, schemaName, ontologyObject) {
         const serializable = ontologyObject.getPlainObject();
         if (ontologyObject.uuid.value) {
-            await ontologyStore.replaceOntology(
+            return ontologyStore.replaceOntology(
                 workspaceName,
                 schemaName,
                 serializable,
             );
         } else {
-            await ontologyStore.createOntology(
+            return ontologyStore.createOntology(
                 workspaceName,
                 schemaName,
                 serializable,
