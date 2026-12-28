@@ -126,7 +126,7 @@ Rules for changing the format:
 
 - Something an older importer can ignore (a new optional field, a new file): new minor version.
 - Something an older importer cannot ignore: new major version. Older files then no longer import.
-- Every released version keeps importing, tested against a fixed `workspace-format-<version>.rdfa` (`WorkspaceArchiveFormat10CompatibilityTest`, `WorkspaceArchiveFormat11CompatibilityTest`). Never regenerate these files.
+- Every released version keeps importing, tested against a fixed `workspace-format-<version>.rdfa` (`WorkspaceArchiveFormat10CompatibilityTest`, `WorkspaceArchiveFormat11CompatibilityTest`, `WorkspaceArchiveFormat12CompatibilityTest`). Never regenerate these files.
 - A new field needs `Nulls.SET`. A new file needs a part that accepts its absence (`PartReader.has`).
 - A file an older importer requires keeps being written, even when it is empty, as `shacl.ttl` is.
 
