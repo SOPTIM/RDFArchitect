@@ -212,6 +212,27 @@ describe("ImportProgress", () => {
         expect(progress.statusText).toBe("Import cancelled after 2 schemas");
     });
 
+    test("statusText_cancelledAfterConstraintsWereStored_countsOnlyWhatWasKept", () => {
+        const progress = new ImportProgress();
+
+        progress.apply(
+            running({
+                state: JobState.CANCELLED,
+                files: [
+                    {
+                        index: 0,
+                        fileName: "rules.ttl",
+                        state: FileState.IMPORTED,
+                        constraintsFileName: "rules.ttl",
+                    },
+                ],
+                outcome: graphsImported({}),
+            }),
+        );
+
+        expect(progress.statusText).toBe("Import cancelled");
+    });
+
     test("keeps what a failed import managed to import", () => {
         const progress = new ImportProgress();
 

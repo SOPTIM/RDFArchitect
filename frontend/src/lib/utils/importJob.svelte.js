@@ -232,8 +232,9 @@ export class ImportJobRunner {
         let importedSchemaNames = progress.finished
             ? progress.importedSchemaNames
             : importedSchemaNamesOf({ files: progress.files });
-        let importedConstraintsFileNames =
-            progress.importedConstraintsFileNames;
+        let importedConstraintsFileNames = progress.finished
+            ? progress.importedConstraintsFileNames
+            : importedConstraintsFileNamesOf({ files: progress.files });
         if (!progress.finished) {
             progress.cancel();
             if (workspaceName && jobId) {

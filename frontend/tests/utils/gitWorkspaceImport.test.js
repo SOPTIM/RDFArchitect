@@ -20,7 +20,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
-import { FileState, JobState } from "$lib/utils/importProgress.svelte.js";
+import {
+    FileState,
+    JobState,
+    OutcomeKind,
+} from "$lib/utils/importProgress.svelte.js";
 import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
@@ -129,6 +133,10 @@ describe("GitWorkspaceImport", () => {
                         constraintsFileName: "EQ-SHACL.ttl",
                     },
                 ],
+                outcome: {
+                    kind: OutcomeKind.GRAPHS_IMPORTED,
+                    constraintsFileNames: ["EQ-SHACL.ttl"],
+                },
             },
         });
         const activate = vi

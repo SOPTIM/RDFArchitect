@@ -170,6 +170,7 @@ describe("ImportProgressPanel", () => {
             JobState.COMPLETED,
         );
         status.outcome.schemaNames = ["EQ", "both"];
+        status.outcome.constraintsFileNames = ["EQ-SHACL.ttl", "both.ttl"];
         progress.apply(status);
 
         const text = textOf(render(progress));

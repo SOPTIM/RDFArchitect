@@ -97,12 +97,16 @@ export function importedSchemaNamesOf(status) {
 }
 
 /**
- * The constraints files a job has stored so far, read from a status the backend reported.
+ * The constraints files a job has stored so far, read from a status the backend reported. The
+ * outcome names them once the job has ended; until then, the files that made it through do.
  *
- * @param {{files?: {constraintsFileName?: string|null}[]}|null|undefined} status
+ * @param {{outcome?: {kind: string, constraintsFileNames?: string[]}, files?: {constraintsFileName?: string|null}[]}|null|undefined} status
  * @returns {string[]} the names of the stored constraints files
  */
 export function importedConstraintsFileNamesOf(status) {
+    if (status?.outcome?.kind === OutcomeKind.GRAPHS_IMPORTED) {
+        return status.outcome.constraintsFileNames ?? [];
+    }
     return (status?.files ?? [])
         .map(file => file.constraintsFileName)
         .filter(Boolean);
@@ -150,9 +154,7 @@ export class ImportProgress {
     files = $state([]);
     jobState = $state(JobState.RUNNING);
     importedSchemaNames = $state([]);
-    importedConstraintsFileNames = $derived(
-        importedConstraintsFileNamesOf(this),
-    );
+    importedConstraintsFileNames = $state([]);
     failedImports = $state([]);
     /**
      * What the import could not carry over as the file states it, by the file or profile it was
@@ -337,6 +339,10 @@ export class ImportProgress {
             outcome?.kind === OutcomeKind.GRAPHS_IMPORTED ||
             outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED
                 ? (outcome.schemaNames ?? [])
+                : [];
+        this.importedConstraintsFileNames =
+            outcome?.kind === OutcomeKind.GRAPHS_IMPORTED
+                ? (outcome.constraintsFileNames ?? [])
                 : [];
         this.failedImports =
             outcome?.kind === OutcomeKind.GRAPHS_IMPORTED
