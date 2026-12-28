@@ -457,6 +457,16 @@ function createClassStore() {
         }));
         // A CGMES 2.4.15 profile names itself on a class, and the navigation reads that name.
         graphStore.invalidateWorkspace(workspaceName);
+        // The saved class only names its superclass; the backend adds what it inherits from it.
+        mutateClassInPlace(
+            key,
+            classUUID,
+            prev =>
+                ({
+                    ...prev,
+                    _detailsLoaded: undefined,
+                }) as ClassDtoWithMetadata,
+        );
         console.log(`${LOG_PREFIX} Replaced class classUUID="${classUUID}"`);
         toastStore.success("Class saved", "Changes were applied.");
         return { error: null };
