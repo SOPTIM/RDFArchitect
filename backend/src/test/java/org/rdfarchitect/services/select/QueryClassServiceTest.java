@@ -28,6 +28,8 @@ import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.ClassDTO;
 import org.rdfarchitect.api.dto.ClassMapper;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
@@ -67,6 +69,9 @@ class QueryClassServiceTest {
     private static final String SUB_ENUM_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e30";
     private final GraphIdentifier enumGraphIdentifier =
             new GraphIdentifier("default", "http://example.org/enums");
+    private static final String MULTI_CHILD_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e31";
+    private final GraphIdentifier superClassGraphIdentifier =
+            new GraphIdentifier("default", "http://example.org/superclasses");
 
     @BeforeEach
     void setUp() {
@@ -176,6 +181,42 @@ class QueryClassServiceTest {
     void listSuperClasses_classWithoutASuperClass_isEmpty() {
         assertThat(queryClassService.listSuperClasses(graphIdentifier, UUID.fromString(CLASS_UUID)))
                 .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("picks the first superclass by uri, however the superclasses are read")
+    void getClassInformation_severalSuperClasses_returnsFirstByUri(boolean includeSuperClasses) {
+        loadSuperClasses();
+
+        var classDTO =
+                queryClassService.getClassInformation(
+                        superClassGraphIdentifier, MULTI_CHILD_UUID, includeSuperClasses);
+
+        assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("Bay");
+    }
+
+    @Test
+    @DisplayName("lists the superclasses closest first and those of the same distance by uri")
+    void getClassesReferencingThisClass_severalSuperClasses_returnsClosestFirstThenByUri() {
+        loadSuperClasses();
+
+        var relations =
+                queryClassService.getClassesReferencingThisClass(
+                        superClassGraphIdentifier, UUID.fromString(MULTI_CHILD_UUID));
+
+        assertThat(relations.getClassesReferencingThisClass().get("superClasses"))
+                .extracting(ClassDTO::getLabel)
+                .containsExactly("Bay", "Line", "Switch", "Terminal", "Zone", "Area", "Yard");
+    }
+
+    private void loadSuperClasses() {
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(readMultipartFileFromFile(ENUM_PATH, "several-superclasses.ttl"))
+                        .setGraphName(superClassGraphIdentifier.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, superClassGraphIdentifier, graphSource.graph());
     }
 
     private void loadEnumEntries() {
