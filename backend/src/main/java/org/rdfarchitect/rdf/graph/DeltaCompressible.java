@@ -21,20 +21,19 @@ import lombok.Getter;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphMemFactory;
-import org.apache.jena.graph.GraphUtil;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.graph.compose.CompositionBase;
 import org.apache.jena.graph.impl.SimpleEventManager;
 import org.apache.jena.shared.PrefixMapping;
-import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.util.iterator.ExtendedIterator;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
  * Graph operation for wrapping a base graph and leaving it unchanged while recording all the
- * attempted updates for later access.
+ * attempted updates for later access, until {@link #apply()} writes them into the base graph.
  *
  * <p>The behavior of this class is not well-defined if triples are added to or removed from the
  * base graph, the additions graph, or the deletions graph while this graph is in use.
@@ -58,12 +57,14 @@ public class DeltaCompressible extends CompositionBase {
 
     @Getter private UUID versionId = UUID.randomUUID();
 
+    /** The prefixes the base had before this delta was applied, {@code null} if it kept them. */
+    private Map<String, String> prefixesBefore;
+
     /**
-     * -- GETTER -- Answer whether this delta has been compressed: its content is a base of its own
-     * then, and what it added and removed is no longer known, so it cannot be {@link #rebaseOnto
-     * rebased}.
+     * -- GETTER -- Answer whether this delta was folded from two versions, one of them a change the
+     * user did not make.
      */
-    @Getter private boolean compressed;
+    @Getter private boolean folded;
 
     /**
      * Takes over the identity of the version this delta replaces.
@@ -75,6 +76,7 @@ public class DeltaCompressible extends CompositionBase {
      */
     public void adoptVersionId(UUID replaced) {
         this.versionId = replaced;
+        this.folded = true;
     }
 
     public DeltaCompressible(@NotNull Graph base) {
@@ -85,16 +87,54 @@ public class DeltaCompressible extends CompositionBase {
         this.prefixMapping = new DeltaPrefixMapping(base.getPrefixMapping());
     }
 
+    /**
+     * Writes what this delta changes into its base.
+     *
+     * <p>From then on the delta only records how the base got there: it can be {@link #takeBackFrom
+     * taken back}, but it must not be read as a graph again.
+     */
+    public void apply() {
+        prefixesBefore = hasPrefixChanges() ? base.getPrefixMapping().getNsPrefixMap() : null;
+        replayOnto(base);
+    }
+
+    /**
+     * Makes the changes of this delta to a graph.
+     *
+     * @param graph the graph to change
+     */
+    public void replayOnto(@NotNull Graph graph) {
+        deletions.find().forEachRemaining(graph::delete);
+        additions.find().forEachRemaining(graph::add);
+        var prefixes = graph.getPrefixMapping();
+        prefixMapping.getDeletedPrefixes().keySet().forEach(prefixes::removeNsPrefix);
+        prefixes.setNsPrefixes(prefixMapping.getAddedPrefixes());
+    }
+
+    /**
+     * Takes the changes of this delta out of a graph again.
+     *
+     * <p>That is exact because a delta records only what differs from its base: no addition was
+     * there before, and every deletion was.
+     *
+     * @param graph a graph in the state the base was in right after {@link #apply()}
+     */
+    public void takeBackFrom(@NotNull Graph graph) {
+        additions.find().forEachRemaining(graph::delete);
+        deletions.find().forEachRemaining(graph::add);
+        if (prefixesBefore != null) {
+            graph.getPrefixMapping().clearNsPrefixMap().setNsPrefixes(prefixesBefore);
+        }
+    }
+
+    /**
+     * Forgets what this delta changed. Only for the oldest version kept, which is never taken back.
+     */
     public void compress() {
-        var newBase = GraphFactory.createDefaultGraph();
-        GraphUtil.add(newBase, this.find());
-        // Fold the prefix delta into the new base, then start a fresh (empty) prefix delta.
-        newBase.getPrefixMapping().setNsPrefixes(getPrefixMapping().getNsPrefixMap());
-        base = newBase;
         additions = GraphMemFactory.createDefaultGraph();
         deletions = GraphMemFactory.createDefaultGraph();
         prefixMapping = new DeltaPrefixMapping(base.getPrefixMapping());
-        compressed = true;
+        prefixesBefore = null;
     }
 
     /**
@@ -102,31 +142,24 @@ public class DeltaCompressible extends CompositionBase {
      * and prefixes are added and removed, measured against the new base.
      *
      * <p>The additions and deletions graphs stay the same objects, so whoever holds on to them —
-     * the changelog keeps references for showing what a change did — still sees this delta.
+     * the changelog keeps references for showing what a change did — still sees this delta. They
+     * are only written to if the new base differs in a triple this delta touches.
      *
-     * <p>The triples are replayed, not reconciled: an addition the new base already holds and a
-     * deletion it no longer holds drop out, and nothing else is compared. That is only sound when
-     * the new base differs from the old one in triples this delta does not touch. Where both write
-     * about the same subject, say two positions for one diagram object, the result holds both.
-     *
-     * <p>A {@link #isCompressed() compressed} delta records no additions or deletions, so it would
-     * come out of this equal to the new base; it must not be rebased.
+     * <p>The triples are not reconciled: an addition the new base already holds and a deletion it
+     * no longer holds drop out, and nothing else is compared. That is only sound when the new base
+     * differs from the old one in triples this delta does not touch. Where both write about the
+     * same subject, say two positions for one diagram object, the result holds both.
      *
      * @param newBase the graph this delta now applies to
      */
     public void rebaseOnto(@NotNull Graph newBase) {
-        var added = additions.find().toList();
-        var deleted = deletions.find().toList();
         var addedPrefixes = prefixMapping.getAddedPrefixes();
         var deletedPrefixes = prefixMapping.getDeletedPrefixes();
 
         base = newBase;
-        additions.clear();
-        deletions.clear();
-        prefixMapping = new DeltaPrefixMapping(newBase.getPrefixMapping());
-
-        deleted.forEach(this::performDelete);
-        added.forEach(this::performAdd);
+        additions.find().filterKeep(base::contains).toList().forEach(additions::delete);
+        deletions.find().filterDrop(base::contains).toList().forEach(deletions::delete);
+        prefixMapping = new DeltaPrefixMapping(base.getPrefixMapping());
         deletedPrefixes.keySet().forEach(prefixMapping::removeNsPrefix);
         prefixMapping.setNsPrefixes(addedPrefixes);
     }

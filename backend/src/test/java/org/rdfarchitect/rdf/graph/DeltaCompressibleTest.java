@@ -100,6 +100,7 @@ class DeltaCompressibleTest {
 
         // assertions
         assertThat(deltaCompressible.isIsomorphicWith(compareGraph)).isTrue();
+        deltaCompressible.apply();
         assertThatNoException().isThrownBy(deltaCompressible::compress);
         assertThat(deltaCompressible.isIsomorphicWith(compareGraph)).isTrue();
         assertThat(deltaCompressible.getAdditions().find().toList()).isEmpty();

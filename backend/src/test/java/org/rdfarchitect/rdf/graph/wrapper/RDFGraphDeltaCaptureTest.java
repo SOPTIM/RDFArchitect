@@ -31,10 +31,7 @@ import org.rdfarchitect.exception.graph.GraphVersionControlException;
 
 import java.util.List;
 
-/**
- * Covers reading an older version of a graph without going there: a delta's base is the delta
- * before it, so every version in the chain already composes to the state it left behind.
- */
+/** Covers reading an older version of a graph without going there. */
 class RDFGraphDeltaCaptureTest {
 
     private WorkspaceTransactionContext txnContext;

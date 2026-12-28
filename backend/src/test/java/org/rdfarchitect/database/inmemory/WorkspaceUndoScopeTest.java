@@ -496,6 +496,22 @@ class WorkspaceUndoScopeTest {
         }
 
         @Test
+        void holdingWhatARedoneChangeAdds_staysWhenThatChangeIsUndoneAgain() {
+            createGraph(GRAPH_A);
+            commitLayout(GRAPH_A, moved);
+            commitLayout(GRAPH_A, laidOut);
+            workspace.undo();
+            workspace.undo();
+            commitFirstLayout(GRAPH_A, laidOut);
+            workspace.redo();
+            workspace.redo();
+
+            workspace.undo();
+
+            assertThat(layoutOf(GRAPH_A)).containsExactlyInAnyOrder(moved, laidOut);
+        }
+
+        @Test
         void afterAnUndoOfAVersionThatWasFoldedInto_dropsTheRedoRatherThanEmptyingIt() {
             createGraph(GRAPH_A);
             commitLayout(GRAPH_A, moved);

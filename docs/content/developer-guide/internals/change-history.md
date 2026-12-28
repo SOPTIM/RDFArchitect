@@ -91,6 +91,7 @@ A workspace built from a Fuseki dataset drops its load history, so the first ent
 ## Undo, redo and restore
 
 - `WorkspaceChangeLog` is a single line per workspace. A new commit discards the redo branch.
+- A schema, its SHACL and its layout are each held once, in the version the workspace stands on (`RDFGraphDelta`). A version stores only the triples and namespaces it added and removed. Undo takes them back, redo makes them again.
 - Oldest entries fall off beyond `graph.maxVersions` ([Configuration](/admin-guide/configuration#backend-settings)).
 - Undo refuses if a part of the workspace gained a version no entry recorded (changed outside a workspace transaction).
 - Restoring the whole workspace steps back, or forward to an undone change. It writes nothing.
@@ -106,4 +107,5 @@ In `backend/src/test/java/org/rdfarchitect/`:
 
 - `database/inmemory/`: `WorkspaceTransactionTest`, `TransactionCoordinatorTest`, `ChangeLogAttributionTest`, `RestoreVersionTest`, `WorkspaceUndoScopeTest`
 - `models/changelog/`: `WorkspaceChangeLogTest`, `RevertScopeTest`
+- `rdf/graph/wrapper/`: `RDFGraphDeltaHistoryTest`, `RDFGraphDeltaCaptureTest`, `RDFGraphDeltaPrefixTest`
 - `services/ChangeDescriptionsTest`
