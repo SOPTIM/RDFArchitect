@@ -15,6 +15,8 @@
   -
 -->
 <script>
+    import { editorState } from "$lib/sharedState.svelte.js";
+
     import ClassEditorButtons from "../../src/routes/mainpage/classEditor/components/ClassEditorButtons.svelte";
 
     let { reactiveClass: initialClass } = $props();
@@ -22,11 +24,15 @@
     let reactiveClass = $state.raw(initialClass);
 
     let showDiscardSaveConfirmDialog = $state(false);
-    let classToOpenNext = $state(null);
+    let pendingAction = $state(null);
 
     /** Asks about the unsaved changes, as a click on another class does. */
     export function askBeforeOpening(classUuid) {
-        classToOpenNext = classUuid;
+        pendingAction = () =>
+            editorState.selectedClass.updateValue({
+                type: null,
+                id: classUuid,
+            });
         showDiscardSaveConfirmDialog = true;
     }
 
@@ -39,5 +45,5 @@
 <ClassEditorButtons
     {reactiveClass}
     bind:showDiscardSaveConfirmDialog
-    {classToOpenNext}
+    {pendingAction}
 />

@@ -100,7 +100,7 @@ Files dragged from the file manager open the import dialog with the files alread
 - **Into the middle of an empty workspace** (**No schema yet**): imports into that workspace.
 - **Into the middle of the editor when there is no workspace** (**No workspace yet**): imports into a new workspace.
 - **Onto + next to the workspace tabs:** imports into a new workspace. An Enterprise Architect export dropped here opens the [model import](#xmi-import).
-- **Onto a workspace tab:** switches to that workspace after a moment, so you can drop onto its tree.
+- **Onto a workspace tab:** switches to that workspace after a moment, so you can drop onto its tree. With unsaved changes in the class editor, it does not switch while you drag; dropping onto the tab asks whether to save or discard them.
 
 ## Import a model (Enterprise Architect XMI) {#xmi-import}
 

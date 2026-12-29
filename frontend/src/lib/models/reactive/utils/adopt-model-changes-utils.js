@@ -95,7 +95,7 @@ function adoptModifiedArrayEntries(newArray, oldArray, matchFn, adoptFn) {
                 matchFn(e, backupEntry),
             );
             if (entryInNewArray) {
-                newArray.remove(entryInNewArray, true);
+                newArray.markForRemoval(entryInNewArray);
             }
         }
     }

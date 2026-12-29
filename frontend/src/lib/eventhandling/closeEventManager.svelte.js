@@ -84,9 +84,17 @@ class EventStack {
         }
     }
 
-    guardAction(action) {
+    /**
+     * Runs an action that may close the class editor. Asks first while the editor holds unsaved
+     * edits, and runs the action once they are saved or discarded.
+     *
+     * @param {() => any} action
+     * @param {{offerSave?: boolean}} [options] `offerSave: false` offers only to discard the edits,
+     *     for an action that would take a save back, such as undo
+     */
+    guardAction(action, options) {
         if (this.actionGuard) {
-            const result = this.actionGuard(action);
+            const result = this.actionGuard(action, options);
             return result ?? Promise.resolve(false);
         }
         return action();

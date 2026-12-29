@@ -23,6 +23,7 @@
         getDeletionImpact,
     } from "$lib/api/generated/index.ts";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import {
         editorState,
@@ -271,7 +272,7 @@
     {onClose}
     size="w-1/3 max-w-1/2 max-h-3/4"
     primaryLabel="Delete"
-    onPrimary={submitDeleteRequest}
+    onPrimary={() => eventStack.guardAction(submitDeleteRequest)}
     title={getDialogTitle()}
     primaryVariant="danger"
     titleIcon={faExclamation}

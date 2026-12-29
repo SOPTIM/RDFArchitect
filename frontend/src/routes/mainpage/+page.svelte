@@ -27,6 +27,7 @@
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import { extendSourceRequest } from "$lib/extendSourceRequest.svelte.js";
     import { fileDragState } from "$lib/fileDragState.svelte.js";
+    import { keepClassWithUnsavedEditsOpen } from "$lib/openClassGuard.svelte.js";
     import { DiagramType, editorState } from "$lib/sharedState.svelte.js";
     import { graphStore } from "$lib/stores/graphStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -131,6 +132,7 @@
     }
 
     workspaceState.keepOneActive(() => workspaceNames);
+    keepClassWithUnsavedEditsOpen();
 </script>
 
 <div class="flex h-full w-full flex-col">

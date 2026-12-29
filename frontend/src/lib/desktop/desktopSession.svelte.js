@@ -245,3 +245,5 @@ function warnBeforeUnload(event) {
     // Some browsers only ask when returnValue is set.
     event.returnValue = "";
 }
+
+export { holdsUnappliedEdits, warnBeforeUnload };

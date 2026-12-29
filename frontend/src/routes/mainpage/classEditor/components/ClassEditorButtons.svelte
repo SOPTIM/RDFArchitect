@@ -44,11 +44,9 @@
     let {
         reactiveClass,
         showDiscardSaveConfirmDialog = $bindable(),
-        pendingAction = $bindable(),
-        workspaceOfClassToOpenNext,
-        graphOfClassToOpenNext,
-        classToOpenNext,
-        classTypeOfClassToOpenNext,
+        /** What the question was asked for, done once the edits are saved or discarded. */
+        pendingAction,
+        offerSave = true,
         closeClassEditor,
     } = $props();
 
@@ -76,6 +74,13 @@
         readonly = classEditorContext.readOnly;
         workspaceName = classEditorContext.workspaceName;
         schemaName = classEditorContext.schemaName;
+    });
+
+    // A save that ends while the question is open leaves nothing to ask about.
+    $effect(() => {
+        if (showDiscardSaveConfirmDialog && !reactiveClass?.isModified) {
+            showDiscardSaveConfirmDialog = false;
+        }
     });
 
     onMount(() => {
@@ -106,25 +111,30 @@
         shortcutsUnregister.forEach(unregister => unregister());
     });
 
+    function toClassDto(cls) {
+        return mapReactiveClassToClassDto(
+            cls,
+            classEditorContext.getClassByUuid,
+            classEditorContext.getDatatypeByUri,
+            classEditorContext.getPackageByUuid,
+        );
+    }
+
     /** Resolves to whether the backend accepted the save. */
     function saveChanges() {
-        const saved = saveChangesToBackend(reactiveClass);
+        const saved = saveChangesToBackend();
         datatypesStore.invalidateGraph(workspaceName, schemaName);
         if (reactiveClass.associations.isModified)
             classStore.invalidateGraph(workspaceName, schemaName);
         return saved;
     }
 
-    async function saveChangesToBackend(savedClass) {
+    async function saveChangesToBackend() {
         // The editor may show another schema by the time the save ends.
         const savedWorkspace = workspaceName;
         const savedSchema = schemaName;
-        const classDto = mapReactiveClassToClassDto(
-            savedClass,
-            classEditorContext.getClassByUuid,
-            classEditorContext.getDatatypeByUri,
-            classEditorContext.getPackageByUuid,
-        );
+        const savedClass = reactiveClass;
+        const classDto = toClassDto(savedClass);
         const markSentValuesAsSaved = rememberSentValues(savedClass);
         const { error } = await classStore.replaceClass(
             savedWorkspace,
@@ -134,6 +144,16 @@
         );
         if (!error) {
             markSentValuesAsSaved();
+            // A reload during the save has replaced the reactive class, another class may be open
+            // by now. It shares the edited values, but not which members were added or removed.
+            if (
+                reactiveClass &&
+                reactiveClass !== savedClass &&
+                JSON.stringify(toClassDto(reactiveClass)) ===
+                    JSON.stringify(classDto)
+            ) {
+                reactiveClass.save();
+            }
             // A dialog that saved a member meanwhile has reloaded the class. The class sent here lacks
             // that member, so it must not stay in the cache.
             if (reactiveClass !== savedClass) {
@@ -153,60 +173,28 @@
         }
     }
 
-    function handleCancel() {
-        leavingCancelled = true;
-        pendingAction = null;
-    }
-
     function handleDiscard() {
         reactiveClass.reset();
-        if (pendingAction) {
-            pendingAction();
-            pendingAction = null;
-        } else {
-            editorState.selectedClassWorkspace.updateValue(
-                workspaceOfClassToOpenNext,
-            );
-            editorState.selectedClassGraph.updateValue(graphOfClassToOpenNext);
-            editorState.selectedClass.updateValue({
-                type: classTypeOfClassToOpenNext,
-                id: classToOpenNext,
-            });
-        }
+        pendingAction();
     }
 
-    function openClass() {
-        return JSON.stringify([
-            editorState.selectedClassWorkspace.getValue(),
-            editorState.selectedClassGraph.getValue(),
-            editorState.classEditorSchema.getProperty("schemaName"),
-            editorState.selectedClass.getProperty("id"),
-        ]);
+    function handleCancel() {
+        leavingCancelled = true;
     }
 
     /** Goes on after the save, unless the user has moved on or made new edits meanwhile. */
     async function handleSave() {
-        const openBefore = openClass();
+        const goOn = pendingAction;
+        const openBefore = JSON.stringify(editorState.getOpenClass());
         leavingCancelled = false;
-        if (!(await saveChanges())) return;
         if (
-            pendingAction ||
-            (leavingCancelled && !showDiscardSaveConfirmDialog) ||
-            reactiveClass?.isModified ||
-            openClass() !== openBefore
+            (await saveChanges()) &&
+            !leavingCancelled &&
+            JSON.stringify(editorState.getOpenClass()) === openBefore &&
+            !reactiveClass?.isModified
         ) {
-            return;
+            goOn();
         }
-        // Asked again if the user clicked another class during the save.
-        showDiscardSaveConfirmDialog = false;
-        editorState.selectedClassWorkspace.updateValue(
-            workspaceOfClassToOpenNext,
-        );
-        editorState.selectedClassGraph.updateValue(graphOfClassToOpenNext);
-        editorState.selectedClass.updateValue({
-            type: classTypeOfClassToOpenNext,
-            id: classToOpenNext,
-        });
     }
 </script>
 
@@ -287,5 +275,5 @@
     onCancel={handleCancel}
     onOpenChange={open => !open && handleCancel()}
     disableSave={!reactiveClass?.isValid}
-    hideSave={!!pendingAction}
+    hideSave={!offerSave}
 />

@@ -16,12 +16,15 @@
   -->
 
 <script>
-    import { onDestroy, onMount, setContext } from "svelte";
+    import { onDestroy, onMount, setContext, tick } from "svelte";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
-    import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
+    import {
+        registerUnappliedEdits,
+        warnBeforeUnload,
+    } from "$lib/desktop/desktopSession.svelte.js";
     import {
         eventStack,
         EventType,
@@ -36,6 +39,7 @@
     } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { leavesForAnotherPage } from "$lib/utils/navigation.js";
 
     import ShaclPropertySpecificDialog from "../../shacl/SHACLPropertySpecificDialog.svelte";
     import {
@@ -55,6 +59,8 @@
     import Stereotypes from "./components/stereotypes/Stereotypes.svelte";
     import SuperClass from "./components/SuperClass.svelte";
     import { getPackages } from "./fetch-class-editor-context.js";
+
+    import { beforeNavigate, goto } from "$app/navigation";
 
     const { workspaceName, schemaName, classUuid } = $props();
 
@@ -118,12 +124,10 @@
 
     let showDiscardSaveConfirmDialog = $state(false);
 
-    let workspaceOfClassToOpenNext = $state(null);
-    let graphOfClassToOpenNext = $state(null);
-    let classToOpenNext = $state(null);
-    let classTypeOfClassToOpenNext = $state(null);
-
     let pendingAction = $state(null);
+    let offerSave = $state(true);
+
+    let editorElement = $state(null);
 
     let stopReportingUnappliedEdits = () => {};
 
@@ -184,9 +188,7 @@
         eventStack.addEvent(closeClassEditor, EventType.CLASS_EDITOR);
         eventStack.registerActionGuard(withUnsavedChangesCheck);
         openClassEditor.register(editorSource);
-        stopReportingUnappliedEdits = registerUnappliedEdits(
-            () => !!reactiveClass?.isModified,
-        );
+        stopReportingUnappliedEdits = registerUnappliedEdits(hasUnsavedEdits);
     });
 
     onDestroy(() => {
@@ -196,9 +198,25 @@
         stopReportingUnappliedEdits();
     });
 
-    function withUnsavedChangesCheck(action) {
-        if (reactiveClass?.isModified) {
+    /**
+     * Whether the class has unsaved edits. Text typed into a selection field counts as well: the
+     * field hands it over only when it loses the focus, so it loses the focus here.
+     */
+    function hasUnsavedEdits() {
+        const field = document.activeElement;
+        if (
+            field?.matches("[role=combobox]") &&
+            editorElement?.contains(field)
+        ) {
+            field.blur();
+        }
+        return !!reactiveClass?.isModified;
+    }
+
+    function withUnsavedChangesCheck(action, options) {
+        if (hasUnsavedEdits()) {
             pendingAction = action;
+            offerSave = options?.offerSave ?? true;
             showDiscardSaveConfirmDialog = true;
             return;
         }
@@ -220,22 +238,16 @@
     ) {
         loadingContext = false;
         loadingClass = false;
-        if (!showDiscardSaveConfirmDialog && reactiveClass?.isModified) {
-            showDiscardSaveConfirmDialog = true;
-            workspaceOfClassToOpenNext = workspaceName;
-            graphOfClassToOpenNext = schemaName;
-            classToOpenNext = classUuid;
-            classTypeOfClassToOpenNext = classType;
-            return;
-        }
-        // Opening a class always starts in its own schema again, even when the
-        // editor was switched over to another one before.
-        editorState.clearClassEditorSchema();
-        editorState.selectedClassWorkspace.updateValue(workspaceName);
-        editorState.selectedClassGraph.updateValue(schemaName);
-        editorState.selectedClass.updateValue({
-            type: classType,
-            id: classUuid,
+        withUnsavedChangesCheck(() => {
+            // Opening a class always starts in its own schema again, even when the
+            // editor was switched over to another one before.
+            editorState.clearClassEditorSchema();
+            editorState.selectedClassWorkspace.updateValue(workspaceName);
+            editorState.selectedClassGraph.updateValue(schemaName);
+            editorState.selectedClass.updateValue({
+                type: classType,
+                id: classUuid,
+            });
         });
     }
 
@@ -325,6 +337,21 @@
         propertyShaclRulesDialog.showDialog = true;
     }
 
+    // Another page replaces the editor, whichever way it is opened, such as with the menu, a link
+    // or the browser's Back.
+    beforeNavigate(async navigation => {
+        if (!reactiveClass?.isModified || !leavesForAnotherPage(navigation)) {
+            return;
+        }
+        const target = navigation.to.url;
+        navigation.cancel();
+        await tick();
+        // The dialog of a property asks about its own edits first.
+        if (!document.querySelector('[role="alertdialog"]')) {
+            withUnsavedChangesCheck(() => goto(target));
+        }
+    });
+
     setContext(
         "classEditor",
         createClassEditorContextValue(
@@ -345,7 +372,9 @@
     );
 </script>
 
-<div class="relative h-full w-full">
+<svelte:window onbeforeunload={warnBeforeUnload} />
+
+<div class="relative h-full w-full" bind:this={editorElement}>
     <Splitpanes
         theme="opencgmes-theme"
         horizontal
@@ -383,11 +412,8 @@
                     <ClassEditorButtons
                         {reactiveClass}
                         bind:showDiscardSaveConfirmDialog
-                        bind:pendingAction
-                        {workspaceOfClassToOpenNext}
-                        {graphOfClassToOpenNext}
-                        {classToOpenNext}
-                        {classTypeOfClassToOpenNext}
+                        {pendingAction}
+                        {offerSave}
                         {closeClassEditor}
                     />
                     <div

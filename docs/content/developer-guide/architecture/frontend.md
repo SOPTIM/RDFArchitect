@@ -66,6 +66,8 @@ The mapping between DTOs and wrappers lives in `lib/models/reactive/mapper/`. A 
 - `forceReloadTrigger`: makes every component reload, used after destructive actions
 - `compareState`, `migrationState`: wizard state across pages
 
+`lib/openClassGuard.svelte.js` asks about unsaved class edits before a new selection closes the class editor. Code that changes the selection needs no check of its own. Code that deletes or renames what the open class belongs to calls `eventStack.guardAction` before it starts.
+
 ## Keyboard shortcuts
 
 `lib/eventhandling/shortcutStore.svelte.js` holds the global shortcuts. `+layout.svelte` passes every keydown to it.

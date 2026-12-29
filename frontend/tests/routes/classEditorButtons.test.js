@@ -222,7 +222,9 @@ describe("the question about unsaved changes when another class is opened", () =
         });
 
         test("handleSave_editedAfterAReload_staysOnTheClass", async () => {
-            mounted.reload(createRenamedClass());
+            const reloadedClass = createRenamedClass();
+            reloadedClass.label.value = "Fuse";
+            mounted.reload(reloadedClass);
             await endSave();
 
             expect(editorState.selectedClass.getProperty("id")).toBe(
@@ -279,12 +281,12 @@ describe("the question about unsaved changes when another class is opened", () =
             );
         });
 
-        test("handleSave_askedAgainAndNotAnswered_opensTheClassClickedLast", async () => {
+        test("handleSave_askedAgainAndNotAnswered_opensTheClassAnsweredFor", async () => {
             mounted.askBeforeOpening(THIRD_CLASS);
             await endSave();
 
             expect(editorState.selectedClass.getProperty("id")).toBe(
-                THIRD_CLASS,
+                OTHER_CLASS,
             );
         });
     });

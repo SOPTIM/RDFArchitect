@@ -23,6 +23,7 @@
     import { Fa } from "svelte-fa";
 
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import {
         editorState,
         forceReloadTrigger,
@@ -47,6 +48,14 @@
 
     function onClose() {
         graphs = null;
+    }
+
+    function onPrimary() {
+        if (workspaceName === editorState.selectedWorkspace.getValue()) {
+            eventStack.guardAction(deleteWorkspace);
+        } else {
+            deleteWorkspace();
+        }
     }
 
     async function deleteWorkspace() {
@@ -81,7 +90,7 @@
     {onClose}
     size="w-full max-w-lg"
     primaryLabel="Delete Workspace"
-    onPrimary={deleteWorkspace}
+    {onPrimary}
     title={workspaceName
         ? `Delete Workspace "${workspaceName}"?`
         : "Delete Workspace?"}

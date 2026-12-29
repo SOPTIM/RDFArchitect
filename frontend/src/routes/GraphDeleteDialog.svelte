@@ -19,6 +19,7 @@
     import { faExclamation } from "@fortawesome/free-solid-svg-icons";
 
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { datatypesStore } from "$lib/stores/datatypesStore.ts";
     import { customDiagramStore } from "$lib/stores/diagramStore.ts";
@@ -80,7 +81,7 @@
     {onClose}
     size="w-full max-w-lg"
     primaryLabel="Delete Schema"
-    onPrimary={deleteGraph}
+    onPrimary={() => eventStack.guardAction(deleteGraph)}
     disablePrimary={disableSubmit}
     title={schemaName ? `Delete Schema "${schemaName}"?` : "Delete Schema?"}
     titleIcon={faExclamation}
