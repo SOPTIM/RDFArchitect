@@ -54,9 +54,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /** Reads from a repository on disk, which JGit fetches from the way it fetches over HTTP. */
 class JGitRepositoryAdapterTest {
@@ -354,6 +358,28 @@ class JGitRepositoryAdapterTest {
     }
 
     @Test
+    void read_cancelledWhileDeltasAreResolved_endsTheFetchBeforeDeletingTheRepository()
+            throws Exception {
+        commitSimilarFiles();
+        var cancelled = new AtomicBoolean();
+        var repositoryKept = new AtomicBoolean();
+        BooleanSupplier cancelInDeltaLoop =
+                () -> {
+                    if (!cancelled.get() && isResolvingDeltas()) {
+                        cancelled.set(true);
+                        repositoryKept.set(isRepositoryKeptFor(Duration.ofMillis(300)));
+                    }
+                    return cancelled.get();
+                };
+
+        assertThatThrownBy(() -> read(repositoryUrl, "main", "rdfs", _ -> {}, cancelInDeltaLoop))
+                .isInstanceOf(CancellationException.class);
+
+        assertThat(repositoryKept).isTrue();
+        assertNoRepositoryLeft();
+    }
+
+    @Test
     void read_hostNotAllowed_failsBeforeConnecting() {
         assertProblem(
                 () ->
@@ -407,6 +433,49 @@ class JGitRepositoryAdapterTest {
             assertProblem(read, Problem.PATH_NOT_FOUND);
         }
         assertNoRepositoryLeft();
+    }
+
+    /** JGit sends similar files as deltas. */
+    private void commitSimilarFiles() throws Exception {
+        var text =
+                new Random(1)
+                        .ints(500)
+                        .mapToObj(Integer::toHexString)
+                        .collect(Collectors.joining("\n# ", "# ", "\n"));
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            commit(
+                    git,
+                    Map.of(
+                            "rdfs/Version1.ttl", text + "# 1",
+                            "rdfs/Version2.ttl", text + "# 2",
+                            "rdfs/Version3.ttl", text + "# 3"));
+        }
+    }
+
+    /** Returns whether JGit reports the progress of a delta to the monitor that asks. */
+    private static boolean isResolvingDeltas() {
+        return StackWalker.getInstance()
+                .walk(
+                        frames ->
+                                frames.map(StackWalker.StackFrame::getMethodName)
+                                        .dropWhile(method -> !method.equals("update"))
+                                        .skip(1)
+                                        .findFirst())
+                .filter("resolveDeltas"::equals)
+                .isPresent();
+    }
+
+    /** Keeps the fetch busy, so that a caller that does not wait for its end deletes too early. */
+    private boolean isRepositoryKeptFor(Duration duration) {
+        var end = System.nanoTime() + duration.toNanos();
+        while (System.nanoTime() < end) {
+            LockSupport.parkNanos(1_000_000);
+        }
+        try (var paths = Files.walk(temporaryDirectory)) {
+            return paths.anyMatch(path -> path.getFileName().toString().startsWith("repo"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private GitSnapshot preview(JGitRepositoryAdapter adapter) {
