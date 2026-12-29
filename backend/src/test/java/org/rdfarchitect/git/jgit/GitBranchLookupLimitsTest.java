@@ -109,12 +109,44 @@ class GitBranchLookupLimitsTest {
         assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
+    @Test
+    void listBranches_cancelledWhileDataIsWaiting_disconnects() throws Exception {
+        var refs = advertisement(60_000);
+        var half = refs.length() / 2;
+        var dataIsWaiting = new AtomicBoolean();
+        answer(
+                out -> {
+                    write(out, OK + "\r\n" + refs.substring(0, half));
+                    dataIsWaiting.set(true);
+                    write(out, refs.substring(half));
+                    dripRefs(out, 60_000);
+                });
+
+        assertThatThrownBy(() -> listBranches(dataIsWaiting::get))
+                .isInstanceOf(CancellationException.class);
+
+        assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    void listBranches_answerIsNotInTheAnnouncedGzipFormat_disconnects() throws Exception {
+        answer(
+                out -> {
+                    write(out, OK + "Content-Encoding: gzip\r\n\r\n");
+                    dripRefs(out, 0);
+                });
+
+        assertProblem(() -> false, Problem.REPOSITORY_NOT_ACCESSIBLE);
+
+        assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void listBranches_answerLargerThanTheLimit_failsWithSizeLimitExceeded(boolean compressed)
             throws Exception {
         properties.setMaxSize(DataSize.ofKilobytes(64));
-        answer(out -> send(out, advertisement(5_000), compressed));
+        answer(out -> send(out, advertisement(5_000) + "0000", compressed));
 
         assertProblem(() -> false, Problem.SIZE_LIMIT_EXCEEDED);
     }
@@ -123,7 +155,7 @@ class GitBranchLookupLimitsTest {
     @ValueSource(booleans = {false, true})
     void listBranches_answerWithinTheLimits_returnsTheBranches(boolean compressed)
             throws Exception {
-        answer(out -> send(out, advertisement(3), compressed));
+        answer(out -> send(out, advertisement(3) + "0000", compressed));
 
         assertThat(listBranches(() -> false).branches())
                 .containsExactly("branch-0", "branch-1", "branch-2");
@@ -177,9 +209,21 @@ class GitBranchLookupLimitsTest {
     /** Sends a little every few milliseconds until the client disconnects. */
     private static void drip(OutputStream out, boolean inHeaders)
             throws IOException, InterruptedException {
-        write(out, inHeaders ? OK : OK + "\r\n" + pktLine("# service=git-upload-pack\n") + "0000");
+        if (!inHeaders) {
+            write(out, OK + "\r\n" + advertisement(0));
+            dripRefs(out, 0);
+        }
+        write(out, OK);
         for (var index = 0; ; index++) {
-            write(out, inHeaders ? "X-Header-" + index + ": x\r\n" : ref(index));
+            write(out, "X-Header-" + index + ": x\r\n");
+            Thread.sleep(50);
+        }
+    }
+
+    private static void dripRefs(OutputStream out, int firstIndex)
+            throws IOException, InterruptedException {
+        for (var index = firstIndex; ; index++) {
+            write(out, ref(index));
             Thread.sleep(50);
         }
     }
@@ -194,12 +238,13 @@ class GitBranchLookupLimitsTest {
         out.flush();
     }
 
+    /** Returns the start of an answer, without the flush packet that ends the refs. */
     private static String advertisement(int branches) {
         var body = new StringBuilder(pktLine("# service=git-upload-pack\n") + "0000");
         for (var index = 0; index < branches; index++) {
             body.append(ref(index));
         }
-        return body.append("0000").toString();
+        return body.toString();
     }
 
     private static String ref(int index) {
