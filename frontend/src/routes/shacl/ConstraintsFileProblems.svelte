@@ -36,6 +36,9 @@
         onReveal,
     } = $props();
 
+    /** The most problems listed, because thousands of rows block the page. */
+    const MAX_LISTED = 500;
+
     const findings = $derived(check?.result?.findings ?? []);
     const counts = $derived(countBySeverity(findings));
     const skippedSchemas = $derived(check?.result?.skippedSchemas ?? []);
@@ -75,6 +78,9 @@
                 problems are not shown.
             {:else if check?.result}
                 {findings.length ? "" : "No problems found."}
+                {findings.length > MAX_LISTED
+                    ? `Only the first ${MAX_LISTED} of ${findings.length} problems are listed.`
+                    : ""}
                 {check.result.schemasChecked || indexFailed
                     ? ""
                     : "Terms were not checked: no schema of the workspace is a CIM profile."}
@@ -87,7 +93,7 @@
     </header>
     {#if findings.length}
         <ul class="min-h-0 overflow-y-auto">
-            {#each findings as finding, index (index)}
+            {#each findings.slice(0, MAX_LISTED) as finding, index (index)}
                 {@const meta = severityMeta(finding.severity)}
                 <li>
                     <button

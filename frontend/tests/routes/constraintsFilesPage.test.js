@@ -719,6 +719,21 @@ test("delete_otherFileEditedWhileDeleting_keepsThatFile", async () => {
     expect(editor().value).toBe("b edited\n");
 });
 
+test("check_moreProblemsThanListed_listsTheFirstOnesAndTheTotal", async () => {
+    const found = Array.from({ length: 501 }, (_, index) => ({
+        ...UNKNOWN_CLASS,
+        line: index + 1,
+    }));
+    files.checkFile.mockResolvedValueOnce(findings("a", "ra", found));
+
+    await click("A.ttl");
+
+    expect(document.querySelectorAll("[aria-label=Problems] li")).toHaveLength(
+        500,
+    );
+    expect(problems()).toContain("first 500 of 501 problems");
+});
+
 test("checkOpenFile_findingWithLine_jumpsToItsLine", async () => {
     files.checkFile.mockResolvedValueOnce(findings("a", "ra", [UNKNOWN_CLASS]));
     await click("A.ttl");
