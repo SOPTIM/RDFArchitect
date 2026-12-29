@@ -23,6 +23,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
+import org.apache.jena.rdf.model.Property;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.changes.triplechanges.TripleClassChange;
@@ -33,6 +34,8 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -41,9 +44,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @UtilityClass
 public class TripleChangeAnalyser {
+
+    private static final List<Node> MULTI_VALUED_PREDICATES =
+            Stream.concat(Stream.of(CIMS.stereotype), SchemaOrg.domainIncludes.stream())
+                    .map(Property::asNode)
+                    .toList();
 
     public List<TriplePackageChange> compareGraphs(Graph originalGraph, Graph updatedGraph) {
         var result = new ArrayList<TriplePackageChange>();
@@ -199,8 +208,8 @@ public class TripleChangeAnalyser {
 
     /**
      * Compares the properties of a resource in the original graph with the properties of the same
-     * resource in the updated graph. Triples with the predicate RDFA.uuid are ignored, as they are
-     * originally only present in the InMemoryGraph.
+     * resource in the updated graph. Internal triples, see {@link DerivedDomainUtils#isInternal},
+     * are ignored.
      *
      * @param originalGraph The original version to compare to.
      * @param updatedGraph The Graph which is compared to the original graph.
@@ -210,52 +219,64 @@ public class TripleChangeAnalyser {
      */
     private List<TriplePropertyChange> compareResource(
             Graph originalGraph, Graph updatedGraph, String uri) {
-        var originalTriples =
-                originalGraph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY).toList();
-        var updatedTriples =
-                updatedGraph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY).toList();
+        var originalTriples = schemaTriplesOf(uri, originalGraph);
+        var updatedTriples = schemaTriplesOf(uri, updatedGraph);
         var propertyChanges = new ArrayList<TriplePropertyChange>();
 
         propertyChanges.addAll(compareSimplePredicates(originalTriples, updatedTriples));
-        propertyChanges.addAll(compareStereotypes(originalTriples, updatedTriples));
+        for (var predicate : MULTI_VALUED_PREDICATES) {
+            propertyChanges.addAll(compareValueSets(predicate, originalTriples, updatedTriples));
+        }
 
         return propertyChanges;
     }
 
-    private List<TriplePropertyChange> compareStereotypes(
-            List<Triple> originalTriples, List<Triple> updatedTriples) {
+    private List<Triple> schemaTriplesOf(String uri, Graph graph) {
+        return graph.find(NodeFactory.createURI(uri), Node.ANY, Node.ANY)
+                .mapWith(
+                        triple ->
+                                triple.getPredicate().equals(RDFA.furtherComment.asNode())
+                                        ? Triple.create(
+                                                triple.getSubject(),
+                                                RDFS.comment.asNode(),
+                                                triple.getObject())
+                                        : triple)
+                .filterDrop(triple -> DerivedDomainUtils.isInternal(triple, graph))
+                .toList();
+    }
+
+    /** Compares a predicate that can have several values per resource. */
+    private List<TriplePropertyChange> compareValueSets(
+            Node predicate, List<Triple> originalTriples, List<Triple> updatedTriples) {
         var changes = new ArrayList<TriplePropertyChange>();
 
-        var originalStereotypes =
-                originalTriples.stream()
-                        .filter(triple -> triple.getPredicate().equals(CIMS.stereotype.asNode()))
-                        .map(triple -> triple.getObject().toString())
-                        .collect(Collectors.toSet());
-        var updatedStereotypes =
-                updatedTriples.stream()
-                        .filter(triple -> triple.getPredicate().equals(CIMS.stereotype.asNode()))
-                        .map(triple -> triple.getObject().toString())
-                        .collect(Collectors.toSet());
+        var originalValues = valuesOf(predicate, originalTriples);
+        var updatedValues = valuesOf(predicate, updatedTriples);
 
-        for (var originalStereotype : originalStereotypes) {
-            if (!updatedStereotypes.contains(originalStereotype)) {
+        for (var originalValue : originalValues) {
+            if (!updatedValues.remove(originalValue)) {
                 var change = new TriplePropertyChange();
-                change.setPredicate(CIMS.stereotype.toString());
-                change.setFrom(originalStereotype);
+                change.setPredicate(predicate.toString());
+                change.setFrom(originalValue);
                 changes.add(change);
-            } else {
-                updatedStereotypes.remove(originalStereotype);
             }
         }
 
-        for (var updatedStereotype : updatedStereotypes) {
+        for (var updatedValue : updatedValues) {
             var change = new TriplePropertyChange();
-            change.setPredicate(CIMS.stereotype.toString());
-            change.setTo(updatedStereotype);
+            change.setPredicate(predicate.toString());
+            change.setTo(updatedValue);
             changes.add(change);
         }
 
         return changes;
+    }
+
+    private Set<String> valuesOf(Node predicate, List<Triple> triples) {
+        return triples.stream()
+                .filter(triple -> triple.getPredicate().equals(predicate))
+                .map(triple -> triple.getObject().toString())
+                .collect(Collectors.toSet());
     }
 
     private List<TriplePropertyChange> compareSimplePredicates(
@@ -264,17 +285,21 @@ public class TripleChangeAnalyser {
 
         var originalValues =
                 originalTriples.stream()
-                        .filter(triple -> !triple.getPredicate().equals(CIMS.stereotype.asNode()))
+                        .filter(triple -> !MULTI_VALUED_PREDICATES.contains(triple.getPredicate()))
                         .collect(
                                 Collectors.toMap(
-                                        Triple::getPredicate, Triple::getObject, (a, _) -> a));
+                                        Triple::getPredicate,
+                                        Triple::getObject,
+                                        TripleChangeAnalyser::firstByText));
 
         var updatedValues =
                 updatedTriples.stream()
-                        .filter(triple -> !triple.getPredicate().equals(CIMS.stereotype.asNode()))
+                        .filter(triple -> !MULTI_VALUED_PREDICATES.contains(triple.getPredicate()))
                         .collect(
                                 Collectors.toMap(
-                                        Triple::getPredicate, Triple::getObject, (a, _) -> a));
+                                        Triple::getPredicate,
+                                        Triple::getObject,
+                                        TripleChangeAnalyser::firstByText));
 
         Set<Node> allPredicates = new HashSet<>();
         allPredicates.addAll(originalValues.keySet());
@@ -290,13 +315,13 @@ public class TripleChangeAnalyser {
         return changes;
     }
 
+    /** Picks the same value of a predicate in both schemas, whatever order they list them in. */
+    private Node firstByText(Node a, Node b) {
+        return a.toString().compareTo(b.toString()) <= 0 ? a : b;
+    }
+
     private static TriplePropertyChange comparePredicate(
             Node predicate, Map<Node, Node> originalValues, Map<Node, Node> updatedValues) {
-        // ignore uuid predicates, stereotypes are handled separately
-        if (predicate.equals(RDFA.uuid.asNode())) {
-            return null;
-        }
-
         var from = originalValues.get(predicate);
         var to = updatedValues.get(predicate);
         var valuesDiffer = !Objects.equals(from, to);
@@ -350,7 +375,8 @@ public class TripleChangeAnalyser {
         for (String attributeURI : attributes) {
             var nestedChange = new TripleResourceChange();
             nestedChange.setUri(attributeURI);
-            nestedChange.setLabel(new URI(attributeURI).getSuffix().split("\\.", 2)[1]);
+            var suffix = new URI(attributeURI).getSuffix();
+            nestedChange.setLabel(suffix.substring(suffix.indexOf('.') + 1));
 
             var attrChanges = compareResource(originalGraph, updatedGraph, attributeURI);
             if (!attrChanges.isEmpty()) {

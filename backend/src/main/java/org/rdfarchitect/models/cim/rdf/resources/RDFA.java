@@ -19,6 +19,7 @@ package org.rdfarchitect.models.cim.rdf.resources;
 
 import lombok.experimental.UtilityClass;
 
+import org.apache.jena.graph.Node;
 import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.ResourceFactory;
 
@@ -29,8 +30,26 @@ public class RDFA {
 
     public final Property uuid = ResourceFactory.createProperty("http://example.org#uuid");
 
+    /** Marks the {@code rdfs:domain} of a property as derived by naming the same class. */
+    public final Property derivedDomain = ResourceFactory.createProperty(URI + "derivedDomain");
+
+    /** Holds the comments of a class or property that the editor does not show. */
+    public final Property furtherComment = ResourceFactory.createProperty(URI + "furtherComment");
+
     public final String NS_PREFIX = "rdfa";
 
     public final String NS_PREFIX_SHACL = "rdfash";
     public final String NS_URI_SHACL = "http://example.com/shacl#";
+
+    /**
+     * Checks whether a predicate is only used internally and never part of an exported schema.
+     *
+     * @param predicate the predicate to check
+     * @return true if it is internal, otherwise false
+     */
+    public boolean isInternal(Node predicate) {
+        return predicate.equals(uuid.asNode())
+                || predicate.equals(derivedDomain.asNode())
+                || predicate.equals(furtherComment.asNode());
+    }
 }
