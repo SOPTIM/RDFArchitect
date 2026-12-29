@@ -150,7 +150,7 @@ public class SHACLFromCIMGenerator {
     /**
      * Instantiable classes get a node shape, and so do compound classes, whose values are nested
      * blank nodes typed with the class. A compound class with the stereotype {@code rdf}, such as
-     * {@code Statements}, gets none: RDF/XML parsers read its values as {@code rdf:XMLLiteral}.
+     * {@code Statements}, gets none, so the attributes inside its blank nodes are not checked.
      */
     private static boolean hasNodeShape(Resource classResource) {
         return CIMClassUtils.isInstantiableClass(classResource)
