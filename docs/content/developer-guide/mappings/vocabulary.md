@@ -62,7 +62,7 @@ The class view, diagrams, search, comparison, migration and SHACL generation fin
 - `https://rdf-architect.soptim.de#derivedDomain` names the same class and marks the `rdfs:domain` as derived.
 - Schema and workspace content exports, workspace files and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
 - Opening a workspace file and loading a schema from Fuseki derive the domain again. Of several comments, the editor then shows the first in alphabetical order. Snapshots keep both statements and the shown comment.
-- The migration treats a derived domain like a stated one.
+- The migration treats a derived domain like a stated one. A property stays in its old class while it still includes it. A property that only the new schema has prefers a class that lost a property, because it can be a renamed one (`DerivedDomainUtils.keepDomains`).
 
 ## Saving {#saving}
 
