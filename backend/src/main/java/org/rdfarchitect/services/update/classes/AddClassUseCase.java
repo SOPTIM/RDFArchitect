@@ -34,7 +34,8 @@ public interface AddClassUseCase {
      * @param classURIPrefix The prefix of the class to be added.
      * @param className The name of the class to be added.
      * @param classLayoutPosition The initial diagram position of the class, or {@code null} to
-     *     place the class at the origin.
+     *     place the class at the origin. Without a position, a package that was never opened gets
+     *     no layout data.
      * @return The UUID of the newly created class.
      */
     UUID addClass(
