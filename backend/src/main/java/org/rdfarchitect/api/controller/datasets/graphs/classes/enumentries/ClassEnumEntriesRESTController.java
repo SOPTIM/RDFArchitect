@@ -83,7 +83,9 @@ public class ClassEnumEntriesRESTController {
 
         var newEnumEntryUUID =
                 replaceOrCreateEnumEntryUseCase.replaceOrCreateEnumEntry(
-                        new GraphIdentifier(workspaceName, schemaName), enumEntry);
+                        new GraphIdentifier(workspaceName, schemaName),
+                        UUID.fromString(classUUID),
+                        enumEntry);
 
         logger.info(
                 "Sending response to PUT request: \"/api/workspaces/{{}}/schemas/{{}}/classes/{{}}/enumentries/{{}}\" from \"{}\".",

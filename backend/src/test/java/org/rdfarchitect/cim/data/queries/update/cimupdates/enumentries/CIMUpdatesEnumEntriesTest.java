@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.cim.data.queries.update.cimupdates.CIMUpdatesTestBase;
+import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.CIMEnumEntry;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
@@ -39,6 +40,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 
 import java.util.List;
 
@@ -331,13 +333,13 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
             addGraphFromFile(ENUM_CLASS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceEnumEntries(
+            executeWriteTransaction(
+                    graph ->
+                            CIMUpdates.replaceClass(
+                                    graph,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    MY_UUID,
-                                    List.of(enumEntryRequired))
-                            .build());
+                                    enumClassWith(enumEntryRequired),
+                                    false));
 
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {
@@ -367,6 +369,22 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
                                                         ENUM_ENTRY_LABEL, "en")))
                         .isTrue();
             }
+        }
+
+        private CIMClassUMLAdapted enumClassWith(CIMEnumEntry enumEntry) {
+            var enumClass =
+                    new CIMClassUMLAdapted(
+                            CIMClass.builder()
+                                    .uuid(MY_UUID)
+                                    .uri(new URI(CLASS_URI))
+                                    .label(new RDFSLabel(CLASS_LABEL, "en"))
+                                    .stereotypes(
+                                            List.of(
+                                                    new CIMSStereotype(
+                                                            CIMStereotypes.enumerationString)))
+                                    .build());
+            enumClass.setEnumEntries(List.of(enumEntry));
+            return enumClass;
         }
     }
 }
