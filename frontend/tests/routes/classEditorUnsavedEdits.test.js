@@ -18,6 +18,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import {
     ClassType,
     editorState,
@@ -53,6 +54,17 @@ function openClass(classUUID) {
         packageUUID: "p-1",
         classUUID,
     });
+}
+
+/** Navigates as the router does: every component may cancel. */
+function navigateTo(path) {
+    const cancel = vi.fn();
+    const from = { url: new URL("/mainpage", "http://localhost") };
+    const to = { url: new URL(path, "http://localhost") };
+    vi.mocked(beforeNavigate).mock.calls.forEach(([guard]) =>
+        guard({ from, to, cancel }),
+    );
+    return { cancel, to };
 }
 
 function comment() {
@@ -255,6 +267,31 @@ describe("a selection that closes the class editor or opens another class", () =
         expect(selection()).not.toEqual(before);
     });
 
+    test.each([
+        ["open another class", () => openClass(OTHER_CLASS)],
+        ["press Escape", () => eventStack.executeNewestEvent()],
+        ["go back to another page", () => navigateTo("/changelog")],
+    ])(
+        "leaveClass_textStillInASelectionField_asksAndKeepsIt (%s)",
+        async (_, leave) => {
+            const label = [...target.querySelectorAll("label")].find(
+                ({ textContent }) => textContent === "Derived from",
+            );
+            const superClass = document.getElementById(label.htmlFor);
+            superClass.focus();
+            superClass.value = "http://example.org/#Thing";
+            superClass.dispatchEvent(new Event("input", { bubbles: true }));
+            await settle();
+
+            leave();
+            await settle();
+            expect(question()).not.toBeNull();
+            await answer("Cancel");
+
+            expect(superClass.value).toBe("http://example.org/#Thing");
+        },
+    );
+
     test("leaveClass_saveRefused_keepsTheClassOpen", async () => {
         vi.mocked(classStore.replaceClass).mockResolvedValueOnce({
             error: { status: 409 },
@@ -347,14 +384,9 @@ test("renameGraph_unsavedEdits_keepsThemWithoutAsking", async () => {
 });
 
 test("openAnotherPage_unsavedEdits_goesOnOnceDiscarded", async () => {
-    const to = { url: new URL("/changelog", "http://localhost") };
-    const from = { url: new URL("/mainpage", "http://localhost") };
-    const cancel = vi.fn();
     await editComment();
 
-    vi.mocked(beforeNavigate).mock.calls.forEach(([guard]) =>
-        guard({ from, to, cancel }),
-    );
+    const { cancel, to } = navigateTo("/changelog");
     await settle();
     expect(cancel).toHaveBeenCalled();
     expect(goto).not.toHaveBeenCalled();

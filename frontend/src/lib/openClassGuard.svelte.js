@@ -21,6 +21,8 @@ import { holdsUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
 import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 
+import { beforeNavigate } from "$app/navigation";
+
 /**
  * Asks about unsaved class edits whenever a new selection closes the class editor or opens another
  * class in it, whatever changed the selection. The selection stays as it was until the user
@@ -33,6 +35,10 @@ export function keepClassWithUnsavedEditsOpen() {
     let openClass = null;
     let openClassMoves = 0;
     let restoreSelection = null;
+
+    // The browser's Back leaves the focus in the field. The check makes a selection field hand over
+    // its typed text before the class editor, which registers later, decides whether to ask.
+    beforeNavigate(() => void holdsUnappliedEdits());
 
     $effect.pre(() => {
         const selectedClass = editorState.getOpenClass();

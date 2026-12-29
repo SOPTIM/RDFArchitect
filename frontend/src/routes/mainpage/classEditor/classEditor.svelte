@@ -127,6 +127,8 @@
     let pendingAction = $state(null);
     let offerSave = $state(true);
 
+    let editorElement = $state(null);
+
     let stopReportingUnappliedEdits = () => {};
 
     let isEnum = $derived(
@@ -186,9 +188,7 @@
         eventStack.addEvent(closeClassEditor, EventType.CLASS_EDITOR);
         eventStack.registerActionGuard(withUnsavedChangesCheck);
         openClassEditor.register(editorSource);
-        stopReportingUnappliedEdits = registerUnappliedEdits(
-            () => !!reactiveClass?.isModified,
-        );
+        stopReportingUnappliedEdits = registerUnappliedEdits(hasUnsavedEdits);
     });
 
     onDestroy(() => {
@@ -198,8 +198,23 @@
         stopReportingUnappliedEdits();
     });
 
+    /**
+     * Whether the class has unsaved edits. Text typed into a selection field counts as well: the
+     * field hands it over only when it loses the focus, so it loses the focus here.
+     */
+    function hasUnsavedEdits() {
+        const field = document.activeElement;
+        if (
+            field?.matches("[role=combobox]") &&
+            editorElement?.contains(field)
+        ) {
+            field.blur();
+        }
+        return !!reactiveClass?.isModified;
+    }
+
     function withUnsavedChangesCheck(action, options) {
-        if (reactiveClass?.isModified) {
+        if (hasUnsavedEdits()) {
             pendingAction = action;
             offerSave = options?.offerSave ?? true;
             showDiscardSaveConfirmDialog = true;
@@ -359,7 +374,7 @@
 
 <svelte:window onbeforeunload={warnBeforeUnload} />
 
-<div class="relative h-full w-full">
+<div class="relative h-full w-full" bind:this={editorElement}>
     <Splitpanes
         theme="opencgmes-theme"
         horizontal
