@@ -18,7 +18,10 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
+import {
+    forceReloadTrigger,
+    multiSelectState,
+} from "$lib/sharedState.svelte.js";
 import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
 
 import CrossProfileDiagramsSection from "../../src/routes/mainpage/packageNavigation/CrossProfileDiagramsSection.svelte";
@@ -64,6 +67,14 @@ function entryLabels() {
     );
 }
 
+function clickEntry(label, modifiers) {
+    [...target.querySelectorAll(".nav-entry")]
+        .find(entry => entry.textContent.trim() === label)
+        .dispatchEvent(
+            new MouseEvent("click", { bubbles: true, detail: 1, ...modifiers }),
+        );
+}
+
 function classNamed(label) {
     return { uuid: label, label };
 }
@@ -85,6 +96,7 @@ describe("CrossProfileDiagramsSection", () => {
         if (mounted) await destroy();
         target?.remove();
         target = null;
+        multiSelectState.clear();
     });
 
     test("expand_workspaceWithClasses_listsThemBelowTheMergedView", async () => {
@@ -100,6 +112,40 @@ describe("CrossProfileDiagramsSection", () => {
         await settle();
 
         expect(entryLabels()).toEqual(["Merged View", "Substation"]);
+    });
+
+    test("expand_unsortedClasses_listsThemByLabel", async () => {
+        vi.mocked(crossProfileStore.getDiagram).mockResolvedValue({
+            classes: ["Equipment", "ActivePower", "Terminal"].map(classNamed),
+        });
+        await render();
+        await toggle();
+
+        expect(entryLabels()).toEqual([
+            "Merged View",
+            "ActivePower",
+            "Equipment",
+            "Terminal",
+        ]);
+    });
+
+    test("shiftClick_afterCtrlClick_selectsTheListedRange", async () => {
+        vi.mocked(crossProfileStore.getDiagram).mockResolvedValue({
+            classes: ["Equipment", "ActivePower", "Terminal", "Switch"].map(
+                classNamed,
+            ),
+        });
+        await render();
+        await toggle();
+
+        clickEntry("ActivePower", { ctrlKey: true });
+        clickEntry("Switch", { shiftKey: true });
+
+        expect(multiSelectState.getSelected().map(e => e.classLabel)).toEqual([
+            "ActivePower",
+            "Equipment",
+            "Switch",
+        ]);
     });
 
     test("reload_listCollapsed_requestsNothingUntilExpanded", async () => {

@@ -28,8 +28,11 @@
     import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
 
     import ClassEntry from "./ClassEntry.svelte";
+    import { compareByLabel } from "./packageNavigationUtils.svelte.js";
 
     let { workspaceNavEntry, crossProfileID, readonly = false } = $props();
+
+    const NO_SCHEMA = { id: null };
 
     let isOpen = $state(false);
     let classes = $state([]);
@@ -40,6 +43,26 @@
                 workspaceNavEntry.label &&
             editorState.selectedDiagram.getProperty("type") ===
                 DiagramType.CROSS_PROFILE,
+    );
+
+    const classNavEntries = $derived(
+        classes
+            .map(cls => ({
+                id: cls.uuid,
+                label: cls.label,
+                tooltip: cls.label,
+                parent: {
+                    id: crossProfileID,
+                    open: () => selectMergedView(),
+                },
+            }))
+            .sort(compareByLabel),
+    );
+    const rangeSiblings = $derived(
+        classNavEntries.map(classNavEntry => ({
+            classNavEntry,
+            graphNavEntry: NO_SCHEMA,
+        })),
     );
 
     $effect(() => {
@@ -99,22 +122,15 @@
     />
 </div>
 
-{#if isOpen && classes.length > 0}
+{#if isOpen && classNavEntries.length > 0}
     <div class="flex w-full flex-col items-stretch gap-[0.1rem]">
-        {#each classes as cls (cls.uuid)}
+        {#each classNavEntries as classNavEntry (classNavEntry.id)}
             <ClassEntry
                 {workspaceNavEntry}
                 diagramId={editorState.selectedDiagram.getProperty("id")}
-                graphNavEntry={{ id: null }}
-                classNavEntry={{
-                    id: cls.uuid,
-                    label: cls.label,
-                    tooltip: cls.label,
-                    parent: {
-                        id: crossProfileID,
-                        open: () => selectMergedView(),
-                    },
-                }}
+                graphNavEntry={NO_SCHEMA}
+                {classNavEntry}
+                {rangeSiblings}
                 classType={ClassType.MERGED_CLASS}
                 diagramType={DiagramType.CROSS_PROFILE}
                 {readonly}
