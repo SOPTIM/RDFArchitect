@@ -45,7 +45,7 @@ async function render() {
     await settle();
 }
 
-async function expand() {
+async function toggle() {
     target
         .querySelector(".nav-entry__chevron")
         .dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -87,9 +87,9 @@ describe("CrossProfileDiagramsSection", () => {
         target = null;
     });
 
-    test("mount_workspaceWithClasses_listsThemBelowTheMergedView", async () => {
+    test("expand_workspaceWithClasses_listsThemBelowTheMergedView", async () => {
         await render();
-        await expand();
+        await toggle();
 
         expect(entryLabels()).toEqual(["Merged View", "Terminal"]);
 
@@ -102,15 +102,30 @@ describe("CrossProfileDiagramsSection", () => {
         expect(entryLabels()).toEqual(["Merged View", "Substation"]);
     });
 
+    test("reload_listCollapsed_requestsNothingUntilExpanded", async () => {
+        await render();
+        forceReloadTrigger.trigger();
+        await settle();
+
+        expect(crossProfileStore.getDiagram).not.toHaveBeenCalled();
+
+        await toggle();
+        await toggle();
+        forceReloadTrigger.trigger();
+        await settle();
+
+        expect(crossProfileStore.getDiagram).toHaveBeenCalledTimes(1);
+    });
+
     test("reload_earlierLoadAnswersLast_keepsTheNewerClasses", async () => {
         let answerEarlierLoad;
         vi.mocked(crossProfileStore.getDiagram).mockReturnValueOnce(
             new Promise(resolve => (answerEarlierLoad = resolve)),
         );
         await render();
+        await toggle();
         forceReloadTrigger.trigger();
         await settle();
-        await expand();
 
         answerEarlierLoad({ classes: [classNamed("Deleted")] });
         await settle();
@@ -120,6 +135,7 @@ describe("CrossProfileDiagramsSection", () => {
 
     test("unmount_workspaceRenamedOrDeleted_requestsNothing", async () => {
         await render();
+        await toggle();
         vi.mocked(crossProfileStore.getDiagram).mockClear();
 
         await destroy();

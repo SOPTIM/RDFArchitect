@@ -44,6 +44,11 @@
 
     $effect(() => {
         forceReloadTrigger.subscribe();
+        if (!isOpen) {
+            classes = [];
+            return;
+        }
+
         const cancellation = { cancelled: false };
         loadClasses(workspaceNavEntry.label, cancellation);
 
@@ -84,7 +89,7 @@
         level={1}
         label="Merged View"
         icon={faObjectGroup}
-        hasChildren={classes.length > 0}
+        hasChildren
         expanded={isOpen}
         isSelected={isMergedViewSelected}
         onclick={() => {
