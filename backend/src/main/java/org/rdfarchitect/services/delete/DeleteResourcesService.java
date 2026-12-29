@@ -204,12 +204,12 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
 
             if (isReferencedElsewhere(model, current)) {
                 var uuidStmt = current.getProperty(RDFA.uuid);
-                current.listProperties().forEach(model::remove);
+                current.listProperties().toList().forEach(model::remove);
                 if (uuidStmt != null) {
                     model.add(uuidStmt);
                 }
             } else {
-                current.listProperties().forEach(model::remove);
+                current.listProperties().toList().forEach(model::remove);
             }
         }
     }

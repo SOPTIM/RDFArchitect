@@ -44,7 +44,10 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.Workspace;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 
 import java.io.IOException;
@@ -386,6 +389,50 @@ class DeleteResourcesServiceTest {
                 GRAPH_IDENTIFIER, List.of(request(ASSOCIATED_CLASS_UUID, DeleteAction.DELETE)));
 
         assertResourceFullyPresent("AssociatedClass.ChildClass");
+    }
+
+    // ==================== Delete the classes of a property with several classes ===========
+
+    /** Adds an attribute that names AssociatedClass, which the editor shows, and ParentClass. */
+    private void addAttributeOfTwoClasses() {
+        try (var transaction = workspace.begin(ReadWrite.WRITE)) {
+            var model =
+                    ModelFactory.createModelForGraph(
+                            transaction.graph(GRAPH_IDENTIFIER.schemaName()).getRdfGraph());
+            var domainIncludes = SchemaOrg.domainIncludes.getFirst();
+            model.createResource(CIM_NS + "title", RDF.Property)
+                    .addProperty(CIMS.stereotype, CIMStereotypes.attribute)
+                    .addProperty(CIMS.datatype, model.getResource(CIM_NS + "DatatypeClass"))
+                    .addProperty(domainIncludes, model.getResource(CIM_NS + "AssociatedClass"))
+                    .addProperty(domainIncludes, model.getResource(CIM_NS + "ParentClass"));
+            DerivedDomainUtils.deriveDomains(model);
+            transaction.commit("added an attribute of two classes");
+        }
+    }
+
+    @Test
+    void executeDeleteRequests_oneClassOfAttributeOfTwoClasses_movesAttribute() {
+        addAttributeOfTwoClasses();
+
+        service.executeDeleteRequests(
+                GRAPH_IDENTIFIER, List.of(request(ASSOCIATED_CLASS_UUID, DeleteAction.DELETE)));
+
+        var attribute = readModel().getResource(CIM_NS + "title");
+        assertThat(attribute.getPropertyResourceValue(RDFS.domain))
+                .hasToString(CIM_NS + "ParentClass");
+    }
+
+    @Test
+    void executeDeleteRequests_bothClassesOfAttributeOfTwoClasses_deletesAttribute() {
+        addAttributeOfTwoClasses();
+
+        service.executeDeleteRequests(
+                GRAPH_IDENTIFIER,
+                List.of(
+                        request(ASSOCIATED_CLASS_UUID, DeleteAction.DELETE),
+                        request(PARENT_CLASS_UUID, DeleteAction.DELETE)));
+
+        assertResourceRemovedOrOnlyUuid("title");
     }
 
     // ==================== Multiple delete requests ====================
