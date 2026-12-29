@@ -369,6 +369,29 @@ class SHACLFromCIMGeneratorTest {
 
         @ParameterizedTest
         @ValueSource(booleans = {true, false})
+        void validate_uriAttributeForms_reportsOnlyValueThatIsNoUri(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("uriAttributeForms.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.getEntries()).hasSize(1);
+            var entry = report.getEntries().iterator().next();
+            assertThat(entry.severity()).isEqualTo(Severity.Violation);
+            assertThat(entry.resultPath())
+                    .hasToString("<http://iec.ch/TC57/CIM100#Child.childUriAtt>");
+            assertThat(entry.value().getLiteralLexicalForm()).isEqualTo("42");
+            assertThat(entry.message())
+                    .isEqualTo(
+                            "The value is neither an IRI (Internationalized Resource Identifier) nor a literal of the datatype xsd:anyURI.");
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
         void validate_inValidDatatypeParentAtt_fails(boolean closed) {
             // Arrange
             var ontology = readFile("ontology.ttl");
