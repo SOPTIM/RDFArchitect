@@ -714,6 +714,12 @@
           "external" : {
             "type" : "boolean"
           },
+          "furtherSuperClasses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SuperClassDTO"
+            },
+            "type" : "array"
+          },
           "label" : {
             "type" : "string"
           },

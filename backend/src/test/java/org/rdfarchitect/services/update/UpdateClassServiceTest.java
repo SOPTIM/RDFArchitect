@@ -71,6 +71,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
@@ -335,6 +336,96 @@ class UpdateClassServiceTest {
                 .deleteClassLayoutData(any(GraphIdentifier.class), any(UUID.class));
         verify(mockCustomDiagramService, never())
                 .removeFromAllDiagrams(any(GraphIdentifier.class), any(UUID.class));
+    }
+
+    @Test
+    void replaceClass_dtoOfClassWithSeveralSuperClasses_keepsAllSuperClasses() {
+        addSuperClasses("Bay", "Line", "Zone");
+        var newClass = readClass();
+        newClass.setComment("edited");
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        assertThat(superClassesOf("class")).containsExactly("Bay", "Line", "Zone");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Bay,    Bay Line Zone",
+        "Zone,   Bay Line Zone",
+        "Switch, Line Switch Zone",
+        ",       Line Zone"
+    })
+    void replaceClass_clientSendsOnlyOneSuperClass_keepsTheOnesItDoesNotKnow(
+            String sentSuperClass, String expectedSuperClasses) {
+        addSuperClasses("Bay", "Line", "Zone");
+        var newClass = classWithSuperClass(sentSuperClass);
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        assertThat(superClassesOf("class")).containsExactly(expectedSuperClasses.split(" "));
+    }
+
+    @Test
+    void replaceClass_emptyFurtherSuperClasses_removesThem() {
+        addSuperClasses("Bay", "Line", "Zone");
+        var newClass = classWithSuperClass("Line");
+        newClass.setFurtherSuperClasses(List.of());
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        assertThat(superClassesOf("class")).containsExactly("Line");
+    }
+
+    private ClassUMLAdaptedDTO classWithSuperClass(String superClassLabel) {
+        var newClass =
+                ClassUMLAdaptedDTO.builder()
+                        .uuid(UUID.fromString(CLASS_UUID))
+                        .prefix(PREFIX)
+                        .label("oldLabel");
+        if (superClassLabel != null) {
+            newClass.superClass(
+                    ClassUMLAdaptedDTO.builder().prefix(PREFIX).label(superClassLabel).build());
+        }
+        return newClass.build();
+    }
+
+    private ClassUMLAdaptedDTO readClass() {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            return classMapper.toDTO(
+                    CIMUMLObjectFactory.createCIMClassUMLAdapted(
+                            graph,
+                            graphIdentifier.schemaName(),
+                            databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                            CLASS_UUID));
+        }
+    }
+
+    private void addSuperClasses(String... labels) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
+            var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            for (var label : labels) {
+                graph.add(
+                        NodeFactory.createURI(PREFIX + "class"),
+                        RDFS.subClassOf.asNode(),
+                        NodeFactory.createURI(PREFIX + label));
+            }
+            transaction.commit("superclasses");
+        }
+    }
+
+    private List<String> superClassesOf(String label) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            var model = ModelFactory.createModelForGraph(graph);
+            return CIMClassUtils.findDirectSuperClasses(model.getResource(PREFIX + label)).stream()
+                    .map(superClass -> superClass.getURI().substring(PREFIX.length()))
+                    .toList();
+        }
     }
 
     /** Referencing a uri that nothing defines makes it a referenced only resource with a uuid. */
