@@ -131,6 +131,11 @@
         );
         if (!error) {
             markSentValuesAsSaved();
+            // A dialog that saved a member meanwhile has reloaded the class. The class sent here lacks
+            // that member, so it must not stay in the cache.
+            if (reactiveClass !== savedClass) {
+                classStore.invalidateGraph(workspaceName, schemaName);
+            }
             crossProfileStore.invalidateWorkspace(workspaceName);
             editorState.selectedClass.trigger();
             editorState.selectedDiagram.trigger();
@@ -178,14 +183,13 @@
 
     /** Goes on after the save, unless the user has moved on or made new edits meanwhile. */
     async function handleSave() {
-        const savedClass = reactiveClass;
         const openBefore = openClass();
         leavingCancelled = false;
         if (!(await saveChanges())) return;
         if (
             pendingAction ||
             (leavingCancelled && !showDiscardSaveConfirmDialog) ||
-            savedClass.isModified ||
+            reactiveClass?.isModified ||
             openClass() !== openBefore
         ) {
             return;

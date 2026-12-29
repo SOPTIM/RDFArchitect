@@ -220,6 +220,26 @@ describe("the question about unsaved changes when another class is opened", () =
             );
         });
 
+        test("handleSave_editedAfterAReload_staysOnTheClass", async () => {
+            mounted.reload(createRenamedClass());
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_reloadedDuringTheSave_dropsTheCachedClass", async () => {
+            vi.mocked(classStore.invalidateGraph).mockClear();
+            mounted.reload(createRenamedClass());
+            await endSave();
+
+            expect(classStore.invalidateGraph).toHaveBeenCalledWith(
+                "Draft",
+                "a",
+            );
+        });
+
         test("handleSave_askedAgainAndCancelled_staysOnTheClass", async () => {
             mounted.askBeforeOpening(THIRD_CLASS);
             await answer("Cancel");

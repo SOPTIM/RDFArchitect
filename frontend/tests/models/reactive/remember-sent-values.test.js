@@ -17,6 +17,7 @@
 
 import { describe, expect, test } from "vitest";
 
+import { ReactiveAttribute } from "$lib/models/reactive/models/reactive-attribute.svelte.js";
 import { ReactiveClass } from "$lib/models/reactive/models/reactive-class.svelte.js";
 import { adoptUnsavedClassChanges } from "$lib/models/reactive/utils/adopt-model-changes-utils.js";
 import { rememberSentValues } from "$lib/models/reactive/utils/remember-sent-values.js";
@@ -96,5 +97,61 @@ describe("editing a class while it is saved", () => {
             expect.objectContaining(ATTRIBUTE),
         ]);
         expect(reloaded.attributes.isModified).toBe(true);
+    });
+
+    test("adoptUnsavedClassChanges_attributeAddedInOpenDialog_canStillBeRemoved", () => {
+        const cls = createClass({});
+        const added = new ReactiveAttribute({ label: "added" });
+
+        const reloaded = saveAndReload(cls, {
+            editDuringSave: () => cls.attributes.appendClass(added),
+            saved: {},
+        });
+        reloaded.attributes.remove(added, true);
+
+        expect(reloaded.attributes.values).toHaveLength(0);
+    });
+
+    test("adoptUnsavedClassChanges_attributeEditedInOpenDialog_canStillBeDiscarded", () => {
+        const cls = createClass({ attributes: [ATTRIBUTE] });
+        const [attribute] = cls.attributes.values;
+
+        const reloaded = saveAndReload(cls, {
+            editDuringSave: () => (attribute.label.value = "edited"),
+            saved: { attributes: [ATTRIBUTE] },
+        });
+        expect(reloaded.attributes.values[0].label.value).toBe("edited");
+        attribute.reset();
+
+        expect(reloaded.attributes.values[0].label.value).toBe("rating");
+        expect(reloaded.isModified).toBe(false);
+    });
+
+    test("rememberSentValues_attributeSavedInDialogLater_staysSaved", () => {
+        const cls = createClass({ attributes: [ATTRIBUTE] });
+        const [attribute] = cls.attributes.values;
+        const markSentValuesAsSaved = rememberSentValues(cls);
+        attribute.label.value = "saved later";
+        attribute.save();
+
+        markSentValuesAsSaved();
+
+        expect(attribute.isModified).toBe(false);
+    });
+
+    test("rememberSentValues_reloadedDuringTheSave_keepsOneStereotype", () => {
+        const cls = createClass({});
+        cls.stereotypes.append("");
+        cls.stereotypes.values[0].value = "new";
+        const markSentValuesAsSaved = rememberSentValues(cls);
+        const reloaded = adoptUnsavedClassChanges(createClass({}), cls);
+
+        markSentValuesAsSaved();
+        const saved = adoptUnsavedClassChanges(
+            createClass({ stereotypes: ["new"] }),
+            reloaded,
+        );
+
+        expect(saved.stereotypes.getPlainObject()).toEqual(["new"]);
     });
 });

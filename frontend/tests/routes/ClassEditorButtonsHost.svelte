@@ -17,7 +17,9 @@
 <script>
     import ClassEditorButtons from "../../src/routes/mainpage/classEditor/components/ClassEditorButtons.svelte";
 
-    let { reactiveClass } = $props();
+    let { reactiveClass: initialClass } = $props();
+
+    let reactiveClass = $state.raw(initialClass);
 
     let showDiscardSaveConfirmDialog = $state(false);
     let classToOpenNext = $state(null);
@@ -26,6 +28,11 @@
     export function askBeforeOpening(classUuid) {
         classToOpenNext = classUuid;
         showDiscardSaveConfirmDialog = true;
+    }
+
+    /** Replaces the class, as a reload does. */
+    export function reload(reloadedClass) {
+        reactiveClass = reloadedClass;
     }
 </script>
 
