@@ -33,6 +33,7 @@ import org.rdfarchitect.models.changelog.HistoryPosition;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.git.GitLink;
 
 import java.util.List;
 import java.util.UUID;
@@ -203,6 +204,16 @@ public class InMemoryDatabaseImpl implements InMemoryDatabase {
     @Override
     public void disableEditing(String workspaceName) {
         getOrCreateSessionDataStore().disableEditing(workspaceName);
+    }
+
+    @Override
+    public GitLink getGitLink(String workspaceName) {
+        return getOrCreateSessionDataStore().getGitLink(workspaceName);
+    }
+
+    @Override
+    public void setGitLink(String workspaceName, GitLink gitLink) {
+        getOrCreateSessionDataStore().setGitLink(workspaceName, gitLink);
     }
 
     /** Returns the SessionDataStore for the current session, creating one if necessary. */

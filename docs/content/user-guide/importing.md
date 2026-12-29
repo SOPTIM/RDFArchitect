@@ -32,12 +32,16 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 ## Import a workspace from Git {#git-import}
 
-Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs).
+Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with:
+
+- **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs)
+- **File > Import > Workspace from Git...**
+- **Create Workspace from Git** in the empty editor
 
 **Fields:**
 
-- **Name:** the name of the new workspace.
-- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name or token in it is refused; enter the token in **Token**.
+- **Name:** the name of the new workspace. Suggested from the last folder of **Path**, or from the repository name if **Path** is empty, until you edit it.
+- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name, token, query (`?...`) or fragment (`#...`) is refused; enter the token in **Token**.
 - **Branch:** empty for the default branch of the repository.
 - **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
 - **Token:** a personal or project access token, only for private repositories. Works with GitHub and GitLab, not with Bitbucket Cloud. Use a token that can only read this one repository.
@@ -51,7 +55,14 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
 
-**Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog next to the fields, and no workspace is created.
+**Errors** are shown in the dialog next to the fields, and no workspace is created:
+
+- the URL is refused (see **Repository URL**)
+- the repository does not exist or cannot be accessed: a private repository without a token, or a token that is invalid or lacks access
+- the branch or the folder does not exist
+- the folder holds no schema files
+- the Git host cannot be reached, or the server does not allow it
+- the repository is too large, or fetching it takes too long. The limits are set by the server administrator ([Git import](/admin-guide/configuration#git-import)).
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
 
@@ -63,7 +74,7 @@ Files dragged from the file manager open the import dialog with the files alread
 - **Into the middle of an empty workspace** (**No schema yet**): imports into that workspace.
 - **Into the middle of the editor when there is no workspace** (**No workspace yet**): imports into a new workspace.
 - **Onto + next to the workspace tabs:** imports into a new workspace. An Enterprise Architect export dropped here opens the [model import](#xmi-import).
-- **Onto a workspace tab:** switches to that workspace after a moment, so you can drop onto its tree.
+- **Onto a workspace tab:** switches to that workspace after a moment, so you can drop onto its tree. With unsaved changes in the class editor, it does not switch while you drag; dropping onto the tab asks whether to discard them.
 
 ## Import a model (Enterprise Architect XMI) {#xmi-import}
 

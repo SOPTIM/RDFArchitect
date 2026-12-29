@@ -17,6 +17,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { workspaceState } from "$lib/workspaceState.svelte.js";
@@ -57,6 +58,7 @@ vi.mock("$lib/stores/workspaceStore.ts", async () => {
             set: state.set,
             getWorkspaces: vi.fn(),
             isReadOnly: vi.fn().mockResolvedValue(false),
+            getGitLink: vi.fn().mockResolvedValue(null),
         },
     };
 });
@@ -106,5 +108,33 @@ describe("main page with workspaces but none selected", () => {
 
         expect(editorState.selectedWorkspace.getValue()).toBeNull();
         expect(target.querySelector(".mm-spinner")).toBeNull();
+    });
+});
+
+describe("workspace tabs with unsaved class edits", () => {
+    let continueAfterQuestion = null;
+    const holdBack = action => {
+        continueAfterQuestion = action;
+    };
+
+    beforeEach(() => eventStack.registerActionGuard(holdBack));
+    afterEach(() => eventStack.unregisterActionGuard(holdBack));
+
+    test("clickTab_unsavedClassEdits_switchesOnlyAfterTheQuestion", async () => {
+        target = document.createElement("div");
+        document.body.appendChild(target);
+        mounted = mount(MainPage, { target });
+        await settle();
+
+        target.querySelector('[role=tab][aria-label="Draft"]').click();
+        expect(continueAfterQuestion).toBeNull();
+
+        target.querySelector('[role=tab][aria-label="Review"]').click();
+        await settle();
+        expect(activeTabs()).toEqual(["Draft"]);
+
+        continueAfterQuestion();
+        await settle();
+        expect(activeTabs()).toEqual(["Review"]);
     });
 });

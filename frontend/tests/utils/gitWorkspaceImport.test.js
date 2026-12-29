@@ -54,13 +54,29 @@ describe("GitWorkspaceImport", () => {
         vi.useRealTimers();
     });
 
+    test("name_notEdited_followsPath", () => {
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.path = "CGMES/RDFS";
+
+        expect(gitImport.name).toBe("RDFS");
+    });
+
+    test("name_edited_staysAsTyped", () => {
+        const gitImport = new GitWorkspaceImport();
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "Profiles";
+        gitImport.path = "CGMES/RDFS";
+
+        expect(gitImport.name).toBe("Profiles");
+    });
+
     test("start_backendRefuses_keepsFormWithError", async () => {
         vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
             error: new Error('The branch "release" does not exist.'),
         });
         const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
-        gitImport.name = "Profiles";
         gitImport.branch = "release";
 
         await gitImport.start();
@@ -113,7 +129,6 @@ describe("GitWorkspaceImport", () => {
             });
         const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
-        gitImport.name = "CGMES-AP";
         await gitImport.start();
 
         await gitImport.dismiss();

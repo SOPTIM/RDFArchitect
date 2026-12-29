@@ -16,6 +16,7 @@
   -->
 
 <script>
+    import { faGitAlt } from "@fortawesome/free-brands-svg-icons";
     import {
         faCircle,
         faDatabase,
@@ -26,7 +27,10 @@
 
     import { asyncValue } from "$lib/asyncValue.svelte.js";
     import { ContextMenu } from "$lib/components/bitsui/contextmenu";
-    import { desktopSession } from "$lib/desktop/desktopSession.svelte.js";
+    import {
+        desktopSession,
+        holdsUnappliedEdits,
+    } from "$lib/desktop/desktopSession.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import { dragHasFiles, fileDragState } from "$lib/fileDragState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -56,6 +60,7 @@
         "text-nav-text border-transparent bg-window-background";
 
     const readonlyValue = asyncValue(() => name, workspaceStore.isReadOnly);
+    const gitLinkValue = asyncValue(() => name, workspaceStore.getGitLink);
 
     let showDeleteDialog = $state(false);
     let draggedOver = $state(false);
@@ -64,6 +69,13 @@
     const readonly = $derived(readonlyValue.current ?? false);
     const unsaved = $derived(desktopSession.unsavedWorkspaces.includes(name));
     const tabLabel = $derived(unsaved ? `${name} (unsaved changes)` : name);
+    const gitLink = $derived(gitLinkValue.current ?? null);
+    const tabTitle = $derived(
+        gitLink ? `${tabLabel}\n${describeGitLink(gitLink)}` : tabLabel,
+    );
+    const tabAccessibleName = $derived(
+        gitLink ? `${tabLabel}, imported from Git` : tabLabel,
+    );
     const stateClasses = $derived(
         active
             ? activeTabClasses
@@ -77,12 +89,23 @@
 
     $effect(() => cancelSwitch);
 
+    /** The lines of the tooltip that say where the workspace came from in Git. */
+    function describeGitLink(link) {
+        return [
+            `Repository: ${link.repositoryUrl}`,
+            `Branch: ${link.branch}`,
+            `Path: ${link.path || "/"}`,
+            `Commit: ${link.commitId.slice(0, 7)}`,
+        ].join("\n");
+    }
+
     function scheduleSwitch(event) {
         if (!dragHasFiles(event) || !fileDragState.active) {
             return;
         }
         draggedOver = true;
-        if (active || switchTimeout !== null) {
+        // Switching would ask about the edits, which cannot be answered while dragging.
+        if (active || switchTimeout !== null || holdsUnappliedEdits()) {
             return;
         }
         switchTimeout = setTimeout(() => {
@@ -137,9 +160,9 @@
                 type="button"
                 role="tab"
                 aria-selected={active}
-                aria-label={tabLabel}
+                aria-label={tabAccessibleName}
                 class="focus-visible:outline-button-default-background absolute inset-0 cursor-pointer rounded-t-lg focus-visible:outline-2 focus-visible:-outline-offset-2"
-                title={tabLabel}
+                title={tabTitle}
                 onclick={() => onActivate?.()}
             ></button>
             <span
@@ -149,6 +172,14 @@
                     <Fa icon={faDatabase} />
                 </span>
                 <span class="truncate">{name}</span>
+                {#if gitLink}
+                    <span
+                        class="text-nav-secondary-text inline-flex text-[0.8rem]"
+                        aria-hidden="true"
+                    >
+                        <Fa icon={faGitAlt} />
+                    </span>
+                {/if}
                 {#if readonly}
                     <span
                         class="text-nav-secondary-text inline-flex text-[0.72rem]"
