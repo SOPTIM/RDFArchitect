@@ -16,6 +16,7 @@
 <script>
     import { faRotateLeft, faSave } from "@fortawesome/free-solid-svg-icons";
 
+    import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
 
@@ -36,8 +37,10 @@
     } = $props();
 
     let showDiscardSaveConfirmDialog = $state(false);
+    let saving = $state(false);
 
     function closeDialog(triggerConfirmDialog) {
+        if (saving) return false;
         if (triggerConfirmDialog && hasChanges) {
             showDiscardSaveConfirmDialog = true;
             return false;
@@ -50,6 +53,14 @@
         return true;
     }
 
+    /** Ignores keys during a save. Unlike disabled fields, this keeps the focus where it is. */
+    function ignoreKeysWhileSaving(event) {
+        if (saving) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }
+
     ///////// confirm dialog  /////////
 
     function discardAndClose() {
@@ -58,8 +69,19 @@
         onClose();
     }
 
+    /** Saves once at a time. Resolves to whether the changes are saved. */
+    async function save() {
+        if (saving) return false;
+        saving = true;
+        try {
+            return await saveChanges();
+        } finally {
+            saving = false;
+        }
+    }
+
     async function saveAndClose() {
-        if (!(await saveChanges())) return;
+        if (!(await save())) return;
         showDialog = false;
         onClose();
     }
@@ -74,17 +96,31 @@
     secondaryIcon={faRotateLeft}
     secondaryVariant={"danger"}
     onSecondary={() => discardChanges()}
-    disableSecondary={!hasChanges}
+    disableSecondary={!hasChanges || saving}
     primaryLabel={hasChanges ? "Save" : "No Changes"}
-    onPrimary={saveChanges}
+    onPrimary={save}
     closeOnPrimary={false}
     disablePrimary={!hasChanges || !isValid}
     primaryIcon={faSave}
     {readonly}
-    {children}
     {title}
     {titleBadge}
-/>
+>
+    <div
+        class="contents"
+        role="presentation"
+        onkeydowncapture={ignoreKeysWhileSaving}
+    >
+        {#if saving}
+            <div
+                class="absolute inset-0 z-50 flex items-center justify-center bg-white/50"
+            >
+                <LoadingSpinner ariaLabel="Saving" />
+            </div>
+        {/if}
+        {@render children?.()}
+    </div>
+</ActionDialog>
 <DiscardCancelConfirmDialog
     bind:showDialog={showDiscardSaveConfirmDialog}
     onDiscard={discardAndClose}

@@ -230,6 +230,26 @@ test("saveOnClose_refusedByTheBackend_keepsTheDialogOpenWithTheInput", async () 
     expect(buttonWithText("No Changes")).toBeUndefined();
 });
 
+test("saveOnClose_saveAndCloseClickedDuringTheSave_savesOnce", async () => {
+    const slowSave = Promise.withResolvers();
+    workspaceStore.saveNamespaces.mockReturnValue(slowSave.promise);
+    await open();
+    await type(rowOf(UNUSED).querySelectorAll("input")[0], "renamed:");
+    const closeButton = document.querySelector('[role="dialog"] button');
+    await click(closeButton);
+    await click(document.querySelector('[title="Save changes"]'));
+
+    await click(buttonWithText("Save"));
+    await click(closeButton);
+
+    expect(workspaceStore.saveNamespaces).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    slowSave.resolve({ error: null });
+    await vi.waitFor(() =>
+        expect(document.querySelector('[role="dialog"]')).toBeNull(),
+    );
+});
+
 test("typeIri_namespaceWithoutPrefix_isSuggested", async () => {
     await open();
     await click(document.querySelector('[title="Add namespace"]'));
