@@ -310,7 +310,7 @@ The import as a whole fails when the file is not an EA export, cannot be read, o
 | Field | Why |
 | --- | --- |
 | `RDFSLabel.lang` | the export carries no language information; the DTO mappers default it to `en` |
-| `RDFSComment.format` | comments are plain text; normalisation to `xsd:string` also discards any language tag |
+| `RDFSComment.format` | EA supplies plain text without language tags. The importer writes it as `xsd:string`. |
 | `dct:issued` | declared on every metadata class but never valued |
 | `owl:backwardCompatibleWith` | declared on the metadata class, almost never valued |
 | `Diagram.orientation` | EA has no equivalent; RDFArchitect always writes `NEGATIVE` |

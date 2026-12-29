@@ -17,12 +17,14 @@
 
 package org.rdfarchitect.cim.data.queries.update.cimupdates.enumentries;
 
+import static org.apache.jena.graph.GraphUtil.listObjects;
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeAll;
@@ -40,9 +42,11 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 
 import java.util.List;
+import java.util.UUID;
 
 public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
 
@@ -325,6 +329,40 @@ public class CIMUpdatesEnumEntriesTest extends CIMUpdatesTestBase {
 
     @Nested
     class replaceEnumEntries {
+
+        @Test
+        void replaceEnumEntry_unchangedCommentOnRename_keepsDatatypeUntilEdited() {
+            var graph = GraphFactory.createDefaultGraph();
+            var classUuid = UUID.randomUUID();
+            var entry = enumEntryOptional.toBuilder().uuid(MY_UUID).build();
+            var xml = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
+            var predicate = RDFS.comment.asNode();
+            var enumClass = NodeFactory.createURI(CLASS_URI);
+            var old = NodeFactory.createURI(EXISTING_ENUM_ENTRY_URI);
+            var renamed = entry.getUri().toNode();
+            graph.add(enumClass, RDF.type.asNode(), RDFS.Class.asNode());
+            graph.add(enumClass, CIMS.stereotype.asNode(), CIMStereotypes.enumeration.asNode());
+            graph.add(
+                    enumClass,
+                    RDFA.uuid.asNode(),
+                    NodeFactory.createLiteralString(classUuid.toString()));
+            graph.add(old, RDF.type.asNode(), enumClass);
+            graph.add(
+                    old,
+                    RDFS.label.asNode(),
+                    NodeFactory.createLiteralLang(EXISTING_ENUM_ENTRY_LABEL, "en"));
+            graph.add(old, CIMS.stereotype.asNode(), CIMStereotypes.enumLiteral.asNode());
+            graph.add(old, RDFA.uuid.asNode(), NodeFactory.createLiteralString(MY_UUID.toString()));
+            graph.add(old, predicate, xml);
+
+            CIMUpdates.replaceEnumEntry(graph, graph.getPrefixMapping(), classUuid, entry);
+            assertThat(listObjects(graph, renamed, predicate).toList()).containsExactly(xml);
+
+            entry.setComment(new RDFSComment("Edited", new URI(COMMENT_FORMAT)));
+            CIMUpdates.replaceEnumEntry(graph, graph.getPrefixMapping(), classUuid, entry);
+            assertThat(listObjects(graph, renamed, predicate).toList())
+                    .containsExactly(NodeFactory.createLiteralString("Edited"));
+        }
 
         @Test
         @DisplayName("Replaces enum entries of a enum class with new enum entries")

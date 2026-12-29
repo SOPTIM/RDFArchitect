@@ -34,6 +34,7 @@ import org.rdfarchitect.models.cim.data.dto.CIMAssociationPair;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSAssociationUsed;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSInverseRoleName;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSMultiplicity;
+import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSDomain;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.RDFSRange;
@@ -51,8 +52,7 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
     private static final String MULTIPLICITY_URI =
             "http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#M:1..1";
 
-    private static CIMAssociation associationRequired;
-    private static CIMAssociation associationInverseRequired;
+    private static CIMAssociationPair pair;
 
     @BeforeAll
     static void setUpAssociationsEnvironment() {
@@ -76,6 +76,7 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
                         .uuid(INVERSE_ASSOC_UUID)
                         .uri(new URI(INVERSE_ASSOC_URI))
                         .label(new RDFSLabel(CLASS_LABEL, "en"))
+                        .comment(new RDFSComment(COMMENT, new URI(COMMENT_FORMAT)))
                         .domain(
                                 new RDFSDomain(
                                         new URI(INVERSE_URI), new RDFSLabel(INVERSE_LABEL, "en")))
@@ -84,8 +85,7 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
                         .inverseRoleName(new CIMSInverseRoleName(new URI(ASSOC_URI)))
                         .multiplicity(new CIMSMultiplicity(MULTIPLICITY_URI))
                         .build();
-        associationRequired = baseAssociation.toBuilder().build();
-        associationInverseRequired = baseInverseAssociation.toBuilder().build();
+        pair = new CIMAssociationPair(baseAssociation, baseInverseAssociation);
     }
 
     @Nested
@@ -96,19 +96,19 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
         void replaceAssociation_associationAndInverseExist_replacesAssociation() {
             // Arrange
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
+            var prefixes = databasePort.getPrefixMapping(DATASET_NAME);
+            var comment = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
+            var predicate = RDFS.comment.asNode();
+            addTriple(NodeFactory.createURI(EXISTING_INVERSE_ASSOC_URI), predicate, comment);
 
             // Act
             executeWriteTransaction(
-                    graph ->
-                            CIMUpdates.replaceAssociation(
-                                    graph,
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    MY_UUID,
-                                    new CIMAssociationPair(
-                                            associationRequired, associationInverseRequired)));
+                    graph -> CIMUpdates.replaceAssociation(graph, prefixes, MY_UUID, pair));
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {
                 var ctx = transaction.graph(GRAPH_URI);
+                var inverse = pair.getTo().getUri().toNode();
+                assertThat(ctx.getRdfGraph().contains(inverse, predicate, comment)).isTrue();
                 // isFalse
                 assertThat(
                                 ctx.getRdfGraph()
@@ -240,18 +240,13 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
         void replaceAssociations_associationAndInverseExist_replacesAssociations() {
             // Arrange
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
+            var prefixes = databasePort.getPrefixMapping(DATASET_NAME);
 
             // Act
             executeWriteTransaction(
                     graph ->
                             CIMUpdates.replaceAssociations(
-                                    graph,
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    MY_UUID,
-                                    List.of(
-                                            new CIMAssociationPair(
-                                                    associationRequired,
-                                                    associationInverseRequired))));
+                                    graph, prefixes, MY_UUID, List.of(pair)));
 
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {
