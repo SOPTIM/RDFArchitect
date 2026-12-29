@@ -22,7 +22,8 @@ import java.util.UUID;
 /**
  * A component whose version history is driven by the {@link WorkspaceChangeLog}.
  *
- * <p>A participant holds its own versions, because only it knows how to step between them. The
+ * <p>A participant holds its own versions — for a graph that is unavoidable, because a {@link
+ * org.rdfarchitect.rdf.graph.DeltaCompressible} chain <em>is</em> the graph's current state. The
  * decision of when to move through them belongs to the log, which owns the single undo/redo stack
  * of the workspace and tells participants when to step, when their oldest version has fallen past
  * the history horizon, and when a redo branch has been abandoned.

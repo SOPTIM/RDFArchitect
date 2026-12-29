@@ -25,6 +25,7 @@ import org.apache.jena.query.ReadWrite;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -91,11 +92,34 @@ class RDFGraphDeltaHistoryTest {
                 default -> redo();
             }
 
-            assertThat(state())
-                    .as("seed %d, step %d", seed, step)
-                    .isEqualTo(versions.get(position));
-            assertThat(graph.size()).isEqualTo(versions.get(position).triples().size());
+            assertStandsOnRecordedState("seed %d, step %d".formatted(seed, step));
+            var plainCopy = graph.getLastDelta().releasePlainCopy();
+            assertStandsOnRecordedState("seed %d, step %d, without copy".formatted(seed, step));
+            if (random.nextInt(8) > 0) {
+                graph.getLastDelta().setPlainCopy(plainCopy);
+            }
         }
+    }
+
+    @Test
+    void commit_afterThePlainCopyWasLost_makesANewOne() {
+        for (int i = 0; i < 4; i++) {
+            graph.add(triple("s p o" + i));
+            graph.commit();
+        }
+        assertThat(graph.getLastDelta().releasePlainCopy()).isNotNull();
+
+        graph.delete(triple("s p o0"));
+        graph.commit();
+
+        assertThat(graph.getLastDelta().releasePlainCopy().find().toList())
+                .containsExactlyInAnyOrder(triple("s p o1"), triple("s p o2"), triple("s p o3"));
+    }
+
+    private void assertStandsOnRecordedState(String description) {
+        var recorded = versions.get(position);
+        assertThat(state()).as(description).isEqualTo(recorded);
+        assertThat(graph.size()).as(description).isEqualTo(recorded.triples().size());
     }
 
     private void edit(Random random) {
@@ -148,7 +172,9 @@ class RDFGraphDeltaHistoryTest {
 
     private void undo() {
         if (position > 0) {
+            var undone = graph.getLastDelta();
             graph.undo();
+            assertThat(undone.releasePlainCopy()).as("copy of an undone version").isNull();
             position--;
         }
     }

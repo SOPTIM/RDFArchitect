@@ -19,7 +19,6 @@ package org.rdfarchitect.rdf.graph.wrapper;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphEventManager;
-import org.apache.jena.graph.GraphUtil;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.TransactionHandler;
 import org.apache.jena.graph.Triple;
@@ -57,6 +56,9 @@ public class RDFGraphDelta
 
     private static final Logger logger = LoggerFactory.getLogger(RDFGraphDelta.class);
 
+    /** A schema that was only imported or changed once is read quickly enough without a copy. */
+    private static final int VERSIONS_READ_WITHOUT_COPY = 2;
+
     private final WorkspaceTransactionContext txnContext;
 
     /**
@@ -65,12 +67,6 @@ public class RDFGraphDelta
      * thing the user changed rather than its implementation.
      */
     private final TransactionParticipant enrolAs;
-
-    /**
-     * The version this graph stands on. The other versions are not graphs of their own but the
-     * changes that lead from one to the next, so reading does not slow down with the history.
-     */
-    private final Graph newestVersion;
 
     private final Deque<DeltaCompressible> pastDeltas;
     private DeltaCompressible currentDelta;
@@ -83,7 +79,7 @@ public class RDFGraphDelta
     /**
      * Creates a graph that enrols {@code enrolAs} rather than itself when written to.
      *
-     * @param base the initial contents, which this graph takes over and writes to
+     * @param base the initial contents
      * @param txnContext the transaction context of the owning workspace
      * @param enrolAs the participant to enrol on a write, or {@code null} for this graph itself
      */
@@ -93,10 +89,9 @@ public class RDFGraphDelta
             TransactionParticipant enrolAs) {
         this.txnContext = txnContext;
         this.enrolAs = enrolAs != null ? enrolAs : this;
-        newestVersion = base;
         pastDeltas = new ArrayDeque<>();
-        pastDeltas.push(new DeltaCompressible(newestVersion));
-        currentDelta = new DeltaCompressible(newestVersion);
+        pastDeltas.push(new DeltaCompressible(base));
+        currentDelta = new DeltaCompressible(head());
         futureDeltas = new ArrayDeque<>();
     }
 
@@ -216,9 +211,10 @@ public class RDFGraphDelta
 
     @Override
     public void commit() {
-        currentDelta.apply();
+        var previous = head();
         pastDeltas.push(currentDelta);
-        currentDelta = new DeltaCompressible(newestVersion);
+        currentDelta = new DeltaCompressible(head());
+        movePlainCopy(previous, head());
         logger.debug("Committed transaction.");
     }
 
@@ -228,7 +224,7 @@ public class RDFGraphDelta
             logger.debug("Aborting a transaction with no changes.");
             return;
         }
-        currentDelta = new DeltaCompressible(newestVersion);
+        currentDelta = new DeltaCompressible(head());
         logger.debug("Aborted transaction.");
     }
 
@@ -240,19 +236,14 @@ public class RDFGraphDelta
         return () -> reinstate(triples, prefixes);
     }
 
-    /** Returns a copy of a committed version of this graph without stepping to it. */
-    private Graph versionAt(int versionsBack) {
-        var wanted = RetainedVersions.at(pastDeltas, versionsBack);
-        var version = GraphFactory.createDefaultGraph();
-        GraphUtil.addInto(version, newestVersion);
-        version.getPrefixMapping().setNsPrefixes(newestVersion.getPrefixMapping());
-        for (var delta : pastDeltas) {
-            if (delta == wanted) {
-                break;
-            }
-            delta.takeBackFrom(version);
-        }
-        return version;
+    /**
+     * Returns a committed version of this graph without stepping to it.
+     *
+     * <p>A delta's base is the delta before it, so every version in the chain already composes to
+     * the state it left behind: reading one is a read, not a rewind.
+     */
+    private DeltaCompressible versionAt(int versionsBack) {
+        return RetainedVersions.at(pastDeltas, versionsBack);
     }
 
     /**
@@ -284,9 +275,9 @@ public class RDFGraphDelta
             throw new GraphVersionControlException("Cannot undo: already at the oldest version.");
         }
         var undone = pastDeltas.pop();
-        undone.takeBackFrom(newestVersion);
         futureDeltas.push(undone);
-        currentDelta = new DeltaCompressible(newestVersion);
+        currentDelta = new DeltaCompressible(head());
+        movePlainCopy(undone, undone);
     }
 
     @Override
@@ -294,12 +285,10 @@ public class RDFGraphDelta
         if (futureDeltas.isEmpty()) {
             throw new GraphVersionControlException("Cannot redo: already at the newest version.");
         }
-        var redone = futureDeltas.pop();
-        // A change folded in since the undo may have made some of its changes already.
-        redone.rebaseOnto(newestVersion);
-        redone.apply();
-        pastDeltas.push(redone);
-        currentDelta = new DeltaCompressible(newestVersion);
+        var previous = head();
+        pastDeltas.push(futureDeltas.pop());
+        currentDelta = new DeltaCompressible(head());
+        movePlainCopy(previous, head());
     }
 
     @Override
@@ -309,7 +298,7 @@ public class RDFGraphDelta
 
     @Override
     public UUID versionIdAt(int versionsBack) {
-        return RetainedVersions.at(pastDeltas, versionsBack).getVersionId();
+        return versionAt(versionsBack).getVersionId();
     }
 
     @Override
@@ -337,6 +326,55 @@ public class RDFGraphDelta
         txnContext.enroll(enrolAs);
     }
 
+    private DeltaCompressible head() {
+        var head = pastDeltas.peek();
+        if (head == null) {
+            throw new IllegalStateException("Delta stack is empty.");
+        }
+        return head;
+    }
+
+    /**
+     * Keeps a plain copy of the newest version, so that reads do not pass through every retained
+     * version. The versions do not depend on it: if there is no memory for it, reads take the
+     * longer way until a later step makes a new one.
+     *
+     * @param previous the version this graph stood on before the step
+     * @param step the version the step put on top or took away
+     */
+    private void movePlainCopy(DeltaCompressible previous, DeltaCompressible step) {
+        try {
+            head().setPlainCopy(plainCopyAfter(step, previous.releasePlainCopy()));
+        } catch (OutOfMemoryError _) {
+            // The step itself has worked. Not logged, because that needs memory too, and an error
+            // from here would make a step look failed that the versions already took.
+        }
+    }
+
+    private Graph plainCopyAfter(DeltaCompressible step, Graph plainCopy) {
+        if (pastDeltas.size() <= VERSIONS_READ_WITHOUT_COPY) {
+            return null;
+        }
+        if (plainCopy == null || step.isCompressed()) {
+            var newCopy = GraphFactory.createDefaultGraph();
+            // The store lists what was added last first. Copied from the end, values without an
+            // order of their own, such as stereotypes, are still listed as before.
+            head().find().toList().reversed().forEach(newCopy::add);
+            return newCopy;
+        }
+        step.getAdditions().find().forEachRemaining(triple -> copyFromHead(triple, plainCopy));
+        step.getDeletions().find().forEachRemaining(triple -> copyFromHead(triple, plainCopy));
+        return plainCopy;
+    }
+
+    private void copyFromHead(Triple triple, Graph plainCopy) {
+        if (head().contains(triple)) {
+            plainCopy.add(triple);
+        } else {
+            plainCopy.delete(triple);
+        }
+    }
+
     private int currentVersion() {
         return pastDeltas.size() - 1;
     }
@@ -360,24 +398,17 @@ public class RDFGraphDelta
         if (pastDeltas.size() < 2) {
             return true;
         }
+        // Compressing first detaches the newest delta from the version it is about to replace, so
+        // dropping that version leaves the chain below it intact.
         var newest = pastDeltas.pop();
-        // The oldest version has nothing before it to step back to, so it needs no record of the
-        // change.
-        if (pastDeltas.size() > 1) {
-            var previous = pastDeltas.pop();
-            newest.takeBackFrom(newestVersion);
-            previous.takeBackFrom(newestVersion);
-            var folded = new DeltaCompressible(newestVersion);
-            previous.replayOnto(folded);
-            newest.replayOnto(folded);
-            folded.adoptVersionId(previous.getVersionId());
-            folded.apply();
-            pastDeltas.push(folded);
-        }
-        // A version that was itself folded into, undone and is now waiting to be redone holds a
-        // change the user did not make, such as the first layout of a diagram. Redoing it would
-        // add that layout to the one just folded. The redo branch cannot be kept then.
-        if (futureDeltas.stream().anyMatch(DeltaCompressible::isFolded)) {
+        newest.compress();
+        newest.adoptVersionId(pastDeltas.pop().getVersionId());
+        pastDeltas.push(newest);
+        // A version that was itself folded into, undone and is now waiting to be redone has been
+        // compressed: it holds a whole graph rather than what it changed, and would lose its
+        // change when rebased. The same goes for one above it, which no longer stands on the
+        // version below it. The redo branch cannot be kept then.
+        if (futureDeltas.stream().anyMatch(DeltaCompressible::isCompressed)) {
             return false;
         }
         // The next version to redo was cut on top of the version just replaced. Each delta only
@@ -388,7 +419,7 @@ public class RDFGraphDelta
         // change laid that diagram out, was undone, and is redone after the opening; the diagram
         // would then end up with two objects for one class.
         if (!futureDeltas.isEmpty()) {
-            futureDeltas.peek().rebaseOnto(newestVersion);
+            futureDeltas.peek().rebaseOnto(newest);
         }
         return true;
     }

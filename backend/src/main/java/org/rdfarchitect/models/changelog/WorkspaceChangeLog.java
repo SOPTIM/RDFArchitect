@@ -31,8 +31,8 @@ import java.util.UUID;
  * The single undo/redo stack of a workspace.
  *
  * <p>The log is the only authority on what can be undone. Participants hold their own versions,
- * because only they know how to step between them, but every step through them is driven from here.
- * That is what keeps the log from promising an undo a participant cannot perform.
+ * because for a graph the version chain is its current state, but every step through them is driven
+ * from here. That is what keeps the log from promising an undo a participant cannot perform.
  *
  * <p>Three invariants keep the log and its participants in step:
  *
