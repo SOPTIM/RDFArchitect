@@ -56,7 +56,7 @@ public interface AssociationMapper {
 
     default DataTypeDTO mapRange(RDFSRange range) {
         return new DataTypeDTO(
-                range.getLabel().getValue(), range.getUri().getPrefix(), DataTypeDTO.Type.RANGE);
+                range.getUri().getSuffix(), range.getUri().getPrefix(), DataTypeDTO.Type.RANGE);
     }
 
     default boolean mapAssociationUsed(CIMSAssociationUsed associationUsed) {

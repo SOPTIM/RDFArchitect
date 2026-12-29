@@ -20,8 +20,19 @@ package org.rdfarchitect.services.update.classes.associations;
 import org.rdfarchitect.api.dto.association.AssociationPairDTO;
 import org.rdfarchitect.database.GraphIdentifier;
 
+import java.util.UUID;
+
 public interface CreateAssociationUseCase {
 
+    /**
+     * Adds an association and its inverse to a class.
+     *
+     * @param graphIdentifier the schema that contains the class
+     * @param classUUID the UUID of the class the association belongs to; it decides, not the domain
+     *     of the association
+     * @param associationPair both ends of the association to add
+     * @return the UUIDs of both ends
+     */
     AssociationsService.AssociationUUIDs createAssociation(
-            GraphIdentifier graphIdentifier, AssociationPairDTO associationPair);
+            GraphIdentifier graphIdentifier, UUID classUUID, AssociationPairDTO associationPair);
 }

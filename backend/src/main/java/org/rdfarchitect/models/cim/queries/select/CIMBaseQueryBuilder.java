@@ -126,13 +126,15 @@ public class CIMBaseQueryBuilder {
     }
 
     /**
-     * Sets the domain of the base uri
+     * Sets the domain of the base uri. If this is called first, the query looks only at the
+     * properties of that class and not at all properties of the schema.
      *
      * @param domainUUID The UUID of the domain.
      * @return {@link CIMBaseQueryBuilder this}
      */
     public CIMBaseQueryBuilder setDomain(String domainUUID) {
         baseQuery.addWhere(CIMQueryVars.DOMAIN_URI, RDFA.uuid, domainUUID);
+        baseQuery.addWhere(CIMQueryVars.URI, RDFS.domain, CIMQueryVars.DOMAIN_URI);
         return this;
     }
 
