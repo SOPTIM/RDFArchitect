@@ -18,7 +18,7 @@
 export class ReactiveObjectsArrayWrapper {
     /**
      * @template T
-     * @param {T[]} values - The initial array of values to be wrapped. Each value must implement isModified, isInvalid, and reset()
+     * @param {T[] | ReactiveObjectsArrayWrapper} values - The initial array of values to be wrapped, or a wrapper whose entries are copied. Each value must implement isModified, isInvalid, and reset()
      * @param EntryClass - A Class implementing .equals(other), .reset(), save(), .isModified and .isValid
      * @param {function} initializeEntryClassValidationChecks - Optional custom initialization function for the EntryClass's violation checks
      */
@@ -27,6 +27,9 @@ export class ReactiveObjectsArrayWrapper {
         EntryClass,
         initializeEntryClassValidationChecks = () => {},
     ) {
+        if (values instanceof ReactiveObjectsArrayWrapper) {
+            values = values.values;
+        }
         this.#EntryClass = EntryClass;
         this.backup = values.map(value => new EntryClass(value));
         this.values = [...this.backup];

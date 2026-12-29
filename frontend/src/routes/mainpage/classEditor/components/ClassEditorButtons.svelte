@@ -29,6 +29,7 @@
     import { isDialogOpen } from "$lib/dialog/openDialogs.js";
     import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
     import { mapReactiveClassToClassDto } from "$lib/models/reactive/mapper/map-reactive-object-to-dto.js";
+    import { rememberSentValues } from "$lib/models/reactive/utils/remember-sent-values.js";
     import {
         editorState,
         forceReloadTrigger,
@@ -57,6 +58,7 @@
 
     let showDeleteDependenciesDialog = $state(false);
     let showSHACLClassDialog = $state(false);
+    let leavingCancelled = false;
     let readonly = $derived(classEditorContext.readOnly);
 
     // Hide the button labels (icon-only) once this row gets too narrow to fit
@@ -104,15 +106,6 @@
         shortcutsUnregister.forEach(unregister => unregister());
     });
 
-    function toClassDto(cls) {
-        return mapReactiveClassToClassDto(
-            cls,
-            classEditorContext.getClassByUuid,
-            classEditorContext.getDatatypeByUri,
-            classEditorContext.getPackageByUuid,
-        );
-    }
-
     /** Resolves to whether the backend accepted the save. */
     function saveChanges() {
         const saved = saveChangesToBackend(reactiveClass);
@@ -123,7 +116,13 @@
     }
 
     async function saveChangesToBackend(savedClass) {
-        const classDto = toClassDto(savedClass);
+        const classDto = mapReactiveClassToClassDto(
+            savedClass,
+            classEditorContext.getClassByUuid,
+            classEditorContext.getDatatypeByUri,
+            classEditorContext.getPackageByUuid,
+        );
+        const markSentValuesAsSaved = rememberSentValues(savedClass);
         const { error } = await classStore.replaceClass(
             workspaceName,
             schemaName,
@@ -131,13 +130,7 @@
             classDto,
         );
         if (!error) {
-            // Edits made during the save are still unsaved.
-            if (
-                JSON.stringify(toClassDto(savedClass)) ===
-                JSON.stringify(classDto)
-            ) {
-                savedClass.save();
-            }
+            markSentValuesAsSaved();
             crossProfileStore.invalidateWorkspace(workspaceName);
             editorState.selectedClass.trigger();
             editorState.selectedDiagram.trigger();
@@ -153,6 +146,7 @@
     }
 
     function handleCancel() {
+        leavingCancelled = true;
         pendingAction = null;
     }
 
@@ -177,6 +171,7 @@
         return JSON.stringify([
             editorState.selectedClassWorkspace.getValue(),
             editorState.selectedClassGraph.getValue(),
+            editorState.classEditorSchema.getProperty("schemaName"),
             editorState.selectedClass.getProperty("id"),
         ]);
     }
@@ -185,9 +180,11 @@
     async function handleSave() {
         const savedClass = reactiveClass;
         const openBefore = openClass();
+        leavingCancelled = false;
         if (!(await saveChanges())) return;
         if (
             pendingAction ||
+            (leavingCancelled && !showDiscardSaveConfirmDialog) ||
             savedClass.isModified ||
             openClass() !== openBefore
         ) {
@@ -281,6 +278,7 @@
     onDiscard={handleDiscard}
     onSave={handleSave}
     onCancel={handleCancel}
+    onOpenChange={open => !open && handleCancel()}
     disableSave={!reactiveClass?.isValid}
     hideSave={!!pendingAction}
 />
