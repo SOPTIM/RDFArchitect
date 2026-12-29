@@ -49,6 +49,7 @@ Contents:
   - `name`: the workspace name
   - `readOnly`: whether editing was disabled
   - `schemas`: the schema names, one folder each under `schemas/`
+  - `git` (optional): where a workspace imported from Git came from, with `repositoryUrl`, `branch`, `path` (empty for the repository root) and `commitId`. Never holds a token. Missing for other workspaces. A link with a missing field, or whose `repositoryUrl` the Git import would refuse (e.g. with a token in it), is left out with a notice
 - `namespaces.json`: the workspace's prefixes as a JSON object `prefix -> namespace`, sorted by prefix.
 - `colors.json`: the schema colors as a JSON object `schema name -> color`.
 - `diagrams.json` (workspace):
@@ -57,7 +58,7 @@ Contents:
   - `customDiagrams`: the workspace diagrams, each with `diagramId`, `name` and `classes` (schema name -> class UUIDs)
 - `layout.ttl`: the layout of the workspace diagrams and the cross-profile diagram, as Diagram Layout triples ([Diagram Layout](/developer-guide/mappings/diagram-layout)).
 - `schemas/<schema name>/`:
-  - `schema.ttl`: the schema graph with its `rdfa:uuid` triples
+  - `schema.ttl`: the schema graph with its `rdfa:uuid` triples, without [derived domains](/developer-guide/mappings/vocabulary#derived-domain)
   - `shacl.ttl`: the custom SHACL of the schema; generated SHACL is not stored
   - `layout.ttl`: the layout of the schema's package and schema diagrams
   - `diagrams.json`: `defaultPackageMRID` and `customDiagrams` of the schema, each with `diagramId`, `name` and `classes` (class UUIDs of this schema only)
@@ -75,8 +76,9 @@ Rules:
 1. Unpack: at most 1000 files and 1 GB unpacked; a file name that appears twice is rejected.
 2. Read `manifest.json` and check `formatVersion` ([Compatibility](#compatibility)).
 3. Read and check all parts without storing anything. All problems are reported together; any problem rejects the whole file.
-4. Create the workspace and apply all parts in one transaction, in the order of `WorkspaceFileParts`. `SchemaPart` comes first (it creates the schema), `NamespacesPart` last (creating a schema adds the prefixes of its file).
-5. Commit without a history entry ([Change History](/developer-guide/internals/change-history)). With `readOnly` set, the workspace opens read-only.
+4. Create the workspace, set its Git link and, with `readOnly` set, make it read-only.
+5. Apply all parts in one transaction, in the order of `WorkspaceFileParts`. `SchemaPart` comes first (it creates the schema), `NamespacesPart` last (creating a schema adds the prefixes of its file).
+6. Commit without a history entry ([Change History](/developer-guide/internals/change-history)).
 
 ```mermaid
 flowchart TD
@@ -86,11 +88,11 @@ flowchart TD
     c -- no --> x["Job FAILED, all problems listed, nothing created"]
     b -- "limit exceeded" --> x
     d -- "any problem" --> x
-    d -- ok --> e["Create workspace"]
+    d -- ok --> e["Create workspace, set Git link and read-only flag"]
     e -- "workspace exists" --> x
     e --> f["Apply all parts in one transaction"]
     f -- "cancelled or error" --> g["Workspace deleted, job CANCELLED or FAILED"]
-    f -- ok --> h["Commit without history, read-only if set in the manifest"]
+    f -- ok --> h["Commit without history"]
     h --> i["Job COMPLETED"]
 ```
 
@@ -99,7 +101,7 @@ flowchart TD
 
 ## Compatibility {#compatibility}
 
-`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.0`, written to every manifest.
+`FORMAT_VERSION` is `MAJOR.MINOR` (`FormatVersion`), currently `1.1`, written to every manifest.
 
 | File written in | Import |
 | --- | --- |
@@ -117,7 +119,7 @@ Rules for changing the format:
 
 - Something an older importer can ignore (a new optional field, a new file): new minor version.
 - Something an older importer cannot ignore: new major version. Older files then no longer import.
-- Every released version keeps importing, tested against a fixed `workspace-format-<version>.rdfa` (`WorkspaceArchiveFormat10CompatibilityTest`). Never regenerate these files.
+- Every released version keeps importing, tested against a fixed `workspace-format-<version>.rdfa` (`WorkspaceArchiveFormat10CompatibilityTest`, `WorkspaceArchiveFormat11CompatibilityTest`). Never regenerate these files.
 - A new field needs `Nulls.SET`. A new file needs a part that accepts its absence; `PartReader` has no optional read yet.
 
 ## Add a part
@@ -136,6 +138,6 @@ The export and import services need no change.
 In `backend/src/test/java/org/rdfarchitect/services/archive/`:
 
 - `WorkspaceArchiveRoundTripTest`: export, import, compare
-- `WorkspaceArchiveFormat10CompatibilityTest`: fixture in `backend/src/test/resources/org/rdfarchitect/services/archive/`
+- `WorkspaceArchiveFormat10CompatibilityTest`, `WorkspaceArchiveFormat11CompatibilityTest`: fixtures in `backend/src/test/resources/org/rdfarchitect/services/archive/`
 - `WorkspaceArchiveFormatTest`, `LayoutIrisTest`
 - `exporting/ExportWorkspaceServiceTest`, `importing/ImportWorkspaceServiceTest`, `importing/WorkspaceArchiveReaderTest`

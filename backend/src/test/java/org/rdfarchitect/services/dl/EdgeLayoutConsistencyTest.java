@@ -167,7 +167,9 @@ class EdgeLayoutConsistencyTest {
 
         var uuids =
                 associationsService.createAssociation(
-                        equipment, associationPair("ACLineSegment", "Conductor"));
+                        equipment,
+                        uuidOf("ACLineSegment"),
+                        associationPair("ACLineSegment", "Conductor"));
 
         assertAllPackagesConsistent();
         assertThat(edgesOf(packageOf("ACLineSegment")))

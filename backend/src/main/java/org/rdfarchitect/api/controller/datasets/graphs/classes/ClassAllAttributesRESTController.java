@@ -89,7 +89,9 @@ public class ClassAllAttributesRESTController {
 
         var graphIdentifier = new GraphIdentifier(workspaceName, schemaName);
 
-        var newAttributeUUID = createAttributeUseCase.createAttribute(graphIdentifier, attribute);
+        var newAttributeUUID =
+                createAttributeUseCase.createAttribute(
+                        graphIdentifier, UUID.fromString(classUUID), attribute);
 
         logger.info(
                 "Sending response to POST request: \"/api/workspaces/{{}}/schemas/{{}}/classes/{{}}/attributes\" to \"{}\".",

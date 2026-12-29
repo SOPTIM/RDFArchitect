@@ -53,6 +53,11 @@ public class ImportWorkspaceService implements ImportWorkspaceUseCase {
         databasePort.createDataset(workspaceName);
         var applied = false;
         try {
+            // Set before the import is committed: from then on the workspace can be renamed.
+            if (contents.readOnly()) {
+                databasePort.disableEditing(workspaceName);
+            }
+            databasePort.setGitLink(workspaceName, contents.gitLink());
             applied = apply(workspaceName, contents, listener);
         } finally {
             if (!applied) {
@@ -61,9 +66,6 @@ public class ImportWorkspaceService implements ImportWorkspaceUseCase {
         }
         if (!applied) {
             return new WorkspaceImportResult(List.of(), contents.notices(), true);
-        }
-        if (contents.readOnly()) {
-            databasePort.disableEditing(workspaceName);
         }
         return new WorkspaceImportResult(
                 graphs.stream().map(WorkspaceArchive.ArchivedGraph::schemaName).toList(),

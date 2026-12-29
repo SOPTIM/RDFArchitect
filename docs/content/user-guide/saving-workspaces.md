@@ -48,6 +48,7 @@ A workspace file holds:
 - every schema with its profile header, custom SHACL, diagrams and layouts
 - the workspace's namespaces, workspace diagrams and schema colors
 - whether the workspace is read-only
+- for a workspace imported from Git: repository URL, branch, path and commit, but no token
 
 It does not hold the undo history.
 
@@ -81,6 +82,7 @@ The file is a zip archive; each schema in it is a Turtle file that can be used o
 
 - RDFArchitect keeps a copy of every workspace with unsaved changes in its data directory: every two minutes, and once more when it stops ([Data directory and logs](/admin-guide/configuration#desktop-data-directory)).
 - The next start offers these copies in **Restore Unsaved Workspaces**. A restored workspace is still unsaved: save it to keep it.
+- **Later** puts the question off until the next start. Reloading the window or opening another one does not ask again. Closing the dialog counts as **Later**.
 - A copy is removed as soon as its workspace is saved or deleted.
 - If RDFArchitect itself crashes, up to the last two minutes of changes can be missing.
 

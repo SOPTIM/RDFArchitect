@@ -11,6 +11,20 @@ cim:Child.childEnumAtt
     cims:multiplicity  cims:M:1..1;
     cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
 
+cim:Child.childUriAtt
+    rdf:type           rdf:Property;
+    rdfs:domain        cim:Child;
+    rdfs:label         "childUriAtt"@en;
+    cims:dataType      cim:URI;
+    cims:multiplicity  cims:M:0..n;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:URI
+    rdf:type                rdfs:Class;
+    rdfs:label              "URI"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Primitive" .
+
 cim:Parent.parentAtt
     rdf:type  rdf:Property;
     rdfs:domain        cim:Parent;
@@ -65,6 +79,50 @@ cim:Child.childAtt
     cims:multiplicity  cims:M:0..1;
     cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
 
+cim:Child.childCompoundAtt
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:Child;
+    rdfs:label         "childCompoundAtt"@en;
+    cims:dataType      cim:CompoundClass;
+    cims:multiplicity  cims:M:0..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:CompoundClass
+    rdf:type             rdfs:Class;
+    rdfs:label              "CompoundClass"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Compound" .
+
+cim:CompoundClass.compoundAtt
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:CompoundClass;
+    rdfs:label         "compoundAtt"@en;
+    cims:dataType      cim:Integer;
+    cims:multiplicity  cims:M:0..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:Child.childStatementsAtt
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:Child;
+    rdfs:label         "childStatementsAtt"@en;
+    cims:dataType      cim:Statements;
+    cims:multiplicity  cims:M:0..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:Statements
+    rdf:type             rdfs:Class;
+    rdfs:label              "Statements"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Compound", "rdf" .
+
+cim:Child.childUnknownTypeAtt
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:Child;
+    rdfs:label         "childUnknownTypeAtt"@en;
+    cims:dataType      cim:UnknownType;
+    cims:multiplicity  cims:M:0..n;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
 cim:Child.OtherClass
     rdf:type  rdf:Property;
     rdfs:domain           cim:Child;
@@ -97,3 +155,31 @@ cim:EnumClass.entry2
 cim:Package_Profile1
     rdf:type  cims:ClassCategory;
     rdfs:label  "Profile1"@en .
+
+cim:DifferenceSet
+    rdf:type             rdfs:Class;
+    rdfs:label              "DifferenceSet"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         <http://iec.ch/TC57/NonStandard/UML#concrete> .
+
+cim:DifferenceSet.forwardDifference
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:DifferenceSet;
+    rdfs:label         "forwardDifference"@en;
+    cims:dataType      cim:Difference;
+    cims:multiplicity  cims:M:0..1;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .
+
+cim:Difference
+    rdf:type             rdfs:Class;
+    rdfs:label              "Difference"@en;
+    cims:belongsToCategory  cim:Package_Profile1;
+    cims:stereotype         "Compound", <http://iec.ch/TC57/NonStandard/UML#concrete> .
+
+cim:Difference.statement
+    rdf:type  rdf:Property;
+    rdfs:domain        cim:Difference;
+    rdfs:label         "statement"@en;
+    cims:dataType      cim:Statements;
+    cims:multiplicity  cims:M:1..n;
+    cims:stereotype    <http://iec.ch/TC57/NonStandard/UML#attribute> .

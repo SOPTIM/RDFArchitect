@@ -25,10 +25,13 @@ import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -78,6 +81,18 @@ public class CIMResourceUtils {
     }
 
     /**
+     * Sorts resources by their URI.
+     *
+     * @param resources The resources to sort.
+     * @return The resources in ascending order of their URI.
+     */
+    public List<Resource> sortByUri(List<Resource> resources) {
+        return resources.stream()
+                .sorted(Comparator.comparing(resource -> String.valueOf(resource.getURI())))
+                .toList();
+    }
+
+    /**
      * Finds the uuid of a resource.
      *
      * @param resource The resource to find the uuid for.
@@ -101,6 +116,27 @@ public class CIMResourceUtils {
                     "Multiple resources with UUID " + uuid + " found in graph.");
         }
         return results.getFirst();
+    }
+
+    /**
+     * Finds a class that is about to be saved. A deleted class that is still referenced keeps its
+     * uuid, but not its type.
+     *
+     * @param graph The graph to search in.
+     * @param uuid The uuid of the class.
+     * @return The class.
+     * @throws ResourceConflictException if the graph does not define the class (any more).
+     */
+    public Resource findClassToSave(Graph graph, UUID uuid) {
+        return ModelFactory.createModelForGraph(graph)
+                .listSubjectsWithProperty(RDFA.uuid, uuid.toString())
+                .filterKeep(resource -> resource.hasProperty(RDF.type, RDFS.Class))
+                .nextOptional()
+                .orElseThrow(
+                        () ->
+                                new ResourceConflictException(
+                                        "The class no longer exists in the schema. It may have"
+                                                + " been deleted in the meantime."));
     }
 
     public Resource findResourceForUri(Graph graph, String uri) {
