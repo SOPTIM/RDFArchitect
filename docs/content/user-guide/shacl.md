@@ -21,6 +21,7 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 
 - SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
 - The class view also lists the classes that refer to this class, and its superclasses, closest first.
+- Compound classes without the stereotype `rdf`, such as `StreetAddress`, have generated constraints like concrete classes: a node shape and the property shapes of their attributes. They check the nested values of the compound class.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
@@ -47,10 +48,10 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 Generated SHACL checks attributes of other types as follows:
 
 - Enumeration: the value is one of its entries.
-- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are only checked if the class is also concrete.
-  - A value of a subclass is only accepted if the validated data contains the `rdfs:subClassOf` statement.
+- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are checked like those of any other class, by the node shape of the compound class.
+  - A value of a subclass is only accepted if the validated data contains the `rdfs:subClassOf` statement and the value has no attributes that only the subclass defines.
   - An `rdf:XMLLiteral`, such as a value written with `rdf:parseType="Statements"`, is reported. This includes `forwardDifference` and `reverseDifference` in NC Dataset Metadata, whose class `dcatcim:Statements` does not have the stereotype `rdf`.
-- Compound with the stereotype `rdf`, such as `Statements` of a difference model header or `rdf:Statement` in NC Dataset Metadata: the value is either an `rdf:XMLLiteral` or a blank node of that class, with an `rdf:type`.
+- Compound with the stereotype `rdf`, such as `Statements` of a difference model header or `rdf:Statement` in NC Dataset Metadata: the value is either an `rdf:XMLLiteral` or a blank node of that class, with an `rdf:type`. The attributes inside the blank node are not checked.
 - Any other type, such as a class without one of these stereotypes or from another schema: the type of the value is not checked.
 
 ## Import and export
