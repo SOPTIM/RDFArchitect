@@ -67,9 +67,7 @@ public class NamespaceWithoutPrefixRule implements WorkspaceValidationRule {
         for (var profile : context.getProfiles()) {
             for (var namespace :
                     withGeneratedPrefix(context.getWorkspaceName(), profile.schemaName())) {
-                profilesByNamespace
-                        .computeIfAbsent(namespace, _ -> new ArrayList<>())
-                        .add(profile);
+                profilesByNamespace.computeIfAbsent(namespace, _ -> new ArrayList<>()).add(profile);
             }
         }
 
@@ -96,8 +94,7 @@ public class NamespaceWithoutPrefixRule implements WorkspaceValidationRule {
      *     prefix, sorted by IRI
      */
     public List<ValidationIssueDTO> findingsForSchema(GraphIdentifier graphIdentifier) {
-        return withGeneratedPrefix(
-                        graphIdentifier.workspaceName(), graphIdentifier.schemaName())
+        return withGeneratedPrefix(graphIdentifier.workspaceName(), graphIdentifier.schemaName())
                 .stream()
                 .map(
                         namespace ->
@@ -113,7 +110,8 @@ public class NamespaceWithoutPrefixRule implements WorkspaceValidationRule {
 
     private List<AvailableNamespaceDTO> withGeneratedPrefix(
             String workspaceName, String schemaName) {
-        return listAvailableNamespacesUseCase.listAvailableNamespaces(workspaceName, schemaName)
+        return listAvailableNamespacesUseCase
+                .listAvailableNamespaces(workspaceName, schemaName)
                 .stream()
                 .filter(AvailableNamespaceDTO::generatesRdfXmlPrefix)
                 .toList();

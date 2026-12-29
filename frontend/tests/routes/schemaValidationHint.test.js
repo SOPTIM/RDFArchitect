@@ -48,12 +48,12 @@ const NO_PREFIX = {
         ` j.0 for it: ${EXT}`,
 };
 
+let mounted = null;
+let target = null;
+
 function namespaceReport(...issues) {
     return { data: { valid: true, issues } };
 }
-
-let mounted = null;
-let target = null;
 
 async function settle() {
     for (let i = 0; i < 5; i++) {
