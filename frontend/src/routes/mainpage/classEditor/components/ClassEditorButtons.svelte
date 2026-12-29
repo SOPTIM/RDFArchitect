@@ -116,6 +116,9 @@
     }
 
     async function saveChangesToBackend(savedClass) {
+        // The editor may show another schema by the time the save ends.
+        const savedWorkspace = workspaceName;
+        const savedSchema = schemaName;
         const classDto = mapReactiveClassToClassDto(
             savedClass,
             classEditorContext.getClassByUuid,
@@ -124,8 +127,8 @@
         );
         const markSentValuesAsSaved = rememberSentValues(savedClass);
         const { error } = await classStore.replaceClass(
-            workspaceName,
-            schemaName,
+            savedWorkspace,
+            savedSchema,
             classDto.uuid,
             classDto,
         );
@@ -134,9 +137,9 @@
             // A dialog that saved a member meanwhile has reloaded the class. The class sent here lacks
             // that member, so it must not stay in the cache.
             if (reactiveClass !== savedClass) {
-                classStore.invalidateGraph(workspaceName, schemaName);
+                classStore.invalidateGraph(savedWorkspace, savedSchema);
             }
-            crossProfileStore.invalidateWorkspace(workspaceName);
+            crossProfileStore.invalidateWorkspace(savedWorkspace);
             editorState.selectedClass.trigger();
             editorState.selectedDiagram.trigger();
             forceReloadTrigger.trigger();
