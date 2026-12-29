@@ -18,17 +18,43 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
+import { ReactiveClass } from "$lib/models/reactive/models/reactive-class.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
 import { classStore } from "$lib/stores/classStore.ts";
 
-import ClassEditorButtons from "../../src/routes/mainpage/classEditor/components/ClassEditorButtons.svelte";
+import ClassEditorButtonsHost from "./ClassEditorButtonsHost.svelte";
+
+const OPEN_CLASS = "0f5c8e1a-3b7d-4c2e-9a61-2d4b8f7e9c10";
+const OTHER_CLASS = "3f2b1c44-8a1e-4f2b-9c77-2a5d6e7f8091";
+const THIRD_CLASS = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 let mounted = null;
 let target = null;
 let dialog = null;
+let reactiveClass = null;
 
-function mountButtons(props = {}) {
-    mounted = mount(ClassEditorButtons, {
+/** The class "Breaker", renamed to "Switch" and not saved yet. */
+function createRenamedClass() {
+    const cls = new ReactiveClass(
+        OPEN_CLASS,
+        "http://example.org#",
+        "Breaker",
+        null,
+        null,
+        null,
+        [],
+        [],
+        [],
+        [],
+        () => undefined,
+        { classes: [], namespaces: [], datatypes: [] },
+    );
+    cls.label.value = "Switch";
+    return cls;
+}
+
+function mountButtons() {
+    mounted = mount(ClassEditorButtonsHost, {
         target,
         context: new Map([
             [
@@ -36,20 +62,7 @@ function mountButtons(props = {}) {
                 { readOnly: false, workspaceName: "Draft", schemaName: "a" },
             ],
         ]),
-        props: {
-            reactiveClass: {
-                isValid: true,
-                isModified: true,
-                associations: { isModified: false },
-                save() {
-                    this.isModified = false;
-                },
-            },
-            showDiscardSaveConfirmDialog: false,
-            pendingAction: null,
-            closeClassEditor: vi.fn(),
-            ...props,
-        },
+        props: { reactiveClass },
     });
     flushSync();
 }
@@ -68,7 +81,10 @@ function pressCtrlSWhileTyping() {
 
 vi.mock("$lib/config/runtime", () => ({ PUBLIC_BACKEND_URL: "" }));
 vi.mock("$lib/models/reactive/mapper/map-reactive-object-to-dto.js", () => ({
-    mapReactiveClassToClassDto: vi.fn(() => ({ uuid: "c-1" })),
+    mapReactiveClassToClassDto: vi.fn(cls => ({
+        uuid: cls.uuid.value,
+        label: cls.label.value,
+    })),
 }));
 vi.mock("$lib/stores/classStore.ts", () => ({
     classStore: {
@@ -85,6 +101,7 @@ vi.mock("$lib/stores/crossProfileStore.ts", () => ({
 
 beforeEach(() => {
     vi.mocked(classStore.replaceClass).mockClear();
+    reactiveClass = createRenamedClass();
     target = document.createElement("div");
     document.body.appendChild(target);
 });
@@ -118,58 +135,133 @@ describe("the class editor's Ctrl+S in a text field", () => {
 });
 
 describe("the question about unsaved changes when another class is opened", () => {
-    async function answerSave() {
-        await vi.waitFor(() =>
-            expect(
-                document.querySelector('[title="Save changes"]'),
-            ).not.toBeNull(),
-        );
-        document.querySelector('[title="Save changes"]').click();
+    async function answer(label) {
+        const button = await vi.waitFor(() => {
+            const found = [
+                ...document.querySelectorAll('[role="alertdialog"] button'),
+            ].find(candidate => candidate.textContent.trim() === label);
+            expect(found).toBeDefined();
+            return found;
+        });
+        button.click();
     }
 
     beforeEach(() => {
-        editorState.selectedClass.updateValue({ type: null, id: "c-1" });
-        mountButtons({
-            showDiscardSaveConfirmDialog: true,
-            pendingAction: () =>
-                editorState.selectedClass.updateValue({
-                    type: null,
-                    id: "c-2",
-                }),
-        });
+        editorState.reset();
+        editorState.selectedClass.updateValue({ type: null, id: OPEN_CLASS });
+        mountButtons();
+        mounted.askBeforeOpening(OTHER_CLASS);
     });
 
     test("handleSave_refusedByTheBackend_staysOnTheClass", async () => {
         const refused = Promise.resolve({ error: { status: 409 } });
         vi.mocked(classStore.replaceClass).mockReturnValueOnce(refused);
 
-        await answerSave();
+        await answer("Save");
         await refused;
         await tick();
 
         expect(classStore.replaceClass).toHaveBeenCalledTimes(1);
-        expect(editorState.selectedClass.getProperty("id")).toBe("c-1");
+        expect(editorState.selectedClass.getProperty("id")).toBe(OPEN_CLASS);
     });
 
     test("handleSave_acceptedByTheBackend_opensTheOtherClass", async () => {
-        await answerSave();
+        await answer("Save");
 
         await vi.waitFor(() =>
-            expect(editorState.selectedClass.getProperty("id")).toBe("c-2"),
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OTHER_CLASS,
+            ),
         );
     });
 
-    test("handleSave_workspaceSwitchedDuringTheSave_opensNoClass", async () => {
-        const slowSave = Promise.withResolvers();
-        vi.mocked(classStore.replaceClass).mockReturnValueOnce(
-            slowSave.promise,
-        );
+    describe("while the save runs", () => {
+        let slowSave = null;
 
-        await answerSave();
-        editorState.reset();
-        slowSave.resolve({ error: null });
-        await new Promise(resolve => setTimeout(resolve, 0));
+        async function endSave() {
+            slowSave.resolve({ error: null });
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
 
-        expect(editorState.selectedClass.getProperty("id")).toBeNull();
+        beforeEach(async () => {
+            slowSave = Promise.withResolvers();
+            vi.mocked(classStore.replaceClass).mockReturnValueOnce(
+                slowSave.promise,
+            );
+            await answer("Save");
+        });
+
+        test("handleSave_workspaceSwitched_opensNoClass", async () => {
+            editorState.reset();
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBeNull();
+        });
+
+        test("handleSave_schemaSwitched_staysOnTheClass", async () => {
+            editorState.classEditorSchema.updateValue({
+                classUuid: OPEN_CLASS,
+                schemaName: "b",
+            });
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_formerLabelTypedAgain_keepsItAsUnsaved", async () => {
+            reactiveClass.label.value = "Breaker";
+            await endSave();
+
+            expect(reactiveClass.label.isModified).toBe(true);
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_askedAgainAndCancelled_staysOnTheClass", async () => {
+            mounted.askBeforeOpening(THIRD_CLASS);
+            await answer("Cancel");
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_askedAgainAndClosedWithEscape_staysOnTheClass", async () => {
+            mounted.askBeforeOpening(THIRD_CLASS);
+            await vi.waitFor(() =>
+                expect(
+                    document.querySelector('[role="alertdialog"]'),
+                ).not.toBeNull(),
+            );
+            document.querySelector('[role="alertdialog"]').dispatchEvent(
+                new KeyboardEvent("keydown", {
+                    key: "Escape",
+                    bubbles: true,
+                }),
+            );
+            await vi.waitFor(() =>
+                expect(
+                    document.querySelector('[role="alertdialog"]'),
+                ).toBeNull(),
+            );
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_askedAgainAndNotAnswered_opensTheClassAnsweredFor", async () => {
+            mounted.askBeforeOpening(THIRD_CLASS);
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OTHER_CLASS,
+            );
+        });
     });
 });

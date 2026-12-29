@@ -29,6 +29,7 @@
     import { isDialogOpen } from "$lib/dialog/openDialogs.js";
     import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
     import { mapReactiveClassToClassDto } from "$lib/models/reactive/mapper/map-reactive-object-to-dto.js";
+    import { rememberSentValues } from "$lib/models/reactive/utils/remember-sent-values.js";
     import {
         editorState,
         forceReloadTrigger,
@@ -55,6 +56,7 @@
 
     let showDeleteDependenciesDialog = $state(false);
     let showSHACLClassDialog = $state(false);
+    let leavingCancelled = false;
     let readonly = $derived(classEditorContext.readOnly);
 
     // Hide the button labels (icon-only) once this row gets too narrow to fit
@@ -128,7 +130,9 @@
     }
 
     async function saveChangesToBackend() {
-        const classDto = toClassDto(reactiveClass);
+        const savedClass = reactiveClass;
+        const classDto = toClassDto(savedClass);
+        const markSentValuesAsSaved = rememberSentValues(savedClass);
         const { error } = await classStore.replaceClass(
             workspaceName,
             schemaName,
@@ -136,10 +140,12 @@
             classDto,
         );
         if (!error) {
-            // Edits made during the save are still unsaved. A reload during the save has replaced
-            // the reactive class, another class may be open by now.
+            markSentValuesAsSaved();
+            // A reload during the save has replaced the reactive class, another class may be open
+            // by now.
             if (
                 reactiveClass &&
+                reactiveClass !== savedClass &&
                 JSON.stringify(toClassDto(reactiveClass)) ===
                     JSON.stringify(classDto)
             ) {
@@ -164,12 +170,18 @@
         pendingAction();
     }
 
+    function handleCancel() {
+        leavingCancelled = true;
+    }
+
     /** Goes on after the save, unless the user has moved on or made new edits meanwhile. */
     async function handleSave() {
         const goOn = pendingAction;
         const openBefore = JSON.stringify(editorState.getOpenClass());
+        leavingCancelled = false;
         if (
             (await saveChanges()) &&
+            !leavingCancelled &&
             JSON.stringify(editorState.getOpenClass()) === openBefore &&
             !reactiveClass?.isModified
         ) {
@@ -252,6 +264,8 @@
     bind:showDialog={showDiscardSaveConfirmDialog}
     onDiscard={handleDiscard}
     onSave={handleSave}
+    onCancel={handleCancel}
+    onOpenChange={open => !open && handleCancel()}
     disableSave={!reactiveClass?.isValid}
     hideSave={!offerSave}
 />
