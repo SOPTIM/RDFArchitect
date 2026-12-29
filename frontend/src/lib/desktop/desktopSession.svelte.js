@@ -246,4 +246,4 @@ function warnBeforeUnload(event) {
     event.returnValue = "";
 }
 
-export { holdsUnappliedEdits };
+export { holdsUnappliedEdits, warnBeforeUnload };

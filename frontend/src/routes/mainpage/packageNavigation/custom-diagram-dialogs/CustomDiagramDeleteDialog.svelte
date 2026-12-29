@@ -19,6 +19,7 @@
     import { faExclamation } from "@fortawesome/free-solid-svg-icons";
 
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import {
         forceReloadTrigger,
         editorState,
@@ -31,6 +32,16 @@
         schemaName,
         diagram,
     } = $props();
+
+    function onPrimary() {
+        if (
+            editorState.selectedDiagram.getProperty("id") === diagram.diagramId
+        ) {
+            eventStack.guardAction(deleteCustomDiagram);
+        } else {
+            deleteCustomDiagram();
+        }
+    }
 
     async function deleteCustomDiagram() {
         const { error } = schemaName
@@ -64,7 +75,7 @@
     bind:showDialog
     size="w-full max-w-lg"
     primaryLabel="Delete Diagram"
-    onPrimary={deleteCustomDiagram}
+    {onPrimary}
     primaryVariant="danger"
     title={diagram?.name
         ? `Delete Diagram "${diagram.name}"?`

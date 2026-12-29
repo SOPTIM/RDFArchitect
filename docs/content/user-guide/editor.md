@@ -40,7 +40,7 @@ Settings are stored in this browser, not in the workspace.
 
 Each [workspace](/concepts#workspace) is a tab. The workspace actions are in the context menu of the tab and of the empty part of the navigation tree.
 
-- Clicking a tab switches to its workspace. With unsaved changes in the class editor, it asks first whether to discard them.
+- Clicking a tab switches to its workspace. With unsaved changes in the class editor, it asks first whether to save or discard them.
 - **+** at the end of the tabs creates a new workspace. Files dropped onto it are imported into a new workspace ([Drop files](/user-guide/importing#drop-files)).
 - A lock on a tab marks a read-only workspace.
 - A Git icon on a tab marks a workspace imported from Git ([Import a workspace from Git](/user-guide/importing#git-import)). The tooltip of the tab shows repository URL, branch, path and the short commit hash.

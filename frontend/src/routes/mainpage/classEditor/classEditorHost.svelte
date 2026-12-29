@@ -184,6 +184,7 @@
                 };
 
                 if (found.uuid !== classUuid && !schemaName) {
+                    editorState.openClassMoves += 1;
                     editorState.selectedClass.updateValue({
                         type: ClassType.MERGED_CLASS,
                         id: found.uuid,
@@ -295,6 +296,9 @@
     }
 
     function selectSchema(occurrence) {
+        if (occurrence.schemaName === activeSchemaName) {
+            return;
+        }
         editorState.classEditorSchema.updateValue({
             classUuid: classUuid,
             schemaName: occurrence.schemaName,

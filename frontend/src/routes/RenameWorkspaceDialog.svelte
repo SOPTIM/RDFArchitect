@@ -19,7 +19,11 @@
     import { v4 as uuidv4 } from "uuid";
 
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
-    import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
+    import {
+        editorState,
+        forceReloadTrigger,
+    } from "$lib/sharedState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import { workspaceState } from "$lib/workspaceState.svelte.js";
 
@@ -55,6 +59,15 @@
         workspaceNameUserInput = "";
     }
 
+    function onPrimary() {
+        // Renaming the active workspace loads the class editor anew.
+        if (workspaceName === editorState.selectedWorkspace.getValue()) {
+            eventStack.guardAction(renameWorkspace);
+        } else {
+            renameWorkspace();
+        }
+    }
+
     async function renameWorkspace() {
         await workspaceState.rename(workspaceName, trimmedName);
         forceReloadTrigger.trigger();
@@ -66,7 +79,7 @@
     {onOpen}
     {onClose}
     primaryLabel="Rename Workspace"
-    onPrimary={renameWorkspace}
+    {onPrimary}
     title={workspaceName
         ? `Rename Workspace "${workspaceName}"`
         : "Rename Workspace"}

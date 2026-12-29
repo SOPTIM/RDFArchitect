@@ -21,7 +21,10 @@
 
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
-    import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
+    import {
+        registerUnappliedEdits,
+        warnBeforeUnload,
+    } from "$lib/desktop/desktopSession.svelte.js";
     import {
         eventStack,
         EventType,
@@ -121,12 +124,8 @@
 
     let showDiscardSaveConfirmDialog = $state(false);
 
-    let workspaceOfClassToOpenNext = $state(null);
-    let graphOfClassToOpenNext = $state(null);
-    let classToOpenNext = $state(null);
-    let classTypeOfClassToOpenNext = $state(null);
-
     let pendingAction = $state(null);
+    let offerSave = $state(true);
 
     let stopReportingUnappliedEdits = () => {};
 
@@ -199,9 +198,10 @@
         stopReportingUnappliedEdits();
     });
 
-    function withUnsavedChangesCheck(action) {
+    function withUnsavedChangesCheck(action, options) {
         if (reactiveClass?.isModified) {
             pendingAction = action;
+            offerSave = options?.offerSave ?? true;
             showDiscardSaveConfirmDialog = true;
             return;
         }
@@ -223,24 +223,16 @@
     ) {
         loadingContext = false;
         loadingClass = false;
-        if (!showDiscardSaveConfirmDialog && reactiveClass?.isModified) {
-            showDiscardSaveConfirmDialog = true;
-            // Still set if the last question was closed with Escape.
-            pendingAction = null;
-            workspaceOfClassToOpenNext = workspaceName;
-            graphOfClassToOpenNext = schemaName;
-            classToOpenNext = classUuid;
-            classTypeOfClassToOpenNext = classType;
-            return;
-        }
-        // Opening a class always starts in its own schema again, even when the
-        // editor was switched over to another one before.
-        editorState.clearClassEditorSchema();
-        editorState.selectedClassWorkspace.updateValue(workspaceName);
-        editorState.selectedClassGraph.updateValue(schemaName);
-        editorState.selectedClass.updateValue({
-            type: classType,
-            id: classUuid,
+        withUnsavedChangesCheck(() => {
+            // Opening a class always starts in its own schema again, even when the
+            // editor was switched over to another one before.
+            editorState.clearClassEditorSchema();
+            editorState.selectedClassWorkspace.updateValue(workspaceName);
+            editorState.selectedClassGraph.updateValue(schemaName);
+            editorState.selectedClass.updateValue({
+                type: classType,
+                id: classUuid,
+            });
         });
     }
 
@@ -365,6 +357,8 @@
     );
 </script>
 
+<svelte:window onbeforeunload={warnBeforeUnload} />
+
 <div class="relative h-full w-full">
     <Splitpanes
         theme="opencgmes-theme"
@@ -403,11 +397,8 @@
                     <ClassEditorButtons
                         {reactiveClass}
                         bind:showDiscardSaveConfirmDialog
-                        bind:pendingAction
-                        {workspaceOfClassToOpenNext}
-                        {graphOfClassToOpenNext}
-                        {classToOpenNext}
-                        {classTypeOfClassToOpenNext}
+                        {pendingAction}
+                        {offerSave}
                         {closeClassEditor}
                     />
                     <div

@@ -26,6 +26,7 @@
     import { onDestroy, onMount } from "svelte";
 
     import { Menubar } from "$lib/components/bitsui/menubar";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
     import { editorState } from "$lib/sharedState.svelte.js";
 
@@ -68,8 +69,10 @@
     }
 
     function navigateHomepage() {
-        editorState.reset();
-        goto("/");
+        eventStack.guardAction(() => {
+            editorState.reset();
+            goto("/");
+        });
     }
 </script>
 

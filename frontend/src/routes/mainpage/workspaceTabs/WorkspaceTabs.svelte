@@ -19,7 +19,6 @@
     import { faPlus } from "@fortawesome/free-solid-svg-icons";
     import { Fa } from "svelte-fa";
 
-    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import {
         dragHasFiles,
         endFileDrag,
@@ -68,14 +67,6 @@
         workspaces = await workspaceStore.getWorkspaces();
         await workspaceState.load();
     });
-
-    /** Switches to another workspace. Asks first if that discards unsaved class edits. */
-    function switchTo(name) {
-        if (name === activeWorkspace) {
-            return;
-        }
-        eventStack.guardAction(() => workspaceState.activate(name));
-    }
 
     /**
      * Lets the wheel scroll the tabs without holding shift: the bar scrolls sideways only, so a
@@ -155,7 +146,7 @@
             <WorkspaceTab
                 name={workspace.label}
                 active={workspace.label === activeWorkspace}
-                onActivate={() => switchTo(workspace.label)}
+                onActivate={() => workspaceState.activate(workspace.label)}
             />
         {/each}
     </div>

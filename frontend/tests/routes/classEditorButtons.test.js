@@ -131,9 +131,11 @@ describe("the question about unsaved changes when another class is opened", () =
         editorState.selectedClass.updateValue({ type: null, id: "c-1" });
         mountButtons({
             showDiscardSaveConfirmDialog: true,
-            workspaceOfClassToOpenNext: "Draft",
-            graphOfClassToOpenNext: "a",
-            classToOpenNext: "c-2",
+            pendingAction: () =>
+                editorState.selectedClass.updateValue({
+                    type: null,
+                    id: "c-2",
+                }),
         });
     });
 

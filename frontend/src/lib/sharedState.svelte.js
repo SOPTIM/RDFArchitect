@@ -128,6 +128,8 @@ export const editorState = {
         mergedUuid: null,
         occurrences: [],
     }),
+    // How often the open class got another address, for example with a renamed schema.
+    openClassMoves: 0,
 
     reset() {
         this.selectedWorkspace.updateValue(null);
@@ -206,6 +208,51 @@ export const editorState = {
         );
     },
 
+    /**
+     * Remembers everything that is selected. What the class editor found out about the open class
+     * is not part of it.
+     *
+     * @returns {() => void} selects it again
+     */
+    rememberSelection() {
+        const values = [
+            ...Object.values(this),
+            multiSelectState.selectedClasses,
+        ]
+            .filter(
+                entry =>
+                    entry?.updateValue && entry !== this.openClassOccurrences,
+            )
+            .map(entry => [entry, entry.getValue()]);
+        return () => values.forEach(([entry, v]) => entry.updateValue(v));
+    },
+
+    /**
+     * Returns which class the class editor shows, and in which schema. A merged class follows the
+     * selected schema until another one is picked in the editor. Without either, `schemaName` is
+     * `null` and the editor chooses.
+     *
+     * @returns {{workspaceName: string, classWorkspaceName: string | null, id: string, schemaName: string | null} | null}
+     *     `null` without a class
+     */
+    getOpenClass() {
+        const id = this.selectedClass.getProperty("id");
+        if (!id) {
+            return null;
+        }
+        const picked = this.classEditorSchema.getValue();
+        return {
+            workspaceName: this.selectedWorkspace.getValue(),
+            classWorkspaceName: this.selectedClassWorkspace.getValue(),
+            id,
+            schemaName:
+                picked?.classUuid === id
+                    ? picked.schemaName
+                    : (this.selectedClassGraph.getValue() ??
+                      this.selectedGraph.getValue()),
+        };
+    },
+
     /** Moves the selection onto a workspace that was renamed. */
     renameWorkspace(oldName, newName) {
         if (this.selectedWorkspace.getValue() === oldName) {
@@ -218,6 +265,7 @@ export const editorState = {
 
     /** Moves the selection onto a graph that was renamed. */
     renameGraph(workspaceName, oldSchemaName, newSchemaName) {
+        this.openClassMoves += 1;
         if (
             this.selectedWorkspace.getValue() === workspaceName &&
             this.selectedGraph.getValue() === oldSchemaName

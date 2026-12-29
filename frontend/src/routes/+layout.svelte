@@ -253,15 +253,18 @@
         if (isRedo && !canRedo) return;
         if (!isRedo && !canUndo) return;
 
-        await eventStack.guardAction(async () => {
-            const { error, skipped } = isRedo
-                ? await versionControlStore.redo()
-                : await versionControlStore.undo();
+        await eventStack.guardAction(
+            async () => {
+                const { error, skipped } = isRedo
+                    ? await versionControlStore.redo()
+                    : await versionControlStore.undo();
 
-            if (!error && !skipped) {
-                await reload();
-            }
-        });
+                if (!error && !skipped) {
+                    await reload();
+                }
+            },
+            { offerSave: false },
+        );
     }
 
     async function handleKeydown(event) {

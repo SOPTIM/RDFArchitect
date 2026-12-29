@@ -8,6 +8,13 @@ Change a class and its attributes, associations and enum entries.
 
 The class editor is the panel on the right of the diagram. It opens when you click a class in the navigation tree or the diagram and shows one class at a time. Changes are collected in the editor and written to the schema on **Save**. If a save fails, the class stays open with the changes.
 
+Whatever would close the editor or open another class in it asks first while there are unsaved changes, for example a search result, another workspace tab, a new class or another page:
+
+- **Save** and **Discard** go on, **Cancel** stays on the class. Undo and redo offer only **Discard**.
+- A class, schema or workspace that you have just created or imported is kept, also after **Cancel**.
+- Deleting a class, package or schema, and deleting or renaming the active workspace, start only after the question. **Cancel** deletes or renames nothing.
+- Reloading or closing the page shows the browser's own question.
+
 ![The class editor for ACLineSegment of CGMES 3.0 Equipment with its attributes, associations and comment](/img/screenshots/class-editor.png)
 
 ## Open editors from the diagram {#opening-editors-from-the-diagram}
