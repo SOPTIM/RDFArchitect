@@ -18,26 +18,9 @@
 <script>
     import { Tooltip } from "bits-ui";
 
-    import XmiImportConfirm from "$lib/components/XmiImportConfirm.svelte";
-
-    let {
-        read,
-        choice,
-        modelNamespace = "",
-        extensionNamespace = "",
-    } = $props();
+    let { component: Component, ...props } = $props();
 </script>
 
-<!--
-  - Holds the confirm step inside the tooltip provider the app's layout puts around everything.
-  - Its info tooltips need one and refuse to mount without it.
-  -->
-
 <Tooltip.Provider>
-    <XmiImportConfirm
-        {read}
-        {choice}
-        bind:modelNamespace
-        bind:extensionNamespace
-    />
+    <Component {...props} />
 </Tooltip.Provider>

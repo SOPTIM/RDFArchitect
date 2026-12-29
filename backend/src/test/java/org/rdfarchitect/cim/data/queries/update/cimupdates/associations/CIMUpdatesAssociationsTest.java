@@ -89,45 +89,6 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
     }
 
     @Nested
-    class deleteAssociation {
-
-        @Test
-        @DisplayName("Deletes existing association (and inverse) from graph")
-        void deleteAssociation_associationAndInverseExist_deletesAssociations() {
-            // Arrange
-            addGraphFromFile(ASSOCIATIONS_FILE_PATH);
-
-            // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.deleteAssociation(
-                                    databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
-                                    ASSOC_UUID)
-                            .build());
-
-            // Assert
-            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
-                var ctx = transaction.graph(GRAPH_URI);
-                // isFalse
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_ASSOC_URI),
-                                                Node.ANY,
-                                                Node.ANY))
-                        .isFalse();
-                assertThat(
-                                ctx.getRdfGraph()
-                                        .contains(
-                                                NodeFactory.createURI(EXISTING_INVERSE_ASSOC_URI),
-                                                Node.ANY,
-                                                Node.ANY))
-                        .isFalse();
-            }
-        }
-    }
-
-    @Nested
     class replaceAssociation {
 
         @Test
@@ -137,13 +98,14 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceAssociation(
+            executeWriteTransaction(
+                    graph ->
+                            CIMUpdates.replaceAssociation(
+                                    graph,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
+                                    MY_UUID,
                                     new CIMAssociationPair(
-                                            associationRequired, associationInverseRequired))
-                            .build());
+                                            associationRequired, associationInverseRequired)));
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {
                 var ctx = transaction.graph(GRAPH_URI);
@@ -280,16 +242,16 @@ public class CIMUpdatesAssociationsTest extends CIMUpdatesTestBase {
             addGraphFromFile(ASSOCIATIONS_FILE_PATH);
 
             // Act
-            executeUpdateOnTestGraph(
-                    CIMUpdates.replaceAssociations(
+            executeWriteTransaction(
+                    graph ->
+                            CIMUpdates.replaceAssociations(
+                                    graph,
                                     databasePort.getPrefixMapping(DATASET_NAME),
-                                    GRAPH_URI,
                                     MY_UUID,
                                     List.of(
                                             new CIMAssociationPair(
                                                     associationRequired,
-                                                    associationInverseRequired)))
-                            .build());
+                                                    associationInverseRequired))));
 
             // Assert
             try (var transaction = beginTestTransaction(ReadWrite.READ)) {

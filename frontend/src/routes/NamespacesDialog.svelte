@@ -189,6 +189,14 @@
         namespace.markedForRemoval = true;
     }
 
+    function toggleRemoval(namespace) {
+        if (namespace.markedForRemoval) {
+            namespace.markedForRemoval = false;
+        } else {
+            removeNamespace(namespace);
+        }
+    }
+
     function fillConfiguredPrefix(namespace, iri) {
         const configuredPrefix =
             availableNamespacesByIri.get(iri)?.configuredPrefix;
@@ -361,25 +369,20 @@
 
                                     {#if !readonly}
                                         <td>
-                                            {#if namespace.markedForRemoval}
-                                                <ButtonControl
-                                                    callOnClick={() =>
-                                                        (namespace.markedForRemoval = false)}
-                                                    title="Restore namespace"
-                                                >
-                                                    <Fa icon={faRotateLeft} />
-                                                </ButtonControl>
-                                            {:else}
-                                                <ButtonControl
-                                                    callOnClick={() =>
-                                                        removeNamespace(
-                                                            namespace,
-                                                        )}
-                                                    title="Remove namespace"
-                                                >
-                                                    <Fa icon={faMinus} />
-                                                </ButtonControl>
-                                            {/if}
+                                            <!-- One button for both actions, so that it keeps the focus. -->
+                                            <ButtonControl
+                                                callOnClick={() =>
+                                                    toggleRemoval(namespace)}
+                                                title={namespace.markedForRemoval
+                                                    ? "Restore namespace"
+                                                    : "Remove namespace"}
+                                            >
+                                                <Fa
+                                                    icon={namespace.markedForRemoval
+                                                        ? faRotateLeft
+                                                        : faMinus}
+                                                />
+                                            </ButtonControl>
                                         </td>
                                     {/if}
                                 </tr>

@@ -43,6 +43,12 @@ public class GitImportProperties {
     /** How much a fetch may download, and how large the imported files may be together. */
     private DataSize maxSize = DataSize.ofMegabytes(500);
 
+    /**
+     * How much disk space the previews of all sessions may take together. A running fetch counts
+     * with {@link #maxSize}. Values below that act like it, so that one preview is always possible.
+     */
+    private DataSize maxPreviewStorage = DataSize.ofGigabytes(5);
+
     /** The Git hosts the import may connect to, also through redirects. Empty: every host. */
     private List<String> allowedHosts = new ArrayList<>();
 }

@@ -177,6 +177,17 @@ test("remove_namespace_showsRowStruckThroughWithoutInputs", async () => {
     expect(buttonWithText("No Changes")).toBeUndefined();
 });
 
+test("remove_focusedButton_keepsFocusToRestore", async () => {
+    await open();
+    const button = rowOf(RDFS).querySelector('[title="Remove namespace"]');
+    button.focus();
+
+    await click(button);
+
+    expect(document.activeElement).toBe(button);
+    expect(button.title).toBe("Restore namespace");
+});
+
 test("remove_usedNamespace_countsItInInfo", async () => {
     await open();
 
