@@ -26,6 +26,8 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.rdf.RDFFileLanguages;
+import org.rdfarchitect.rdf.graph.GraphComparison;
+import org.rdfarchitect.rdf.graph.GraphComparison.Result;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceReport;
 
@@ -95,7 +97,15 @@ final class GitSchemaComparison {
         GraphUtils.removeUUIDs(saved);
         var size = saved.size();
         if (size == external.size()) {
-            if (saved.isIsomorphicWith(external)) {
+            var result = GraphComparison.compare(saved, external);
+            if (result == Result.SAME) {
+                return;
+            }
+            if (result == Result.UNDECIDED) {
+                report.warnings()
+                        .add(
+                                "\"%s\" could not be compared with the saved workspace, because it has too many similar blank nodes."
+                                        .formatted(file.name()));
                 return;
             }
             GraphUtils.mapComments(saved, GraphUtils::commentForComparison);
@@ -128,6 +138,8 @@ final class GitSchemaComparison {
 
     // Rewriting comments or package IRIs can collapse distinct triples.
     private static boolean matches(Graph saved, Graph external, int size) {
-        return saved.size() == size && external.size() == size && saved.isIsomorphicWith(external);
+        return saved.size() == size
+                && external.size() == size
+                && GraphComparison.compare(saved, external) == Result.SAME;
     }
 }
