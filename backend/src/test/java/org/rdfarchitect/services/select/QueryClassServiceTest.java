@@ -33,6 +33,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.ClassDTO;
 import org.rdfarchitect.api.dto.ClassMapper;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
+import org.rdfarchitect.api.dto.SuperClassDTO;
 import org.rdfarchitect.api.dto.enumentries.EnumEntryDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
@@ -196,6 +197,36 @@ class QueryClassServiceTest {
         assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("Bay");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("names a superclass by its uri, not by its label")
+    void getClassInformation_superClassLabelDiffersFromUri_returnsNameFromUri(
+            boolean includeSuperClasses) {
+        var classDTO =
+                queryClassService.getClassInformation(
+                        graphIdentifier, uuidOf("subClass").toString(), includeSuperClasses);
+
+        assertThat(classDTO.getSuperClass().getPrefix()).isEqualTo(PREFIX);
+        assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("class");
+    }
+
+    @Test
+    @DisplayName("lists a superclass with labels in two languages once")
+    void getClassInformation_superClassesWithTwoLabels_returnsEachOnce() {
+        loadSuperClasses();
+        addGermanLabel("Bay");
+        addGermanLabel("Switch");
+
+        var classDTO =
+                queryClassService.getClassInformation(
+                        superClassGraphIdentifier, MULTI_CHILD_UUID, false);
+
+        assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("Bay");
+        assertThat(classDTO.getFurtherSuperClasses())
+                .extracting(SuperClassDTO::getLabel)
+                .containsExactly("Line", "Switch", "Terminal", "Zone");
+    }
+
     @Test
     @DisplayName("lists the superclasses closest first and those of the same distance by uri")
     void getClassesReferencingThisClass_severalSuperClasses_returnsClosestFirstThenByUri() {
@@ -217,6 +248,21 @@ class QueryClassServiceTest {
                         .setGraphName(superClassGraphIdentifier.schemaName())
                         .build();
         TestWorkspaces.createGraph(databasePort, superClassGraphIdentifier, graphSource.graph());
+    }
+
+    private void addGermanLabel(String className) {
+        try (var transaction =
+                databasePort.beginTransaction(
+                        superClassGraphIdentifier.workspaceName(), ReadWrite.WRITE)) {
+            transaction
+                    .graph(superClassGraphIdentifier.schemaName())
+                    .getRdfGraph()
+                    .add(
+                            NodeFactory.createURI(PREFIX + className),
+                            RDFS.label.asNode(),
+                            NodeFactory.createLiteralLang(className + "-de", "de"));
+            transaction.commit("added a German label");
+        }
     }
 
     private void loadEnumEntries() {
