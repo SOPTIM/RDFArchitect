@@ -18,8 +18,12 @@
 package org.rdfarchitect.rdf.graph.wrapper;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.rdfarchitect.rdf.TestRDFUtils.triple;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.sparql.graph.GraphFactory;
@@ -114,6 +118,22 @@ class RDFGraphDeltaHistoryTest {
 
         assertThat(graph.getLastDelta().releasePlainCopy().find().toList())
                 .containsExactlyInAnyOrder(triple("s p o1"), triple("s p o2"), triple("s p o3"));
+    }
+
+    @Test
+    void commit_noMemoryToMoveThePlainCopy_keepsTheChangeAndDropsTheCopy() {
+        graph.add(triple("s p o1"));
+        graph.commit();
+        graph.add(triple("s p o2"));
+        var fullCopy = mock(Graph.class);
+        doThrow(new OutOfMemoryError()).when(fullCopy).add(any(Triple.class));
+        graph.getLastDelta().setPlainCopy(fullCopy);
+
+        assertThatNoException().isThrownBy(graph::commit);
+
+        assertThat(graph.getLastDelta().releasePlainCopy()).isNull();
+        assertThat(graph.find().toList())
+                .containsExactlyInAnyOrder(triple("s p o1"), triple("s p o2"));
     }
 
     private void assertStandsOnRecordedState(String description) {

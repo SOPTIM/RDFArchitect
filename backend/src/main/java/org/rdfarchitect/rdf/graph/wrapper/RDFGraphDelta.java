@@ -56,7 +56,7 @@ public class RDFGraphDelta
 
     private static final Logger logger = LoggerFactory.getLogger(RDFGraphDelta.class);
 
-    /** A schema that was only imported or changed once is read quickly enough without a copy. */
+    /** With at most one version on top of the oldest, reads are quick enough without a copy. */
     private static final int VERSIONS_READ_WITHOUT_COPY = 2;
 
     private final WorkspaceTransactionContext txnContext;
@@ -357,8 +357,8 @@ public class RDFGraphDelta
         }
         if (plainCopy == null || step.isCompressed()) {
             var newCopy = GraphFactory.createDefaultGraph();
-            // The store lists what was added last first. Copied from the end, values without an
-            // order of their own, such as stereotypes, are still listed as before.
+            // The store lists the triples of a resource with the last added first. Copied from the
+            // end, a resource with few triples keeps its order. Later steps can change it.
             head().find().toList().reversed().forEach(newCopy::add);
             return newCopy;
         }
