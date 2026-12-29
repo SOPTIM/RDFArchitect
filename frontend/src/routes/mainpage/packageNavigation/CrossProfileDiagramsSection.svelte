@@ -44,11 +44,17 @@
 
     $effect(() => {
         forceReloadTrigger.subscribe();
-        loadClasses(workspaceNavEntry.label);
+        const cancellation = { cancelled: false };
+        loadClasses(workspaceNavEntry.label, cancellation);
+
+        return () => {
+            cancellation.cancelled = true;
+        };
     });
 
-    async function loadClasses(workspaceName) {
+    async function loadClasses(workspaceName, cancellation) {
         const diagram = await crossProfileStore.getDiagram(workspaceName);
+        if (cancellation.cancelled) return;
         classes = diagram?.classes ?? [];
     }
 

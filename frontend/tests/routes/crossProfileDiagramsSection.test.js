@@ -45,6 +45,13 @@ async function render() {
     await settle();
 }
 
+async function expand() {
+    target
+        .querySelector(".nav-entry__chevron")
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+}
+
 async function destroy() {
     await unmount(mounted);
     mounted = null;
@@ -82,11 +89,7 @@ describe("CrossProfileDiagramsSection", () => {
 
     test("mount_workspaceWithClasses_listsThemBelowTheMergedView", async () => {
         await render();
-
-        target
-            .querySelector(".nav-entry__chevron")
-            .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        await settle();
+        await expand();
 
         expect(entryLabels()).toEqual(["Merged View", "Terminal"]);
 
@@ -97,6 +100,22 @@ describe("CrossProfileDiagramsSection", () => {
         await settle();
 
         expect(entryLabels()).toEqual(["Merged View", "Substation"]);
+    });
+
+    test("reload_earlierLoadAnswersLast_keepsTheNewerClasses", async () => {
+        let answerEarlierLoad;
+        vi.mocked(crossProfileStore.getDiagram).mockReturnValueOnce(
+            new Promise(resolve => (answerEarlierLoad = resolve)),
+        );
+        await render();
+        forceReloadTrigger.trigger();
+        await settle();
+        await expand();
+
+        answerEarlierLoad({ classes: [classNamed("Deleted")] });
+        await settle();
+
+        expect(entryLabels()).toEqual(["Merged View", "Terminal"]);
     });
 
     test("unmount_workspaceRenamedOrDeleted_requestsNothing", async () => {
