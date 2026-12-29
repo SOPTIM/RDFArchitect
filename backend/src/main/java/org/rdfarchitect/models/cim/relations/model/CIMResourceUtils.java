@@ -28,6 +28,8 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 @UtilityClass
@@ -52,6 +54,18 @@ public class CIMResourceUtils {
         return !resource.listProperties()
                 .filterDrop(stmt -> stmt.getPredicate().equals(RDFA.uuid))
                 .hasNext();
+    }
+
+    /**
+     * Sorts resources by their URI.
+     *
+     * @param resources The resources to sort.
+     * @return The resources in ascending order of their URI.
+     */
+    public List<Resource> sortByUri(List<Resource> resources) {
+        return resources.stream()
+                .sorted(Comparator.comparing(resource -> String.valueOf(resource.getURI())))
+                .toList();
     }
 
     /**

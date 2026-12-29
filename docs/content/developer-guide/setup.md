@@ -54,6 +54,12 @@ Without Fuseki:
 FUSEKI_ENABLED=false SNAPSHOTS_ENABLED=false mvn spring-boot:run
 ```
 
+With debug output on the console and in `backend/logs/` ([Logging](/admin-guide/configuration#logging)):
+
+```bash
+LOGGING_LEVEL_ORG_RDFARCHITECT=DEBUG mvn spring-boot:run
+```
+
 ## Run the frontend
 
 ```bash

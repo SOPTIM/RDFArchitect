@@ -29,6 +29,7 @@ import org.rdfarchitect.models.changelog.HistoryPosition;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.git.GitLink;
 
 import java.util.List;
 import java.util.UUID;
@@ -160,5 +161,15 @@ public class InMemoryDatabaseAdapter implements DatabasePort {
     @Override
     public void disableEditing(String workspaceName) {
         database.disableEditing(workspaceName);
+    }
+
+    @Override
+    public GitLink getGitLink(String workspaceName) {
+        return database.getGitLink(workspaceName);
+    }
+
+    @Override
+    public void setGitLink(String workspaceName, GitLink gitLink) {
+        database.setGitLink(workspaceName, gitLink);
     }
 }

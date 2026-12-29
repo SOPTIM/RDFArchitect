@@ -15,6 +15,11 @@
   -
   -->
 
+<script module>
+    /** The tabs of the dialog, by the value `initialTab` takes. */
+    export const Tab = { EMPTY: "empty", GIT: "git" };
+</script>
+
 <script>
     import { v4 as uuidv4 } from "uuid";
 
@@ -24,18 +29,19 @@
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
-    import { importJobButtons } from "$lib/utils/importJob.svelte.js";
+    import {
+        importJobButtons,
+        newWorkspaceNameError,
+    } from "$lib/utils/importJob.svelte.js";
+    import { hasInvalidCharacters } from "$lib/utils/workspaceName.js";
     import { workspaceState } from "$lib/workspaceState.svelte.js";
 
     import GitWorkspaceFields from "./GitWorkspaceFields.svelte";
     import XmiImportDialog from "./XmiImportDialog.svelte";
 
-    let { showDialog = $bindable(), existingNames = [] } = $props();
-
-    const Tab = { EMPTY: "empty", GIT: "git" };
+    let { showDialog = $bindable(), initialTab = Tab.EMPTY } = $props();
 
     const workspaceInputId = `workspaceName-${uuidv4()}`;
-    const invalidCharacters = /[/\\?#]/;
     const gitImport = new GitWorkspaceImport();
 
     let activeTab = $state(Tab.EMPTY);
@@ -44,14 +50,8 @@
     let handedOverName = $state("");
 
     const trimmedName = $derived(workspaceNameUserInput.trim());
-    const nameExists = $derived(
-        existingNames.some(workspace => workspace.label === trimmedName),
-    );
-    const nameHasInvalidCharacters = $derived(
-        invalidCharacters.test(trimmedName),
-    );
-    const disableSubmit = $derived(
-        !trimmedName || nameExists || nameHasInvalidCharacters,
+    const nameError = $derived(
+        newWorkspaceNameError(workspaceNameUserInput, gitImport.existingNames),
     );
 
     const gitProgress = $derived(gitImport.job.progress);
@@ -70,11 +70,11 @@
         return {
             primaryLabel: "Create Workspace",
             onPrimary: createWorkspace,
-            disablePrimary: disableSubmit,
+            disablePrimary: nameError !== "",
             closeOnPrimary: true,
             secondaryLabel: "From XMI…",
             onSecondary: importFromXmi,
-            disableSecondary: nameHasInvalidCharacters,
+            disableSecondary: hasInvalidCharacters(trimmedName),
             size: undefined,
         };
     }
@@ -82,7 +82,7 @@
     function gitDialogProps() {
         const jobButtons = importJobButtons(gitImport.job, {
             busyLabel: "Create Workspace",
-            onClose: closeAfterGitImport,
+            onClose: closeDialog,
         });
         if (jobButtons) {
             return {
@@ -90,21 +90,36 @@
                 size: gitResolvingPrefixes ? "w-1/2" : undefined,
             };
         }
+        const previousStep = {
+            branch: "repository",
+            folder: "branch",
+            name: "folder",
+        }[gitImport.step];
+        const canGoBack = previousStep && !gitImport.starting;
         return {
             primaryLabel: gitImport.starting
-                ? "Starting..."
-                : "Create Workspace",
-            onPrimary: () => gitImport.start(),
-            disablePrimary: !gitImport.canStart,
+                ? {
+                      repository: "Loading branches…",
+                      branch: "Reading repository…",
+                      name: "Starting…",
+                  }[gitImport.step]
+                : gitImport.step === "name"
+                  ? "Create Workspace"
+                  : "Next",
+            onPrimary: () => gitImport.next(),
+            disablePrimary: !gitImport.canContinue,
             closeOnPrimary: false,
-            secondaryLabel: undefined,
-            size: undefined,
+            secondaryLabel: canGoBack ? "Back" : "Cancel",
+            onSecondary: canGoBack
+                ? () => gitImport.edit(previousStep)
+                : closeDialog,
+            size: "w-[36rem] max-w-[95vw] max-h-[95vh]",
         };
     }
 
     async function onOpen() {
         workspaceNameUserInput = "";
-        activeTab = Tab.EMPTY;
+        activeTab = initialTab;
         gitImport.reset();
         const workspaces = (await workspaceStore.getWorkspaces()) ?? [];
         gitImport.existingNames = workspaces.map(workspace => workspace.label);
@@ -123,18 +138,32 @@
      */
     function importFromXmi() {
         handedOverName = trimmedName;
-        showDialog = false;
+        closeDialog();
         showXmiImportDialog = true;
     }
 
     async function createWorkspace() {
-        if (!(await workspaceState.create(trimmedName))) {
+        const name = trimmedName;
+        onClose();
+        if (!(await workspaceState.create(name))) {
             return;
         }
         forceReloadTrigger.trigger();
     }
 
-    function closeAfterGitImport() {
+    /**
+     * Ignores the second click of a double click on a button. The first click can change the step,
+     * which puts another button under the pointer.
+     *
+     * @param {MouseEvent} event
+     */
+    function ignoreRepeatedClick(event) {
+        if (event.detail > 1 && event.target.closest("button")) {
+            event.stopPropagation();
+        }
+    }
+
+    function closeDialog() {
         showDialog = false;
         onClose();
     }
@@ -145,6 +174,8 @@
     {onOpen}
     {onClose}
     {...dialogProps}
+    closeOnInteractOutside={false}
+    onclickcapture={ignoreRepeatedClick}
     title="New Workspace"
 >
     {#if PUBLIC_GIT_IMPORT_ENABLED && gitProgress === null}
@@ -184,14 +215,8 @@
                 autocomplete="off"
                 bind:value={workspaceNameUserInput}
             />
-            {#if nameExists}
-                <div class="mt-1 mb-1 h-6 text-sm">
-                    Workspace already exists
-                </div>
-            {:else if nameHasInvalidCharacters}
-                <div class="mt-1 mb-1 h-6 text-sm">
-                    Name must not contain / \ ? or #
-                </div>
+            {#if trimmedName && nameError}
+                <div class="mt-1 mb-1 h-6 text-sm">{nameError}</div>
             {/if}
         </div>
     {/if}
