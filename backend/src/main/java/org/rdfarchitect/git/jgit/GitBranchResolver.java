@@ -32,6 +32,7 @@ import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /** Finds out which branch of a remote repository to read, before anything is fetched. */
@@ -56,15 +57,19 @@ class GitBranchResolver {
             GitImportProperties properties,
             BooleanSupplier cancelled) {
         var maxBytes = Math.min(MAX_BYTES, properties.getMaxSize().toBytes());
+        var stopped = new AtomicBoolean();
         var command =
                 Git.lsRemoteRepository()
                         .setRemote(remote)
                         .setCredentialsProvider(credentialsProvider)
-                        .setTransportConfigCallback(allowlist.transportConfig(maxBytes))
+                        .setTransportConfigCallback(
+                                allowlist.transportConfig(maxBytes, stopped::get))
                         .setTimeout(JGitRepositoryAdapter.timeoutSeconds(properties));
         Map<String, Ref> refs;
         try {
-            refs = InterruptibleLookup.run(command::callAsMap, properties.getTimeout(), cancelled);
+            refs =
+                    InterruptibleLookup.run(
+                            command::callAsMap, properties.getTimeout(), cancelled, stopped);
         } catch (TimeoutException _) {
             throw GitImportProblems.timeLimitExceeded(properties);
         } catch (ExecutionException e) {

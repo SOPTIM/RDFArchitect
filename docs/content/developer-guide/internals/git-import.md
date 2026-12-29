@@ -75,7 +75,7 @@ The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows the
 The adapter reads `git.import.timeout` and `git.import.max-size` from `GitImportProperties`; the port has no limit parameters.
 
 - `LimitingProgressMonitor` cancels the fetch when the job is cancelled, the read takes too long or the temporary repository grows too large. Its deadline starts before `ls-remote`. JGit asks it only between objects, so one large object can exceed both limits.
-- `ls-remote` runs on a virtual thread (`InterruptibleLookup`), for the branch listing and for the import. When the time is up or the caller cancels, the thread is interrupted, which closes its socket. This also stops a host that keeps sending slowly.
+- `ls-remote` runs on a virtual thread (`InterruptibleLookup`), for the branch listing and for the import. When the time is up or the caller cancels, the thread is interrupted, which closes its socket. JGit can lose an interrupt between two reads, so `LimitingConnectionFactory` also refuses every further read. This also stops a host that keeps sending slowly.
 - `LimitingConnectionFactory` stops `ls-remote` after 32 MB of unpacked data, or after `git.import.max-size` if that is less, because the refs are held in memory.
 - `ls-remote` and the fetch also get the timeout as JGit's I/O timeout, which limits each single read.
 - A preview allows up to 100,000 tree entries and 4 MiB of raw path names in total. Both limits include directories and files skipped by the import.

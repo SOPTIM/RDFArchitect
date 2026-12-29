@@ -78,19 +78,7 @@ class SHACLRelationsServiceTest {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
         databasePort.createDataset("ws");
-        var rdfs =
-                new MockMultipartFile(
-                        "files",
-                        "Topology.rdf",
-                        "application/rdf+xml",
-                        Files.readAllBytes(
-                                CGMES.resolve("RDFS/61970-600-2_Topology-AP-Voc-RDFS2020.rdf")));
-        var schemaName =
-                new ImportGraphsService(databasePort)
-                        .importGraphs("ws", List.of(rdfs), null, GraphImportListener.NOOP)
-                        .importedSchemaNames()
-                        .getFirst();
-        schema = new GraphIdentifier("ws", schemaName);
+        schema = importSchema("61970-600-2_Topology-AP-Voc-RDFS2020.rdf");
         shapesText =
                 Files.readString(
                         CGMES.resolve("SHACL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl"),
@@ -122,6 +110,22 @@ class SHACLRelationsServiceTest {
                                             .flatMap(List::stream));
                         });
         assertThat(result.generated().getPropertyShapes()).isNotEmpty();
+    }
+
+    @Test
+    void dialogs_compoundClass_showGeneratedConstraints() throws IOException {
+        schema = importSchema("61970-600-2_GeographicalLocation-AP-Voc-RDFS2020.rdf");
+
+        var classView = service.getSHACLToClassRelations(schema, uuidOf("StreetAddress"));
+        var attributeView = service.getPropertySHACL(schema, uuidOf("StreetAddress.postalCode"));
+
+        assertThat(classView.generated().getNodeShapes()).hasSize(1);
+        assertThat(classView.generated().getPropertyShapes())
+                .extracting(PropertyShapesWrapper::getLabel)
+                .contains("StreetAddress.postalCode", "StreetAddress.streetDetail");
+        assertThat(attributeView.generated())
+                .extracting(PropertyShape::getId)
+                .anyMatch(id -> id.endsWith("#StreetAddress.postalCode-datatype"));
     }
 
     @Test
@@ -427,6 +431,21 @@ class SHACLRelationsServiceTest {
                                 throw e.getCause();
                             }
                         });
+    }
+
+    private GraphIdentifier importSchema(String fileName) throws IOException {
+        var rdfs =
+                new MockMultipartFile(
+                        "files",
+                        fileName,
+                        "application/rdf+xml",
+                        Files.readAllBytes(CGMES.resolve("RDFS").resolve(fileName)));
+        var schemaName =
+                new ImportGraphsService(databasePort)
+                        .importGraphs("ws", List.of(rdfs), null, GraphImportListener.NOOP)
+                        .importedSchemaNames()
+                        .getFirst();
+        return new GraphIdentifier("ws", schemaName);
     }
 
     private void addFile(String name, String text) {
