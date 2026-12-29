@@ -60,8 +60,8 @@ The class view, diagrams, search, comparison, migration and SHACL generation fin
 
 - Several `rdfs:domain` mean that an instance belongs to all of the classes, several `schema:domainIncludes` that it belongs to one of them. Only one class is therefore taken over: the first by IRI that is an `rdfs:Class` in the schema.
 - `https://rdf-architect.soptim.de#derivedDomain` names the same class and marks the `rdfs:domain` as derived.
-- Schema and workspace content exports and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
-- Workspace files and snapshots keep both. Schemas that a session loads from Fuseki get the derived domain on loading.
+- Schema and workspace content exports, workspace files and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
+- Opening a workspace file and loading a schema from Fuseki derive the domain again. Of several comments, the editor then shows the first in alphabetical order. Snapshots keep both statements and the shown comment.
 - The migration treats a derived domain like a stated one.
 
 ## Saving {#saving}

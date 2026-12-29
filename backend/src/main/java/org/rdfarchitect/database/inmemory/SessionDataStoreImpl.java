@@ -43,7 +43,6 @@ import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
 import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.models.git.GitLink;
-import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphSourceBuilderImpl;
 
 import java.util.ArrayList;
@@ -226,10 +225,9 @@ public class SessionDataStoreImpl implements SessionDataStore {
         final String schemaName = graphIdentifier.schemaName();
         assertThatGraphExists(graphIdentifier);
         try (var transaction = beginTransaction(workspaceName, ReadWrite.READ)) {
-            var storedGraph = transaction.graph(schemaName).getRdfGraph();
-            var graph = GraphUtils.deepCopy(storedGraph);
-            graph.getPrefixMapping().setNsPrefixes(storedGraph.getPrefixMapping());
-            CIMModifyingUtils.removeInternalStatements(graph);
+            var graph =
+                    CIMModifyingUtils.copyWithoutInternalStatements(
+                            transaction.graph(schemaName).getRdfGraph());
             var graphSource =
                     new GraphSourceBuilderImpl()
                             .setGraph(graph)
