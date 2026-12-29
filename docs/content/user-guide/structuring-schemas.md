@@ -14,7 +14,7 @@ A workspace holds schemas, a schema holds packages, and a package holds classes 
 - The create dialog has two tabs: **Empty Workspace** and **Workspace from Git**, which creates the workspace from the RDFS files in a folder of a Git repository ([Importing](/user-guide/importing#git-import)).
 - **From XMI...** in the **Empty Workspace** tab imports an Enterprise Architect model into the new workspace ([Importing](/user-guide/importing#xmi-import)).
 - A workspace name must be unique and must not contain `/`, `\`, `?` or `#`.
-- Deleting a workspace deletes all its schemas and cannot be undone.
+- Deleting a workspace deletes all its schemas and constraints files and cannot be undone.
 
 ### Read-only workspaces {#read-only}
 
