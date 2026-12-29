@@ -42,6 +42,7 @@ import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.TestRDFUtils;
 import org.rdfarchitect.rdf.graph.source.GraphSource;
 
@@ -161,6 +162,8 @@ class SessionDataStoreImplTest {
         TestWorkspaces.createGraph(
                 inMemoryDatabase, new GraphIdentifier(NAME, schemaName), exampleGraphs.getFirst());
         inMemoryDatabase.disableEditing(NAME);
+        var gitLink = new GitLink("https://git.example.com/profiles.git", "main", "", "0123abc");
+        inMemoryDatabase.setGitLink(NAME, gitLink);
 
         // Act
         inMemoryDatabase.renameDataset(NAME, "b");
@@ -169,6 +172,7 @@ class SessionDataStoreImplTest {
         assertThat(inMemoryDatabase.listDatasets()).containsExactly("b");
         assertThat(inMemoryDatabase.listSchemaNames("b")).containsExactly(schemaName);
         assertThat(inMemoryDatabase.isReadOnly("b")).isTrue();
+        assertThat(inMemoryDatabase.getGitLink("b")).isEqualTo(gitLink);
     }
 
     @Test

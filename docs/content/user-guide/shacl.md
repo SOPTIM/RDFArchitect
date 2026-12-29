@@ -20,7 +20,7 @@ Each schema has two kinds of SHACL. Every SHACL view switches between them.
 ## View and edit
 
 - SHACL can be viewed for a whole schema, a class (**Constraints** in the [class editor](/user-guide/editing-classes)) or a single property (the SHACL button in its row).
-- The class view also lists the classes that refer to this class.
+- The class view also lists the classes that refer to this class, and its superclasses, closest first.
 - Custom SHACL is edited as Turtle. In the class and property views, only the shapes that concern that class or property are shown.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 
@@ -43,6 +43,15 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 - `StringFixedLanguage`, `UUID` and `Version` map to `xsd:string`.
 - `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
 - Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
+
+Generated SHACL checks attributes of other types as follows:
+
+- Enumeration: the value is one of its entries.
+- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are only checked if the class is also concrete.
+  - A value of a subclass is only accepted if the validated data contains the `rdfs:subClassOf` statement.
+  - An `rdf:XMLLiteral`, such as a value written with `rdf:parseType="Statements"`, is reported. This includes `forwardDifference` and `reverseDifference` in NC Dataset Metadata, whose class `dcatcim:Statements` does not have the stereotype `rdf`.
+- Compound with the stereotype `rdf`, such as `Statements` of a difference model header or `rdf:Statement` in NC Dataset Metadata: the value is either an `rdf:XMLLiteral` or a blank node of that class, with an `rdf:type`.
+- Any other type, such as a class without one of these stereotypes or from another schema: the type of the value is not checked.
 
 ## Import and export
 

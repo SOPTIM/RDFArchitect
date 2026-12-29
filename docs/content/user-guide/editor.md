@@ -42,6 +42,7 @@ Each [workspace](/concepts#workspace) is a tab. The workspace actions are in the
 
 - **+** at the end of the tabs creates a new workspace. Files dropped onto it are imported into a new workspace ([Drop files](/user-guide/importing#drop-files)).
 - A lock on a tab marks a read-only workspace.
+- A Git icon on a tab marks a workspace imported from Git ([Import a workspace from Git](/user-guide/importing#git-import)). The tooltip of the tab shows repository URL, branch, path and the short commit hash.
 
 ## Navigation tree {#navigation-tree}
 
@@ -62,6 +63,7 @@ The search field finds classes, attributes, associations, enum entries and packa
 - In a diagram that is not a package, such as a custom diagram, the scope **Current Package** searches like **Current Schema**.
 - Results appear from three characters on; case does not matter.
 - A result for an attribute, association or enum entry opens the class that declares it, with that row highlighted in the class editor.
+- Attributes and associations whose `rdfs:domain` is missing or names no class of the schema are not found.
 - Results from external packages are marked **[external]**.
 - In a window narrower than 768 pixels, the field folds into a magnifier button so that the menu bar keeps its room. Click it or press **Ctrl+F** to open the field below the toolbar, and **Esc** to close it again.
 

@@ -60,9 +60,9 @@ The class view, diagrams, search, comparison, migration and SHACL generation fin
 
 - Several `rdfs:domain` mean that an instance belongs to all of the classes, several `schema:domainIncludes` that it belongs to one of them. Only one class is therefore taken over: the first by IRI that is an `rdfs:Class` in the schema.
 - `https://rdf-architect.soptim.de#derivedDomain` names the same class and marks the `rdfs:domain` as derived.
-- Schema and workspace content exports and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
-- Workspace files and snapshots keep both. Schemas that a session loads from Fuseki get the derived domain on loading.
-- The migration treats a derived domain like a stated one.
+- Schema and workspace content exports, workspace files and `writeToDatabase` leave out both and write all comments as `rdfs:comment`. Comparison and changelog do not show them (`DerivedDomainUtils.isInternal`).
+- Opening a workspace file and loading a schema from Fuseki derive the domain again. Of several comments, the editor then shows the first in alphabetical order. Snapshots keep both statements and the shown comment.
+- The migration treats a derived domain like a stated one. A property stays in its old class while it still includes it. A property that only the new schema has prefers a class that lost a property, because it can be a renamed one (`DerivedDomainUtils.keepDomains`).
 
 ## Saving {#saving}
 
@@ -81,10 +81,11 @@ Rules:
 - Whitespace around a label is not part of the IRI. Removing it changes only the label.
 - The class comes from the UUID in the request, not from the IRI the editor builds from namespace and label.
 - Of several labels, the editor shows the English one, then one without a language, then the first in alphabetical order. An edited label keeps its language.
-- A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`.
+- A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`. One that cannot be parsed, such as `M:1..`, is replaced by the one the editor sends.
 - The inverse of an association keeps its own class, target and `cims:inverseRoleName`. If the target of the association changes, the inverse moves to the new class if it names the association back.
 - Only members the class editor shows can be deleted. An association is deleted together with its inverse if that names it back. An end that another association of the class names as its inverse stays.
-- Exceptions: a class keeps only one of several `rdfs:subClassOf`. Packages are written anew.
+- A new superclass replaces only the one the editor shows. All others stay.
+- Exception: packages are written anew.
 
 ## Triples per element
 

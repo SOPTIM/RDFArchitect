@@ -28,9 +28,12 @@ import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.ClassDTO;
 import org.rdfarchitect.api.dto.ClassMapper;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
+import org.rdfarchitect.api.dto.SuperClassDTO;
 import org.rdfarchitect.api.dto.enumentries.EnumEntryDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
@@ -71,6 +74,9 @@ class QueryClassServiceTest {
             new GraphIdentifier("default", "http://example.org/labels");
     private final GraphIdentifier enumGraphIdentifier =
             new GraphIdentifier("default", "http://example.org/enums");
+    private static final String MULTI_CHILD_UUID = "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e31";
+    private final GraphIdentifier superClassGraphIdentifier =
+            new GraphIdentifier("default", "http://example.org/superclasses");
 
     @BeforeEach
     void setUp() {
@@ -218,6 +224,87 @@ class QueryClassServiceTest {
                         .setGraphName(labelsGraphIdentifier.schemaName())
                         .build();
         TestWorkspaces.createGraph(databasePort, labelsGraphIdentifier, graphSource.graph());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("picks the first superclass by uri, however the superclasses are read")
+    void getClassInformation_severalSuperClasses_returnsFirstByUri(boolean includeSuperClasses) {
+        loadSuperClasses();
+
+        var classDTO =
+                queryClassService.getClassInformation(
+                        superClassGraphIdentifier, MULTI_CHILD_UUID, includeSuperClasses);
+
+        assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("Bay");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("names a superclass by its uri, not by its label")
+    void getClassInformation_superClassLabelDiffersFromUri_returnsNameFromUri(
+            boolean includeSuperClasses) {
+        var classDTO =
+                queryClassService.getClassInformation(
+                        graphIdentifier, uuidOf("subClass").toString(), includeSuperClasses);
+
+        assertThat(classDTO.getSuperClass().getPrefix()).isEqualTo(PREFIX);
+        assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("class");
+    }
+
+    @Test
+    @DisplayName("lists a superclass with labels in two languages once")
+    void getClassInformation_superClassesWithTwoLabels_returnsEachOnce() {
+        loadSuperClasses();
+        addGermanLabel("Bay");
+        addGermanLabel("Switch");
+
+        var classDTO =
+                queryClassService.getClassInformation(
+                        superClassGraphIdentifier, MULTI_CHILD_UUID, false);
+
+        assertThat(classDTO.getSuperClass().getLabel()).isEqualTo("Bay");
+        assertThat(classDTO.getFurtherSuperClasses())
+                .extracting(SuperClassDTO::getLabel)
+                .containsExactly("Line", "Switch", "Terminal", "Zone");
+    }
+
+    @Test
+    @DisplayName("lists the superclasses closest first and those of the same distance by uri")
+    void getClassesReferencingThisClass_severalSuperClasses_returnsClosestFirstThenByUri() {
+        loadSuperClasses();
+
+        var relations =
+                queryClassService.getClassesReferencingThisClass(
+                        superClassGraphIdentifier, UUID.fromString(MULTI_CHILD_UUID));
+
+        assertThat(relations.getClassesReferencingThisClass().get("superClasses"))
+                .extracting(ClassDTO::getLabel)
+                .containsExactly("Bay", "Line", "Switch", "Terminal", "Zone", "Area", "Yard");
+    }
+
+    private void loadSuperClasses() {
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(readMultipartFileFromFile(ENUM_PATH, "several-superclasses.ttl"))
+                        .setGraphName(superClassGraphIdentifier.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, superClassGraphIdentifier, graphSource.graph());
+    }
+
+    private void addGermanLabel(String className) {
+        try (var transaction =
+                databasePort.beginTransaction(
+                        superClassGraphIdentifier.workspaceName(), ReadWrite.WRITE)) {
+            transaction
+                    .graph(superClassGraphIdentifier.schemaName())
+                    .getRdfGraph()
+                    .add(
+                            NodeFactory.createURI(PREFIX + className),
+                            RDFS.label.asNode(),
+                            NodeFactory.createLiteralLang(className + "-de", "de"));
+            transaction.commit("added a German label");
+        }
     }
 
     private void loadEnumEntries() {
