@@ -104,7 +104,7 @@ final class GitSchemaComparison {
             if (result == Result.UNDECIDED) {
                 report.warnings()
                         .add(
-                                "\"%s\" could not be compared with the saved workspace, because it has too many similar blank nodes."
+                                "\"%s\" could not be compared with the saved workspace, because it has too many blank nodes."
                                         .formatted(file.name()));
                 return;
             }
