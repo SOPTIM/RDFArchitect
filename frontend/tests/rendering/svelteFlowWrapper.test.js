@@ -19,6 +19,7 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import { fromStore, writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { EdgeLayoutPersistence } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
 import { layoutDiagram } from "$lib/rendering/svelteflow/layout/elkLayout.js";
 import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
@@ -163,5 +164,25 @@ describe("svelteFlowWrapper", () => {
 
         expect(fitsAfterLayout).toBeGreaterThan(0);
         expect(fitCount()).toBe(fitsAfterLayout);
+    });
+
+    test("applyELKLayout_onLoadAndOnReset_savesOnlyTheFirstAsAutomatic", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        layoutDiagram.mockImplementation(async classNodes => ({
+            nodes: classNodes,
+            layoutedEdges: [],
+        }));
+        await mountDiagram([classNode("a", 0, 0), classNode("b", 0, 0)]);
+        await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+        await component.applyELKLayout({ reset: true });
+
+        expect(save.mock.calls.map(([layout]) => layout.automatic)).toEqual([
+            true,
+            false,
+        ]);
     });
 });
