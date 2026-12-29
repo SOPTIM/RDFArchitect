@@ -72,6 +72,8 @@
 
     /** The UUID of the package, null for the default package, or typed text that matches no package. */
     let packageValue = $state(null);
+    /** Whether the package the dialog opens with is still being loaded. */
+    let loadingPackage = $state(false);
     let classURINamespace = $state(null);
 
     let className = $state(null);
@@ -84,6 +86,7 @@
     let disableSubmit = $derived(
         !workspaceName ||
             !schemaName ||
+            loadingPackage ||
             !classPackage ||
             !classURINamespace?.value ||
             !classURINamespace.isValid ||
@@ -102,9 +105,9 @@
     });
 
     async function onWorkspaceOrGraphChanged(ds, graph) {
-        namespaces = await workspaceStore.getSelectableNamespaces(ds);
         if (classURINamespace) classURINamespace.value = null;
         packageValue = null;
+        namespaces = await workspaceStore.getSelectableNamespaces(ds);
 
         if (!ds || !graph) {
             packages = [];
@@ -159,6 +162,7 @@
         if (!workspaceName || !schemaName) {
             return;
         }
+        loadingPackage = true;
         namespaces =
             await workspaceStore.getSelectableNamespaces(workspaceName);
 
@@ -168,6 +172,7 @@
         packageValue = packageSelectionLocked
             ? applyLockedPackage()
             : findInitiallySelectedPackage();
+        loadingPackage = false;
     }
 
     function applyLockedPackage() {
@@ -304,7 +309,10 @@
             {namespaces}
             callOnChange={packageUuid => (packageValue = packageUuid)}
             warn={!classPackage}
-            disabled={packageSelectionLocked || !workspaceName || !schemaName}
+            disabled={packageSelectionLocked ||
+                loadingPackage ||
+                !workspaceName ||
+                !schemaName}
             placeholder={workspaceName && schemaName
                 ? "default"
                 : "Select a schema first"}

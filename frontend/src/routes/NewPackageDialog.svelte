@@ -87,10 +87,10 @@
     );
 
     $effect(async () => {
+        packageURINamespace = null;
         namespaces = await workspaceStore.getSelectableNamespaces(
             selectedWorkspaceName,
         );
-        packageURINamespace = null;
     });
 
     $effect(async () => {

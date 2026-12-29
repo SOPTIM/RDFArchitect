@@ -154,4 +154,21 @@ describe("NewPackageDialog", () => {
         );
         expect(createButton().disabled).toBe(false);
     });
+
+    test("newPackage_namespaceTypedBeforeNamespacesAreLoaded_keepsNamespace", async () => {
+        let answer;
+        workspaceStore.getSelectableNamespaces.mockReturnValue(
+            new Promise(resolve => (answer = resolve)),
+        );
+        await open();
+        const namespaceField = comboBoxDriver(
+            () => namespaceInput().parentElement,
+        );
+        namespaceField.type(NAMESPACE);
+        namespaceField.blur();
+
+        answer([{ prefix: "cim", uri: NAMESPACE }]);
+
+        await vi.waitFor(() => expect(namespaceInput().value).toBe("cim"));
+    });
 });
