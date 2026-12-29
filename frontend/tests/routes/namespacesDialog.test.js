@@ -261,6 +261,25 @@ test("saveOnClose_saveAndCloseClickedDuringTheSave_savesOnce", async () => {
     );
 });
 
+test("pickSuggestion_duringTheSave_keepsTheSentIri", async () => {
+    const slowSave = Promise.withResolvers();
+    workspaceStore.saveNamespaces.mockReturnValue(slowSave.promise);
+    await open();
+    const iri = rowOf(UNUSED).querySelectorAll("input")[1];
+    await type(iri, "http://iec.ch/");
+    iri.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    await settle();
+
+    await click(document.querySelector('[role="option"]'));
+
+    expect(workspaceStore.saveNamespaces).toHaveBeenCalledTimes(1);
+    expect(iri.value).toBe("http://iec.ch/");
+    slowSave.resolve({ error: null });
+    await settle();
+});
+
 test("typeIri_namespaceWithoutPrefix_isSuggested", async () => {
     await open();
     await click(document.querySelector('[title="Add namespace"]'));

@@ -61,6 +61,13 @@
         }
     }
 
+    /** Ignores picks from a suggestion list during a save. The list lies above the spinner. */
+    function ignorePicksWhileSaving(event) {
+        if (saving && event.target.closest('[role="listbox"]')) {
+            event.stopPropagation();
+        }
+    }
+
     ///////// confirm dialog  /////////
 
     function discardAndClose() {
@@ -86,6 +93,8 @@
         onClose();
     }
 </script>
+
+<svelte:window onclickcapture={ignorePicksWhileSaving} />
 
 <ActionDialog
     bind:showDialog
