@@ -315,9 +315,10 @@ public class CIMObjectFactory {
 
     /**
      * Groups the superclasses of a result set by the UUID of the class they belong to. A class may
-     * declare several, which is why they are read apart from the class itself.
+     * declare several, which is why they are read apart from the class itself. A superclass with
+     * labels in several languages has one row per label and is listed once.
      *
-     * @param superClassResultSet A result set binding the class UUID and one superclass per row.
+     * @param superClassResultSet A result set binding the class UUID and a superclass per row.
      * @return Map from class UUID to its superclasses. Classes without one are absent from the map.
      */
     public static Map<UUID, List<RDFSSubClassOf>> createSuperClassListsByUUID(
@@ -331,9 +332,13 @@ public class CIMObjectFactory {
             if (superClass == null) {
                 continue;
             }
-            superClassesByUUID
-                    .computeIfAbsent(parser.getUUID(CIMQueryVars.UUID), key -> new ArrayList<>())
-                    .add(superClass);
+            var superClasses =
+                    superClassesByUUID.computeIfAbsent(
+                            parser.getUUID(CIMQueryVars.UUID), key -> new ArrayList<>());
+            if (superClasses.stream()
+                    .noneMatch(known -> known.getUri().equals(superClass.getUri()))) {
+                superClasses.add(superClass);
+            }
         }
         return superClassesByUUID;
     }
