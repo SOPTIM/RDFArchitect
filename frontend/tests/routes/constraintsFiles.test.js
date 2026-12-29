@@ -72,7 +72,7 @@ describe("constraintsFiles", () => {
 
         await discard();
         expect(workspaceState.activate).toHaveBeenCalledWith("ws");
-        expect(goto).toHaveBeenCalledWith("/shacl?file=f1");
+        expect(goto).toHaveBeenCalledWith("/shacl?workspace=ws&file=f1");
     });
 
     test.each([

@@ -22,7 +22,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
 **View > Constraints Files** (Ctrl+Shift+L) opens the constraints files of the workspace selected in the editor.
 
-- The workspace is named above the list.
+- The workspace is named above the list and in the address, so reloading the page shows the same workspace.
 - The list on the left shows the files by name, with a filter. A file whose text does not parse is shown in red.
 - Selecting a file opens it in the [Turtle editor](#turtle-editor).
 - **Save** stores the text; on a server, so does Ctrl+S. **Discard** goes back to the saved text.
