@@ -178,7 +178,6 @@ public class CIMModelWriter implements ICIMModelWriter {
                 resourceOf(association.getInverseRoleName().getUri()));
         model.add(resource, CIMS.multiplicity, resourceOf(association.getMultiplicity().getUri()));
         writeComment(resource, association.getComment());
-        // Not written by CIMUpdates, so ofAggregate does not survive an edit; see ICIMModelWriter.
         writeStereotypes(resource, association.getStereotypes());
     }
 

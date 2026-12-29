@@ -18,14 +18,22 @@
 package org.rdfarchitect.services.archive.parts;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.rdf.model.ModelFactory;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 
-/** The schema of a graph, {@code schema.ttl}. Applying it creates the graph. */
+/**
+ * The schema of a graph, {@code schema.ttl}. Applying it creates the graph. The file leaves out
+ * derived domains and the separation of further comments; applying the schema adds them again.
+ */
 public final class SchemaPart implements WorkspaceFilePart<GraphScope, Graph> {
 
     @Override
     public void write(GraphScope source, PartWriter out) {
-        out.writeRdf(WorkspaceArchiveFormat.SCHEMA, source.graph().getRdfGraph());
+        out.writeRdf(
+                WorkspaceArchiveFormat.SCHEMA,
+                CIMModifyingUtils.copyWithoutInternalStatements(source.graph().getRdfGraph()));
     }
 
     @Override
@@ -35,6 +43,7 @@ public final class SchemaPart implements WorkspaceFilePart<GraphScope, Graph> {
 
     @Override
     public void apply(GraphScope target, Graph schema) {
+        DerivedDomainUtils.deriveDomains(ModelFactory.createModelForGraph(schema));
         target.transaction().createGraph(target.schemaName(), schema);
     }
 }
