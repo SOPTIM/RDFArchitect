@@ -38,26 +38,28 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - **File > Import > Workspace from Git...**
 - **Create Workspace from Git** in the empty editor
 
-**Fields:**
+1. **Repository** — Paste the HTTP(S) clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Use a URL without credentials, query or fragment. For a private repository enter a read-only access token in **Token**. Choose **Next** to list the branches.
+2. **Branch** — The repository's default branch is selected when available. Start typing to replace the preselection and filter the list without matching case. Click the field or press the down arrow to open the list. It shows at most 100 branches at a time; keep typing to find the others. Select the branch with its exact spelling. Choose **Next**.
+3. **Folder** — Enter the path, for example `CGMES/RDFS`. An empty path selects the repository root. Enclose a path in slashes to preserve leading or trailing spaces in folder names. Choose **Next**.
+4. **Workspace name** — Check the suggested name or enter your own. Choose **Create Workspace**.
 
-- **Name:** the name of the new workspace. Suggested from the last folder of **Path**, or from the repository name if **Path** is empty, until you edit it.
-- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name, token, query (`?...`) or fragment (`#...`) is refused; enter the token in **Token**.
-- **Branch:** empty for the default branch of the repository.
-- **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
-- **Token:** a personal or project access token, only for private repositories. Works with GitHub and GitLab, not with Bitbucket Cloud. Use a token that can only read this one repository.
+Press **Enter** in a text field to continue or on a focused button to activate it. Use **Back** to return one step or **Edit** to jump to a completed step. A name you entered stays in place when you change folders. Continuing with a different repository URL clears the branch and the folder.
 
-**Behavior:**
+A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape**.
 
-- Only the newest commit of the branch is fetched, without history.
-- Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
-- The token is sent to the RDFArchitect server with this import only. RDFArchitect does not store it: not in the browser, not in the workspace, not in workspace files. If the browser offers to save it as a password, decline. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
-- While the repository is read, the dialog shows **Reading the repository...**. **Cancel** stops reading.
+The workspace name defaults to the last path segment or the repository name for the root.
+
+**Access and import**
+
+- Editing or clearing the repository URL keeps the token. Clear or replace it before choosing **Next** if the new repository uses different credentials. Closing the dialog clears the token.
+- Tokens work with GitHub and GitLab. Bitbucket Cloud requires a different user name. The browser sends the token to the RDFArchitect server to list branches and fetch the selected branch. RDFArchitect does not persist the token. Decline any browser prompt to save it. With an `http://` URL the token travels unencrypted to the Git host.
+- The [RDFS import](#rdfs-import) formats and ZIP archives are supported. Subfolders are excluded. The import fetches the latest commit of the selected branch without its history.
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
 
 **Errors** are shown in the dialog next to the fields, and no workspace is created:
 
-- the URL is refused (see **Repository URL**)
+- the URL is refused (see **Repository**)
 - the repository does not exist or cannot be accessed: a private repository without a token, or a token that is invalid or lacks access
 - the branch or the folder does not exist
 - the folder holds no schema files
@@ -110,4 +112,4 @@ Such an attribute keeps its type as a dangling reference. Importing the package 
 ## Limitations
 
 - Uploads are limited to 256 MB by default; a server administrator can raise the limit ([Upload size](/admin-guide/configuration#upload-size)). A CGMES profile has a few MB.
-- XMI import: multiple inheritance is not supported. A class with several superclasses keeps all of them on import, but editing the class can lose all superclasses except one.
+- A class with several superclasses keeps all of them on import. The class editor changes one of them at a time ([Class](/user-guide/editing-classes#class)).

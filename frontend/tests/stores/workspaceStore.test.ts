@@ -68,6 +68,7 @@ function mockListWorkspacesError(error = new Error("network error")) {
 // Mock must be declared before the import of the module under test
 vi.mock("$lib/api/generated", () => ({
     listDatasets: vi.fn(),
+    listGitBranches: vi.fn(),
     deleteDataset: vi.fn(),
     replaceNamespaces: vi.fn(),
     listAvailableNamespaces: vi.fn(),
@@ -500,4 +501,19 @@ describe("WorkspaceStore", () => {
             expect(state.fetchedAt).toBeNull();
         });
     });
+});
+
+test("getGitBranches_failsWithoutProblemDetail_namesTheBranches", async () => {
+    vi.mocked(api.listGitBranches).mockResolvedValue({
+        data: undefined,
+        error: "<html>Gateway Timeout</html>",
+        response: new Response(null, { status: 504 }),
+    } as never);
+
+    const { error } = await createWorkspaceStore().getGitBranches(
+        { repositoryUrl: "https://git.example.com/profiles.git" },
+        new AbortController().signal,
+    );
+
+    expect(error).toEqual(new Error("The branches could not be loaded."));
 });

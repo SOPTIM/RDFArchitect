@@ -82,7 +82,7 @@
     function gitDialogProps() {
         const jobButtons = importJobButtons(gitImport.job, {
             busyLabel: "Create Workspace",
-            onClose: closeAfterGitImport,
+            onClose: closeDialog,
         });
         if (jobButtons) {
             return {
@@ -90,15 +90,28 @@
                 size: gitResolvingPrefixes ? "w-1/2" : undefined,
             };
         }
+        const previousStep = {
+            branch: "repository",
+            folder: "branch",
+            name: "folder",
+        }[gitImport.step];
+        const canGoBack = previousStep && !gitImport.starting;
         return {
             primaryLabel: gitImport.starting
-                ? "Starting..."
-                : "Create Workspace",
-            onPrimary: () => gitImport.start(),
-            disablePrimary: !gitImport.canStart,
+                ? gitImport.step === "repository"
+                    ? "Loading branches…"
+                    : "Starting…"
+                : gitImport.step === "name"
+                  ? "Create Workspace"
+                  : "Next",
+            onPrimary: () => gitImport.next(),
+            disablePrimary: !gitImport.canContinue,
             closeOnPrimary: false,
-            secondaryLabel: undefined,
-            size: undefined,
+            secondaryLabel: canGoBack ? "Back" : "Cancel",
+            onSecondary: canGoBack
+                ? () => gitImport.edit(previousStep)
+                : closeDialog,
+            size: "w-[36rem] max-w-[95vw] max-h-[95vh]",
         };
     }
 
@@ -123,18 +136,32 @@
      */
     function importFromXmi() {
         handedOverName = trimmedName;
-        showDialog = false;
+        closeDialog();
         showXmiImportDialog = true;
     }
 
     async function createWorkspace() {
-        if (!(await workspaceState.create(trimmedName))) {
+        const name = trimmedName;
+        onClose();
+        if (!(await workspaceState.create(name))) {
             return;
         }
         forceReloadTrigger.trigger();
     }
 
-    function closeAfterGitImport() {
+    /**
+     * Ignores the second click of a double click on a button. The first click can change the step,
+     * which puts another button under the pointer.
+     *
+     * @param {MouseEvent} event
+     */
+    function ignoreRepeatedClick(event) {
+        if (event.detail > 1 && event.target.closest("button")) {
+            event.stopPropagation();
+        }
+    }
+
+    function closeDialog() {
         showDialog = false;
         onClose();
     }
@@ -145,6 +172,8 @@
     {onOpen}
     {onClose}
     {...dialogProps}
+    closeOnInteractOutside={false}
+    onclickcapture={ignoreRepeatedClick}
     title="New Workspace"
 >
     {#if PUBLIC_GIT_IMPORT_ENABLED && gitProgress === null}

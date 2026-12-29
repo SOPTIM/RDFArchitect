@@ -425,6 +425,7 @@
                                     <Package pack={reactiveClass.package} />
                                     <SuperClass
                                         superClass={reactiveClass.superClass}
+                                        furtherSuperClasses={reactiveClass.furtherSuperClasses}
                                     />
                                     <Stereotypes
                                         classStereotypes={reactiveClass.stereotypes}

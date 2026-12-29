@@ -34,12 +34,17 @@ import { workspaceNameFromGit } from "./workspaceName.js";
 const pendingRequest = $state({ active: false });
 
 /**
- * The "Workspace from Git" tab of the new workspace dialog: its fields, their checks, and the import
- * job, which reads the repository first and then imports the files. The backend deletes the
- * workspace again if its import is cancelled, fails or imports nothing.
+ * Collects the repository, branch, folder and workspace name before starting the import job.
  */
 export class GitWorkspaceImport {
+    step = $state("repository");
+    branches = $state.raw([]);
+    defaultBranch = $state("");
+    #pending = $state.raw(null);
+    starting = $derived(this.#pending !== null);
     repositoryUrl = $state("");
+    /** The repository the branch and the folder were entered for. */
+    #confirmedUrl = "";
     branch = $state("");
     path = $state("");
     token = $state("");
@@ -47,27 +52,19 @@ export class GitWorkspaceImport {
     existingNames = $state([]);
     /** Why the import could not start or could not read the repository, empty otherwise. */
     error = $state("");
-    /** Set while the request that starts the import job is on its way. */
-    starting = $state(false);
-
     job = new ImportJobRunner(progress => this.#showReadError(progress));
-
-    /** Counts the resets, so that a start can tell that the dialog was closed while it fetched. */
-    #resets = 0;
-
-    #typedName = $state("");
-    #nameEdited = $state(false);
+    #typedName = $state(null);
 
     /** The name the user typed, or the suggested one until they type one. */
     get name() {
-        return this.#nameEdited
-            ? this.#typedName
-            : workspaceNameFromGit(this.repositoryUrl, this.path);
+        return (
+            this.#typedName ??
+            workspaceNameFromGit(this.repositoryUrl, this.path)
+        );
     }
 
     set name(value) {
         this.#typedName = value;
-        this.#nameEdited = true;
     }
 
     get nameError() {
@@ -91,6 +88,100 @@ export class GitWorkspaceImport {
         );
     }
 
+    validBranch = $derived(this.branches.includes(this.branch));
+
+    // A short branch name can itself start with refs/heads/.
+    get branchRef() {
+        return this.branch ? `refs/heads/${this.branch}` : "";
+    }
+
+    get normalizedPath() {
+        return this.path.trim().replace(/^\/+|\/+$/g, "");
+    }
+
+    get canContinue() {
+        if (this.starting) return false;
+        if (this.step === "repository")
+            return !!this.repositoryUrl.trim() && !this.repositoryUrlError;
+        if (this.step === "branch") return this.validBranch;
+        return this.step !== "name" || this.canStart;
+    }
+
+    /**
+     * Reopens a completed step.
+     * @param {"repository" | "branch" | "folder"} step the step to edit
+     */
+    edit(step) {
+        this.#pending?.abort();
+        this.#pending = null;
+        this.error = "";
+        this.step = step;
+        if (step === "repository") {
+            this.branches = [];
+            this.defaultBranch = "";
+        }
+    }
+
+    /**
+     * Confirms the current step.
+     * @returns {Promise<void>}
+     */
+    async next() {
+        if (!this.canContinue) return;
+        if (this.step === "name") return this.start();
+        if (this.step === "folder") {
+            this.step = "name";
+            return;
+        }
+        if (this.step === "branch") {
+            this.step = "folder";
+            return;
+        }
+        const { signal } = this.#beginRequest();
+        const body = {
+            repositoryUrl: this.repositoryUrl.trim(),
+            token: this.token.trim(),
+        };
+        const result = await workspaceStore.getGitBranches(body, signal);
+        if (signal.aborted) return;
+        this.#pending = null;
+        if (result.error) {
+            this.error = result.error.message;
+        } else {
+            this.#confirmRepository();
+            this.#showBranches(result.data);
+        }
+    }
+
+    /** Clears the branch and the folder if they were entered for another repository. */
+    #confirmRepository() {
+        const url = this.repositoryUrl.trim();
+        if (url !== this.#confirmedUrl) {
+            this.branch = "";
+            this.path = "";
+            this.#confirmedUrl = url;
+        }
+    }
+
+    #beginRequest() {
+        this.error = "";
+        this.#pending = new AbortController();
+        return this.#pending;
+    }
+
+    #showBranches({ branches, defaultBranch }) {
+        if (!branches.length) {
+            this.error = "This repository has no branches.";
+            return;
+        }
+        this.step = "branch";
+        this.defaultBranch = defaultBranch ?? "";
+        this.branches = defaultBranch
+            ? [...new Set([defaultBranch, ...branches])]
+            : branches;
+        if (!branches.includes(this.branch)) this.branch = this.defaultBranch;
+    }
+
     get canStart() {
         return (
             !this.nameError &&
@@ -107,16 +198,14 @@ export class GitWorkspaceImport {
      * @param {string[]} existingNames names of the existing workspaces
      */
     reset(existingNames = []) {
-        this.#resets++;
+        this.edit("repository");
         this.repositoryUrl = "";
+        this.#confirmedUrl = "";
         this.branch = "";
         this.path = "";
         this.token = "";
-        this.#typedName = "";
-        this.#nameEdited = false;
+        this.#typedName = null;
         this.existingNames = existingNames;
-        this.error = "";
-        this.starting = false;
     }
 
     /**
@@ -127,20 +216,18 @@ export class GitWorkspaceImport {
         if (!this.canStart) {
             return;
         }
-        const resets = this.#resets;
+        const { signal } = this.#beginRequest();
         const workspaceName = this.name.trim();
-        this.error = "";
-        this.starting = true;
         pendingRequest.active = true;
         let result;
         try {
             result = await workspaceStore.startGitImport(workspaceName, {
                 repositoryUrl: this.repositoryUrl.trim(),
-                branch: this.branch.trim(),
+                branch: this.branchRef,
                 path: this.path.trim(),
                 token: this.token.trim(),
             });
-            if (resets !== this.#resets) {
+            if (signal.aborted) {
                 if (result.data) {
                     await graphStore.cancelImport(
                         workspaceName,
@@ -150,17 +237,16 @@ export class GitWorkspaceImport {
                 return;
             }
         } finally {
+            if (!signal.aborted) this.#pending = null;
             pendingRequest.active = false;
         }
-        this.starting = false;
         if (result.error || !result.data) {
             this.error =
                 result.error?.message ??
                 "The workspace could not be imported from Git.";
             return;
         }
-        const started = { error: null, data: result.data };
-        await this.job.start(workspaceName, async () => started);
+        await this.job.start(workspaceName, async () => result);
     }
 
     /**

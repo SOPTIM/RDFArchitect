@@ -40,8 +40,8 @@
         primaryVariant,
         disablePrimary,
         closeOnPrimary = true,
-        // Whether Enter triggers the primary action wherever the focus is. Without it, Enter only
-        // activates the focused button.
+        // Whether Enter triggers the primary action while no button has the focus. Without it,
+        // Enter only activates the focused button.
         confirmOnEnter = true,
         onPrimary,
         onOpen = () => {},
@@ -60,12 +60,14 @@
         }
     }
 
+    function closeUnlessRefused() {
+        const onCloseResult = onClose();
+        if (onCloseResult || onCloseResult === undefined) closeDialog();
+    }
+
+    /** Runs the primary action on Enter, or closes a read-only dialog. */
     function handleConfirmShortcut(event) {
         if (!showDialog || !confirmOnEnter) {
-            return;
-        }
-
-        if (!primaryButtonExists || readonly) {
             return;
         }
 
@@ -82,13 +84,21 @@
             return;
         }
 
+        if (!primaryButtonExists || readonly) {
+            if (readonly && event.target === event.currentTarget) {
+                event.preventDefault();
+                closeUnlessRefused();
+            }
+            return;
+        }
+
         const target = event.target;
         if (
             target instanceof HTMLTextAreaElement ||
             target instanceof HTMLAnchorElement ||
             (target instanceof HTMLElement &&
                 (target.isContentEditable ||
-                    target.closest?.("[data-enter-skip]")))
+                    target.closest("button, [data-enter-skip]")))
         ) {
             return;
         }
@@ -143,11 +153,7 @@
                 <div class="size-8">
                     <FaIconButton
                         variant="contrast"
-                        callOnClick={() => {
-                            let onCloseRes = onClose();
-                            if (onCloseRes || onCloseRes === undefined)
-                                closeDialog();
-                        }}
+                        callOnClick={closeUnlessRefused}
                         icon={faXmark}
                     />
                 </div>

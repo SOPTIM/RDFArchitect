@@ -82,6 +82,7 @@ export function mapClassDtoToReactiveClass(classDto, context, getClassByUuid) {
         enumEntries,
         getClassByUuid,
         context,
+        classDto.furtherSuperClasses,
     );
 }
 

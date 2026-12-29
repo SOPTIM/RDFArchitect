@@ -20,61 +20,85 @@ package org.rdfarchitect.git.jgit;
 import lombok.experimental.UtilityClass;
 
 import org.eclipse.jgit.api.Git;
-import org.eclipse.jgit.api.TransportConfigCallback;
-import org.eclipse.jgit.api.errors.GitAPIException;
-import org.eclipse.jgit.api.errors.JGitInternalException;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.git.GitBrowsePort.GitBranches;
+import org.springframework.util.unit.DataSize;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 
 /** Finds out which branch of a remote repository to read, before anything is fetched. */
 @UtilityClass
 class GitBranchResolver {
 
+    /** The refs are held in memory, so far less is allowed than for a fetch to the disk. */
+    private static final long MAX_BYTES = DataSize.ofMegabytes(32).toBytes();
+
     /**
-     * Asks the repository for its branches: returns the requested branch if it exists, or the
-     * target of {@code HEAD} if none was requested. The branch may be given as its full ref ({@code
-     * refs/heads/...}). A name the repository does not list, an invalid one included, is not found,
-     * so that no unchecked name reaches a ref spec.
+     * Lists the branches within the time limit of an import and a limit on the size of the answer.
+     *
+     * @throws org.rdfarchitect.exception.git.GitImportException if the repository cannot be read or
+     *     a limit is exceeded
+     * @throws java.util.concurrent.CancellationException if the caller cancelled
      */
-    String resolve(
+    GitBranches list(
             URI repositoryUrl,
             String remote,
-            String requested,
             CredentialsProvider credentialsProvider,
-            TransportConfigCallback transportConfig,
-            GitImportProperties properties) {
+            HostAllowlist allowlist,
+            GitImportProperties properties,
+            BooleanSupplier cancelled) {
+        var maxBytes = Math.min(MAX_BYTES, properties.getMaxSize().toBytes());
+        var command =
+                Git.lsRemoteRepository()
+                        .setRemote(remote)
+                        .setCredentialsProvider(credentialsProvider)
+                        .setTransportConfigCallback(allowlist.transportConfig(maxBytes))
+                        .setTimeout(JGitRepositoryAdapter.timeoutSeconds(properties));
         Map<String, Ref> refs;
         try {
-            refs =
-                    Git.lsRemoteRepository()
-                            .setRemote(remote)
-                            .setCredentialsProvider(credentialsProvider)
-                            .setTransportConfigCallback(transportConfig)
-                            .setTimeout(JGitRepositoryAdapter.timeoutSeconds(properties))
-                            .callAsMap();
-        } catch (GitAPIException | JGitInternalException e) {
+            refs = InterruptibleLookup.run(command::callAsMap, properties.getTimeout(), cancelled);
+        } catch (TimeoutException _) {
+            throw GitImportProblems.timeLimitExceeded(properties);
+        } catch (ExecutionException e) {
             throw GitImportProblems.translate(e, repositoryUrl, properties);
         }
-        var branch = requested == null ? "" : requested.strip();
+        var head = refs.get(Constants.HEAD);
+        var branches =
+                refs.keySet().stream()
+                        .filter(name -> name.startsWith(Constants.R_HEADS))
+                        .map(Repository::shortenRefName)
+                        .sorted()
+                        .toList();
+        var defaultBranch =
+                head != null && head.isSymbolic()
+                        ? Repository.shortenRefName(head.getTarget().getName())
+                        : null;
+        return new GitBranches(
+                branches,
+                defaultBranch != null && branches.contains(defaultBranch) ? defaultBranch : null);
+    }
+
+    String resolve(GitBranches refs, String branch) {
         if (branch.startsWith(Constants.R_HEADS)) {
             branch = branch.substring(Constants.R_HEADS.length());
         }
         if (!branch.isEmpty()) {
-            if (!refs.containsKey(Constants.R_HEADS + branch)) {
+            if (!refs.branches().contains(branch)) {
                 throw GitImportProblems.branchNotFound(branch);
             }
             return branch;
         }
-        var head = refs.get(Constants.HEAD);
-        if (head == null || !head.isSymbolic()) {
+        if (refs.defaultBranch() == null) {
             throw GitImportProblems.noDefaultBranch();
         }
-        return Repository.shortenRefName(head.getTarget().getName());
+        return refs.defaultBranch();
     }
 }
