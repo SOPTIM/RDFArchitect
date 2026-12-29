@@ -33,8 +33,9 @@ The [import from Git](/user-guide/importing#git-import) makes the backend fetch 
 
 - Without `git.import.allowed-hosts`, the backend fetches from every host it can reach, also in its own network, and follows redirects. Set the allowed hosts, limit its outgoing connections in the network, or switch the import off ([Configuration](/admin-guide/configuration#git-import)).
 - Only `https://` and `http://` URLs are accepted, without credentials, query or fragment. Time and download size of each import are limited, and so is listing the branches: the same time limit, at most 32 MB per answer, one listing per session and eight at once on the server.
+- Previews of fetched branches stay on disk for up to ten minutes. All sessions together take at most `git.import.max-preview-storage` (5 GB by default). Anyone who can reach the server can use up this space with new sessions, and other users then have to wait for a preview. Imports without a preview come on top, each with up to `git.import.max-size` while it runs. Restrict the access or switch the import off on a public server ([Configuration](/admin-guide/configuration#git-import)).
 - The Git configuration of the user the backend runs as (`~/.gitconfig`) applies. Keep settings such as `url.*.insteadOf` or `http.sslVerify = false` out of it.
-- The browser supplies the access token separately for branch discovery and import. The backend sends it only to the host the user entered. It is not stored and not logged, but the server operator could read it. Recommend read-only tokens for one repository, and serve RDFArchitect over HTTPS.
+- The browser supplies the access token separately for branch discovery and preview. The backend sends it only to the host the user entered. It is not stored and not logged, but the server operator could read it. Recommend read-only tokens for one repository, and serve RDFArchitect over HTTPS.
 
 ## Fuseki
 

@@ -38,6 +38,10 @@ URL parameters:
 - `/mainpage?open=<ids>`: desktop app only, opens workspace files the operating system handed over.
 - `/shacl?file=<id>&line=<n>`: opens a constraints file of the selected workspace at a line; `line` is optional. Links of the class and property views use it (`constraintsFileHref` in `routes/shacl/constraintsFiles.js`). The page drops both parameters from the address once it acted on them.
 
+## Import trees
+
+`lib/components/TreeSelect.svelte` renders expandable nodes and their items. The `row` and `contents` snippets define the controls for each import. The Git folder picker filters paths and selects one folder. The XMI package picker manages checkboxes for packages and diagrams. Bind `expanded` to keep open nodes when returning to a step.
+
 ## Reactive models
 
 Every editable domain object has a reactive wrapper in `lib/models/reactive/models/` (e.g. `reactive-class.svelte.js`). A wrapper holds the original DTO and a working copy, and derives `isModified`, `isValid` and the violations per field, which drive the inline validation in dialogs.

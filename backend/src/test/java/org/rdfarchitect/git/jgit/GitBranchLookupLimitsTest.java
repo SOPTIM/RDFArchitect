@@ -131,7 +131,7 @@ class GitBranchLookupLimitsTest {
 
     private GitBranches listBranches(BooleanSupplier cancelled) {
         var url = URI.create("http://127.0.0.1:" + server.getLocalPort() + "/profiles.git");
-        return new JGitRepositoryAdapter(properties)
+        return new JGitRepositoryAdapter(properties, new GitTempDirectories())
                 .listBranches(url, new GitCredentials(null), cancelled);
     }
 
