@@ -29,13 +29,14 @@ import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitRepositoryPort;
 import org.rdfarchitect.git.GitSource;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceFiles;
 import org.rdfarchitect.services.update.graph.InMemoryMultipartFile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -64,8 +65,11 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                 workspaceName, cancelled -> readFiles(source, request.credentials(), cancelled));
     }
 
-    /** Reads the importable files of the folder; runs on the thread of the import job. */
-    private List<MultipartFile> readFiles(
+    /**
+     * Reads the importable files of the folder and links the workspace to them once it is kept.
+     * Runs on the thread of the import job.
+     */
+    private SourceFiles readFiles(
             GitSource source, GitCredentials credentials, BooleanSupplier cancelled) {
         var folder =
                 gitRepositoryPort.readFolder(
@@ -79,7 +83,18 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                     "The folder \"%s\" holds no RDFS files or zip archives. Subfolders are not searched."
                             .formatted(folder.path().isEmpty() ? "/" : folder.path()));
         }
-        return folder.files().stream().map(ImportWorkspaceFromGitService::toMultipartFile).toList();
+        var files =
+                folder.files().stream()
+                        .map(ImportWorkspaceFromGitService::toMultipartFile)
+                        .toList();
+        var gitLink =
+                new GitLink(
+                        source.repositoryUrl().toString(),
+                        folder.branch(),
+                        folder.path(),
+                        folder.commitId());
+        return new SourceFiles(
+                files, workspaceName -> databasePort.setGitLink(workspaceName, gitLink));
     }
 
     /** Checked before fetching, so that a taken name does not cost a download. */

@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.rdfarchitect.context.MigrationSessionStore;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -99,6 +100,9 @@ public class MigrationContextService
         context.setUpdatedSchema(updatedGraph);
         context.setIgnorePrefixes(ignorePrefixes);
         // The migration follows properties between classes, also if their class is derived.
+        DerivedDomainUtils.keepDomains(
+                ModelFactory.createModelForGraph(originalGraph),
+                ModelFactory.createModelForGraph(updatedGraph));
         DerivedDomainUtils.removeMarkers(originalGraph);
         DerivedDomainUtils.removeMarkers(updatedGraph);
         var tripleChanges =

@@ -41,7 +41,8 @@
         placeholder="Workspace name"
         autocomplete="off"
         disabled={gitImport.starting}
-        bind:value={gitImport.name}
+        value={gitImport.name}
+        oninput={event => (gitImport.name = event.currentTarget.value)}
     />
     {#if gitImport.nameError && gitImport.name !== ""}
         <div class="text-red text-sm">{gitImport.nameError}</div>

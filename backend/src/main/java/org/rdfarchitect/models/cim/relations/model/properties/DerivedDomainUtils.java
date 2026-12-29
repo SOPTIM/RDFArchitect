@@ -25,14 +25,18 @@ import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
+import org.apache.jena.rdf.model.Statement;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Assigns a class to properties that name their classes only through {@code schema:domainIncludes}.
@@ -111,14 +115,61 @@ public class DerivedDomainUtils {
         classResource
                 .getModel()
                 .listSubjectsWithProperty(RDFS.domain, classResource)
-                .filterKeep(DerivedDomainUtils::hasDerivedDomain)
                 .toList()
                 .forEach(
                         property ->
-                                listIncludedClasses(property).stream()
-                                        .filter(other -> !other.equals(classResource))
-                                        .findFirst()
+                                findOtherIncludedClass(property)
                                         .ifPresent(other -> setDerivedDomain(property, other)));
+    }
+
+    /**
+     * Finds the class a property moves to if its class is deleted.
+     *
+     * @param property the property
+     * @return the class, or empty if the domain of the property is not derived or the property
+     *     includes no other class of the schema
+     */
+    public Optional<Resource> findOtherIncludedClass(Resource property) {
+        if (!hasDerivedDomain(property)) {
+            return Optional.empty();
+        }
+        return listIncludedClasses(property).stream()
+                .filter(included -> !property.hasProperty(RDFS.domain, included))
+                .findFirst();
+    }
+
+    /**
+     * Derives the domains of an updated schema again, so that a property stays in the class it has
+     * in the original schema while it still includes that class.
+     *
+     * <p>A property that only the updated schema has can be a renamed one. It prefers a class that
+     * lost a property. If several classes are left, a superclass comes before its subclasses.
+     *
+     * @param original the schema before the update
+     * @param updated the schema to change
+     */
+    public void keepDomains(Model original, Model updated) {
+        var classesLosingProperties =
+                original.listStatements(null, RDFS.domain, (RDFNode) null)
+                        .filterDrop(domain -> updated.contains(domain.getSubject(), RDF.type))
+                        .mapWith(Statement::getObject)
+                        .toSet();
+        for (var property : updated.listSubjectsWithProperty(RDFA.derivedDomain).toList()) {
+            var oldClasses =
+                    original.contains(property, RDF.type)
+                            ? original.listObjectsOfProperty(property, RDFS.domain).toSet()
+                            : classesLosingProperties;
+            var included = listIncludedClasses(property);
+            var kept = included.stream().filter(oldClasses::contains).toList();
+            findMostGeneral(kept.isEmpty() ? included : kept)
+                    .ifPresent(domain -> setDerivedDomain(property, domain));
+        }
+    }
+
+    private Optional<Resource> findMostGeneral(List<Resource> classes) {
+        return classes.stream()
+                .filter(cls -> Collections.disjoint(CIMClassUtils.listSuperClasses(cls), classes))
+                .findFirst();
     }
 
     /**

@@ -39,17 +39,21 @@ Some vocabularies, such as DatasetMetadata, name the class of a property through
 - With several classes, the property is shown in only one of them: the first by IRI that the schema defines. The import lists these properties as warnings.
 - If the schema defines none of the classes, or the property has neither `cims:dataType` nor `rdfs:range`, the property is kept but not shown. The import lists it as a warning. `schema:rangeIncludes` is kept but not used as a type.
 - If a property has both predicates, `rdfs:domain` decides.
-- Deleting the class moves the property to the next class it names. It is deleted if there is none.
+- Deleting the class moves the property to the next class it names. It is deleted if there is none. An association moves if **Keep** is selected for it in the [delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages), which is the default.
 - Exports contain `schema:domainIncludes` as imported and no added `rdfs:domain`, also after the property was edited. Renaming a class, or choosing another target for the inverse association, changes it there too.
 
 ## Import a workspace from Git {#git-import}
 
-Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs).
+Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with:
+
+- **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs)
+- **File > Import > Workspace from Git...**
+- **Create Workspace from Git** in the empty editor
 
 **Fields:**
 
-- **Name:** the name of the new workspace.
-- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name or token in it is refused; enter the token in **Token**.
+- **Name:** the name of the new workspace. Suggested from the last folder of **Path**, or from the repository name if **Path** is empty, until you edit it.
+- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name, token, query (`?...`) or fragment (`#...`) is refused; enter the token in **Token**.
 - **Branch:** empty for the default branch of the repository.
 - **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
 - **Token:** a personal or project access token, only for private repositories. Works with GitHub and GitLab, not with Bitbucket Cloud. Use a token that can only read this one repository.
@@ -63,7 +67,14 @@ Creates a new workspace from the RDFS files in a folder of a Git repository. Ope
 - After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
 - A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
 
-**Errors**, e.g. a missing repository, branch or folder, a missing or invalid token, or a repository that is too large or too slow to fetch ([limits](/admin-guide/configuration#git-import)), are shown in the dialog next to the fields, and no workspace is created.
+**Errors** are shown in the dialog next to the fields, and no workspace is created:
+
+- the URL is refused (see **Repository URL**)
+- the repository does not exist or cannot be accessed: a private repository without a token, or a token that is invalid or lacks access
+- the branch or the folder does not exist
+- the folder holds no schema files
+- the Git host cannot be reached, or the server does not allow it
+- the repository is too large, or fetching it takes too long. The limits are set by the server administrator ([Git import](/admin-guide/configuration#git-import)).
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
 
@@ -111,4 +122,4 @@ Such an attribute keeps its type as a dangling reference. Importing the package 
 ## Limitations
 
 - Uploads are limited to 256 MB by default; a server administrator can raise the limit ([Upload size](/admin-guide/configuration#upload-size)). A CGMES profile has a few MB.
-- XMI import: multiple inheritance is not supported. A class with several superclasses keeps all of them on import, but editing the class can lose all superclasses except one.
+- A class with several superclasses keeps all of them on import. The class editor changes one of them at a time ([Class](/user-guide/editing-classes#class)).

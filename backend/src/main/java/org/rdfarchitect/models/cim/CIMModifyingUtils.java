@@ -34,6 +34,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 
 import java.util.Comparator;
 
@@ -179,6 +180,20 @@ public class CIMModifyingUtils {
                     .skip(1)
                     .forEach(comment -> replacePredicate(comment, RDFA.furtherComment));
         }
+    }
+
+    /**
+     * Copies a stored schema with its prefixes, without the statements that {@link
+     * #removeInternalStatements} removes.
+     *
+     * @param graph the graph holding the cim schema
+     * @return the copy
+     */
+    public Graph copyWithoutInternalStatements(Graph graph) {
+        var copy = GraphUtils.deepCopy(graph);
+        copy.getPrefixMapping().setNsPrefixes(graph.getPrefixMapping());
+        removeInternalStatements(copy);
+        return copy;
     }
 
     /**

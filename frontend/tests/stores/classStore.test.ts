@@ -436,6 +436,28 @@ describe("ClassStore", () => {
             expect(classes).toEqual([saved]);
         });
 
+        test("replaceClass_renamedClass_loadsDetailsOfOtherClassesAgain", async () => {
+            const parent = {
+                ...makeClass("uuid-1", "Parent"),
+                prefix: "http://example.org#",
+                iri: "http://example.org#Parent",
+            };
+            const child = makeClass("uuid-2", "Child");
+            const renamed = { ...parent, label: "Renamed" };
+            vi.mocked(api.getClassList).mockResolvedValue(ok([parent, child]));
+            vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));
+            vi.mocked(api.getClassInformation)
+                .mockResolvedValueOnce(ok({ ...child, superClass: parent }))
+                .mockResolvedValueOnce(ok({ ...child, superClass: renamed }));
+            await store.getClasses(WORKSPACE, GRAPH);
+            await store.getClassInfo(WORKSPACE, GRAPH, "uuid-2");
+
+            await store.replaceClass(WORKSPACE, GRAPH, "uuid-1", renamed);
+
+            const info = await store.getClassInfo(WORKSPACE, GRAPH, "uuid-2");
+            expect(info?.superClass?.label).toBe("Renamed");
+        });
+
         /** A CGMES 2.4.15 profile names itself on a class, so saving one can rename the schema. */
         test("invalidates the schema list the navigation names schemas from", async () => {
             vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));

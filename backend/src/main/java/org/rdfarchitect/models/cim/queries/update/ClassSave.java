@@ -97,6 +97,9 @@ class ClassSave {
 
     private static final Property VALUE = ResourceFactory.createProperty(RDFS.Literal.getURI());
 
+    /** One bound or two, such as {@code M:1}, {@code M:n} or {@code M:0..n}. */
+    private static final String MULTIPLICITY_NOTATION = "M:[^.]+(\\.\\.[^.]+)?";
+
     /** The predicates that name the class a property belongs to. */
     private static final List<Property> DOMAIN_PREDICATES =
             Stream.concat(
@@ -616,9 +619,17 @@ class ClassSave {
     /** Writes a multiplicity if it means something else, not if only the notation differs. */
     private void editMultiplicity(
             Resource stored, CIMSMultiplicity shown, CIMSMultiplicity edited) {
-        if (shown == null || !boundsOf(shown).equals(boundsOf(edited))) {
+        if (shown == null || !hasSameMeaning(shown, edited)) {
             replace(stored, CIMS.multiplicity, model.createResource(edited.getUri().toString()));
         }
+    }
+
+    /** Compares two multiplicities. One that cannot be parsed differs from every other. */
+    private static boolean hasSameMeaning(CIMSMultiplicity shown, CIMSMultiplicity edited) {
+        return Stream.of(shown, edited)
+                        .map(multiplicity -> multiplicity.getUri().getSuffix())
+                        .allMatch(notation -> notation.matches(MULTIPLICITY_NOTATION))
+                && boundsOf(shown).equals(boundsOf(edited));
     }
 
     private static CIMPropertyUtils.Multiplicity boundsOf(CIMSMultiplicity multiplicity) {

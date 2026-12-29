@@ -467,7 +467,7 @@ function createClassStore() {
 
         const key = makeGraphKey(workspaceName, schemaName);
         if (changesIri(key, classUUID, cls)) {
-            // Other classes in the store name this class by its IRI.
+            // Other classes in the store name this class by its IRI, for example as superclass.
             invalidateGraph(workspaceName, schemaName);
         } else {
             mutateClassInPlace(key, classUUID, prev => ({

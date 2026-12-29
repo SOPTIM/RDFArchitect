@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -84,9 +85,14 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
 
     private void deleteResources(Model model, List<ResourceDeleteRequest> deleteRequests) {
         var resolvedRequests = resolveAll(model, deleteRequests);
+        var deletedResources =
+                resolvedRequests.stream()
+                        .filter(resolved -> resolved.action() == DeleteAction.DELETE)
+                        .map(ResolvedDeleteRequest::resource)
+                        .collect(Collectors.toSet());
         for (var resolved : resolvedRequests) {
             try {
-                deleteResource(resolved);
+                deleteResource(resolved, deletedResources);
             } catch (UnsupportedOperationException | IllegalArgumentException e) {
                 logger.warn(
                         "Skipping deletion of resource {} due to unsupported action: {} : {}",
@@ -134,10 +140,10 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
         }
     }
 
-    private void deleteResource(ResolvedDeleteRequest resolved) {
+    private void deleteResource(ResolvedDeleteRequest resolved, Set<Resource> deletedResources) {
         switch (resolved.type()) {
             case PACKAGE -> deletePackage(resolved);
-            case CLASS -> deleteClass(resolved);
+            case CLASS -> deleteClass(resolved, deletedResources);
             case ATTRIBUTE -> deleteAttribute(resolved);
             case ASSOCIATION -> deleteAssociation(resolved);
             case ENUM_ENTRY -> deleteEnumEntry(resolved);
@@ -198,12 +204,12 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
 
             if (isReferencedElsewhere(model, current)) {
                 var uuidStmt = current.getProperty(RDFA.uuid);
-                current.listProperties().forEach(model::remove);
+                current.listProperties().toList().forEach(model::remove);
                 if (uuidStmt != null) {
                     model.add(uuidStmt);
                 }
             } else {
-                current.listProperties().forEach(model::remove);
+                current.listProperties().toList().forEach(model::remove);
             }
         }
     }
@@ -231,10 +237,11 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
 
     /**
      * Deletes a class and all its owned resources (attributes, associations, and enum entries). If
-     * the action is {@link DeleteAction#REMOVE_SUBCLASS_REFERENCE}, only the {@code
-     * rdfs:subClassOf} triple is removed, leaving the class itself intact.
+     * the action is {@link DeleteAction#REMOVE_SUBCLASS_REFERENCE}, only {@code rdfs:subClassOf} is
+     * removed, leaving the class itself intact. Of several superclasses, only those in {@code
+     * deletedResources} are removed.
      */
-    private void deleteClass(ResolvedDeleteRequest resolved) {
+    private void deleteClass(ResolvedDeleteRequest resolved, Set<Resource> deletedResources) {
         if (shouldSkipOrThrow(
                 resolved.action(),
                 CimResourceType.CLASS,
@@ -247,7 +254,13 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
         var model = resource.getModel();
 
         if (resolved.action() == DeleteAction.REMOVE_SUBCLASS_REFERENCE) {
-            resource.listProperties(RDFS.subClassOf).forEach(model::remove);
+            var references = resource.listProperties(RDFS.subClassOf).toList();
+            references.stream()
+                    .filter(
+                            reference ->
+                                    references.size() == 1
+                                            || deletedResources.contains(reference.getResource()))
+                    .forEach(model::remove);
             return;
         }
 
