@@ -39,7 +39,7 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 
 - Most primitives map to the XSD datatype of the same name, for example `Float` to `xsd:float`.
 - `MonthDay` maps to `xsd:gMonthDay`.
-- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`.
+- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`. Generated SHACL accepts an IRI or an `xsd:anyURI` literal as their value.
 - `StringFixedLanguage`, `UUID` and `Version` map to `xsd:string`.
 - `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
 - Any other primitive, such as one a profile defines itself, maps to `xsd:string`.

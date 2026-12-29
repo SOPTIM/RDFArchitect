@@ -24,34 +24,46 @@ import org.eclipse.jgit.transport.http.JDKHttpConnectionFactory;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.net.Proxy;
 import java.net.URL;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Creates HTTP connections that together read at most a number of bytes. Compressed answers count
- * with their unpacked size.
+ * Creates HTTP connections that together read at most a number of bytes, and nothing more once they
+ * are stopped. Compressed answers count with their unpacked size.
  */
 final class LimitingConnectionFactory extends JDKHttpConnectionFactory {
 
     private static final String CONTENT_ENCODING = "Content-Encoding";
     private static final Set<String> GZIP = Set.of("gzip", "x-gzip");
 
+    private final BooleanSupplier stopped;
     private long remaining;
 
-    LimitingConnectionFactory(long maxBytes) {
+    LimitingConnectionFactory(long maxBytes, BooleanSupplier stopped) {
         this.remaining = maxBytes;
+        this.stopped = stopped;
     }
 
     @Override
     public HttpConnection create(URL url) throws IOException {
+        failIfStopped();
         return new LimitedConnection(url);
     }
 
     @Override
     public HttpConnection create(URL url, Proxy proxy) throws IOException {
+        failIfStopped();
         return new LimitedConnection(url, proxy);
+    }
+
+    private void failIfStopped() throws InterruptedIOException {
+        if (stopped.getAsBoolean()) {
+            throw new InterruptedIOException("The request to the Git host was stopped.");
+        }
     }
 
     /** Thrown by a read once the connections have read more than allowed. */
@@ -119,6 +131,7 @@ final class LimitingConnectionFactory extends JDKHttpConnectionFactory {
 
         @Override
         public int read() throws IOException {
+            failIfStopped();
             var next = super.read();
             if (next >= 0) {
                 count(1);
@@ -128,6 +141,7 @@ final class LimitingConnectionFactory extends JDKHttpConnectionFactory {
 
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
+            failIfStopped();
             var read = super.read(buffer, offset, length);
             count(Math.max(read, 0));
             return read;
@@ -135,6 +149,7 @@ final class LimitingConnectionFactory extends JDKHttpConnectionFactory {
 
         @Override
         public long skip(long n) throws IOException {
+            failIfStopped();
             var skipped = super.skip(n);
             count(skipped);
             return skipped;
