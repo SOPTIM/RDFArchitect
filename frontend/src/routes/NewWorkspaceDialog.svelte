@@ -98,7 +98,9 @@
         const canGoBack = previousStep && !gitImport.starting;
         return {
             primaryLabel: gitImport.starting
-                ? "Starting…"
+                ? gitImport.step === "repository"
+                    ? "Loading branches…"
+                    : "Starting…"
                 : gitImport.step === "name"
                   ? "Create Workspace"
                   : "Next",

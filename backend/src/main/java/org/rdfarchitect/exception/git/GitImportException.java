@@ -32,14 +32,17 @@ public class GitImportException extends ResponseStatusException {
 
     /**
      * The kinds of problems, each with the HTTP status it is answered with: 400 for an invalid
-     * request, 403 for a host the server does not allow, 422 for everything the Git host or the
-     * repository causes.
+     * request, 403 for a host the server does not allow, 409 for a lookup that a newer one of the
+     * same session replaced, 429 for too many lookups at once, 422 for everything the Git host or
+     * the repository causes.
      */
     @Getter
     public enum Problem {
         INVALID_URL(HttpStatus.BAD_REQUEST),
         URL_WITH_CREDENTIALS(HttpStatus.BAD_REQUEST),
         HOST_NOT_ALLOWED(HttpStatus.FORBIDDEN),
+        LOOKUP_REPLACED(HttpStatus.CONFLICT),
+        TOO_MANY_LOOKUPS(HttpStatus.TOO_MANY_REQUESTS),
         REPOSITORY_NOT_ACCESSIBLE(HttpStatus.UNPROCESSABLE_CONTENT),
         BRANCH_NOT_FOUND(HttpStatus.UNPROCESSABLE_CONTENT),
         PATH_NOT_FOUND(HttpStatus.UNPROCESSABLE_CONTENT),

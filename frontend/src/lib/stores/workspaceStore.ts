@@ -29,6 +29,8 @@ import {
     createDataset,
     renameDataset,
     importWorkspaceFromGit,
+    listGitBranches,
+    type GitBrowseRequestDto,
     type GitImportRequestDto,
     type GitLinkDto,
 } from "../api/generated";
@@ -48,6 +50,7 @@ export type WorkspaceInfo = {
 type WorkspacesState = AsyncSlot<WorkspaceInfo[]>;
 
 const LOG_PREFIX = "[workspaceStore]";
+const GIT_IMPORT_FAILED = "The workspace could not be imported from Git.";
 export const workspaceStore = createWorkspaceStore();
 
 function createWorkspaceStore() {
@@ -394,6 +397,32 @@ function createWorkspaceStore() {
         }));
     }
 
+    async function gitResult<T>(
+        request: Promise<{ data?: T; error?: unknown; response?: Response }>,
+        fallbackMessage: string,
+    ): Promise<Result<T>> {
+        try {
+            const { data, error, response } = await request;
+            if (data && !error) return { data, error: null };
+            return {
+                error: new Error(
+                    gitErrorMessage(error, response?.status, fallbackMessage),
+                ),
+            };
+        } catch {
+            return {
+                error: new Error("The RDFArchitect backend cannot be reached."),
+            };
+        }
+    }
+
+    function getGitBranches(body: GitBrowseRequestDto, signal: AbortSignal) {
+        return gitResult(
+            listGitBranches({ body, signal }),
+            "The branches could not be loaded.",
+        );
+    }
+
     /**
      * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
      * them. The token is sent with this request only. Errors are returned, not shown as a toast,
@@ -409,25 +438,17 @@ function createWorkspaceStore() {
         console.log(
             `${LOG_PREFIX} Starting the import of workspace "${workspaceName}" from Git`,
         );
-        try {
-            const { data, error, response } = await importWorkspaceFromGit({
-                path: { workspaceName },
-                body: request,
-            });
-            if (error || !data?.jobId) {
-                const message = gitImportErrorMessage(error, response?.status);
-                console.error(
-                    `${LOG_PREFIX} Could not import "${workspaceName}" from Git:`,
-                    message,
-                );
-                return { error: new Error(message) };
-            }
-            return { error: null, data: { jobId: data.jobId } };
-        } catch (error) {
-            const message = "The RDFArchitect backend cannot be reached.";
-            console.error(`${LOG_PREFIX} ${message}`, error);
-            return { error: new Error(message) };
-        }
+        const { data, error } = await gitResult(
+            importWorkspaceFromGit({ path: { workspaceName }, body: request }),
+            GIT_IMPORT_FAILED,
+        );
+        if (data?.jobId) return { error: null, data: { jobId: data.jobId } };
+        const failure = error ?? new Error(GIT_IMPORT_FAILED);
+        console.error(
+            `${LOG_PREFIX} Could not import "${workspaceName}" from Git:`,
+            failure,
+        );
+        return { error: failure };
     }
 
     return {
@@ -444,15 +465,20 @@ function createWorkspaceStore() {
         getAvailableNamespaces,
         getSelectableNamespaces,
         saveNamespaces,
+        getGitBranches,
         startGitImport,
     };
 }
 
 /**
- * The message of a refused Git import. Problems of the Git import and conflicts carry a message for
+ * The message of a refused Git request. Problems of the Git import and conflicts carry a message for
  * the user in `detail`; other answers, e.g. a 404 from a server without the Git import, do not.
  */
-function gitImportErrorMessage(error: unknown, status?: number): string {
+function gitErrorMessage(
+    error: unknown,
+    status: number | undefined,
+    fallbackMessage: string,
+): string {
     const body = error as { detail?: string; problem?: string } | undefined;
     if (body?.detail && (body.problem || status === 409)) {
         return body.detail;
@@ -463,7 +489,7 @@ function gitImportErrorMessage(error: unknown, status?: number): string {
     if (status === 404) {
         return "The server does not offer the import from Git.";
     }
-    return "The workspace could not be imported from Git.";
+    return fallbackMessage;
 }
 
 export { createWorkspaceStore };
