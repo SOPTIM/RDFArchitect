@@ -1,0 +1,9 @@
+PREFIX ex:      <http://example.org/instances#>
+PREFIX cim:     <http://iec.ch/TC57/CIM100#>
+PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+ex:differenceSet a cim:DifferenceSet ;
+                 cim:DifferenceSet.forwardDifference [
+                     a cim:Difference ;
+                     cim:Difference.statement [ a cim:Statements ] ,
+                                              "<Child/>"^^rdf:XMLLiteral ] .

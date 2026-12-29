@@ -57,7 +57,7 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 | --- | --- | --- |
 | `server.servlet.session.cookie.name` | `RDFA_SESSION_ID` | |
 | `server.servlet.session.cookie.secure` | `false` | `true` behind HTTPS |
-| `server.servlet.session.cookie.http-only` | `false` | `true`; the frontend does not read this cookie |
+| `server.servlet.session.cookie.http-only` | `true` | `true`; the frontend does not read this cookie |
 | `server.servlet.session.cookie.same-site` | `lax` | `lax` or `strict`; `none` only for [embedding](#embedding) |
 | `server.servlet.session.cookie.max-age` | `365d` | |
 | `server.servlet.session.timeout` | `365d` | How long an unused session is kept. After it expires, the browser starts a new session |
@@ -71,6 +71,25 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 | `server.tomcat.max-swallow-size` | `256MB` |
 
 To allow larger files, raise all three and the limit of every proxy in front of the backend ([Installation](/admin-guide/installation#file-upload-size)).
+
+### Logging {#logging}
+
+The backend and the desktop app log at `INFO` and above. For more detail, set the level of a logger and restart:
+
+| Key | Environment variable | Meaning |
+| --- | --- | --- |
+| `logging.level.org.rdfarchitect` | `LOGGING_LEVEL_ORG_RDFARCHITECT` | Level of RDFArchitect's own classes, for example `DEBUG` |
+| `logging.level.<package>` | `LOGGING_LEVEL_<PACKAGE>` | Level of a library, for example `LOGGING_LEVEL_ORG_APACHE_JENA=DEBUG` |
+| `logging.level.root` | `LOGGING_LEVEL_ROOT` | Level of everything without a level of its own |
+| `logging.config` | `LOGGING_CONFIG` | Path of a Log4j 2 configuration file that replaces the built-in one |
+
+- Levels: `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`.
+- The additional messages go to the same places as all others: stdout and the log files ([Logs](/admin-guide/troubleshooting#logs)).
+- `DEBUG` and `TRACE` write a lot, including SPARQL queries and their results, and slow the backend down. Prefer single packages to `root`, and reset the level afterwards.
+- **Warning:** with `root` or the Tomcat packages (`org.apache.catalina`, `org.apache.coyote`, `org.apache.tomcat`) at `TRACE`, the log contains the session cookie of each request. Anyone who can read it can take over the session. Do not share such a log, and delete it afterwards.
+- With Docker Compose, add the variable to the `environment` of the backend.
+- An environment variable sets the level of packages only. For a single class, use `SPRING_APPLICATION_JSON`, for example `'{"logging":{"level":{"org.rdfarchitect.database.inmemory.TransactionCoordinator":"DEBUG"}}}'`.
+- Desktop app: `--logging.level.org.rdfarchitect=DEBUG` ([Command-line options](#desktop-options)). `logging.config` cannot be changed there.
 
 ## Frontend runtime config {#frontend}
 
