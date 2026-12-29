@@ -81,7 +81,7 @@ Rules:
 - Whitespace around a label is not part of the IRI. Removing it changes only the label.
 - The class comes from the UUID in the request, not from the IRI the editor builds from namespace and label.
 - Of several labels, the editor shows the English one, then one without a language, then the first in alphabetical order. An edited label keeps its language.
-- A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`.
+- A multiplicity keeps its notation if the new one means the same, such as `M:1..1` and `M:1`. One that cannot be parsed, such as `M:1..`, is replaced by the one the editor sends.
 - The inverse of an association keeps its own class, target and `cims:inverseRoleName`. If the target of the association changes, the inverse moves to the new class if it names the association back.
 - Only members the class editor shows can be deleted. An association is deleted together with its inverse if that names it back. An end that another association of the class names as its inverse stays.
 - A new superclass replaces only the one the editor shows. All others stay.

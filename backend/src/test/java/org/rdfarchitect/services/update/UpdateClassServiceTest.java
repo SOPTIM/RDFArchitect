@@ -642,6 +642,23 @@ class UpdateClassServiceTest {
                 .formatted(iri, iri, inverse, statements);
     }
 
+    @Test
+    void replaceClass_storedMultiplicityCannotBeParsed_savesClass() {
+        var notation = "<http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#M:1..>";
+        var statements = "rdfs:label \"a\"@en ; rdfs:domain ex:A ; cims:dataType ex:T";
+        importTurtle(
+                PREFIXES + cls("A") + attribute("A.a", statements).replace("cims:M:1", notation));
+        var cls = readClass(EX + "A");
+        cls.setComment("new comment");
+        cls.getAttributes().getFirst().setMultiplicity("M:1..n");
+
+        updateClassService.replaceClass(graphIdentifier, cls);
+
+        var saved = readClass(EX + "A");
+        assertThat(saved.getComment()).isEqualTo("new comment");
+        assertThat(saved.getAttributes().getFirst().getMultiplicity()).isEqualTo("M:1..n");
+    }
+
     /** Values a save must leave alone, one per case. */
     static Stream<Named<String>> valuesTheUserDoesNotEdit() {
         var attribute = "rdfs:label \"a\"@en ; rdfs:domain ex:A ; cims:dataType ex:T";
