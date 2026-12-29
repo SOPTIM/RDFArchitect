@@ -39,9 +39,14 @@
         beforeClosingAction();
     }
 
+    /** Saves on Enter while no button has the focus, as right after opening. */
     function handleKeyDown(event) {
-        if (event.key === "Enter" && !disableSave && !hideSave) {
-            event.preventDefault();
+        if (event.key !== "Enter" || event.target.closest("button")) {
+            return;
+        }
+        event.preventDefault();
+        // A held key, such as the Enter that led here, is no answer.
+        if (!event.repeat && !disableSave && !hideSave) {
             closeDialog(onSave);
         }
     }
