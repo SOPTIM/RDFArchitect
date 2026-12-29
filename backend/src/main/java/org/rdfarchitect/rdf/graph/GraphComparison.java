@@ -21,9 +21,11 @@ import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.sparql.graph.GraphFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -51,6 +53,10 @@ public class GraphComparison {
 
     private static final long MAX_VISITED_TRIPLES = 50_000_000;
 
+    private static final Node TERM_SUBJECT = termPart("subject");
+    private static final Node TERM_PREDICATE = termPart("predicate");
+    private static final Node TERM_OBJECT = termPart("object");
+
     /** Compares the graphs by their triples. Prefixes do not count. */
     public static Result compare(Graph first, Graph second) {
         if (first.size() != second.size()) {
@@ -67,11 +73,46 @@ public class GraphComparison {
         if (firstBlank.isEmpty()) {
             return Result.SAME;
         }
-        if (first.stream().anyMatch(GraphComparison::hasTripleTerm)
-                || second.stream().anyMatch(GraphComparison::hasTripleTerm)) {
-            return Result.UNDECIDED;
+        var firstExpanded = expandTripleTerms(firstBlank);
+        var secondExpanded = expandTripleTerms(secondBlank);
+        return firstExpanded.size() == secondExpanded.size()
+                ? compareBlankNodes(firstExpanded, secondExpanded)
+                : Result.DIFFERENT;
+    }
+
+    /**
+     * Replaces each triple term by a blank node with the parts of the term as its properties, so
+     * that blank nodes inside of terms are compared like all others.
+     */
+    private static List<Triple> expandTripleTerms(List<Triple> triples) {
+        var expanded = new ArrayList<Triple>();
+        var terms = new HashMap<Node, Node>();
+        for (var triple : triples) {
+            expanded.add(
+                    Triple.create(
+                            triple.getSubject(),
+                            triple.getPredicate(),
+                            expand(triple.getObject(), terms, expanded)));
         }
-        return compareBlankNodes(firstBlank, secondBlank);
+        return expanded;
+    }
+
+    private static Node expand(Node node, Map<Node, Node> terms, List<Triple> expanded) {
+        if (!node.isTripleTerm()) {
+            return node;
+        }
+        var known = terms.get(node);
+        if (known != null) {
+            return known;
+        }
+        var replacement = NodeFactory.createBlankNode();
+        terms.put(node, replacement);
+        var term = node.getTriple();
+        expanded.add(Triple.create(replacement, TERM_SUBJECT, term.getSubject()));
+        expanded.add(Triple.create(replacement, TERM_PREDICATE, term.getPredicate()));
+        expanded.add(
+                Triple.create(replacement, TERM_OBJECT, expand(term.getObject(), terms, expanded)));
+        return replacement;
     }
 
     /**
@@ -190,11 +231,11 @@ public class GraphComparison {
     private static boolean hasBlankNode(Triple triple) {
         return triple.getSubject().isBlank()
                 || triple.getObject().isBlank()
-                || hasTripleTerm(triple);
+                || triple.getObject().isTripleTerm();
     }
 
-    private static boolean hasTripleTerm(Triple triple) {
-        return triple.getObject().isTripleTerm();
+    private static Node termPart(String name) {
+        return NodeFactory.createURI("urn:rdfarchitect:triple-term:" + name);
     }
 
     private static Graph graphOf(List<Triple> triples) {

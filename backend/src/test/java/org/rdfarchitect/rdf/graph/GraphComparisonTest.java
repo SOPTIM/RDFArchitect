@@ -41,7 +41,13 @@ class GraphComparisonTest {
         "<urn:a> <urn:p> [ <urn:q> 1 ] ., <urn:a> <urn:p> [ <urn:q> 2 ] ., DIFFERENT",
         "<urn:a> <urn:p> [ <urn:q> [] ] ., [] <urn:p> [ <urn:q> <urn:a> ] ., DIFFERENT",
         "'<urn:a> <urn:p> [], [] .', '<urn:a> <urn:p> [], [] .', SAME",
-        "<urn:a> <urn:p> (1 2 3) ., <urn:a> <urn:p> (1 3 2) ., DIFFERENT"
+        "<urn:a> <urn:p> (1 2 3) ., <urn:a> <urn:p> (1 3 2) ., DIFFERENT",
+        "[] <urn:p> <<( <urn:a> <urn:q> 1 )>> ; <urn:n> 1 ., [] <urn:p> <<( <urn:a> <urn:q> 1 )>> ; <urn:n> 1 ., SAME",
+        "[] <urn:p> <<( <urn:a> <urn:q> 1 )>> ; <urn:n> 1 ., [] <urn:p> <<( <urn:a> <urn:q> 1 )>> ; <urn:n> 2 ., DIFFERENT",
+        "<urn:a> <urn:p> <<( <urn:a> <urn:q> 1 )>> ., <urn:a> <urn:p> <<( <urn:a> <urn:q> 2 )>> ., DIFFERENT",
+        "_:x <urn:p> <<( _:x <urn:q> 1 )>> ., _:y <urn:p> <<( _:y <urn:q> 1 )>> ., SAME",
+        "_:x <urn:p> <<( _:x <urn:q> 1 )>> ., _:x <urn:p> <<( _:y <urn:q> 1 )>> ., DIFFERENT",
+        "<urn:a> <urn:p> <<( <urn:a> <urn:q> <<( _:x <urn:q> 1 )>> )>> ., <urn:a> <urn:p> <<( <urn:a> <urn:q> <<( _:y <urn:q> 2 )>> )>> ., DIFFERENT"
     })
     void compare_smallGraphs_ignoresOnlyBlankNodeIds(String first, String second, Result result) {
         assertThat(GraphComparison.compare(graph(first), graph(second))).isEqualTo(result);
