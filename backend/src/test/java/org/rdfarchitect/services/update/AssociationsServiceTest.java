@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mock;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
@@ -41,6 +42,9 @@ import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
+import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.rdfarchitect.services.update.classes.associations.AssociationsService;
@@ -65,6 +69,7 @@ class AssociationsServiceTest {
     private static final String PREFIX = "http://example.org#";
     private static final String GRAPH_URI = "http://graph#EQ";
 
+    private static final UUID CLASS_UUID = UUID.fromString("43836908-c7f7-4749-bb8b-3ac9250de655");
     private static final Node CLASS = NodeFactory.createURI(PREFIX + "class");
     private static final Node SUB_CLASS = NodeFactory.createURI(PREFIX + "subClass");
     private static final Node ASSOCIATION = NodeFactory.createURI(PREFIX + "class.subClass");
@@ -97,7 +102,8 @@ class AssociationsServiceTest {
     @DisplayName("Creating an association writes both directions into the named graph")
     void createAssociation_namedGraph_persistsBothDirections() {
         var uuids =
-                associationsService.createAssociation(graphIdentifier, associationPair(null, null));
+                associationsService.createAssociation(
+                        graphIdentifier, CLASS_UUID, associationPair(null, null));
 
         assertThat(uuids.fromUUID()).isNotNull();
         assertThat(uuids.toUUID()).isNotNull();
@@ -108,7 +114,8 @@ class AssociationsServiceTest {
     @DisplayName("Creating an association is recorded under the names of its ends, not their ids")
     void createAssociation_isRecordedUnderTheNamesOfItsEnds() {
         var uuids =
-                associationsService.createAssociation(graphIdentifier, associationPair(null, null));
+                associationsService.createAssociation(
+                        graphIdentifier, CLASS_UUID, associationPair(null, null));
 
         assertThat(databasePort.listChanges(graphIdentifier.workspaceName()).getFirst().message())
                 .doesNotContain(uuids.fromUUID().toString(), uuids.toUUID().toString())
@@ -121,7 +128,7 @@ class AssociationsServiceTest {
         var pair = associationPair(null, null);
         pair.getTo().setDomain(PREFIX + "elsewhere");
 
-        associationsService.createAssociation(graphIdentifier, pair);
+        associationsService.createAssociation(graphIdentifier, CLASS_UUID, pair);
 
         assertThat(databasePort.listChanges(graphIdentifier.workspaceName()).getFirst().message())
                 .isEqualTo("Created association \"oldLabel.subClass\" → \"class\"");
@@ -130,11 +137,9 @@ class AssociationsServiceTest {
     @Test
     @DisplayName("Replacing all associations of a class writes them into the named graph")
     void replaceAllAssociations_namedGraph_persistsBothDirections() {
-        var classUUID = UUID.fromString("43836908-c7f7-4749-bb8b-3ac9250de655");
-
         associationsService.replaceAllAssociations(
                 graphIdentifier,
-                classUUID,
+                CLASS_UUID,
                 List.of(associationPair(UUID.randomUUID(), UUID.randomUUID())));
 
         assertBothDirectionsArePresent();
@@ -194,5 +199,46 @@ class AssociationsServiceTest {
                         .associationUsed(true)
                         .build();
         return new AssociationPairDTO(from, to);
+    }
+
+    @Test
+    void replaceAssociation_unchangedAssociationsOfOfficialVocabulary_changeNothing() {
+        var file =
+                readMultipartFileFromFile(
+                        "../external/entsoe/NC-AP/NCP/RDFS/",
+                        "DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var graphSource =
+                new GraphFileSourceBuilderImpl().setFile(file).setGraphName(GRAPH_URI).build();
+        TestWorkspaces.createGraph(databasePort, graphIdentifier, graphSource.graph());
+        var original = storedGraph();
+        var dataset =
+                CIMResourceUtils.findResourceForUri(original, "http://www.w3.org/ns/dcat#Dataset");
+        var datasetUuid = CIMResourceUtils.findUuidForResource(dataset);
+        var pairs =
+                CIMUMLObjectFactory.createCIMClassUMLAdapted(
+                                original,
+                                null,
+                                databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                                datasetUuid.toString())
+                        .getAssociationPairs();
+
+        assertThat(pairs)
+                .hasSize(18)
+                .allSatisfy(
+                        pair -> {
+                            associationsService.replaceAssociation(
+                                    graphIdentifier,
+                                    datasetUuid,
+                                    associationPairMapper.toDTO(pair));
+                            assertThat(storedGraph().isIsomorphicWith(original)).isTrue();
+                        });
+    }
+
+    private Graph storedGraph() {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            return GraphUtils.deepCopy(
+                    transaction.graph(graphIdentifier.schemaName()).getRdfGraph());
+        }
     }
 }
