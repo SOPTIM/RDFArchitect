@@ -41,7 +41,9 @@ function mountButtons(props = {}) {
                 isValid: true,
                 isModified: true,
                 associations: { isModified: false },
-                save: vi.fn(),
+                save() {
+                    this.isModified = false;
+                },
             },
             showDiscardSaveConfirmDialog: false,
             pendingAction: null,
@@ -153,5 +155,19 @@ describe("the question about unsaved changes when another class is opened", () =
         await vi.waitFor(() =>
             expect(editorState.selectedClass.getProperty("id")).toBe("c-2"),
         );
+    });
+
+    test("handleSave_workspaceSwitchedDuringTheSave_opensNoClass", async () => {
+        const slowSave = Promise.withResolvers();
+        vi.mocked(classStore.replaceClass).mockReturnValueOnce(
+            slowSave.promise,
+        );
+
+        await answerSave();
+        editorState.reset();
+        slowSave.resolve({ error: null });
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(editorState.selectedClass.getProperty("id")).toBeNull();
     });
 });

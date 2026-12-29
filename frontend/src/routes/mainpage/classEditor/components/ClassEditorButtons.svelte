@@ -104,22 +104,26 @@
         shortcutsUnregister.forEach(unregister => unregister());
     });
 
-    /** Resolves to whether the backend accepted the save. */
-    function saveChanges() {
-        const classDto = mapReactiveClassToClassDto(
-            reactiveClass,
+    function toClassDto(cls) {
+        return mapReactiveClassToClassDto(
+            cls,
             classEditorContext.getClassByUuid,
             classEditorContext.getDatatypeByUri,
             classEditorContext.getPackageByUuid,
         );
-        const saved = saveChangesToBackend(classDto);
+    }
+
+    /** Resolves to whether the backend accepted the save. */
+    function saveChanges() {
+        const saved = saveChangesToBackend(reactiveClass);
         datatypesStore.invalidateGraph(workspaceName, schemaName);
         if (reactiveClass.associations.isModified)
             classStore.invalidateGraph(workspaceName, schemaName);
         return saved;
     }
 
-    async function saveChangesToBackend(classDto) {
+    async function saveChangesToBackend(savedClass) {
+        const classDto = toClassDto(savedClass);
         const { error } = await classStore.replaceClass(
             workspaceName,
             schemaName,
@@ -127,7 +131,13 @@
             classDto,
         );
         if (!error) {
-            reactiveClass.save();
+            // Edits made during the save are still unsaved.
+            if (
+                JSON.stringify(toClassDto(savedClass)) ===
+                JSON.stringify(classDto)
+            ) {
+                savedClass.save();
+            }
             crossProfileStore.invalidateWorkspace(workspaceName);
             editorState.selectedClass.trigger();
             editorState.selectedDiagram.trigger();
@@ -163,8 +173,28 @@
         }
     }
 
+    function openClass() {
+        return JSON.stringify([
+            editorState.selectedClassWorkspace.getValue(),
+            editorState.selectedClassGraph.getValue(),
+            editorState.selectedClass.getProperty("id"),
+        ]);
+    }
+
+    /** Goes on after the save, unless the user has moved on or made new edits meanwhile. */
     async function handleSave() {
+        const savedClass = reactiveClass;
+        const openBefore = openClass();
         if (!(await saveChanges())) return;
+        if (
+            pendingAction ||
+            savedClass.isModified ||
+            openClass() !== openBefore
+        ) {
+            return;
+        }
+        // Asked again if the user clicked another class during the save.
+        showDiscardSaveConfirmDialog = false;
         editorState.selectedClassWorkspace.updateValue(
             workspaceOfClassToOpenNext,
         );
