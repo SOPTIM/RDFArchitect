@@ -20,15 +20,19 @@ package org.rdfarchitect.services.git.importing;
 import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.dto.git.GitBrowseRequestDTO;
+import org.rdfarchitect.api.dto.git.GitPreviewRequestDTO;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitBrowsePort;
 import org.rdfarchitect.git.GitBrowsePort.GitBranches;
+import org.rdfarchitect.git.GitBrowsePort.GitPreview;
 import org.rdfarchitect.git.GitCredentials;
+import org.rdfarchitect.git.GitSource;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -37,7 +41,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 @RequiredArgsConstructor
-public class GitBrowseService implements ListGitBranchesUseCase {
+public class GitBrowseService
+        implements ListGitBranchesUseCase, PreviewGitBranchUseCase, DiscardGitPreviewUseCase {
 
     /** Lookups run on request threads, so slow Git hosts must not take all of them. */
     static final int MAX_LOOKUPS = 8;
@@ -46,6 +51,7 @@ public class GitBrowseService implements ListGitBranchesUseCase {
     private static final long SLOT_WAIT_SECONDS = 1;
 
     private final GitBrowsePort git;
+    private final GitPreviewStore previews;
 
     private final Semaphore slots = new Semaphore(MAX_LOOKUPS);
 
@@ -89,5 +95,22 @@ public class GitBrowseService implements ListGitBranchesUseCase {
         throw new GitImportException(
                 Problem.TOO_MANY_LOOKUPS,
                 "The server is busy with other Git repositories. Try again in a moment.");
+    }
+
+    @Override
+    public GitPreview previewGitBranch(UUID previewId, GitPreviewRequestDTO request) {
+        var url = GitRepositoryUrls.check(request.repositoryUrl());
+        var source = new GitSource(url, request.branch(), "");
+        if (source.branch().isEmpty()) {
+            throw new GitImportException(Problem.BRANCH_NOT_FOUND, "Choose a branch.");
+        }
+        var credentials = new GitCredentials(request.token());
+        return previews.create(
+                previewId, source, cancelled -> git.preview(source, credentials, cancelled));
+    }
+
+    @Override
+    public void discardGitPreview(UUID previewId) {
+        previews.discard(previewId);
     }
 }

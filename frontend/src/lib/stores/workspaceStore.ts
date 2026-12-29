@@ -30,7 +30,10 @@ import {
     renameDataset,
     importWorkspaceFromGit,
     listGitBranches,
+    previewGitBranch,
+    discardGitPreview,
     type GitBrowseRequestDto,
+    type GitPreviewRequestDto,
     type GitImportRequestDto,
     type GitLinkDto,
 } from "../api/generated";
@@ -405,8 +408,15 @@ function createWorkspaceStore() {
             const { data, error, response } = await request;
             if (data && !error) return { data, error: null };
             return {
-                error: new Error(
-                    gitErrorMessage(error, response?.status, fallbackMessage),
+                error: Object.assign(
+                    new Error(
+                        gitErrorMessage(
+                            error,
+                            response?.status,
+                            fallbackMessage,
+                        ),
+                    ),
+                    { problem: (error as { problem?: string })?.problem },
                 ),
             };
         } catch {
@@ -423,12 +433,31 @@ function createWorkspaceStore() {
         );
     }
 
+    function getGitPreview(
+        previewId: string,
+        body: GitPreviewRequestDto,
+        signal: AbortSignal,
+    ) {
+        return gitResult(
+            previewGitBranch({ path: { previewId }, body, signal }),
+            "The folders could not be loaded.",
+        );
+    }
+
+    async function releaseGitPreview(previewId: string) {
+        try {
+            await discardGitPreview({ path: { previewId } });
+        } catch {
+            // The server expires abandoned previews even if the connection is lost.
+        }
+    }
+
     /**
      * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
-     * them. The token is sent with this request only. Errors are returned, not shown as a toast,
+     * them. A preview identifies the fetched revision. Errors are returned, not shown as a toast,
      * so that the dialog can show them next to its fields.
      * @param {string} workspaceName - The name of the new workspace
-     * @param {GitImportRequestDto} request - Repository URL, branch, folder and token
+     * @param {GitImportRequestDto} request - Repository URL, branch, folder and preview ID or token
      * @returns {Promise<Result<{jobId: string}>>} The id of the import job, or the error with a message for the user
      */
     async function startGitImport(
@@ -466,6 +495,8 @@ function createWorkspaceStore() {
         getSelectableNamespaces,
         saveNamespaces,
         getGitBranches,
+        getGitPreview,
+        releaseGitPreview,
         startGitImport,
     };
 }
