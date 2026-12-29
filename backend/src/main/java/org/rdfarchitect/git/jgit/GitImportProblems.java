@@ -52,6 +52,9 @@ class GitImportProblems {
                     hostNotAllowed.host());
             return hostNotAllowed(hostNotAllowed.host());
         }
+        if (hasCause(e, LimitingConnectionFactory.AnswerTooLargeException.class)) {
+            return tooManyRefs();
+        }
         if (hasCause(e, InterruptedIOException.class)) {
             return timeLimitExceeded(properties);
         }
@@ -111,6 +114,12 @@ class GitImportProblems {
                 Problem.SIZE_LIMIT_EXCEEDED,
                 "The repository is larger than the %d MB the server allows for an import."
                         .formatted(Math.ceilDiv(properties.getMaxSize().toBytes(), MEGABYTE)));
+    }
+
+    private GitImportException tooManyRefs() {
+        return new GitImportException(
+                Problem.SIZE_LIMIT_EXCEEDED,
+                "The repository has more branches and tags than the server allows.");
     }
 
     GitImportException timeLimitExceeded(GitImportProperties properties) {

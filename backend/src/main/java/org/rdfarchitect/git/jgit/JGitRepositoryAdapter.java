@@ -23,10 +23,13 @@ import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.JGitInternalException;
 import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.TagOpt;
 import org.eclipse.jgit.util.FileUtils;
 import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.git.GitBrowsePort;
+import org.rdfarchitect.git.GitBrowsePort.GitBranches;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitRepositoryPort;
@@ -49,7 +52,7 @@ import java.util.function.Predicate;
  */
 @Component
 @Slf4j
-public class JGitRepositoryAdapter implements GitRepositoryPort {
+public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort {
 
     // Git hosts take any user name together with a token as password. GitLab needs one that is
     // not empty.
@@ -62,6 +65,22 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
     }
 
     @Override
+    public GitBranches listBranches(
+            URI url, GitCredentials credentials, BooleanSupplier cancelled) {
+        var allowlist = new HostAllowlist(properties);
+        allowlist.check(url);
+        return GitBranchResolver.list(
+                url, remoteOf(url), provider(url, credentials), allowlist, properties, cancelled);
+    }
+
+    private CredentialsProvider provider(URI url, GitCredentials credentials) {
+        return credentials.hasToken()
+                ? new HostBoundCredentialsProvider(
+                        url.getHost(), TOKEN_USER_NAME, credentials.token())
+                : null;
+    }
+
+    @Override
     public GitFolder readFolder(
             GitSource source,
             GitCredentials credentials,
@@ -70,11 +89,7 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
         var repositoryUrl = source.repositoryUrl();
         var remote = remoteOf(repositoryUrl);
         var path = folderPath(source.path());
-        var credentialsProvider =
-                credentials.hasToken()
-                        ? new HostBoundCredentialsProvider(
-                                repositoryUrl.getHost(), TOKEN_USER_NAME, credentials.token())
-                        : null;
+        var credentialsProvider = provider(repositoryUrl, credentials);
         var allowlist = new HostAllowlist(properties);
         allowlist.check(repositoryUrl);
 
@@ -82,14 +97,18 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
         // Created before ls-remote, so that the time limit covers the whole read.
         var monitor = new LimitingProgressMonitor(properties, directory, cancelled);
         try (var git = Git.init().setBare(true).setDirectory(directory.toFile()).call()) {
-            var branch =
-                    GitBranchResolver.resolve(
+            var repository = git.getRepository();
+            // Background GC can still hold gc.log.lock when the import deletes the repository.
+            repository.getConfig().setBoolean("gc", null, "autoDetach", false);
+            var refs =
+                    GitBranchResolver.list(
                             repositoryUrl,
                             remote,
-                            source.branch(),
                             credentialsProvider,
-                            allowlist.transportConfig(),
-                            properties);
+                            allowlist,
+                            properties,
+                            cancelled);
+            var branch = GitBranchResolver.resolve(refs, source.branch());
             monitor.stopIfCancelled();
             var ref = Constants.R_HEADS + branch;
             git.fetch()
@@ -106,7 +125,6 @@ public class JGitRepositoryAdapter implements GitRepositoryPort {
             if (monitor.exceededLimit() != null) {
                 throw monitor.exceededLimit();
             }
-            var repository = git.getRepository();
             var commitId = repository.resolve(ref);
             if (commitId == null) {
                 throw GitImportProblems.branchNotFound(branch);
