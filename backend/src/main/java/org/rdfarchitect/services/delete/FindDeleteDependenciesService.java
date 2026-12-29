@@ -41,6 +41,7 @@ import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUti
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMAssociationUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMAttributeUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.springframework.stereotype.Service;
 
@@ -168,12 +169,15 @@ public class FindDeleteDependenciesService implements FindDeleteDependenciesUseC
                                                 CimResourceType.ATTRIBUTE,
                                                 AffectedResourceReason
                                                         .USES_DELETED_CLASS_AS_DATATYPE,
-                                                createResourceIdentifier(
-                                                        attr.getProperty(RDFS.domain)
-                                                                .getObject()
-                                                                .asResource()))
+                                                findDomain(attr))
                                         .setActions(childActions))
                 .toList();
+    }
+
+    /** Returns the class of an attribute, or {@code null} if the schema names none. */
+    private ResourceIdentifier findDomain(Resource attribute) {
+        var domain = attribute.getPropertyResourceValue(RDFS.domain);
+        return domain == null ? null : createResourceIdentifier(domain);
     }
 
     private List<AffectedResource> findAffectedAssociationsForClass(
@@ -184,7 +188,9 @@ public class FindDeleteDependenciesService implements FindDeleteDependenciesUseC
                             var childActions = new ArrayList<DeleteAction>();
                             childActions.add(DeleteAction.DELETE);
                             if (!CIMResourceUtils.isExternalResource(
-                                    assoc.getProperty(RDFS.range).getObject().asResource())) {
+                                            assoc.getProperty(RDFS.range).getObject().asResource())
+                                    || DerivedDomainUtils.findOtherIncludedClass(assoc)
+                                            .isPresent()) {
                                 childActions.add(DeleteAction.KEEP);
                             }
                             var targetResource = CIMAssociationUtils.getAssociationTarget(assoc);

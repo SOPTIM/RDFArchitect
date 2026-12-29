@@ -58,7 +58,7 @@ Contents:
   - `customDiagrams`: the workspace diagrams, each with `diagramId`, `name` and `classes` (schema name -> class UUIDs)
 - `layout.ttl`: the layout of the workspace diagrams and the cross-profile diagram, as Diagram Layout triples ([Diagram Layout](/developer-guide/mappings/diagram-layout)).
 - `schemas/<schema name>/`:
-  - `schema.ttl`: the schema graph with its `rdfa:uuid` triples
+  - `schema.ttl`: the schema graph with its `rdfa:uuid` triples, without [derived domains](/developer-guide/mappings/vocabulary#derived-domain)
   - `shacl.ttl`: the custom SHACL of the schema; generated SHACL is not stored
   - `layout.ttl`: the layout of the schema's package and schema diagrams
   - `diagrams.json`: `defaultPackageMRID` and `customDiagrams` of the schema, each with `diagramId`, `name` and `classes` (class UUIDs of this schema only)
