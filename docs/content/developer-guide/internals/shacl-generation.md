@@ -75,7 +75,7 @@ Each generator puts its shapes in one group: `rdfash:CardinalityGroup`, `Datatyp
 - Enumeration (`rdfs:range`): `sh:in` with its entries.
 - Class with stereotype `Compound`, e.g. `StreetAddress`: `sh:class` the compound class and `sh:nodeKind sh:BlankNode`, on the path of the attribute. The value is a nested blank node with an `rdf:type`.
   - The node shape of the compound class checks the attributes inside the blank node, nested compounds included. No shapes use sequence paths such as `(Location.mainAddress StreetAddress.postalCode)`.
-  - `sh:class` accepts a value of a subclass only if the validated data contains the `rdfs:subClassOf` statement. The shape does not list the subclasses.
+  - `sh:class` accepts a value of a subclass only if the validated data contains the `rdfs:subClassOf` statement. The shape does not list the subclasses. With that statement, `sh:targetClass` of the compound class selects the value too, and its closed node shape reports attributes that only the subclass defines. Closed node shapes of instantiable classes do the same.
 - Class with stereotype `rdf`: `sh:datatype rdf:XMLLiteral`. RDF/XML parsers read `rdf:parseType="Statements"` as an XML literal.
 - Class with both stereotypes, e.g. `Statements` of the difference model header or `rdf:Statement` in NC Dataset Metadata: `sh:or` of the two forms above. A wrong value is reported once, with a message that names both forms. The attributes inside a blank node of such a class are not checked, because the class has no node shape.
 - Any other type, e.g. a class that the schema does not define: a `-datatype` shape with `sh:path` but no constraint. Closed node shapes accept the attribute through its path, also when its multiplicity is `0..*` and it has no `-cardinality` shape.
