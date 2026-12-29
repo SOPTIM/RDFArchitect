@@ -329,6 +329,13 @@ class JGitRepositoryAdapterTest {
     }
 
     @Test
+    void update_cancelled_stopsJGit(@TempDir Path fetched) {
+        var monitor = new LimitingProgressMonitor(new GitImportProperties(), fetched, () -> true);
+
+        assertThatThrownBy(() -> monitor.update(1)).isInstanceOf(CancellationException.class);
+    }
+
+    @Test
     void read_slowerThanTheTimeLimit_failsWithTimeLimitExceeded() {
         assertProblem(
                 () ->
@@ -363,7 +370,7 @@ class JGitRepositoryAdapterTest {
     void transportConfig_connectionToHostNotAllowed_isRefused() throws Exception {
         var properties = new GitImportProperties();
         properties.setAllowedHosts(List.of(" Git.Example.com "));
-        var transportConfig = new HostAllowlist(properties).transportConfig();
+        var transportConfig = new HostAllowlist(properties).transportConfig(() -> false);
 
         try (var git = Git.open(repositoryDirectory.toFile());
                 var transport =
