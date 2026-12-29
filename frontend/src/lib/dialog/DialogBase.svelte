@@ -26,11 +26,15 @@
         onOpen = () => {},
         onClose = () => {},
         size = "w-2/5 max-w-2/5",
+        closeOnInteractOutside = true,
         onkeydown,
+        onclickcapture,
         children,
     } = $props();
 
+    let dialog = $state.raw(null);
     let dialogWasOpen = false;
+    let lastFocused = null;
 
     $effect(() => {
         if (showDialog) {
@@ -48,6 +52,34 @@
     onDestroy(() => {
         eventStack.removeEvent(closeDialog);
     });
+
+    // Keep an explicitly focused field. Otherwise Enter should confirm instead of clicking the X.
+    function focusDialog() {
+        if (!dialog.contains(document.activeElement))
+            dialog.focus({ preventScroll: true });
+    }
+
+    /**
+     * Moves the focus to the dialog when the focused element is removed. The focus trap of bits-ui
+     * would move it to the X, where the next Enter closes the dialog. An attachment runs before the
+     * trap is set up, so this observer is notified first.
+     */
+    function keepFocusOnRemoval(node) {
+        const observer = new MutationObserver(() => {
+            if (
+                lastFocused &&
+                !node.contains(lastFocused) &&
+                document.activeElement === document.body
+            ) {
+                node.focus({ preventScroll: true });
+            }
+        });
+        observer.observe(node, { childList: true, subtree: true });
+        return () => {
+            observer.disconnect();
+            lastFocused = null;
+        };
+    }
 
     function closeDialog() {
         const onCloseReturn = onClose();
@@ -70,7 +102,10 @@
      */
     function handleInteractOutside(event) {
         event.preventDefault();
-        if (event.target?.closest?.("[data-dialog-layer]")) {
+        if (
+            !closeOnInteractOutside ||
+            event.target?.closest?.("[data-dialog-layer]")
+        ) {
             return;
         }
         closeDialog();
@@ -81,9 +116,14 @@
     <BitsUiDialog.Portal>
         <BitsUiDialog.Overlay class="bg-dialog-backlight fixed inset-0 z-40" />
         <BitsUiDialog.Content
+            bind:ref={dialog}
+            onOpenAutoFocus={focusDialog}
             data-dialog-layer
             class="border-border bg-window-background fixed top-1/2 left-1/2 z-40 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded border border-solid p-2 shadow outline-none {size}"
             {onkeydown}
+            {onclickcapture}
+            onfocusin={event => (lastFocused = event.target)}
+            {@attach keepFocusOnRemoval}
             onEscapeKeydown={handleEscapeKeydown}
             onInteractOutside={handleInteractOutside}
         >

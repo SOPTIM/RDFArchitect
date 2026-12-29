@@ -52,6 +52,9 @@ class GitImportProblems {
                     hostNotAllowed.host());
             return hostNotAllowed(hostNotAllowed.host());
         }
+        if (hasCause(e, LimitingConnectionFactory.AnswerTooLargeException.class)) {
+            return tooManyRefs();
+        }
         if (hasCause(e, InterruptedIOException.class)) {
             return timeLimitExceeded(properties);
         }
@@ -100,6 +103,12 @@ class GitImportProblems {
                 "The repository does not name a default branch. Enter the branch.");
     }
 
+    GitImportException ambiguousName() {
+        return new GitImportException(
+                Problem.AMBIGUOUS_NAME,
+                "Two Git folders or files have the same decoded name. Rename one of them before importing.");
+    }
+
     GitImportException pathNotFound(String path) {
         return new GitImportException(
                 Problem.PATH_NOT_FOUND,
@@ -111,6 +120,12 @@ class GitImportProblems {
                 Problem.SIZE_LIMIT_EXCEEDED,
                 "The repository is larger than the %d MB the server allows for an import."
                         .formatted(Math.ceilDiv(properties.getMaxSize().toBytes(), MEGABYTE)));
+    }
+
+    private GitImportException tooManyRefs() {
+        return new GitImportException(
+                Problem.SIZE_LIMIT_EXCEEDED,
+                "The repository has more branches and tags than the server allows.");
     }
 
     GitImportException timeLimitExceeded(GitImportProperties properties) {

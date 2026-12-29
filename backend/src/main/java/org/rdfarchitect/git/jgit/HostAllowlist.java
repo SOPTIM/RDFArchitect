@@ -62,11 +62,23 @@ final class HostAllowlist {
     /** Returns the callback that makes JGit's HTTP connections check their host. */
     TransportConfigCallback transportConfig() {
         return transport -> {
-            if (!hosts.isEmpty() && transport instanceof TransportHttp http) {
-                http.setHttpConnectionFactory(
-                        new CheckingConnectionFactory(http.getHttpConnectionFactory()));
+            if (transport instanceof TransportHttp http) {
+                http.setHttpConnectionFactory(checking(http.getHttpConnectionFactory()));
             }
         };
+    }
+
+    /** Returns the callback that also limits how much JGit's HTTP connections read together. */
+    TransportConfigCallback transportConfig(long maxBytes) {
+        return transport -> {
+            if (transport instanceof TransportHttp http) {
+                http.setHttpConnectionFactory(checking(new LimitingConnectionFactory(maxBytes)));
+            }
+        };
+    }
+
+    private HttpConnectionFactory checking(HttpConnectionFactory factory) {
+        return hosts.isEmpty() ? factory : new CheckingConnectionFactory(factory);
     }
 
     private boolean isAllowed(String host) {
