@@ -16,7 +16,8 @@ RDFArchitect has no login, no user management and no permissions. Anyone who can
   - Traefik with forward-auth;
   - a Kubernetes Ingress with OIDC, for example through `oauth2-proxy`.
 - Expose only the gateway or proxy. Keep the backend port (8080) and Fuseki (3030) unreachable from users.
-- Behind HTTPS, set the session cookie to `secure` and `http-only` ([Configuration](/admin-guide/configuration#session-cookie)).
+- The session cookie is `http-only` by default, so scripts in the page cannot read it. They can still get the session id, the cookie's value, from `GET /api/session`.
+- Behind HTTPS, set the session cookie to `secure` ([Configuration](/admin-guide/configuration#session-cookie)).
 
 ## Snapshot links {#snapshot-links}
 

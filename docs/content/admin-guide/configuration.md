@@ -57,7 +57,7 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 | --- | --- | --- |
 | `server.servlet.session.cookie.name` | `RDFA_SESSION_ID` | |
 | `server.servlet.session.cookie.secure` | `false` | `true` behind HTTPS |
-| `server.servlet.session.cookie.http-only` | `false` | `true`; the frontend does not read this cookie |
+| `server.servlet.session.cookie.http-only` | `true` | `true`; the frontend does not read this cookie |
 | `server.servlet.session.cookie.same-site` | `lax` | `lax` or `strict`; `none` only for [embedding](#embedding) |
 | `server.servlet.session.cookie.max-age` | `365d` | |
 | `server.servlet.session.timeout` | `365d` | How long an unused session is kept. After it expires, the browser starts a new session |
