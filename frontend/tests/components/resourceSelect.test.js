@@ -90,6 +90,16 @@ test.each([
     expect(input().value).toBe("Terminal");
 });
 
+test("ctrlAltS_unfinishedText_keepsText", () => {
+    render(null);
+    type("eu:Term");
+
+    press({ key: "ś", code: "KeyS", ctrlKey: true, altKey: true });
+
+    expect(callOnChange).not.toHaveBeenCalled();
+    expect(input().value).toBe("eu:Term");
+});
+
 test("focusout_emptyText_passesNull", () => {
     render("uuid-line");
     type("");

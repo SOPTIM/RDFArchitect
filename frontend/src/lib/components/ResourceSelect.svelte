@@ -128,7 +128,10 @@
     // Ctrl+S reaches the save shortcut after this handler, so the typed text is saved with it.
     function handleKeyDown(event) {
         const isSave =
-            (event.ctrlKey || event.metaKey) && event.code === "KeyS";
+            (event.ctrlKey || event.metaKey) &&
+            !event.altKey &&
+            !event.shiftKey &&
+            event.code === "KeyS";
         if ((event.key === "Enter" || isSave) && !event.defaultPrevented) {
             commit(text);
         }
