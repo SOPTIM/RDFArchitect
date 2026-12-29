@@ -72,8 +72,6 @@
 
     /** The UUID of the package, null for the default package, or typed text that matches no package. */
     let packageValue = $state(null);
-    /** Whether the package the dialog opens with is still being loaded. */
-    let loadingPackage = $state(false);
     let classURINamespace = $state(null);
 
     let className = $state(null);
@@ -81,12 +79,14 @@
     let namespaces = $state([]);
 
     let compareClasses = $state([]);
+    let loading = $state(false);
+    let latestLoad = null;
     const classPackage = $derived(findPackage(packageValue));
 
     let disableSubmit = $derived(
         !workspaceName ||
             !schemaName ||
-            loadingPackage ||
+            loading ||
             !classPackage ||
             !classURINamespace?.value ||
             !classURINamespace.isValid ||
@@ -104,25 +104,33 @@
         await untrack(() => onWorkspaceOrGraphChanged(ds, graph));
     });
 
+    /** Loads what the dialog offers for a schema. A later call makes an unfinished one obsolete. */
     async function onWorkspaceOrGraphChanged(ds, graph) {
+        const load = {};
+        latestLoad = load;
+        loading = true;
         if (classURINamespace) classURINamespace.value = null;
         packageValue = null;
-        namespaces = await workspaceStore.getSelectableNamespaces(ds);
-
-        if (!ds || !graph) {
-            packages = [];
-            compareClasses = [];
-            return;
-        }
-
-        if (!packageSelectionLocked) {
-            await getPackages(ds, graph);
-        }
 
         // Only classes defined in this graph block a name; a name that is merely
         // referenced can be created and takes over that reference.
-        compareClasses = await getClasses(ds, graph, false);
+        const [loadedNamespaces, loadedPackages, loadedClasses] =
+            await Promise.all([
+                workspaceStore.getSelectableNamespaces(ds),
+                getPackages(ds, graph),
+                ds && graph ? getClasses(ds, graph, false) : [],
+            ]);
+        if (load !== latestLoad) {
+            return;
+        }
+        namespaces = loadedNamespaces;
+        packages = loadedPackages;
+        compareClasses = loadedClasses;
+        packageValue = packageSelectionLocked
+            ? normalizedLockedPackage.uuid
+            : findInitiallySelectedPackage();
         refreshClassNameValidation();
+        loading = false;
     }
 
     function refreshClassNameValidation() {
@@ -159,25 +167,7 @@
             isInvalidClassLabel(label, classURINamespace, compareClasses),
         );
 
-        if (!workspaceName || !schemaName) {
-            return;
-        }
-        loadingPackage = true;
-        namespaces =
-            await workspaceStore.getSelectableNamespaces(workspaceName);
-
-        await getPackages(workspaceName, schemaName);
-        compareClasses = await getClasses(workspaceName, schemaName, false);
-
-        packageValue = packageSelectionLocked
-            ? applyLockedPackage()
-            : findInitiallySelectedPackage();
-        loadingPackage = false;
-    }
-
-    function applyLockedPackage() {
-        packages = [normalizedLockedPackage];
-        return normalizedLockedPackage.uuid;
+        await onWorkspaceOrGraphChanged(workspaceName, schemaName);
     }
 
     function findInitiallySelectedPackage() {
@@ -203,16 +193,18 @@
     }
 
     async function getPackages(workspaceName, schemaName) {
+        if (packageSelectionLocked) {
+            return [normalizedLockedPackage];
+        }
         if (!workspaceName || !schemaName) {
-            packages = [];
-            return;
+            return [];
         }
 
         const result = (await packageStore.getPackages(
             workspaceName,
             schemaName,
         )) ?? { internal: [], external: [] };
-        packages = [...result.internal, ...result.external];
+        return [...result.internal, ...result.external];
     }
 
     function snapshotFormState() {
@@ -310,7 +302,7 @@
             callOnChange={packageUuid => (packageValue = packageUuid)}
             warn={!classPackage}
             disabled={packageSelectionLocked ||
-                loadingPackage ||
+                loading ||
                 !workspaceName ||
                 !schemaName}
             placeholder={workspaceName && schemaName
@@ -329,7 +321,7 @@
                 callOnChange={namespace =>
                     (classURINamespace.value = namespace)}
                 warn={!classURINamespace.isValid}
-                disabled={!workspaceName}
+                disabled={!workspaceName || loading}
                 placeholder={workspaceName
                     ? "Select or enter a namespace"
                     : "Select a workspace first"}

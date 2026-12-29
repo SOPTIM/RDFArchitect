@@ -18,15 +18,23 @@
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
+import { editorState } from "$lib/sharedState.svelte.js";
 import { classStore } from "$lib/stores/classStore.ts";
 import { packageStore } from "$lib/stores/packageStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
 import NewClassDialog from "../../src/routes/NewClassDialog.svelte";
 import { comboBoxDriver } from "../components/comboBoxDriver.js";
+import { reactiveProps } from "../monaco/reactiveProps.svelte.js";
 
 const NAMESPACE = "http://iec.ch/TC57/CIM100#";
 const WIRES = { uuid: "uuid-wires", prefix: NAMESPACE, label: "Package_Wires" };
+const TOPOLOGY = {
+    uuid: "uuid-topology",
+    prefix: NAMESPACE,
+    label: "Package_Topology",
+};
 
 let mounted = null;
 let target = null;
@@ -38,6 +46,15 @@ function field(label) {
     return comboBoxDriver(
         () => document.getElementById(caption.htmlFor).parentElement,
     );
+}
+
+/** Waits until the dialog offers the namespaces, then selects one. */
+async function selectNamespace() {
+    await vi.waitFor(() =>
+        expect(field("Namespace").input().disabled).toBe(false),
+    );
+    field("Namespace").type("cim");
+    field("Namespace").blur();
 }
 
 function createButton() {
@@ -90,10 +107,11 @@ beforeEach(() => {
 afterEach(() => {
     unmount(mounted);
     target.remove();
+    editorState.reset();
     vi.clearAllMocks();
 });
 
-test("newClass_filledInBeforePackageIsLoaded_createsClassInPackage", async () => {
+test("newClass_nameTypedBeforePackageIsLoaded_createsClassInPackage", async () => {
     mounted = mount(NewClassDialog, {
         target,
         props: {
@@ -104,17 +122,10 @@ test("newClass_filledInBeforePackageIsLoaded_createsClassInPackage", async () =>
         },
     });
     await vi.waitFor(() => expect(createButton()).toBeDefined());
-    field("Namespace").type(NAMESPACE);
-    field("Namespace").blur();
     field("Name").type("Breaker");
     expect(createButton().disabled).toBe(true);
 
-    await vi.waitFor(() => expect(createButton().disabled).toBe(false));
-    await Promise.all(
-        workspaceStore.getSelectableNamespaces.mock.results.map(
-            result => result.value,
-        ),
-    );
+    await selectNamespace();
     createButton().click();
 
     expect(field("Package").input().value).toBe("Wires");
@@ -123,4 +134,46 @@ test("newClass_filledInBeforePackageIsLoaded_createsClassInPackage", async () =>
         classURIPrefix: NAMESPACE,
         className: "Breaker",
     });
+});
+
+test("onOpen_packagesOfPreviousSchemaAnswerLast_keepsPackageOfNewSchema", async () => {
+    const answers = {};
+    packageStore.getPackages.mockImplementation(
+        (_, schemaName) =>
+            new Promise(resolve => {
+                const answerBefore = answers[schemaName];
+                answers[schemaName] = packages => {
+                    answerBefore?.(packages);
+                    resolve({ internal: packages, external: [] });
+                };
+            }),
+    );
+    const props = reactiveProps({
+        showDialog: true,
+        lockedWorkspaceName: "cgmes",
+        lockedSchemaName: "Equipment",
+    });
+    editorState.selectPackage("cgmes", "Equipment", WIRES.uuid);
+    mounted = mount(NewClassDialog, { target, props });
+    await vi.waitFor(() => expect(answers.Equipment).toBeDefined());
+    eventStack.executeNewestEvent();
+    await vi.waitFor(() => expect(createButton()).toBeUndefined());
+    props.lockedSchemaName = "Topology";
+    editorState.selectPackage("cgmes", "Topology", TOPOLOGY.uuid);
+    props.showDialog = true;
+    await vi.waitFor(() => expect(answers.Topology).toBeDefined());
+
+    answers.Topology([TOPOLOGY]);
+    await selectNamespace();
+    answers.Equipment([WIRES]);
+    await new Promise(resolve => setTimeout(resolve));
+    field("Name").type("Node");
+    createButton().click();
+
+    expect(field("Package").input().value).toBe("Topology");
+    expect(classStore.addClass).toHaveBeenCalledWith(
+        "cgmes",
+        "Topology",
+        expect.objectContaining({ packageDTO: TOPOLOGY }),
+    );
 });

@@ -15,9 +15,10 @@
  *
  */
 
-import { mount, unmount } from "svelte";
+import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { editorState } from "$lib/sharedState.svelte.js";
 import { classStore } from "$lib/stores/classStore.ts";
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { packageStore } from "$lib/stores/packageStore.ts";
@@ -32,17 +33,16 @@ const DUPLICATE_MESSAGE = "IRI already exists as a class or package";
 let mounted = null;
 let target = null;
 
-async function open() {
+async function open(
+    props = {
+        showDialog: true,
+        lockedWorkspaceName: "cgmes",
+        lockedSchemaName: "Equipment",
+    },
+) {
     target = document.createElement("div");
     document.body.appendChild(target);
-    mounted = mount(NewPackageDialog, {
-        target,
-        props: {
-            showDialog: true,
-            lockedWorkspaceName: "cgmes",
-            lockedSchemaName: "Equipment",
-        },
-    });
+    mounted = mount(NewPackageDialog, { target, props });
     await vi.waitFor(() => expect(namespaceInput().disabled).toBe(false));
     await vi.waitFor(() =>
         expect(workspaceStore.getSelectableNamespaces).toHaveBeenCalled(),
@@ -103,6 +103,7 @@ vi.mock("$lib/stores/workspaceStore.ts", () => ({
 beforeEach(() => {
     workspaceStore.getWorkspaces.mockResolvedValue([
         { label: "cgmes", readOnly: false },
+        { label: "cgmes-2.4.15", readOnly: false },
     ]);
     workspaceStore.getSelectableNamespaces.mockResolvedValue([
         { prefix: "cim", uri: NAMESPACE },
@@ -128,6 +129,7 @@ afterEach(() => {
     target?.remove();
     mounted = null;
     target = null;
+    editorState.reset();
     vi.clearAllMocks();
 });
 
@@ -155,20 +157,28 @@ describe("NewPackageDialog", () => {
         expect(createButton().disabled).toBe(false);
     });
 
-    test("newPackage_namespaceTypedBeforeNamespacesAreLoaded_keepsNamespace", async () => {
+    test("newPackage_switchedWorkspaceStillLoading_disablesNamespace", async () => {
+        const otherNamespace = "http://iec.ch/TC57/2013/CIM-schema-cim16#";
         let answer;
+        editorState.selectGraph("cgmes", "Equipment");
+        await open({ showDialog: true });
         workspaceStore.getSelectableNamespaces.mockReturnValue(
             new Promise(resolve => (answer = resolve)),
         );
-        await open();
-        const namespaceField = comboBoxDriver(
-            () => namespaceInput().parentElement,
+        const workspaceSelect = document.querySelector("select");
+        await vi.waitFor(() =>
+            expect(workspaceSelect.options[2]).toBeDefined(),
         );
-        namespaceField.type(NAMESPACE);
-        namespaceField.blur();
+        workspaceSelect.selectedIndex = 2;
+        workspaceSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        await vi.waitFor(() => expect(answer).toBeDefined());
+        await tick();
+        expect(namespaceInput().disabled).toBe(true);
 
-        answer([{ prefix: "cim", uri: NAMESPACE }]);
+        answer([{ prefix: "cim", uri: otherNamespace }]);
+        await vi.waitFor(() => expect(namespaceInput().disabled).toBe(false));
+        await selectNamespace();
 
-        await vi.waitFor(() => expect(namespaceInput().value).toBe("cim"));
+        expect(namespaceInput().title).toBe(otherNamespace);
     });
 });
