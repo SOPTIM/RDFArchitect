@@ -175,7 +175,7 @@ export class ImportJobRunner {
         this.jobId = data.jobId;
         if (progress.cancelling) {
             // Cancelled while the files were still going up, so the job needs to hear about it.
-            await graphStore.cancelImport(workspaceName, data.jobId);
+            await this.#requestCancel(progress);
         }
         this.#follow(progress);
     }
@@ -204,8 +204,17 @@ export class ImportJobRunner {
         if (this.progress?.checkingSchemas) return;
         this.progress?.cancel();
         if (this.workspaceName && this.jobId) {
-            void graphStore.cancelImport(this.workspaceName, this.jobId);
+            void this.#requestCancel(this.progress);
         }
+    }
+
+    /** Lets the user cancel again if the request did not get through. */
+    async #requestCancel(progress) {
+        const result = await graphStore.cancelImport(
+            this.workspaceName,
+            this.jobId,
+        );
+        if (result?.error && progress) progress.cancelling = false;
     }
 
     /**
