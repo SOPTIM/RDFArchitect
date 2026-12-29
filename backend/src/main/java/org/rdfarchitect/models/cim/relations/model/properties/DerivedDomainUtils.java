@@ -33,6 +33,7 @@ import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Assigns a class to properties that name their classes only through {@code schema:domainIncludes}.
@@ -111,14 +112,27 @@ public class DerivedDomainUtils {
         classResource
                 .getModel()
                 .listSubjectsWithProperty(RDFS.domain, classResource)
-                .filterKeep(DerivedDomainUtils::hasDerivedDomain)
                 .toList()
                 .forEach(
                         property ->
-                                listIncludedClasses(property).stream()
-                                        .filter(other -> !other.equals(classResource))
-                                        .findFirst()
+                                findOtherIncludedClass(property)
                                         .ifPresent(other -> setDerivedDomain(property, other)));
+    }
+
+    /**
+     * Finds the class a property moves to if its class is deleted.
+     *
+     * @param property the property
+     * @return the class, or empty if the domain of the property is not derived or the property
+     *     includes no other class of the schema
+     */
+    public Optional<Resource> findOtherIncludedClass(Resource property) {
+        if (!hasDerivedDomain(property)) {
+            return Optional.empty();
+        }
+        return listIncludedClasses(property).stream()
+                .filter(included -> !property.hasProperty(RDFS.domain, included))
+                .findFirst();
     }
 
     /**

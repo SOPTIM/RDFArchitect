@@ -28,6 +28,7 @@ import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.vocabulary.RDF;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +47,9 @@ import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.database.inmemory.Workspace;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.rdf.resources.SchemaOrg;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUtils.CimResourceType;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -386,6 +389,32 @@ class FindDeleteDependenciesServiceTest {
         when(transaction.graph(anyString())).thenReturn(graph);
         when(databasePort.beginTransaction(anyString(), any(ReadWrite.class)))
                 .thenReturn(transaction);
+    }
+
+    @Test
+    void getDeleteDependencies_associationWithUndefinedTargetMovesToOtherClass_canBeKept() {
+        try (var transaction = workspace.begin(ReadWrite.WRITE)) {
+            var model =
+                    ModelFactory.createModelForGraph(
+                            transaction.graph(GRAPH_IDENTIFIER.schemaName()).getRdfGraph());
+            var domainIncludes = SchemaOrg.domainIncludes.getFirst();
+            model.getResource("http://iec.ch/TC57/CIM100#AssociatedClass.NonExisting")
+                    .removeAll(RDFS.domain)
+                    .addProperty(
+                            domainIncludes,
+                            model.getResource("http://iec.ch/TC57/CIM100#AssociatedClass"))
+                    .addProperty(
+                            domainIncludes,
+                            model.getResource("http://iec.ch/TC57/CIM100#ParentClass"));
+            DerivedDomainUtils.deriveDomains(model);
+            transaction.commit("added a second class");
+        }
+
+        assertThat(getDeleteDependencies(ASSOCIATED_CLASS_UUID).getChildren())
+                .filteredOn(child -> child.getResourceIdentifier().getLabel().equals("NonExisting"))
+                .singleElement()
+                .extracting(AffectedResource::getActions)
+                .isEqualTo(List.of(DeleteAction.DELETE, DeleteAction.KEEP));
     }
 
     @Test

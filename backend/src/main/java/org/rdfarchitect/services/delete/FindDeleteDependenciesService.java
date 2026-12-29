@@ -41,6 +41,7 @@ import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUti
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMAssociationUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMAttributeUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.springframework.stereotype.Service;
 
@@ -187,7 +188,9 @@ public class FindDeleteDependenciesService implements FindDeleteDependenciesUseC
                             var childActions = new ArrayList<DeleteAction>();
                             childActions.add(DeleteAction.DELETE);
                             if (!CIMResourceUtils.isExternalResource(
-                                    assoc.getProperty(RDFS.range).getObject().asResource())) {
+                                            assoc.getProperty(RDFS.range).getObject().asResource())
+                                    || DerivedDomainUtils.findOtherIncludedClass(assoc)
+                                            .isPresent()) {
                                 childActions.add(DeleteAction.KEEP);
                             }
                             var targetResource = CIMAssociationUtils.getAssociationTarget(assoc);
