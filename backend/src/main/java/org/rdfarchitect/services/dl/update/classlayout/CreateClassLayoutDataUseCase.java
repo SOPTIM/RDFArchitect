@@ -34,7 +34,8 @@ public interface CreateClassLayoutDataUseCase {
      * @param className the name of the newly created class
      * @param classUUID the UUID of the newly created class
      * @param classLayoutPosition the initial diagram position of the newly created class, or {@code
-     *     null} to place the class at the origin
+     *     null} to place the class at the origin. Without a position, a package that was never
+     *     opened gets no layout data.
      */
     void createClassLayoutData(
             GraphIdentifier graphIdentifier,
