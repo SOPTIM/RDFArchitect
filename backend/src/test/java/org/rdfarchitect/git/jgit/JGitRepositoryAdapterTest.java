@@ -21,9 +21,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.dircache.DirCacheEntry;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.transport.Transport;
 import org.eclipse.jgit.transport.TransportHttp;
 import org.eclipse.jgit.transport.URIish;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,6 +37,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitBrowsePort.GitPreview;
+import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
@@ -59,12 +65,15 @@ class JGitRepositoryAdapterTest {
             "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>";
 
     @TempDir Path repositoryDirectory;
+    @TempDir Path temporaryDirectory;
 
     private URI repositoryUrl;
     private String mainCommit;
+    private GitTempDirectories tempDirectories;
 
     @BeforeEach
     void setUp() throws Exception {
+        tempDirectories = new GitTempDirectories(temporaryDirectory);
         repositoryUrl = repositoryDirectory.toUri();
         try (var git =
                 Git.init()
@@ -88,6 +97,11 @@ class JGitRepositoryAdapterTest {
         }
     }
 
+    @AfterEach
+    void tearDown() {
+        tempDirectories.deleteParent();
+    }
+
     @Test
     void read_branchEndingInUnicodeSpace_preservesExactRef() throws Exception {
         var name = "main\u2002";
@@ -106,10 +120,109 @@ class JGitRepositoryAdapterTest {
             git.tag().setName("v1").setAnnotated(false).call();
             git.branchCreate().setName("release/3.0").call();
         }
-        var adapter = new JGitRepositoryAdapter(new GitImportProperties());
+        var adapter = adapter(new GitImportProperties());
         var result = adapter.listBranches(repositoryUrl, new GitCredentials(null), () -> false);
         assertThat(result.branches()).containsExactly("draft", "main", "release/3.0");
         assertThat(result.defaultBranch()).isEqualTo("main");
+    }
+
+    @Test
+    void preview_branchAdvances_readsIndexedRevisionAndReleasesRepository() throws Exception {
+        var adapter = adapter(new GitImportProperties());
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            var revision =
+                    commit(git, Map.of("Profiles.ZIP", "not a valid archive", "rdfs/z.zip", ""));
+            try (var snapshot = preview(adapter)) {
+                assertThat(snapshot.index().folders())
+                        .containsExactly(
+                                new GitPreview.Folder("", List.of("Profiles.ZIP"), 1),
+                                new GitPreview.Folder("docs", List.of(), 0),
+                                new GitPreview.Folder(
+                                        "rdfs",
+                                        List.of("Equipment.rdf", "Topology.ttl", "z.zip"),
+                                        1),
+                                new GitPreview.Folder("rdfs/old", List.of("Equipment.rdf"), 0));
+                commit(git, Map.of("rdfs/Later.rdf", SCHEMA));
+                var folder = snapshot.readFolder("rdfs");
+                assertThat(folder.commitId()).isEqualTo(revision);
+                assertThat(folder.files())
+                        .extracting(GitFile::name)
+                        .containsExactly("Equipment.rdf", "Topology.ttl", "z.zip");
+            }
+        }
+        assertNoRepositoryLeft();
+    }
+
+    @Test
+    void preview_folderWithLeadingSpace_readsExactPath() throws Exception {
+        try (var git = Git.open(repositoryDirectory.toFile())) {
+            commit(git, Map.of(" rdfs/Other.ttl", SCHEMA));
+        }
+        try (var snapshot = preview(adapter(new GitImportProperties()))) {
+            snapshot.index();
+            assertThat(snapshot.readFolder(" rdfs").files())
+                    .extracting(GitFile::name)
+                    .containsExactly("Other.ttl");
+        }
+    }
+
+    @Test
+    void preview_folderWithOuterSlashes_readsTheFolder() throws Exception {
+        try (var snapshot = preview(adapter(new GitImportProperties()))) {
+            snapshot.index();
+            assertThat(snapshot.readFolder("/rdfs/").files())
+                    .extracting(GitFile::name)
+                    .containsExactly("Equipment.rdf", "Topology.ttl");
+        }
+    }
+
+    @Test
+    void preview_mixedFileNameEncodings_readsTheIndexedTree() throws Exception {
+        commitPaths(
+                "ä/ä.ttl".getBytes(StandardCharsets.ISO_8859_1),
+                "ä/sub/file.ttl".getBytes(StandardCharsets.ISO_8859_1),
+                new byte[] {(byte) 0xc3, (byte) 0xb6, '/', (byte) 0xe4, '.', 't', 't', 'l'});
+        try (var snapshot = preview(adapter(new GitImportProperties()))) {
+            assertThat(snapshot.index().folders())
+                    .contains(
+                            new GitPreview.Folder("ä", List.of("ä.ttl"), 0),
+                            new GitPreview.Folder("ö", List.of("ä.ttl"), 0));
+            assertThat(snapshot.readFolder("ä").files())
+                    .extracting(GitFile::name)
+                    .containsExactly("ä.ttl");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ä/file.ttl", "ä.ttl"})
+    void preview_ambiguousNames_rejectsIndex(String path) throws Exception {
+        commitPaths(
+                path.getBytes(StandardCharsets.UTF_8), path.getBytes(StandardCharsets.ISO_8859_1));
+        try (var snapshot = preview(adapter(new GitImportProperties()))) {
+            assertProblem(snapshot::index, Problem.AMBIGUOUS_NAME);
+        }
+    }
+
+    private void commitPaths(byte[]... paths) throws Exception {
+        try (var git = Git.open(repositoryDirectory.toFile());
+                var inserter = git.getRepository().newObjectInserter()) {
+            var blob = inserter.insert(Constants.OBJ_BLOB, SCHEMA.getBytes(StandardCharsets.UTF_8));
+            inserter.flush();
+            var builder = git.getRepository().lockDirCache().builder();
+            for (var path : paths) {
+                var entry = new DirCacheEntry(path);
+                entry.setFileMode(FileMode.REGULAR_FILE);
+                entry.setObjectId(blob);
+                builder.add(entry);
+            }
+            builder.commit();
+            git.commit()
+                    .setMessage("Mixed encodings")
+                    .setAuthor("Test", "test@example.com")
+                    .setCommitter("Test", "test@example.com")
+                    .setSign(false)
+                    .call();
+        }
     }
 
     @ParameterizedTest
@@ -177,18 +290,30 @@ class JGitRepositoryAdapterTest {
             assertProblem(
                     () -> {
                         try {
-                            GitTreeReader.readFiles(
-                                    repository,
-                                    repository.resolve(mainCommit),
-                                    "rdfs",
-                                    name -> name.endsWith(".rdf"),
-                                    properties);
+                            new GitTreeReader()
+                                    .readFiles(
+                                            repository,
+                                            repository.resolve(mainCommit),
+                                            "rdfs",
+                                            name -> name.endsWith(".rdf"),
+                                            properties);
                         } catch (IOException e) {
                             throw new UncheckedIOException(e);
                         }
                     },
                     Problem.SIZE_LIMIT_EXCEEDED);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"100000, 1", "4096, 1024"})
+    void checkPreviewEntry_exceedsEntryOrPathLimit_rejectsPreview(
+            int entries, int pathBytes, @TempDir Path temp) {
+        var monitor = new LimitingProgressMonitor(new GitImportProperties(), temp, () -> false);
+        for (int i = 0; i < entries; i++) {
+            monitor.checkPreviewEntry(pathBytes);
+        }
+        assertProblem(() -> monitor.checkPreviewEntry(1), Problem.PREVIEW_TOO_LARGE);
     }
 
     @Test
@@ -258,22 +383,45 @@ class JGitRepositoryAdapterTest {
         }
     }
 
-    @Test
-    void read_anyOutcome_deletesTheTemporaryRepository() throws IOException {
-        var temporaryDirectory = Path.of(System.getProperty("java.io.tmpdir"));
-        var before = temporaryRepositories(temporaryDirectory);
-
-        read(repositoryUrl, "main", "rdfs");
-        assertProblem(() -> read(repositoryUrl, "main", "shacl"), Problem.PATH_NOT_FOUND);
-
-        assertThat(temporaryRepositories(temporaryDirectory)).isEqualTo(before);
+    @ParameterizedTest
+    @ValueSource(strings = {"rdfs", "shacl"})
+    void read_anyOutcome_deletesTheTemporaryRepository(String path) throws Exception {
+        var adapter = adapter(new GitImportProperties());
+        Runnable read =
+                () ->
+                        adapter.readFolder(
+                                new GitSource(repositoryUrl, "main", path),
+                                new GitCredentials(null),
+                                GitFile::isImportable,
+                                () -> false);
+        if (path.equals("rdfs")) {
+            read.run();
+        } else {
+            assertProblem(read, Problem.PATH_NOT_FOUND);
+        }
+        assertNoRepositoryLeft();
     }
 
-    private static GitFolder read(URI repositoryUrl, String branch, String path) {
+    private GitSnapshot preview(JGitRepositoryAdapter adapter) {
+        return adapter.preview(
+                new GitSource(repositoryUrl, "main", ""), new GitCredentials(null), () -> false);
+    }
+
+    private JGitRepositoryAdapter adapter(GitImportProperties properties) {
+        return new JGitRepositoryAdapter(properties, tempDirectories);
+    }
+
+    private void assertNoRepositoryLeft() throws IOException {
+        try (var paths = Files.walk(temporaryDirectory)) {
+            assertThat(paths).noneMatch(path -> path.getFileName().toString().startsWith("repo"));
+        }
+    }
+
+    private GitFolder read(URI repositoryUrl, String branch, String path) {
         return read(repositoryUrl, branch, path, properties -> {});
     }
 
-    private static GitFolder read(
+    private GitFolder read(
             URI repositoryUrl,
             String branch,
             String path,
@@ -282,7 +430,7 @@ class JGitRepositoryAdapterTest {
     }
 
     /** Reads the files the schema import would take: those with a known RDF extension. */
-    private static GitFolder read(
+    private GitFolder read(
             URI repositoryUrl,
             String branch,
             String path,
@@ -291,20 +439,12 @@ class JGitRepositoryAdapterTest {
         var properties = new GitImportProperties();
         properties.setMaxSize(DataSize.ofMegabytes(1));
         configuration.accept(properties);
-        return new JGitRepositoryAdapter(properties)
+        return adapter(properties)
                 .readFolder(
                         new GitSource(repositoryUrl, branch, path),
                         new GitCredentials(null),
                         name -> name.endsWith(".rdf") || name.endsWith(".ttl"),
                         cancelled);
-    }
-
-    private static long temporaryRepositories(Path temporaryDirectory) throws IOException {
-        try (var paths = Files.list(temporaryDirectory)) {
-            return paths.filter(
-                            path -> path.getFileName().toString().startsWith("rdfa-git-import-"))
-                    .count();
-        }
     }
 
     private static void assertProblem(Runnable read, Problem problem) {

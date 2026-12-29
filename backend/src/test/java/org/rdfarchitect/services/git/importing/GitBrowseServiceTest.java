@@ -24,11 +24,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.rdfarchitect.api.dto.git.GitBrowseRequestDTO;
+import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitBrowsePort;
 import org.rdfarchitect.git.GitBrowsePort.GitBranches;
+import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
+import org.rdfarchitect.git.GitCredentials;
+import org.rdfarchitect.git.GitSource;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -50,9 +56,7 @@ class GitBrowseServiceTest {
     private volatile boolean finishAll;
 
     private final GitBrowseService service =
-            new GitBrowseService(
-                    (url, _, cancelled) ->
-                            url.toString().equals(SLOW) ? waitUntilCancelled(cancelled) : BRANCHES);
+            new GitBrowseService(new SlowGit(), new GitPreviewStore(new GitImportProperties()));
 
     @AfterEach
     void tearDown() {
@@ -105,6 +109,20 @@ class GitBrowseServiceTest {
             LockSupport.parkNanos(1_000_000);
         }
         return BRANCHES;
+    }
+
+    private class SlowGit implements GitBrowsePort {
+        @Override
+        public GitBranches listBranches(
+                URI url, GitCredentials credentials, BooleanSupplier cancelled) {
+            return url.toString().equals(SLOW) ? waitUntilCancelled(cancelled) : BRANCHES;
+        }
+
+        @Override
+        public GitSnapshot preview(
+                GitSource source, GitCredentials credentials, BooleanSupplier cancelled) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private static Problem problemOf(CompletableFuture<GitBranches> lookup) {

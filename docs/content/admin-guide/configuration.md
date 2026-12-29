@@ -39,6 +39,7 @@ Override any key at runtime, without rebuilding:
 | `git.import.enabled` | `true` | Import of workspaces from Git and its endpoints ([Git import](#git-import)) |
 | `git.import.timeout` | `45s` | How long reading a repository may take, from the first request to the Git host on |
 | `git.import.max-size` | `500MB` | How much an import from Git may download |
+| `git.import.max-preview-storage` | `5GB` | Disk space for the previews of all sessions together. Values below `git.import.max-size` count as that size |
 | `git.import.allowed-hosts` | empty | Git hosts the import may connect to, also through redirects. Empty: every host |
 | `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
 | `frontend.accessRoute` | `/api` | Path prefix the CORS rule applies to |
@@ -139,6 +140,15 @@ The session id is the value of the session cookie. Whoever has it can read and c
 The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
 
 - **Limits:** an import or a branch listing fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Preview storage:** the wizard keeps the fetched branch in the temporary directory of the server (`java.io.tmpdir`) until the selected files are read, the preview is cancelled or replaced, or ten minutes have passed.
+  - `git.import.max-preview-storage` (for example `GIT_IMPORT_MAXPREVIEWSTORAGE=10GB`) limits the disk space of all sessions together. A running fetch counts with `git.import.max-size` until its files are deleted, a finished preview with its real size. If there is no space left, the wizard asks the user to try again later.
+  - A session has at most one running fetch and one preview.
+  - Imports without a preview are not counted. This applies to direct API imports and to branches above the tree limits. Each running one takes up to `git.import.max-size`.
+  - The size is checked while objects arrive, so a single large object can exceed the limits for a short time.
+  - Leave room for `git.import.max-preview-storage` plus one `git.import.max-size` for each parallel import without a preview.
+  - If the server is killed, the next start deletes the directories left behind (`rdfa-git-import-*`).
+- **Reverse proxy:** preview requests wait for the fetch. Allow at least `git.import.timeout` plus a few seconds.
+- **Tree limits:** a preview accepts up to 100,000 tree entries and 4 MiB of combined path names. For a larger branch the wizard asks for the folder path and imports without a preview.
 - **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:

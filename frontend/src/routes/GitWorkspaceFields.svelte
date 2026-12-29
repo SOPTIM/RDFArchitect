@@ -20,13 +20,15 @@
     import { Fa } from "svelte-fa";
 
     import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
+    import { counted } from "$lib/utils/plural.js";
+
+    import GitFolderPicker from "./GitFolderPicker.svelte";
 
     let { gitImport } = $props();
     const id = $props.id();
 
     const inputClasses =
         "border-border bg-window-background focus:border-blue ring-none h-9 w-full rounded border-2 p-2 outline-none disabled:opacity-60";
-
     const fieldId = $derived(id + gitImport.step);
 
     // The field is disabled while a request runs and loses the focus.
@@ -69,7 +71,7 @@
         <Fa icon={faCheck} class="text-green-text" />
         <div class="min-w-0 flex-1">
             <div class="text-nav-secondary-text text-xs">
-                {label}{detail ? " · " + detail : ""}
+                {label}{detail ? ` · ${detail}` : ""}
             </div>
             <div class="break-all whitespace-pre-wrap">{value}</div>
         </div>
@@ -157,15 +159,24 @@
             {@render summary(
                 "branch",
                 "Branch",
-                gitImport.branch || "Default branch",
+                gitImport.branch,
+                gitImport.preview?.commitId.slice(0, 8),
             )}
-            {#if gitImport.step === "folder"}
+            {#if gitImport.step === "folder" && gitImport.withoutPreview}
                 {@render field("path", "3. Folder", "Repository root")}
+                <div class="text-nav-secondary-text text-sm">
+                    This branch is too large to list its folders. Enter the path
+                    of the folder, for example CGMES/RDFS.
+                </div>
+            {:else if gitImport.step === "folder"}
+                <GitFolderPicker {gitImport} id={fieldId} />
             {:else}
                 {@render summary(
                     "folder",
                     "Folder",
-                    gitImport.normalizedPath || "Repository root",
+                    gitImport.path || "Repository root",
+                    gitImport.selectedFolder &&
+                        counted(gitImport.selectedFolder.files.length, "file"),
                 )}
                 {@render field("name", "4. Workspace name")}
                 {#if gitImport.nameError && gitImport.name !== ""}
