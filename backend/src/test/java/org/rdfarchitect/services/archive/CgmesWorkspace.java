@@ -56,13 +56,12 @@ import java.util.function.Consumer;
 
 final class CgmesWorkspace {
 
-    private static final Path CGMES =
-            Path.of("../external/entsoe-application-profiles-library/CGMES/CurrentRelease");
+    private static final Path CGMES = Path.of("../external/entsoe/CGMES-AP/CGMES");
 
     static final String HEADER = "RDFS/61970-600-2_Header-AP-Voc-RDFS2020.rdf";
     static final String TOPOLOGY = "RDFS/61970-600-2_Topology-AP-Voc-RDFS2020.rdf";
     static final String DIAGRAM_LAYOUT = "RDFS/61970-600-2_DiagramLayout-AP-Voc-RDFS2020.rdf";
-    static final String TOPOLOGY_SHACL = "SHACL/TTL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl";
+    static final String TOPOLOGY_SHACL = "SHACL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl";
 
     static final String HAND_PICKED_COLOR = "#123456";
 

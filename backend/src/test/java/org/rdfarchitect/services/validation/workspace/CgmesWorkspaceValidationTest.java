@@ -44,12 +44,11 @@ import java.util.stream.Stream;
 
 class CgmesWorkspaceValidationTest extends WorkspaceValidationTestBase {
 
-    private static final Path CGMES_PATH =
-            Path.of("../external/entsoe-application-profiles-library/CGMES");
+    private static final Path ENTSOE_PATH = Path.of("../external/entsoe");
 
-    private static final Path CGMES_3_PATH = CGMES_PATH.resolve("CurrentRelease/RDFS");
+    private static final Path CGMES_3_PATH = ENTSOE_PATH.resolve("CGMES-AP/CGMES/RDFS");
 
-    private static final Path CGMES_2_PATH = CGMES_PATH.resolve("PastReleases/v2-4/Original/RDFS");
+    private static final Path CGMES_2_PATH = ENTSOE_PATH.resolve("cgmes-v2-4/CGMES/Original/RDFS");
 
     private static final List<String> CGMES_2_FILES =
             List.of(

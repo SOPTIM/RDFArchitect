@@ -27,6 +27,7 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -70,22 +71,24 @@ public class CIMClassUtils {
     }
 
     /**
-     * returns a list of all superClasses of a specified class.
+     * returns all superClasses of a specified class, closest first. Superclasses at the same
+     * distance are ordered by their URI.
      *
      * @param classResource the class to find superClasses for
      * @return a set of all superClasses of the specified class
      */
     public Set<Resource> listSuperClasses(Resource classResource) {
-        var queue = new LinkedList<Resource>();
-        var classes = new HashSet<Resource>();
-        queue.add(classResource);
-        while (!queue.isEmpty()) {
-            var superClasses = findDirectSuperClasses(queue.pop());
-            for (var superClass : superClasses) {
-                if (classes.add(superClass.asResource())) {
-                    queue.add(superClass.asResource());
-                }
-            }
+        var classes = new LinkedHashSet<Resource>();
+        var level = List.of(classResource);
+        while (!level.isEmpty()) {
+            level =
+                    CIMResourceUtils.sortByUri(
+                            level.stream()
+                                    .flatMap(cls -> findDirectSuperClasses(cls).stream())
+                                    .filter(superClass -> !classes.contains(superClass))
+                                    .distinct()
+                                    .toList());
+            classes.addAll(level);
         }
         return classes;
     }
@@ -94,13 +97,14 @@ public class CIMClassUtils {
      * Finds all direct super classes of a given class URI.
      *
      * @param classResource the class resource to find direct super classes for
-     * @return a set of direct super classes
+     * @return the direct super classes, ordered by their URI
      */
-    public Set<Resource> findDirectSuperClasses(Resource classResource) {
+    public List<Resource> findDirectSuperClasses(Resource classResource) {
         var ontology = classResource.getModel();
-        return ontology.listObjectsOfProperty(classResource, RDFS.subClassOf)
-                .mapWith(RDFNode::asResource)
-                .toSet();
+        return CIMResourceUtils.sortByUri(
+                ontology.listObjectsOfProperty(classResource, RDFS.subClassOf)
+                        .mapWith(RDFNode::asResource)
+                        .toList());
     }
 
     /**

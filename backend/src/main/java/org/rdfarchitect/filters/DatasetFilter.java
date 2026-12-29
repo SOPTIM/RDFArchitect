@@ -79,7 +79,9 @@ public class DatasetFilter implements Filter {
                         || uri.matches(PREFIX + "[^/]+/schemas/[^/]+/content"))) {
             return true;
         }
-        if ("POST".equals(method) && uri.matches(PREFIX + "[^/]+/import")) {
+        if ("POST".equals(method)
+                && (uri.matches(PREFIX + "[^/]+/import")
+                        || uri.matches(PREFIX + "[^/]+/git-imports"))) {
             return true;
         }
         if (uri.matches(PREFIX + "[^/]+/imports(/.*)?")

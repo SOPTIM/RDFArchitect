@@ -28,6 +28,14 @@ import {
     disableEditing,
     createDataset,
     renameDataset,
+    importWorkspaceFromGit,
+    listGitBranches,
+    previewGitBranch,
+    discardGitPreview,
+    type GitBrowseRequestDto,
+    type GitPreviewRequestDto,
+    type GitImportRequestDto,
+    type GitLinkDto,
 } from "../api/generated";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
 import { loadSlot } from "./storeHelpers";
@@ -38,11 +46,14 @@ export type WorkspaceInfo = {
     label: string;
     readOnly: boolean | null;
     namespaces: NamespaceDto[];
+    /** Where the workspace was imported from in Git, missing if it did not come from Git. */
+    git?: GitLinkDto;
 };
 
 type WorkspacesState = AsyncSlot<WorkspaceInfo[]>;
 
 const LOG_PREFIX = "[workspaceStore]";
+const GIT_IMPORT_FAILED = "The workspace could not be imported from Git.";
 export const workspaceStore = createWorkspaceStore();
 
 function createWorkspaceStore() {
@@ -65,6 +76,7 @@ function createWorkspaceStore() {
                     label: workspace.name ?? "",
                     readOnly: workspace.readOnly ?? null,
                     namespaces: workspace.namespaces ?? [],
+                    git: workspace.git,
                 }));
                 return { data: mapped };
             },
@@ -83,6 +95,21 @@ function createWorkspaceStore() {
         );
         if (!workspace) return null;
         return workspace.readOnly;
+    }
+
+    /**
+     * Returns where a workspace was imported from in Git.
+     * @param {string} workspaceName - The workspace to look up
+     * @returns {Promise<GitLinkDto | null>} The Git link, or null if the workspace did not come from Git
+     */
+    async function getGitLink(
+        workspaceName: string,
+    ): Promise<GitLinkDto | null> {
+        const workspaces = await getWorkspaces();
+        const workspace = (workspaces ?? []).find(
+            d => d.label === workspaceName,
+        );
+        return workspace?.git ?? null;
     }
 
     async function getNamespaces(
@@ -373,6 +400,86 @@ function createWorkspaceStore() {
         }));
     }
 
+    async function gitResult<T>(
+        request: Promise<{ data?: T; error?: unknown; response?: Response }>,
+        fallbackMessage: string,
+    ): Promise<Result<T>> {
+        try {
+            const { data, error, response } = await request;
+            if (data && !error) return { data, error: null };
+            return {
+                error: Object.assign(
+                    new Error(
+                        gitErrorMessage(
+                            error,
+                            response?.status,
+                            fallbackMessage,
+                        ),
+                    ),
+                    { problem: (error as { problem?: string })?.problem },
+                ),
+            };
+        } catch {
+            return {
+                error: new Error("The RDFArchitect backend cannot be reached."),
+            };
+        }
+    }
+
+    function getGitBranches(body: GitBrowseRequestDto, signal: AbortSignal) {
+        return gitResult(
+            listGitBranches({ body, signal }),
+            "The branches could not be loaded.",
+        );
+    }
+
+    function getGitPreview(
+        previewId: string,
+        body: GitPreviewRequestDto,
+        signal: AbortSignal,
+    ) {
+        return gitResult(
+            previewGitBranch({ path: { previewId }, body, signal }),
+            "The folders could not be loaded.",
+        );
+    }
+
+    async function releaseGitPreview(previewId: string) {
+        try {
+            await discardGitPreview({ path: { previewId } });
+        } catch {
+            // The server expires abandoned previews even if the connection is lost.
+        }
+    }
+
+    /**
+     * Creates a workspace from the RDFS files of a folder of a Git repository and starts importing
+     * them. A preview identifies the fetched revision. Errors are returned, not shown as a toast,
+     * so that the dialog can show them next to its fields.
+     * @param {string} workspaceName - The name of the new workspace
+     * @param {GitImportRequestDto} request - Repository URL, branch, folder and preview ID or token
+     * @returns {Promise<Result<{jobId: string}>>} The id of the import job, or the error with a message for the user
+     */
+    async function startGitImport(
+        workspaceName: string,
+        request: GitImportRequestDto,
+    ): Promise<Result<{ jobId: string }>> {
+        console.log(
+            `${LOG_PREFIX} Starting the import of workspace "${workspaceName}" from Git`,
+        );
+        const { data, error } = await gitResult(
+            importWorkspaceFromGit({ path: { workspaceName }, body: request }),
+            GIT_IMPORT_FAILED,
+        );
+        if (data?.jobId) return { error: null, data: { jobId: data.jobId } };
+        const failure = error ?? new Error(GIT_IMPORT_FAILED);
+        console.error(
+            `${LOG_PREFIX} Could not import "${workspaceName}" from Git:`,
+            failure,
+        );
+        return { error: failure };
+    }
+
     return {
         subscribe,
         getWorkspaces,
@@ -380,13 +487,40 @@ function createWorkspaceStore() {
         rename,
         remove,
         isReadOnly,
+        getGitLink,
         updateReadonly,
         invalidate,
         getNamespaces,
         getAvailableNamespaces,
         getSelectableNamespaces,
         saveNamespaces,
+        getGitBranches,
+        getGitPreview,
+        releaseGitPreview,
+        startGitImport,
     };
+}
+
+/**
+ * The message of a refused Git request. Problems of the Git import and conflicts carry a message for
+ * the user in `detail`; other answers, e.g. a 404 from a server without the Git import, do not.
+ */
+function gitErrorMessage(
+    error: unknown,
+    status: number | undefined,
+    fallbackMessage: string,
+): string {
+    const body = error as { detail?: string; problem?: string } | undefined;
+    if (body?.detail && (body.problem || status === 409)) {
+        return body.detail;
+    }
+    if (status === 409) {
+        return "A workspace with this name exists, or another import is still running.";
+    }
+    if (status === 404) {
+        return "The server does not offer the import from Git.";
+    }
+    return fallbackMessage;
 }
 
 export { createWorkspaceStore };

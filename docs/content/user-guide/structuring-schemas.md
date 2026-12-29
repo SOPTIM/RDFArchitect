@@ -11,7 +11,8 @@ A workspace holds schemas, a schema holds packages, and a package holds classes 
 ## Workspaces
 
 - A workspace is a tab above the navigation tree. Create one with **+** next to the tabs.
-- **From XMI...** in the create dialog imports an Enterprise Architect model into the new workspace ([Importing](/user-guide/importing#xmi-import)).
+- The create dialog has two tabs: **Empty Workspace** and **Workspace from Git**, which creates the workspace from the RDFS files in a folder of a Git repository ([Importing](/user-guide/importing#git-import)).
+- **From XMI...** in the **Empty Workspace** tab imports an Enterprise Architect model into the new workspace ([Importing](/user-guide/importing#xmi-import)).
 - A workspace name must be unique and must not contain `/`, `\`, `?` or `#`.
 - Deleting a workspace deletes all its schemas and cannot be undone.
 
@@ -59,7 +60,7 @@ Deleting classes, a package or the [profile header](/user-guide/profile-header) 
 | Class in a deleted package | **Delete**, **Keep**, **Move to default** | Delete |
 | Association to a deleted class | **Delete**, **Keep** | Keep |
 | Attribute with a deleted class as data type | **Delete**, **Keep** | Keep |
-| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** | Keep |
+| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** (only the deleted one) | Keep |
 
 ![The delete dialog for the package OperationalLimits, listing contained classes, associations, subclasses and attributes with a choice for each](/img/screenshots/delete-dialog.png)
 

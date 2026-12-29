@@ -61,6 +61,52 @@ export function newWorkspaceNameError(name, existingNames) {
 }
 
 /**
+ * The buttons of a dialog while its import job runs or until its result is dismissed: "Continue
+ * import" while the job waits for prefix decisions, "Close" once it is done, otherwise the
+ * dialog's own primary button, disabled. "Cancel" until the job is done.
+ *
+ * @param {ImportJobRunner} job
+ * @param {{busyLabel: string, onClose: () => void}} options the label of the disabled primary
+ *     button while the job runs, and what "Close" does
+ * @returns {object|null} the props for `ActionDialog`, `null` while no job runs
+ */
+export function importJobButtons(job, { busyLabel, onClose }) {
+    const progress = job.progress;
+    if (progress === null) {
+        return null;
+    }
+    const common = {
+        closeOnPrimary: false,
+        secondaryLabel: progress.finished ? undefined : "Cancel",
+        onSecondary: () => job.cancel(),
+        disableSecondary: progress.cancelling,
+    };
+    if (progress.awaitingPrefixResolution) {
+        return {
+            ...common,
+            primaryLabel: "Continue import",
+            onPrimary: () => job.submitPrefixResolutions(),
+            disablePrimary:
+                !job.prefixResolutionsValid || job.submittingResolutions,
+        };
+    }
+    if (progress.finished) {
+        return {
+            ...common,
+            primaryLabel: "Close",
+            onPrimary: onClose,
+            disablePrimary: false,
+        };
+    }
+    return {
+        ...common,
+        primaryLabel: busyLabel,
+        onPrimary: () => {},
+        disablePrimary: true,
+    };
+}
+
+/**
  * Runs the import jobs of one dialog, one at a time: uploads the files, polls the backend until
  * the job is done and passes on a cancellation.
  */
@@ -70,6 +116,12 @@ export class ImportJobRunner {
     /** The workspace the running import writes into. */
     workspaceName = null;
     jobId = null;
+
+    /** What the prefix comparison decided, and whether those decisions can be sent as they are. */
+    prefixResolutions = $state([]);
+    prefixResolutionsValid = $state(true);
+    /** Set while the decisions are on their way, until the job no longer waits for them. */
+    submittingResolutions = $state(false);
 
     #poller = new ImportStatusPoller();
     #onStatus;
@@ -125,6 +177,26 @@ export class ImportJobRunner {
         this.#follow(progress);
     }
 
+    /** Hands the decisions to the import; a rejected answer leaves it waiting for a new one. */
+    async submitPrefixResolutions() {
+        if (
+            !this.jobId ||
+            this.submittingResolutions ||
+            !this.prefixResolutionsValid
+        ) {
+            return;
+        }
+        this.submittingResolutions = true;
+        const { error } = await graphStore.resolvePrefixConflicts(
+            this.workspaceName,
+            this.jobId,
+            this.prefixResolutions,
+        );
+        if (error) {
+            this.submittingResolutions = false;
+        }
+    }
+
     cancel() {
         this.progress?.cancel();
         if (this.workspaceName && this.jobId) {
@@ -147,6 +219,9 @@ export class ImportJobRunner {
         this.progress = null;
         this.jobId = null;
         this.workspaceName = null;
+        this.prefixResolutions = [];
+        this.prefixResolutionsValid = true;
+        this.submittingResolutions = false;
 
         if (!progress) {
             return null;
@@ -184,7 +259,12 @@ export class ImportJobRunner {
         this.#poller.follow(
             () => graphStore.getImportStatus(workspaceName, jobId),
             progress,
-            () => this.#onStatus(progress),
+            () => {
+                if (!progress.awaitingPrefixResolution) {
+                    this.submittingResolutions = false;
+                }
+                this.#onStatus(progress);
+            },
         );
     }
 }

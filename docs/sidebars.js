@@ -68,6 +68,7 @@ const sidebars = {
       'developer-guide/internals/schema-comparison',
       'developer-guide/internals/migration',
       'developer-guide/internals/workspace-file',
+      'developer-guide/internals/git-import',
       'developer-guide/internals/snapshots',
       'developer-guide/internals/documentation-export',
     ]),

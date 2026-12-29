@@ -2,13 +2,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const cgmesRdfs = path.join(
-  repoRoot,
-  'external/entsoe-application-profiles-library/CGMES/CurrentRelease/RDFS',
-);
+const cgmesRdfs = path.join(repoRoot, 'external/entsoe/CGMES-AP/CGMES/RDFS');
 
 /**
- * CGMES 3.0 RDFS files from the ENTSO-E submodule, keyed by the schema name the scenes give them.
+ * CGMES 3.0 RDFS files from the ENTSO-E CGMES-AP submodule, keyed by the schema name the scenes
+ * give them.
  */
 export const CGMES = {
   DiagramLayout: path.join(cgmesRdfs, '61970-600-2_DiagramLayout-AP-Voc-RDFS2020.rdf'),
@@ -24,14 +22,11 @@ export const CGMES = {
   ),
 };
 
-const cgmes2415Rdfs = path.join(
-  repoRoot,
-  'external/entsoe-application-profiles-library/CGMES/PastReleases/v2-4/Original/RDFS',
-);
+const cgmes2415Rdfs = path.join(repoRoot, 'external/entsoe/cgmes-v2-4/CGMES/Original/RDFS');
 
 /**
- * CGMES 2.4.15 RDFS files from the ENTSO-E submodule, keyed by the schema name the scenes give
- * them.
+ * CGMES 2.4.15 RDFS files from the ENTSO-E cgmes-v2-4 submodule, keyed by the schema name the
+ * scenes give them.
  */
 export const CGMES_2_4_15 = {
   Equipment: path.join(cgmes2415Rdfs, 'EquipmentProfileCoreRDFSAugmented-v2_4_15-4Sep2020.rdf'),

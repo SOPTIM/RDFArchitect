@@ -31,7 +31,13 @@ What it does: [Introduction](https://rdfarchitect.soptim.de/#what-you-can-do)
 
 ## External Data
 
-This repository includes the [ENTSO-E application-profiles-library](https://github.com/entsoe/application-profiles-library) as a git submodule under `external/entsoe-application-profiles-library`. It provides the official RDFS / SHACL artifacts for CGMES and NC profiles, and is used by backend tests as realistic input data. The library is published by ENTSO-E under the Apache License 2.0 (see `external/entsoe-application-profiles-library/LICENSE.txt` and `NOTICE.txt`).
+This repository includes the official RDFS / SHACL artifacts of the ENTSO-E CGMES and NC profiles as git submodules under `external/entsoe/`. Backend tests and the documentation screenshots use them as realistic input data.
+
+- `external/entsoe/CGMES-AP`: [ENTSO-E CGMES-AP](https://github.com/entsoe/CGMES-AP), CGMES 3.0.
+- `external/entsoe/NC-AP`: [ENTSO-E NC-AP](https://github.com/entsoe/NC-AP), the Network Code profiles.
+- `external/entsoe/cgmes-v2-4`: the `cgmes-v2-4` branch of the [ENTSO-E application-profiles-library](https://github.com/entsoe/application-profiles-library), CGMES 2.4.15.
+
+ENTSO-E publishes them under the Apache License 2.0 (see `LICENSE.txt` and `NOTICE.txt` in each submodule).
 
 Clone with `git clone --recurse-submodules`, or run `git submodule update --init --recursive` in an existing clone.
 

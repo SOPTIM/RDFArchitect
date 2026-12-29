@@ -74,8 +74,7 @@ public class CIMClass {
     }
 
     /**
-     * The first superclass the graph declares, for the callers that can hold only one. Which one
-     * that is, is the declaration order of the graph; nothing orders them beyond that.
+     * The first superclass by URI, for the callers that can hold only one.
      *
      * @return the superclass, or null when the class declares none
      */

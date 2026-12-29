@@ -44,8 +44,8 @@ import java.util.stream.Stream;
  * rule can still be wrong where the element selection is right.
  *
  * <p>The exports are a 175 MB ENTSO-E download that the repository does not carry, so the test
- * skips itself when they are not there. The RDFS come from the {@code
- * entsoe-application-profiles-library} submodule.
+ * skips itself when they are not there. The RDFS come from the {@code external/entsoe/cgmes-v2-4}
+ * submodule.
  */
 class XmiReproducesReleaseIT {
 
@@ -53,8 +53,7 @@ class XmiReproducesReleaseIT {
             Path.of("../external/cgmes-xmi/cgmes-2.4.15-profiles-xmi2.5.1.xml");
 
     private static final Path RELEASED =
-            Path.of(
-                    "../external/entsoe-application-profiles-library/CGMES/PastReleases/v2-4/Original/RDFS");
+            Path.of("../external/entsoe/cgmes-v2-4/CGMES/Original/RDFS");
 
     private static final String CIMS = "http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#";
 

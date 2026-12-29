@@ -92,8 +92,7 @@ import java.util.stream.Collectors;
 class EdgeLayoutConsistencyTest {
 
     private static final Path CGMES_2_PATH =
-            Path.of(
-                    "../external/entsoe-application-profiles-library/CGMES/PastReleases/v2-4/Original/RDFS");
+            Path.of("../external/entsoe/cgmes-v2-4/CGMES/Original/RDFS");
     private static final String EQUIPMENT =
             "EquipmentProfileCoreOperationShortCircuitRDFSAugmented-v2_4_15-4Sep2020.rdf";
     private static final String STEADY_STATE_HYPOTHESIS =
