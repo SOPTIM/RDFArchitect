@@ -27,6 +27,7 @@ import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
@@ -427,6 +428,8 @@ public class ImportGraphsService implements ImportGraphsUseCase {
 
             var graph = parseGraph(file, schemaName);
             resolved.applyTo(graph.getPrefixMapping());
+            // Storing the graphs rejects invalid comments too, but fails every file of the upload.
+            CIMModifyingUtils.removeCommentLanguageTags(graph);
 
             var undisplayableProperties = findUndisplayableProperties(graph);
             // Reported as imported only once it is actually in the workspace, which happens after
