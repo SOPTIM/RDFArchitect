@@ -72,7 +72,7 @@ public class QueryDatasetService
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             for (String schemaName : transaction.schemaNames()) {
                 var schema = transaction.graph(schemaName).getRdfGraph();
-                var copy = CIMModifyingUtils.copyForExport(schema);
+                var copy = CIMModifyingUtils.copyForExport(schema, format.getLang());
                 resultDataset.addNamedModel(
                         SchemaIri.of(schemaName), ModelFactory.createModelForGraph(copy));
             }

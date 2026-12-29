@@ -225,6 +225,26 @@ class QueryDatasetServiceTest {
     }
 
     @Test
+    void getSchema_malformedXmlCommentAsRdfXml_writesOnlyThatCommentAsString() {
+        var schema =
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                <https://example.org/Grid> rdfs:comment "a < b & c"%s .
+                <https://example.org/Bus> rdfs:comment "<b>Bus</b>"^^rdf:XMLLiteral .
+                """;
+        UserSettingsContext.set(new UserSettings(true, false));
+        createGraph("Grid", schema.formatted("^^rdf:XMLLiteral"));
+
+        var rdfXml =
+                new QueryGraphService(databasePort, null, null, null)
+                        .getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.RDFXML);
+
+        var exported = RDFParser.fromString(rdfXml.toString(UTF_8), Lang.RDFXML).toGraph();
+        assertThat(exported.isIsomorphicWith(turtle(schema.formatted("")))).isTrue();
+    }
+
+    @Test
     void getDatasetSchema_classWithSeveralTypedComments_normalizesAllOfThem() {
         UserSettingsContext.set(new UserSettings(true, true));
         createGraph(

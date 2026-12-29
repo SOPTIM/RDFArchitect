@@ -28,13 +28,16 @@ import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.rdf.model.Statement;
+import org.apache.jena.riot.Lang;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.context.UserSettingsContext;
+import org.rdfarchitect.exception.graph.GraphException;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.graph.GraphUtils;
+import org.springframework.http.HttpStatus;
 
 import java.util.Comparator;
 
@@ -136,10 +139,31 @@ public class CIMModifyingUtils {
         }
     }
 
+    /**
+     * Stores comments with a language tag as strings. Other literals keep their datatype.
+     *
+     * @param graph the graph holding the cim schema
+     * @throws GraphException if a comment is an IRI or a blank node, which the editor cannot show
+     */
     public void removeCommentLanguageTags(Graph graph) {
-        GraphUtils.mapComments(
-                graph,
-                value -> value.getLiteralLanguage().isEmpty() ? value : asStringLiteral(value));
+        GraphUtils.mapComments(graph, CIMModifyingUtils::withoutLanguageTag);
+    }
+
+    private Node withoutLanguageTag(Node comment) {
+        if (!comment.isLiteral()) {
+            throw new GraphException(
+                    HttpStatus.BAD_REQUEST,
+                    "The schema has an rdfs:comment that is not a text: " + comment);
+        }
+        return comment.getLiteralLanguage().isEmpty() ? comment : asStringLiteral(comment);
+    }
+
+    /** RDF/XML holds the content of an XML literal as it is, so malformed XML breaks the file. */
+    private Node withoutMalformedXml(Node comment) {
+        var isMalformedXml =
+                RDF.dtXMLLiteral.equals(comment.getLiteralDatatype())
+                        && !comment.getLiteral().isWellFormed();
+        return isMalformedXml ? asStringLiteral(comment) : comment;
     }
 
     private Node asStringLiteral(Node value) {
@@ -149,16 +173,19 @@ public class CIMModifyingUtils {
     /**
      * Copies a stored schema for RDFS export, without the statements that {@link
      * #removeInternalStatements} removes. Depending on the user settings, all comments become
-     * strings.
+     * strings. For RDF/XML, XML literals that are not well-formed always become strings.
      *
      * @param schema the graph holding the cim schema
+     * @param lang the syntax the copy is written in
      * @return the copy
      */
-    public Graph copyForExport(Graph schema) {
+    public Graph copyForExport(Graph schema, Lang lang) {
         var copy = GraphUtils.deepCopy(schema);
         removeInternalStatements(copy);
         if (UserSettingsContext.get().normalizeComments()) {
             GraphUtils.mapComments(copy, CIMModifyingUtils::asStringLiteral);
+        } else if (Lang.RDFXML.equals(lang)) {
+            GraphUtils.mapComments(copy, CIMModifyingUtils::withoutMalformedXml);
         }
         return copy;
     }

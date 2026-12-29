@@ -108,12 +108,15 @@ public class GraphUtils {
         return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
     }
 
+    /**
+     * Replaces the value of every {@code rdfs:comment} in a graph.
+     *
+     * @param graph the graph to change
+     * @param transform returns the new value for a stored one
+     */
     public static void mapComments(Graph graph, UnaryOperator<Node> transform) {
         for (var triple : graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY).toList()) {
             var value = triple.getObject();
-            if (!value.isLiteral()) {
-                continue;
-            }
             var replacement = transform.apply(value);
             if (!replacement.equals(value)) {
                 graph.delete(triple);
