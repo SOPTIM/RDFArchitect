@@ -27,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.rdfarchitect.api.dto.validation.ValidationReportDTO;
 import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.services.validation.workspace.ValidateNamespacePrefixesUseCase;
 import org.rdfarchitect.services.validation.workspace.WorkspaceValidationUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +47,8 @@ public class SchemaInWorkspaceValidationRESTController {
             LoggerFactory.getLogger(SchemaInWorkspaceValidationRESTController.class);
 
     private final WorkspaceValidationUseCase workspaceValidationUseCase;
+
+    private final ValidateNamespacePrefixesUseCase validateNamespacePrefixesUseCase;
 
     /**
      * Validates one schema against the other schemas of its workspace.
@@ -91,6 +94,56 @@ public class SchemaInWorkspaceValidationRESTController {
 
         logger.info(
                 "Sending response to GET request: \"/api/workspaces/{{}}/schemas/{{}}/validate-workspace\" to \"{}\".",
+                workspaceName,
+                schemaName,
+                originURL);
+        return report;
+    }
+
+    /**
+     * Checks which namespaces an RDF/XML export of the schema would write with a generated prefix.
+     *
+     * @return the report with one finding per namespace that has no prefix
+     */
+    @Operation(
+            summary = "Validate the namespace prefixes of a schema",
+            description =
+                    "Reports the namespaces that an RDF/XML export of the schema would write with a generated prefix such as j.0. This is the namespace prefix rule of the workspace validation on its own.",
+            tags = {"graph"},
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema =
+                                                @Schema(
+                                                        implementation =
+                                                                ValidationReportDTO.class)))
+            })
+    @GetMapping("/validate-namespace-prefixes")
+    public ValidationReportDTO validateNamespacePrefixes(
+            @Parameter(description = "The name/url of the inquirer.")
+                    @RequestHeader(
+                            value = HttpHeaders.ORIGIN,
+                            required = false,
+                            defaultValue = "unknown")
+                    String originURL,
+            @Parameter(description = "The name of the workspace.") @PathVariable
+                    String workspaceName,
+            @Parameter(description = "The name of the schema.") @PathVariable String schemaName) {
+        logger.info(
+                "Received GET request: \"/api/workspaces/{{}}/schemas/{{}}/validate-namespace-prefixes\" from \"{}\".",
+                workspaceName,
+                schemaName,
+                originURL);
+
+        var report =
+                validateNamespacePrefixesUseCase.validateNamespacePrefixes(
+                        new GraphIdentifier(workspaceName, schemaName));
+
+        logger.info(
+                "Sending response to GET request: \"/api/workspaces/{{}}/schemas/{{}}/validate-namespace-prefixes\" to \"{}\".",
                 workspaceName,
                 schemaName,
                 originURL);

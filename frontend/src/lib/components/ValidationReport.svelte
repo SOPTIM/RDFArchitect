@@ -20,62 +20,21 @@
         faCircleCheck,
         faCircleExclamation,
     } from "@fortawesome/free-solid-svg-icons";
-    import { SvelteSet } from "svelte/reactivity";
     import { Fa } from "svelte-fa";
 
     import {
         countBySeverity,
-        GroupBy,
-        groupIssues,
         SEVERITY,
+        SEVERITY_KEYS,
+        severityLabel,
     } from "$lib/components/validation/validationIssues.js";
     import ValidationIssueTable from "$lib/components/validation/ValidationIssueTable.svelte";
 
     let { result, subject = "Schema", workspace = null } = $props();
 
-    const SEVERITY_KEYS = ["ERROR", "WARNING", "INFO"];
-
-    const collapsedGroups = new SvelteSet();
-
-    let groupBy = $state(GroupBy.SEVERITY);
-
     const issues = $derived(result?.issues ?? []);
 
     const counts = $derived(countBySeverity(issues));
-
-    const groups = $derived(groupIssues(issues, groupBy));
-
-    const allCollapsed = $derived(
-        groups.length > 0 &&
-            groups.every(group => collapsedGroups.has(group.key)),
-    );
-
-    function selectGrouping(value) {
-        groupBy = value;
-        collapsedGroups.clear();
-    }
-
-    function toggleGroup(key) {
-        if (collapsedGroups.has(key)) {
-            collapsedGroups.delete(key);
-        } else {
-            collapsedGroups.add(key);
-        }
-    }
-
-    function toggleAllGroups() {
-        if (allCollapsed) {
-            collapsedGroups.clear();
-            return;
-        }
-        for (const group of groups) {
-            collapsedGroups.add(group.key);
-        }
-    }
-
-    function severityLabel(key, count) {
-        return count === 1 ? SEVERITY[key].label : SEVERITY[key].pluralLabel;
-    }
 </script>
 
 <!-- Status summary -->
@@ -113,16 +72,7 @@
 
 {#if issues.length > 0}
     <!-- Issue list -->
-    <ValidationIssueTable
-        {groups}
-        {groupBy}
-        {workspace}
-        {collapsedGroups}
-        {allCollapsed}
-        onToggleGroup={toggleGroup}
-        onSelectGrouping={selectGrouping}
-        onToggleAllGroups={toggleAllGroups}
-    />
+    <ValidationIssueTable {issues} {workspace} />
 {:else}
     <div class="bg-green-background border-green-border rounded border p-6">
         <p class="text-green-text italic">No issues found.</p>

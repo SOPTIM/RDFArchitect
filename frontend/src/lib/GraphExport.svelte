@@ -47,7 +47,6 @@
         selectedWorkspaceName = $bindable(null),
         schemaName = $bindable(null),
         selectedMediaType = $bindable(),
-        hasProfileHeader = $bindable(null),
     } = $props();
 
     let ontology = $state();
@@ -63,10 +62,6 @@
         selectedCount > 0 && selectedCount === generatedOntologyEntries.length,
     );
     let someSelected = $derived(selectedCount > 0);
-
-    $effect(
-        () => (hasProfileHeader = ontology === undefined ? null : hasOntology),
-    );
 
     $effect(
         () =>

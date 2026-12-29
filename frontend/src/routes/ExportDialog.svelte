@@ -20,7 +20,12 @@
     import { PUBLIC_BACKEND_URL } from "$lib/config/runtime";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import GraphExport from "$lib/GraphExport.svelte";
-    import { CGMESVersion } from "$lib/models/cgmes-constants.js";
+    import {
+        CGMES_VERSION_OPTIONS,
+        CGMESVersion,
+    } from "$lib/models/cgmes-constants.js";
+    import { graphStore } from "$lib/stores/graphStore.ts";
+    import { schemaName as nameOfGraph } from "$lib/utils/graph-label.js";
 
     import SchemaValidationHint from "./SchemaValidationHint.svelte";
 
@@ -30,18 +35,16 @@
         lockedSchemaName,
     } = $props();
 
-    const cgmesVersionOptions = [
-        { value: CGMESVersion.V3_0, label: "3.0" },
-        { value: CGMESVersion.V2_4_15, label: "2.4.15" },
-    ];
-
     let disablePrimary = $state(false);
     let workspaceName = $state(null);
     let schemaName = $state(null);
     let mediaType = $state();
-    let hasProfileHeader = $state(null);
-    let cgmesVersion = $state(CGMESVersion.V3_0);
+    let cgmesVersion = $state(null);
     let graphExportComponent = $state(null);
+
+    /** Counts the preselections that were started, so only the newest one is applied. */
+    let requestCounter = 0;
+
     let onPrimary = $derived(
         graphExportComponent
             ? () =>
@@ -58,12 +61,31 @@
     );
 
     $effect(() => {
-        if (hasProfileHeader !== null) {
-            cgmesVersion = hasProfileHeader
-                ? CGMESVersion.V3_0
-                : CGMESVersion.V2_4_15;
-        }
+        preselectCgmesVersion(showDialog, workspaceName, schemaName);
     });
+
+    /**
+     * Preselects the version the schema's profile header calls for: an `owl:Ontology` header is
+     * what CGMES 3.0 states a profile on, 2.4.15 has none. Leaves the version unset until the
+     * schema is known, so it is validated once and against the version it is meant for.
+     */
+    async function preselectCgmesVersion(open, workspace, schema) {
+        const request = ++requestCounter;
+        cgmesVersion = null;
+        if (!open || !workspace || !schema) {
+            return;
+        }
+        const graphs = await graphStore.getGraphs(workspace);
+        if (request !== requestCounter) {
+            return;
+        }
+        const graph = (graphs ?? []).find(
+            candidate => nameOfGraph(candidate) === schema,
+        );
+        cgmesVersion = graph?.ontologyHeader
+            ? CGMESVersion.V3_0
+            : CGMESVersion.V2_4_15;
+    }
 </script>
 
 <ActionDialog
@@ -83,14 +105,16 @@
         bind:selectedWorkspaceName={workspaceName}
         bind:schemaName
         bind:selectedMediaType={mediaType}
-        bind:hasProfileHeader
     />
     <div class="mx-2 mt-2">
-        <label for="cgmesVersion" class="mb-1 block">CGMES Version</label>
+        <label for="cgmesVersion" class="mb-1 block">
+            Validate against CGMES Version
+        </label>
         <div class="w-32">
             <SelectEditControl
                 id="cgmesVersion"
-                options={cgmesVersionOptions}
+                options={CGMES_VERSION_OPTIONS}
+                disabled={cgmesVersion === null}
                 bind:value={cgmesVersion}
                 getOptionValue={o => o.value}
                 getOptionLabel={o => o.label}

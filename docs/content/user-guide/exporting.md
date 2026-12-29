@@ -21,7 +21,8 @@ Every export covers one schema and is in **File > Export** and in the schema's c
 
 The dialog runs the schema checks of [Validation](/user-guide/validation#validate-a-schema) on the selected schema and reports what they find. The export stays possible, whatever is found.
 
-- A warning names how many errors, warnings and infos there are. **Show Findings** lists them, grouped by severity, in the same table the validation report uses.
+- A hint names how many errors, warnings and infos there are. **Show Findings** lists them, grouped by severity, in the same table the validation report uses.
+- The hint takes the color of its most severe finding: red for an error, orange for a warning, blue when there are only infos.
 - With RDF/XML selected, the findings also cover the namespaces that the export writes with a generated prefix such as `j.0`. **Create Namespaces** opens the [namespace dialog](/user-guide/namespaces) on top of the export dialog with a new row for each of them. Configured namespaces get their configured prefix, the others need a prefix. After saving, the findings update.
 - Nothing is shown when the schema passes the checks.
 

@@ -16,12 +16,6 @@
   -->
 
 <script>
-    import { SvelteSet } from "svelte/reactivity";
-
-    import {
-        GroupBy,
-        groupIssues,
-    } from "$lib/components/validation/validationIssues.js";
     import ValidationIssueTable from "$lib/components/validation/ValidationIssueTable.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
 
@@ -30,40 +24,6 @@
         issues = [],
         workspace = null,
     } = $props();
-
-    const collapsedGroups = new SvelteSet();
-
-    // Grouped by severity
-    let groupBy = $state(GroupBy.SEVERITY);
-
-    const groups = $derived(groupIssues(issues, groupBy));
-    const allCollapsed = $derived(
-        groups.length > 0 &&
-            groups.every(group => collapsedGroups.has(group.key)),
-    );
-
-    function selectGrouping(value) {
-        groupBy = value;
-        collapsedGroups.clear();
-    }
-
-    function toggleGroup(key) {
-        if (collapsedGroups.has(key)) {
-            collapsedGroups.delete(key);
-            return;
-        }
-        collapsedGroups.add(key);
-    }
-
-    function toggleAllGroups() {
-        if (allCollapsed) {
-            collapsedGroups.clear();
-            return;
-        }
-        for (const group of groups) {
-            collapsedGroups.add(group.key);
-        }
-    }
 </script>
 
 <ActionDialog
@@ -77,17 +37,7 @@
             class="border-border max-h-[60vh] overflow-y-auto rounded border px-2 py-1"
             data-testid="schema-validation-findings"
         >
-            <ValidationIssueTable
-                {groups}
-                {groupBy}
-                {workspace}
-                {collapsedGroups}
-                {allCollapsed}
-                onToggleGroup={toggleGroup}
-                onSelectGrouping={selectGrouping}
-                onToggleAllGroups={toggleAllGroups}
-                wrapText
-            />
+            <ValidationIssueTable {issues} {workspace} wrapText />
         </div>
     </div>
 </ActionDialog>

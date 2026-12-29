@@ -20,3 +20,22 @@ export const CGMESVersion = Object.freeze({
     V2_4_15: "V2_4_15",
     V3_0: "V3_0",
 });
+
+/** The versions to choose from, in the order they are offered. */
+export const CGMES_VERSION_OPTIONS = Object.freeze([
+    Object.freeze({ value: CGMESVersion.V3_0, label: "3.0" }),
+    Object.freeze({ value: CGMESVersion.V2_4_15, label: "2.4.15" }),
+]);
+
+/**
+ * The version as it is written for a reader.
+ *
+ * @param {string} version one of {@link CGMESVersion}
+ * @returns {string} the label, empty for a version that is none of them
+ */
+export function cgmesVersionLabel(version) {
+    return (
+        CGMES_VERSION_OPTIONS.find(option => option.value === version)?.label ??
+        ""
+    );
+}

@@ -19,8 +19,10 @@ package org.rdfarchitect.services.validation.workspace.rule;
 
 import lombok.RequiredArgsConstructor;
 
+import org.rdfarchitect.api.dto.validation.ValidationIssueDTO;
 import org.rdfarchitect.api.dto.validation.ValidationSeverity;
 import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
+import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.services.rendering.CIMProfileModel;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.validation.workspace.IssueCollector;
@@ -28,6 +30,7 @@ import org.rdfarchitect.services.validation.workspace.WorkspaceValidationContext
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.TreeMap;
 
@@ -37,6 +40,8 @@ import java.util.TreeMap;
 public class NamespaceWithoutPrefixRule implements WorkspaceValidationRule {
 
     private static final String ID = "namespace-without-prefix";
+
+    private static final String LABEL = "Namespace prefix";
 
     private static final ValidationSeverity SEVERITY = ValidationSeverity.WARNING;
 
@@ -49,23 +54,23 @@ public class NamespaceWithoutPrefixRule implements WorkspaceValidationRule {
 
     @Override
     public String label() {
-        return "Namespace prefix";
+        return LABEL;
     }
 
     @Override
     public void validate(WorkspaceValidationContext context, IssueCollector issues) {
-        var profilesByNamespace = new TreeMap<String, List<CIMProfileModel>>();
+        // Keyed by IRI alone: the same namespace reaches this from every schema that uses it, and
+        // all that differs between those is the schema, which becomes an occurrence.
+        var profilesByNamespace =
+                new TreeMap<AvailableNamespaceDTO, List<CIMProfileModel>>(
+                        Comparator.comparing(AvailableNamespaceDTO::iri));
         for (var profile : context.getProfiles()) {
-            listAvailableNamespacesUseCase
-                    .listAvailableNamespaces(context.getWorkspaceName(), profile.schemaName())
-                    .stream()
-                    .filter(AvailableNamespaceDTO::generatesRdfXmlPrefix)
-                    .forEach(
-                            namespace ->
-                                    profilesByNamespace
-                                            .computeIfAbsent(
-                                                    namespace.iri(), _ -> new ArrayList<>())
-                                            .add(profile));
+            for (var namespace :
+                    withGeneratedPrefix(context.getWorkspaceName(), profile.schemaName())) {
+                profilesByNamespace
+                        .computeIfAbsent(namespace, _ -> new ArrayList<>())
+                        .add(profile);
+            }
         }
 
         var occurrences = context.getOccurrences();
@@ -74,12 +79,54 @@ public class NamespaceWithoutPrefixRule implements WorkspaceValidationRule {
                         issues.report(
                                 this,
                                 SEVERITY,
-                                namespace,
-                                "Namespace has no prefix, RDF/XML exports use a generated prefix"
-                                        + " such as j.0 for it: "
-                                        + namespace,
+                                namespace.iri(),
+                                messageFor(namespace),
                                 profiles.stream()
-                                        .map(profile -> occurrences.of(profile, namespace))
+                                        .map(profile -> occurrences.of(profile, namespace.iri()))
                                         .toList()));
+    }
+
+    /**
+     * What this rule finds in one schema on its own, for a caller that is about that schema rather
+     * than about the workspace. The findings carry no occurrences: they are all about the one
+     * schema that was asked for.
+     *
+     * @param graphIdentifier the workspace and schema to inspect
+     * @return one finding per namespace an RDF/XML export of the schema writes with a generated
+     *     prefix, sorted by IRI
+     */
+    public List<ValidationIssueDTO> findingsForSchema(GraphIdentifier graphIdentifier) {
+        return withGeneratedPrefix(
+                        graphIdentifier.workspaceName(), graphIdentifier.schemaName())
+                .stream()
+                .map(
+                        namespace ->
+                                ValidationIssueDTO.builder()
+                                        .ruleId(ID)
+                                        .ruleLabel(LABEL)
+                                        .severity(SEVERITY)
+                                        .resourceUri(namespace.iri())
+                                        .message(messageFor(namespace))
+                                        .build())
+                .toList();
+    }
+
+    private List<AvailableNamespaceDTO> withGeneratedPrefix(
+            String workspaceName, String schemaName) {
+        return listAvailableNamespacesUseCase.listAvailableNamespaces(workspaceName, schemaName)
+                .stream()
+                .filter(AvailableNamespaceDTO::generatesRdfXmlPrefix)
+                .toList();
+    }
+
+    private static String messageFor(AvailableNamespaceDTO namespace) {
+        var message =
+                "Namespace has no prefix, RDF/XML exports use a generated prefix such as j.0 for"
+                        + " it: "
+                        + namespace.iri();
+        if (namespace.configuredPrefix() == null) {
+            return message;
+        }
+        return message + " (configured as \"" + namespace.configuredPrefix() + "\")";
     }
 }

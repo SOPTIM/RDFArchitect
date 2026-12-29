@@ -60,6 +60,9 @@ export const SEVERITY = {
     },
 };
 
+/** The severities a finding is counted and listed under, worst first. */
+export const SEVERITY_KEYS = Object.freeze(["ERROR", "WARNING", "INFO"]);
+
 export const GroupBy = Object.freeze({
     NONE: "none",
     SEVERITY: "severity",
@@ -76,6 +79,18 @@ const NO_RULE_LABEL = "Other";
 
 export function severityMeta(severity) {
     return SEVERITY[severity] ?? SEVERITY.UNKNOWN_SEVERITY;
+}
+
+/**
+ * The name of a severity, singular or plural as the count calls for.
+ *
+ * @param {string} severity the severity key, for example `"ERROR"`
+ * @param {number} count how many findings are named
+ * @returns {string} the label, for example `"Error"` or `"Errors"`
+ */
+export function severityLabel(severity, count) {
+    const meta = severityMeta(severity);
+    return count === 1 ? meta.label : meta.pluralLabel;
 }
 
 /**
@@ -101,8 +116,27 @@ export function issueKey(issue) {
     ].join("|");
 }
 
+/**
+ * The severity of the most severe finding, or `null` without findings.
+ *
+ * @param {Array<{severity?: string}>} issues the findings to look at
+ * @returns {string|null} the severity key, for example `"ERROR"`
+ */
+export function worstSeverity(issues) {
+    let worst = null;
+    for (const issue of issues) {
+        if (
+            worst === null ||
+            severityMeta(issue.severity).order < severityMeta(worst).order
+        ) {
+            worst = issue.severity;
+        }
+    }
+    return worst;
+}
+
 export function countBySeverity(issues) {
-    const counts = { ERROR: 0, WARNING: 0, INFO: 0 };
+    const counts = Object.fromEntries(SEVERITY_KEYS.map(key => [key, 0]));
     for (const issue of issues) {
         if (issue.severity in counts) {
             counts[issue.severity] += 1;
@@ -230,12 +264,8 @@ function compareGroups(a, b) {
         return a.key === "" ? 1 : -1;
     }
     return (
-        worstSeverity(a) - worstSeverity(b) || a.label.localeCompare(b.label)
-    );
-}
-
-function worstSeverity(group) {
-    return Math.min(
-        ...group.issues.map(issue => severityMeta(issue.severity).order),
+        severityMeta(worstSeverity(a.issues)).order -
+            severityMeta(worstSeverity(b.issues)).order ||
+        a.label.localeCompare(b.label)
     );
 }

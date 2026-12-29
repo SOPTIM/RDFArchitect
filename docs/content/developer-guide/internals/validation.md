@@ -24,6 +24,7 @@ Endpoints:
 - `POST api/validate/{cgmesVersion}`: schema rules on an uploaded file
 - `GET api/workspaces/{workspaceName}/validate-workspace`: workspace rules over all schemas
 - `GET api/workspaces/{workspaceName}/schemas/{schemaName}/validate-workspace`: workspace rules, report limited to one schema
+- `GET api/workspaces/{workspaceName}/schemas/{schemaName}/validate-namespace-prefixes`: the namespace prefix rule alone, for one schema
 
 `cgmesVersion` is `V2_4_15` or `V3_0`. Only `ProfileHeaderValidationRule` uses it:
 
@@ -32,7 +33,11 @@ Endpoints:
 
 The migration wizard runs the schema rules on both schemas for the [migration report](/developer-guide/internals/migration#migration-report).
 
-The schema export dialog runs the schema rules on the schema it is about to export and shows the findings inline. It picks the CGMES version from the profile header the dialog already loads: an `owl:Ontology` means 3.0, its absence 2.4.15. The namespaces an RDF/XML export writes with a generated prefix are turned into findings in the frontend (`frontend/src/routes/SchemaValidationHint.svelte`) and shown in the same list, under the id `namespace-without-prefix` of the workspace rule that reports the same thing.
+The schema export dialog runs the schema rules on the schema it is about to export and shows the findings inline. It picks the CGMES version from the profile header: an `owl:Ontology` means 3.0, its absence 2.4.15.
+
+With RDF/XML selected it also calls `GET api/workspaces/{workspaceName}/schemas/{schemaName}/validate-namespace-prefixes` and shows those findings in the same list. That endpoint runs `NamespaceWithoutPrefixRule` on the one schema (`findingsForSchema`), without the other workspace rules and without loading the other profiles, so the id, label, severity and message are the ones the workspace report uses. The findings carry no occurrences, since they are all about the schema that was asked for.
+
+The two calls are keyed apart in `frontend/src/routes/SchemaValidationHint.svelte`: the schema rules on the schema and the CGMES version, the namespace check on the schema and the format. Changing the media type therefore does not validate the schema again.
 
 ## Schema rules
 

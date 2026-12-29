@@ -18,21 +18,39 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { validateSchema } from "$lib/api/generated/index.ts";
+import {
+    validateNamespacePrefixes,
+    validateSchema,
+} from "$lib/api/generated/index.ts";
 import { CGMESVersion } from "$lib/models/cgmes-constants.js";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
+import { reactiveProps } from "../reactiveProps.svelte.js";
 import SchemaValidationHintHost from "./SchemaValidationHintHost.svelte";
 
 const EXT = "http://example.org/ext#";
-const DCT = "http://purl.org/dc/terms/";
 
 const MISSING_LABEL = {
     severity: "ERROR",
     resourceUri: "http://example.org/cim#Breaker",
     message: "Class is missing rdfs:label.",
 };
+
+/** A namespace finding as the backend reports it. */
+const NO_PREFIX = {
+    severity: "WARNING",
+    ruleId: "namespace-without-prefix",
+    ruleLabel: "Namespace prefix",
+    resourceUri: EXT,
+    message:
+        "Namespace has no prefix, RDF/XML exports use a generated prefix such as" +
+        ` j.0 for it: ${EXT}`,
+};
+
+function namespaceReport(...issues) {
+    return { data: { valid: true, issues } };
+}
 
 let mounted = null;
 let target = null;
@@ -45,20 +63,20 @@ async function settle() {
     }
 }
 
+/** Mounts the hint and returns its props, which a test can change to rerender it. */
 async function render(props = {}) {
     target = document.createElement("div");
     document.body.appendChild(target);
-    mounted = mount(SchemaValidationHintHost, {
-        target,
-        props: {
-            workspaceName: "ws",
-            schemaName: "schema",
-            cgmesVersion: CGMESVersion.V3_0,
-            isRdfXml: true,
-            ...props,
-        },
+    const live = reactiveProps({
+        workspaceName: "ws",
+        schemaName: "schema",
+        cgmesVersion: CGMESVersion.V3_0,
+        isRdfXml: true,
+        ...props,
     });
+    mounted = mount(SchemaValidationHintHost, { target, props: live });
     await settle();
+    return live;
 }
 
 function hint() {
@@ -73,11 +91,12 @@ function buttonLabelled(label) {
 
 vi.mock("$lib/config/runtime", () => ({ PUBLIC_BACKEND_URL: "" }));
 
-// Only the one call is replaced: the issue table reaches for other generated calls through
+// Only the two calls are replaced: the issue table reaches for other generated calls through
 // validationActions, and a factory without them would not provide those exports.
 vi.mock("$lib/api/generated/index.ts", async importOriginal => ({
     ...(await importOriginal()),
     validateSchema: vi.fn(),
+    validateNamespacePrefixes: vi.fn(),
 }));
 
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
@@ -91,12 +110,11 @@ vi.mock("$lib/stores/workspaceStore.ts", () => ({
 
 beforeEach(() => {
     validateSchema.mockResolvedValue({ data: { valid: true, issues: [] } });
+    validateNamespacePrefixes.mockResolvedValue(namespaceReport(NO_PREFIX));
     workspaceStore.isReadOnly.mockResolvedValue(false);
     workspaceStore.getNamespaces.mockResolvedValue([]);
-    workspaceStore.getAvailableNamespaces.mockResolvedValue([
-        { iri: EXT, configuredPrefix: null, generatesRdfXmlPrefix: true },
-        { iri: DCT, configuredPrefix: "dct", generatesRdfXmlPrefix: false },
-    ]);
+    // The namespaces dialog the hint can open reads them, the hint itself no longer does.
+    workspaceStore.getAvailableNamespaces.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -111,7 +129,7 @@ test("render_schemaHasFindings_summarizesThemBySeverity", async () => {
     validateSchema.mockResolvedValue({
         data: { valid: false, issues: [MISSING_LABEL] },
     });
-    workspaceStore.getAvailableNamespaces.mockResolvedValue([]);
+    validateNamespacePrefixes.mockResolvedValue(namespaceReport());
 
     await render();
 
@@ -136,17 +154,124 @@ test("render_namespaceGeneratesPrefix_countsItWithTheSchemaFindings", async () =
     expect(hint().textContent).toContain("1 error, 1 warning");
 });
 
+test("render_worstFindingIsAnError_colorsTheHintLikeAnError", async () => {
+    validateSchema.mockResolvedValue({
+        data: { valid: false, issues: [MISSING_LABEL] },
+    });
+
+    await render();
+
+    expect(hint().className).toContain("border-red-border");
+});
+
+test("render_allFindingsAreInfos_colorsTheHintLikeAnInfo", async () => {
+    validateSchema.mockResolvedValue({
+        data: {
+            valid: false,
+            issues: [{ ...MISSING_LABEL, severity: "INFO" }],
+        },
+    });
+    validateNamespacePrefixes.mockResolvedValue(namespaceReport());
+
+    await render();
+
+    expect(hint().className).toContain("border-blue");
+});
+
 test("render_formatIsNotRdfXml_leavesOutTheNamespaceFindings", async () => {
     await render({ isRdfXml: false });
 
-    expect(workspaceStore.getAvailableNamespaces).not.toHaveBeenCalled();
+    expect(validateNamespacePrefixes).not.toHaveBeenCalled();
     expect(hint()).toBeNull();
 });
 
+test("render_versionNotDecidedYet_keepsCheckingWithoutShowingHalfTheFindings", async () => {
+    await render({ cgmesVersion: null });
+
+    expect(validateSchema).not.toHaveBeenCalled();
+    expect(
+        document.querySelector(
+            '[data-testid="schema-validation-hint-loading"]',
+        ),
+    ).not.toBeNull();
+    expect(hint()).toBeNull();
+});
+
+test("switchFormat_turnsRdfXmlOn_addsTheNamespaceFindingsWithoutRevalidating", async () => {
+    validateSchema.mockResolvedValue({
+        data: { valid: false, issues: [MISSING_LABEL] },
+    });
+    const props = await render({ isRdfXml: false });
+    expect(hint().textContent).toContain("1 error");
+
+    props.isRdfXml = true;
+    await settle();
+
+    expect(validateSchema).toHaveBeenCalledTimes(1);
+    expect(validateNamespacePrefixes).toHaveBeenCalledTimes(1);
+    expect(hint().textContent).toContain("1 error, 1 warning");
+});
+
+test("switchFormat_turnsRdfXmlOff_dropsTheNamespaceFindingsWithoutRevalidating", async () => {
+    validateSchema.mockResolvedValue({
+        data: { valid: false, issues: [MISSING_LABEL] },
+    });
+    const props = await render();
+    expect(hint().textContent).toContain("1 error, 1 warning");
+
+    props.isRdfXml = false;
+    await settle();
+
+    expect(validateSchema).toHaveBeenCalledTimes(1);
+    expect(hint().textContent).toContain("1 error");
+    expect(hint().textContent).not.toContain("warning");
+});
+
+test("switchCgmesVersion_versionChanges_validatesAgainWithoutRefetchingTheNamespaces", async () => {
+    const props = await render();
+
+    props.cgmesVersion = CGMESVersion.V2_4_15;
+    await settle();
+
+    expect(validateSchema).toHaveBeenCalledTimes(2);
+    expect(validateSchema).toHaveBeenLastCalledWith({
+        path: {
+            workspaceName: "ws",
+            schemaName: "schema",
+            cgmesVersion: CGMESVersion.V2_4_15,
+        },
+    });
+    expect(validateNamespacePrefixes).toHaveBeenCalledTimes(1);
+});
+
+test("switchFormat_namespacesAreStillLoading_keepsTheSchemaFindingsVisible", async () => {
+    validateSchema.mockResolvedValue({
+        data: { valid: false, issues: [MISSING_LABEL] },
+    });
+    const props = await render({ isRdfXml: false });
+    let answerNamespaces;
+    validateNamespacePrefixes.mockImplementationOnce(
+        () => new Promise(resolve => (answerNamespaces = resolve)),
+    );
+
+    props.isRdfXml = true;
+    await settle();
+
+    expect(
+        document.querySelector(
+            '[data-testid="schema-validation-hint-loading"]',
+        ),
+    ).toBeNull();
+    expect(hint().textContent).toContain("1 error");
+
+    answerNamespaces(namespaceReport(NO_PREFIX));
+    await settle();
+
+    expect(hint().textContent).toContain("1 error, 1 warning");
+});
+
 test("render_nothingFound_hidesHint", async () => {
-    workspaceStore.getAvailableNamespaces.mockResolvedValue([
-        { iri: DCT, configuredPrefix: "dct", generatesRdfXmlPrefix: false },
-    ]);
+    validateNamespacePrefixes.mockResolvedValue(namespaceReport());
 
     await render();
 
@@ -165,11 +290,19 @@ test("render_validationFails_reportsItWithoutHidingTheNamespaceFindings", async 
     expect(hint().textContent).toContain("1 warning");
 });
 
-test("clickShowFindings_namespaceHasConfiguredPrefix_namesItInTheFinding", async () => {
-    workspaceStore.getAvailableNamespaces.mockResolvedValue([
-        { iri: EXT, configuredPrefix: "ext", generatesRdfXmlPrefix: true },
-    ]);
+test("render_namespaceCheckFails_keepsTheSchemaFindings", async () => {
+    validateSchema.mockResolvedValue({
+        data: { valid: false, issues: [MISSING_LABEL] },
+    });
+    validateNamespacePrefixes.mockResolvedValue({ error: { status: 500 } });
 
+    await render();
+
+    expect(hint().textContent).toContain("1 error");
+    expect(hint().textContent).not.toContain("warning");
+});
+
+test("clickShowFindings_namespaceWithoutPrefix_listsWhatTheBackendReports", async () => {
     await render();
     buttonLabelled("Show Findings").click();
     await settle();
@@ -177,7 +310,7 @@ test("clickShowFindings_namespaceHasConfiguredPrefix_namesItInTheFinding", async
     expect(
         document.querySelector('[data-testid="schema-validation-findings"]')
             .textContent,
-    ).toContain('configured as "ext"');
+    ).toContain(NO_PREFIX.message);
 });
 
 test("clickCreateNamespaces_hint_opensNamespacesDialogWithMissingNamespace", async () => {
@@ -191,11 +324,28 @@ test("clickCreateNamespaces_hint_opensNamespacesDialogWithMissingNamespace", asy
     expect(firstRow.querySelectorAll("input")[1].value).toBe(EXT);
 });
 
+test("forceReload_earlierAnswerArrivesLast_keepsTheNewestFindings", async () => {
+    let answerFirstLoad;
+    validateSchema.mockImplementationOnce(
+        () => new Promise(resolve => (answerFirstLoad = resolve)),
+    );
+    validateSchema.mockResolvedValue({
+        data: { valid: false, issues: [MISSING_LABEL] },
+    });
+    validateNamespacePrefixes.mockResolvedValue(namespaceReport());
+
+    await render();
+    forceReloadTrigger.trigger();
+    await settle();
+    answerFirstLoad({ data: { valid: true, issues: [] } });
+    await settle();
+
+    expect(hint().textContent).toContain("1 error");
+});
+
 test("forceReload_namespacesSaved_hidesHintAfterReload", async () => {
     await render();
-    workspaceStore.getAvailableNamespaces.mockResolvedValue([
-        { iri: EXT, configuredPrefix: null, generatesRdfXmlPrefix: false },
-    ]);
+    validateNamespacePrefixes.mockResolvedValue(namespaceReport());
 
     forceReloadTrigger.trigger();
     await settle();

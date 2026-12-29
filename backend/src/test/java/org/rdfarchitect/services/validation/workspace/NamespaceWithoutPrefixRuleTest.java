@@ -25,7 +25,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.validation.IssueOccurrenceDTO;
 import org.rdfarchitect.api.dto.validation.ValidationSeverity;
+import org.rdfarchitect.api.dto.validation.ValidationIssueDTO;
 import org.rdfarchitect.api.dto.workspace.AvailableNamespaceDTO;
+import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.services.select.ListAvailableNamespacesUseCase;
 import org.rdfarchitect.services.validation.workspace.rule.NamespaceWithoutPrefixRule;
 
@@ -74,6 +76,69 @@ class NamespaceWithoutPrefixRuleTest extends WorkspaceValidationTestBase {
                                     .extracting(IssueOccurrenceDTO::getSchemaName)
                                     .containsExactly(schemaName("EQ"), schemaName("SSH"));
                         });
+    }
+
+    @Test
+    void validate_namespaceIsConfigured_namesThePrefixItIsConfiguredWith() {
+        returnNamespaces("EQ", new AvailableNamespaceDTO(EXT, "ext", true, false, true));
+
+        var report = validate(rule, profile("EQ", model()));
+
+        assertThat(issues(report, ValidationSeverity.WARNING))
+                .singleElement()
+                .satisfies(
+                        issue ->
+                                assertThat(issue.getMessage())
+                                        .endsWith(EXT + " (configured as \"ext\")"));
+    }
+
+    @Test
+    void findingsForSchema_generatedPrefix_reportsItWithoutOccurrences() {
+        returnNamespaces("EQ", new AvailableNamespaceDTO(EXT, null, true, false, true));
+
+        var findings = rule.findingsForSchema(new GraphIdentifier(WORKSPACE, schemaName("EQ")));
+
+        assertThat(findings)
+                .singleElement()
+                .satisfies(
+                        finding -> {
+                            assertThat(finding.getRuleId()).isEqualTo(rule.id());
+                            assertThat(finding.getRuleLabel()).isEqualTo(rule.label());
+                            assertThat(finding.getSeverity())
+                                    .isEqualTo(ValidationSeverity.WARNING);
+                            assertThat(finding.getResourceUri()).isEqualTo(EXT);
+                            assertThat(finding.getMessage())
+                                    .isEqualTo(
+                                            "Namespace has no prefix, RDF/XML exports use a"
+                                                    + " generated prefix such as j.0 for it: "
+                                                    + EXT);
+                            assertThat(finding.getOccurrences()).isEmpty();
+                        });
+    }
+
+    @Test
+    void findingsForSchema_noGeneratedPrefix_reportsNothing() {
+        returnNamespaces("EQ", new AvailableNamespaceDTO(EXT, "ext", true, false, false));
+
+        var findings = rule.findingsForSchema(new GraphIdentifier(WORKSPACE, schemaName("EQ")));
+
+        assertThat(findings).isEmpty();
+    }
+
+    /** The one message, so the export dialog and the workspace report cannot drift apart. */
+    @Test
+    void findingsForSchema_sameNamespace_saysWhatTheWorkspaceReportSays() {
+        returnNamespaces("EQ", new AvailableNamespaceDTO(EXT, "ext", true, false, true));
+
+        var findings = rule.findingsForSchema(new GraphIdentifier(WORKSPACE, schemaName("EQ")));
+        var report = validate(rule, profile("EQ", model()));
+
+        assertThat(findings)
+                .extracting(ValidationIssueDTO::getMessage)
+                .containsExactlyElementsOf(
+                        issues(report, ValidationSeverity.WARNING).stream()
+                                .map(ValidationIssueDTO::getMessage)
+                                .toList());
     }
 
     private void returnNamespaces(String keyword, AvailableNamespaceDTO... namespaces) {

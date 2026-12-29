@@ -33,19 +33,17 @@
     import {
         countBySeverity,
         GroupBy,
+        groupIssues,
         issueKey,
+        SEVERITY_KEYS,
         severityMeta,
     } from "./validationIssues.js";
 
     let {
-        groups,
-        groupBy,
+        issues = [],
+        /** The grouping the table starts with. Later changes to it are not picked up. */
+        initialGroupBy = GroupBy.SEVERITY,
         workspace = null,
-        collapsedGroups,
-        onToggleGroup,
-        onSelectGrouping,
-        allCollapsed = false,
-        onToggleAllGroups,
         /**
          * What the column of {@code ruleLabel} is called. A validation finding names the check
          * that produced it; another kind of finding names something else there.
@@ -59,28 +57,32 @@
         wrapText = false,
     } = $props();
 
-    const SEVERITY_KEYS = ["ERROR", "WARNING", "INFO"];
-
+    const collapsedGroups = new SvelteSet();
     const expandedRows = new SvelteSet();
+
+    let groupBy = $state(untrack(() => initialGroupBy));
+
+    const groups = $derived(groupIssues(issues, groupBy));
+
+    const allCollapsed = $derived(
+        groups.length > 0 &&
+            groups.every(group => collapsedGroups.has(group.key)),
+    );
 
     const clipped = $derived(wrapText ? "break-words" : "truncate");
 
-    const allIssues = $derived(groups.flatMap(group => group.issues));
+    const showType = $derived(issues.some(issue => issue.ruleLabel));
 
-    const showType = $derived(allIssues.some(issue => issue.ruleLabel));
-
-    const canGroupByClass = $derived(
-        allIssues.some(issue => issue.resourceUri),
-    );
+    const canGroupByClass = $derived(issues.some(issue => issue.resourceUri));
 
     const showSchemas = $derived(
-        allIssues.some(issue => issue.occurrences?.length),
+        issues.some(issue => issue.occurrences?.length),
     );
 
     const columnCount = $derived(4 + (showType ? 1 : 0));
 
     $effect(() => {
-        const keys = new Set(allIssues.map(issueKey));
+        const keys = new Set(issues.map(issueKey));
         untrack(() => {
             for (const key of [...expandedRows]) {
                 if (!keys.has(key)) {
@@ -91,7 +93,26 @@
     });
 
     function selectGrouping(value) {
-        onSelectGrouping(groupBy === value ? GroupBy.NONE : value);
+        groupBy = groupBy === value ? GroupBy.NONE : value;
+        collapsedGroups.clear();
+    }
+
+    function toggleGroup(key) {
+        if (collapsedGroups.has(key)) {
+            collapsedGroups.delete(key);
+            return;
+        }
+        collapsedGroups.add(key);
+    }
+
+    function toggleAllGroups() {
+        if (allCollapsed) {
+            collapsedGroups.clear();
+            return;
+        }
+        for (const group of groups) {
+            collapsedGroups.add(group.key);
+        }
     }
 
     function toggleRow(key) {
@@ -140,7 +161,7 @@
         <button
             type="button"
             class="text-blue hover:bg-nav-hover-background focus-visible:outline-button-default-background cursor-pointer rounded px-1 font-medium focus-visible:outline-2"
-            onclick={onToggleAllGroups}
+            onclick={toggleAllGroups}
         >
             {allCollapsed ? "Expand All" : "Collapse All"}
         </button>
@@ -196,7 +217,7 @@
                                 type="button"
                                 class="text-default-text focus-visible:outline-button-default-background flex cursor-pointer items-center gap-2 rounded focus-visible:outline-2"
                                 aria-expanded={groupExpanded}
-                                onclick={() => onToggleGroup(group.key)}
+                                onclick={() => toggleGroup(group.key)}
                             >
                                 <Fa
                                     icon={faChevronRight}
