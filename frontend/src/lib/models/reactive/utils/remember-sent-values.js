@@ -29,8 +29,13 @@ export function rememberSentValues(object) {
 
 function collectSaves(object) {
     if (object instanceof ReactiveValueWrapper) {
-        const { value } = object;
-        return [() => (object.backup = value)];
+        const { value, backup } = object;
+        return [
+            () => {
+                // A dialog may have saved a newer value meanwhile.
+                if (object.backup === backup) object.backup = value;
+            },
+        ];
     }
     if (object instanceof ReactiveObjectsArrayWrapper) {
         const values = [...object.values];

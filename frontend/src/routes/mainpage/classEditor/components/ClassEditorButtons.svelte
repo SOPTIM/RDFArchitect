@@ -130,19 +130,22 @@
     }
 
     async function saveChangesToBackend() {
+        // The editor may show another schema by the time the save ends.
+        const savedWorkspace = workspaceName;
+        const savedSchema = schemaName;
         const savedClass = reactiveClass;
         const classDto = toClassDto(savedClass);
         const markSentValuesAsSaved = rememberSentValues(savedClass);
         const { error } = await classStore.replaceClass(
-            workspaceName,
-            schemaName,
+            savedWorkspace,
+            savedSchema,
             classDto.uuid,
             classDto,
         );
         if (!error) {
             markSentValuesAsSaved();
             // A reload during the save has replaced the reactive class, another class may be open
-            // by now.
+            // by now. It shares the edited values, but not which members were added or removed.
             if (
                 reactiveClass &&
                 reactiveClass !== savedClass &&
@@ -151,7 +154,12 @@
             ) {
                 reactiveClass.save();
             }
-            crossProfileStore.invalidateWorkspace(workspaceName);
+            // A dialog that saved a member meanwhile has reloaded the class. The class sent here lacks
+            // that member, so it must not stay in the cache.
+            if (reactiveClass !== savedClass) {
+                classStore.invalidateGraph(savedWorkspace, savedSchema);
+            }
+            crossProfileStore.invalidateWorkspace(savedWorkspace);
             editorState.selectedClass.trigger();
             editorState.selectedDiagram.trigger();
             forceReloadTrigger.trigger();

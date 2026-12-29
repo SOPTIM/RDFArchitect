@@ -77,6 +77,11 @@ async function editComment(text = "edited") {
     await settle();
 }
 
+async function removeAttribute() {
+    target.querySelector('[title="Remove attribute"]').click();
+    await settle();
+}
+
 function question() {
     return document.querySelector("[role=alertdialog]");
 }
@@ -116,7 +121,9 @@ vi.mock(
     () => ({
         getClasses: async () => [],
         getPackages: async () => [],
-        getDataTypes: async () => [],
+        getDataTypes: async () => [
+            { prefix: "http://example.org/#", label: "Int" },
+        ],
     }),
 );
 vi.mock("$lib/actions/schemaExtensionActions.js", async importOriginal => ({
@@ -155,7 +162,14 @@ vi.mock("$lib/stores/classStore.ts", () => ({
             label: "Pump",
             comment: `${uuid} in ${schemaName}`,
             stereotypes: [],
-            attributes: [],
+            attributes: ["a", "b"].map(label => ({
+                uuid: `5f0c1e5e-0000-4000-8000-00000000000${label}`,
+                prefix: "http://example.org/#",
+                label,
+                dataType: { prefix: "http://example.org/#", label: "Int" },
+                multiplicity: "1..1",
+                stereotypes: [],
+            })),
             associationPairs: [],
             enumEntries: [],
         }),
@@ -308,12 +322,15 @@ describe("a selection that closes the class editor or opens another class", () =
         expect(comment().value).toBe(`${OTHER_CLASS} in eq`);
     });
 
-    test("leaveClass_duringTheSave_closesTheQuestionOnceSaved", async () => {
+    test.each([
+        ["comment", () => editComment()],
+        ["removed attribute", () => removeAttribute()],
+    ])("leaveClass_duringTheSave_goesOnOnceSaved (%s)", async (_, edit) => {
         const slowSave = Promise.withResolvers();
         vi.mocked(classStore.replaceClass).mockReturnValueOnce(
             slowSave.promise,
         );
-        await editComment();
+        await edit();
         openClass(OTHER_CLASS);
         await settle();
         await answer("Save");

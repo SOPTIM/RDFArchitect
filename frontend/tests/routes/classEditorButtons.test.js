@@ -32,6 +32,7 @@ let mounted = null;
 let target = null;
 let dialog = null;
 let reactiveClass = null;
+let classEditorContext = null;
 
 /** The class "Breaker", renamed to "Switch" and not saved yet. */
 function createRenamedClass() {
@@ -54,14 +55,14 @@ function createRenamedClass() {
 }
 
 function mountButtons() {
+    classEditorContext = {
+        readOnly: false,
+        workspaceName: "Draft",
+        schemaName: "a",
+    };
     mounted = mount(ClassEditorButtonsHost, {
         target,
-        context: new Map([
-            [
-                "classEditor",
-                { readOnly: false, workspaceName: "Draft", schemaName: "a" },
-            ],
-        ]),
+        context: new Map([["classEditor", classEditorContext]]),
         props: { reactiveClass },
     });
     flushSync();
@@ -217,6 +218,31 @@ describe("the question about unsaved changes when another class is opened", () =
             expect(reactiveClass.label.isModified).toBe(true);
             expect(editorState.selectedClass.getProperty("id")).toBe(
                 OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_editedAfterAReload_staysOnTheClass", async () => {
+            const reloadedClass = createRenamedClass();
+            reloadedClass.label.value = "Fuse";
+            mounted.reload(reloadedClass);
+            await endSave();
+
+            expect(editorState.selectedClass.getProperty("id")).toBe(
+                OPEN_CLASS,
+            );
+        });
+
+        test("handleSave_reloadedAndSchemaSwitched_dropsTheCachedClassOfTheSavedSchema", async () => {
+            vi.mocked(classStore.invalidateGraph).mockClear();
+            mounted.reload(createRenamedClass());
+            classEditorContext.schemaName = "b";
+            editorState.selectedDiagram.trigger();
+            flushSync();
+            await endSave();
+
+            expect(classStore.invalidateGraph).toHaveBeenCalledWith(
+                "Draft",
+                "a",
             );
         });
 
