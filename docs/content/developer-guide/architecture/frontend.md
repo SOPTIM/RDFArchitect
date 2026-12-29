@@ -36,6 +36,10 @@ URL parameters:
 - `?snapshot=<token>`: loads a snapshot (`routes/+layout.svelte`).
 - `/mainpage?open=<ids>`: desktop app only, opens workspace files the operating system handed over.
 
+## Import trees
+
+`lib/components/TreeSelect.svelte` renders expandable nodes and their items. The `row` and `contents` snippets define the controls for each import. The Git folder picker filters paths and selects one folder. The XMI package picker manages checkboxes for packages and diagrams. Bind `expanded` to keep open nodes when returning to a step.
+
 ## Reactive models
 
 Every editable domain object has a reactive wrapper in `lib/models/reactive/models/` (e.g. `reactive-class.svelte.js`). A wrapper holds the original DTO and a working copy, and derives `isModified`, `isValid` and the violations per field, which drive the inline validation in dialogs.
