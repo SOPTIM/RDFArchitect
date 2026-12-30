@@ -146,7 +146,9 @@
             <!-- sidebar -->
             <div class="w-1/4">
                 <ClassReferencedVia
-                    classUUID={editorState.selectedClass.getProperty("id")}
+                    {workspaceName}
+                    {schemaName}
+                    classUUID={reactiveClass.uuid.value}
                     onClickOnClass={goToClass}
                 />
             </div>

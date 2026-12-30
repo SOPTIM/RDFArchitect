@@ -16,9 +16,10 @@
  */
 
 import { flushSync, mount, unmount } from "svelte";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { editorState } from "../../src/lib/sharedState.svelte.js";
+import { ClassType, editorState } from "../../src/lib/sharedState.svelte.js";
+import ClassEditor from "../../src/routes/mainpage/classEditor/classEditor.svelte";
 import SHACLClassSpecificPopUp from "../../src/routes/shacl/shaclclassspecific/SHACLClassSpecificPopUp.svelte";
 import SHACLPropertySpecificDialog from "../../src/routes/shacl/SHACLPropertySpecificDialog.svelte";
 import { reactiveProps } from "../monaco/reactiveProps.svelte.js";
@@ -26,6 +27,7 @@ import { reactiveProps } from "../monaco/reactiveProps.svelte.js";
 const api = vi.hoisted(() => ({
     getShaclRelatedToClass: vi.fn(),
     getAssociationShacl: vi.fn(),
+    getAttributeShacl: vi.fn(),
     getGeneratedShaclNamespacesAsString: vi.fn(),
     getClassesReferencingThisClass: vi.fn(),
 }));
@@ -36,6 +38,43 @@ const SHAPE = { id: "http://ex/A.r-cardinality", line: 12, triples: "x" };
 const ANONYMOUS = { id: "_:b0", line: null, triples: "y" };
 const FILE = { fileId: "f1", fileName: "EQ.ttl", namespaces: "" };
 const NAMED = { uuid: { value: "u1" }, label: { value: "A" } };
+const CLASS_PROPS = { workspaceName: "ws", schemaName: "eq" };
+const PROPERTY_PROPS = { ...CLASS_PROPS, classUuid: "c1", property: NAMED };
+const CLASS_DTO = {
+    uuid: "c1",
+    prefix: "http://ex/",
+    label: "A",
+    stereotypes: [],
+    attributes: [
+        {
+            uuid: "a1",
+            prefix: "http://ex/",
+            label: "size",
+            multiplicity: "M:1..1",
+            dataType: { prefix: "http://ex/", label: "String" },
+            stereotypes: [],
+        },
+    ],
+    associationPairs: [
+        {
+            from: {
+                uuid: "r1",
+                prefix: "http://ex/",
+                label: "B",
+                domain: "http://ex/A",
+                multiplicity: "M:1..1",
+            },
+            to: {
+                uuid: "r2",
+                prefix: "http://ex/",
+                label: "A",
+                domain: "http://ex/B",
+                multiplicity: "M:1..1",
+            },
+        },
+    ],
+    enumEntries: [],
+};
 
 /** What each dialog's request answers with when one file mentions the class or property. */
 const MENTIONED_BY = {
@@ -61,8 +100,6 @@ let mounted;
 let target;
 
 function mountDialog(component, props) {
-    api.getGeneratedShaclNamespacesAsString.mockResolvedValue({ data: "" });
-    api.getClassesReferencingThisClass.mockResolvedValue({ data: {} });
     target = document.createElement("div");
     document.body.append(target);
     const shown = reactiveProps({ ...props, showDialog: true });
@@ -70,34 +107,87 @@ function mountDialog(component, props) {
     return shown;
 }
 
+/** Selects a class of the merged view, which has no schema and an id of its own. */
+function selectMergedClass() {
+    editorState.selectedClassWorkspace.updateValue("ws");
+    editorState.selectedClassGraph.updateValue(null);
+    editorState.selectedClass.updateValue({
+        type: ClassType.MERGED_CLASS,
+        id: "merged",
+    });
+}
+
+/** Answers like a backend that only knows class "c1" of schema "eq". */
+function answerForClass(data) {
+    return async ({ path }) =>
+        path.workspaceName === "ws" &&
+        path.schemaName === "eq" &&
+        path.classUUID === "c1"
+            ? { data }
+            : { error: { status: 404 } };
+}
+
 vi.mock("$lib/api/generated/index.ts", () => api);
-vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/navigation", () => ({ beforeNavigate: vi.fn(), goto }));
 vi.mock("$app/environment", () => ({ browser: false }));
 vi.mock("$lib/workspaceState.svelte.js", () => ({
     workspaceState: { activate },
 }));
+vi.mock("$lib/stores/classStore.ts", () => ({
+    classStore: { getClassInfo: async () => CLASS_DTO },
+}));
+vi.mock("$lib/stores/datatypesStore.ts", () => ({
+    datatypesStore: { getStereotypes: async () => [] },
+}));
+vi.mock("$lib/stores/workspaceStore.ts", () => ({
+    workspaceStore: {
+        isReadOnly: async () => false,
+        getSelectableNamespaces: async () => [],
+    },
+}));
+vi.mock(
+    "../../src/routes/mainpage/classEditor/fetch-class-editor-context.js",
+    () => ({
+        getClasses: async () => [],
+        getPackages: async () => [],
+        getDataTypes: async () => [],
+    }),
+);
+
+beforeEach(() => {
+    vi.stubGlobal(
+        "ResizeObserver",
+        class {
+            observe() {}
+            disconnect() {}
+        },
+    );
+    api.getGeneratedShaclNamespacesAsString.mockResolvedValue({ data: "" });
+    api.getClassesReferencingThisClass.mockResolvedValue({ data: {} });
+});
 
 afterEach(() => {
+    editorState.reset();
     unmount(mounted);
     target.remove();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
 });
 
 test.each([
     {
         name: "classDialog_replyOfAnEarlierOpening_isDropped",
         component: SHACLClassSpecificPopUp,
-        props: { workspaceName: "ws", schemaName: "eq", reactiveClass: NAMED },
+        props: { ...CLASS_PROPS, reactiveClass: NAMED },
         sdk: "getShaclRelatedToClass",
     },
     {
         name: "propertyDialog_replyOfAnEarlierOpening_isDropped",
         component: SHACLPropertySpecificDialog,
-        props: { property: NAMED, classUuidOverride: "c1" },
+        props: PROPERTY_PROPS,
         sdk: "getAssociationShacl",
     },
 ])("$name", async ({ component, props, sdk }) => {
-    editorState.selectedWorkspace.updateValue("ws");
     let finishFirst;
     api[sdk]
         .mockReturnValueOnce(new Promise(resolve => (finishFirst = resolve)))
@@ -123,17 +213,16 @@ test.each([
     {
         name: "classDialog_loadingThenFailing_saysSoInsteadOfNoFile",
         component: SHACLClassSpecificPopUp,
-        props: { workspaceName: "ws", schemaName: "eq", reactiveClass: NAMED },
+        props: { ...CLASS_PROPS, reactiveClass: NAMED },
         sdk: "getShaclRelatedToClass",
     },
     {
         name: "propertyDialog_loadingThenFailing_saysSoInsteadOfNoFile",
         component: SHACLPropertySpecificDialog,
-        props: { property: NAMED, classUuidOverride: "c1" },
+        props: PROPERTY_PROPS,
         sdk: "getAssociationShacl",
     },
 ])("$name", async ({ component, props, sdk }) => {
-    editorState.selectedWorkspace.updateValue("ws");
     let finish;
     api[sdk].mockReturnValue(new Promise(resolve => (finish = resolve)));
     mountDialog(component, props);
@@ -151,10 +240,9 @@ test.each([
 });
 
 test("propertyDialog_unsavedProperty_saysThatItCouldNotBeLoaded", async () => {
-    editorState.selectedWorkspace.updateValue("ws");
     mountDialog(SHACLPropertySpecificDialog, {
+        ...PROPERTY_PROPS,
         property: { ...NAMED, uuid: { value: null } },
-        classUuidOverride: "c1",
     });
 
     await vi.waitFor(() =>
@@ -169,7 +257,7 @@ test.each([
     {
         name: "classDialog_fileMentionsClass_linksFileAndShapeLines",
         component: SHACLClassSpecificPopUp,
-        props: { workspaceName: "ws", schemaName: "eq", reactiveClass: NAMED },
+        props: { ...CLASS_PROPS, reactiveClass: NAMED },
         sdk: "getShaclRelatedToClass",
         data: {
             files: [
@@ -197,7 +285,7 @@ test.each([
     {
         name: "propertyDialog_fileMentionsProperty_linksFileAndShapeLines",
         component: SHACLPropertySpecificDialog,
-        props: { property: NAMED, classUuidOverride: "c1" },
+        props: PROPERTY_PROPS,
         sdk: "getAssociationShacl",
         data: {
             files: [{ ...FILE, propertyShapes: [SHAPE, ANONYMOUS] }],
@@ -206,7 +294,6 @@ test.each([
         hrefs: ["/shacl?file=f1", "/shacl?file=f1&line=12"],
     },
 ])("$name", async ({ component, props, sdk, data, hrefs }) => {
-    editorState.selectedWorkspace.updateValue("ws");
     api[sdk].mockResolvedValue({ data });
     mountDialog(component, props);
 
@@ -220,3 +307,51 @@ test.each([
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(hrefs.at(-1)));
     expect(activate).toHaveBeenCalledWith("ws");
 });
+
+test("classDialog_mergedClassSelected_listsReferencesToItsOwnClass", async () => {
+    selectMergedClass();
+    api.getShaclRelatedToClass.mockResolvedValue({
+        data: MENTIONED_BY.getShaclRelatedToClass("EQ.ttl"),
+    });
+    api.getClassesReferencingThisClass.mockImplementation(
+        answerForClass({
+            classesReferencingThisClass: {
+                associations: [{ uuid: "c2", label: "Referencing" }],
+            },
+        }),
+    );
+
+    mountDialog(SHACLClassSpecificPopUp, {
+        ...CLASS_PROPS,
+        reactiveClass: { ...NAMED, uuid: { value: "c1" } },
+    });
+
+    await vi.waitFor(() =>
+        expect(document.body.textContent).toContain("Referencing"),
+    );
+});
+
+test.each([
+    { property: "attribute", sdk: "getAttributeShacl", row: 0 },
+    { property: "association", sdk: "getAssociationShacl", row: 1 },
+])(
+    "propertyDialog_mergedClassSelected_loadsFromTheClassEditorsSchema ($property)",
+    async ({ sdk, row }) => {
+        selectMergedClass();
+        api[sdk].mockImplementation(
+            answerForClass(MENTIONED_BY.getAssociationShacl("EQ.ttl")),
+        );
+        mountDialog(ClassEditor, { ...CLASS_PROPS, classUuid: "c1" });
+        const buttons = () =>
+            target.querySelectorAll(
+                "[title='View Property Constraints (SHACL)']",
+            );
+        await vi.waitFor(() => expect(buttons()).toHaveLength(2));
+
+        buttons()[row].click();
+
+        await vi.waitFor(() =>
+            expect(document.body.textContent).toContain("EQ.ttl"),
+        );
+    },
+);

@@ -20,26 +20,13 @@
 
     import { getClassesReferencingThisClass } from "$lib/api/generated/index.ts";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
-    import { editorState } from "$lib/sharedState.svelte.js";
 
-    let { classUUID, onClickOnClass } = $props();
+    let { workspaceName, schemaName, classUUID, onClickOnClass } = $props();
     let classesReferencingThisClass = $state({});
-    let classWorkspaceName = $derived(
-        editorState.selectedClassWorkspace.getValue() ??
-            editorState.selectedWorkspace.getValue(),
-    );
-    let classSchemaName = $derived(
-        editorState.selectedClassGraph.getValue() ??
-            editorState.selectedGraph.getValue(),
-    );
     onMount(() => fetchClassesReferencingThisClass(classUUID));
     function fetchClassesReferencingThisClass(classUUID) {
         getClassesReferencingThisClass({
-            path: {
-                workspaceName: classWorkspaceName,
-                schemaName: classSchemaName,
-                classUUID: classUUID,
-            },
+            path: { workspaceName, schemaName, classUUID },
         })
             .then(res => res.data)
             .then(data => {
