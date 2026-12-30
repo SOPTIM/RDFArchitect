@@ -23,12 +23,13 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import lombok.RequiredArgsConstructor;
 
-import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
-import org.rdfarchitect.exception.security.DatasetAccessDeniedException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -36,6 +37,8 @@ import java.nio.charset.StandardCharsets;
 
 @RequiredArgsConstructor
 public class DatasetFilter implements Filter {
+
+    private static final Logger logger = LoggerFactory.getLogger(DatasetFilter.class);
 
     /**
      * Every path this filter guards starts here. Derived rather than repeated, so that renaming the
@@ -62,8 +65,15 @@ public class DatasetFilter implements Filter {
         if (!requestMethod.equals("OPTIONS") && requestURI.startsWith(PREFIX)) {
             var workspaceName = extractWorkspaceNameFromURI(httpRequest.getRequestURI());
             if (!hasDatasetAccess(requestMethod, requestURI, workspaceName)) {
-                throw new DatasetAccessDeniedException(
-                        SessionContext.getSessionId(), workspaceName);
+                logger.warn(
+                        "Refused {} request \"{}\": the session has no such workspace.",
+                        requestMethod,
+                        requestURI);
+                // An exception thrown in a filter does not reach the exception handlers of the
+                // controllers and ends as a 500.
+                ((HttpServletResponse) servletResponse)
+                        .sendError(HttpServletResponse.SC_FORBIDDEN, "Unknown workspace");
+                return;
             }
         }
 
