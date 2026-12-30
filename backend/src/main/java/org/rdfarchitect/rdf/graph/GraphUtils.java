@@ -22,6 +22,7 @@ import lombok.NoArgsConstructor;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Property;
@@ -37,6 +38,7 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /** Utility class for graph operations */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -84,6 +86,30 @@ public class GraphUtils {
                 if (follow && visited.add(object)) {
                     pending.push(object.asResource());
                 }
+            }
+        }
+    }
+
+    public static Node commentForComparison(Node value) {
+        if (!value.isLiteral() || !RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())) {
+            return value;
+        }
+        return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
+    }
+
+    /**
+     * Replaces the value of every {@code rdfs:comment} in a graph.
+     *
+     * @param graph the graph to change
+     * @param transform returns the new value for a stored one
+     */
+    public static void mapComments(Graph graph, UnaryOperator<Node> transform) {
+        for (var triple : graph.find(Node.ANY, RDFS.comment.asNode(), Node.ANY).toList()) {
+            var value = triple.getObject();
+            var replacement = transform.apply(value);
+            if (!replacement.equals(value)) {
+                graph.delete(triple);
+                graph.add(triple.getSubject(), triple.getPredicate(), replacement);
             }
         }
     }

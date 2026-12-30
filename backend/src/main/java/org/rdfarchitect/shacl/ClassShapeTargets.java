@@ -25,8 +25,8 @@ import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 
-import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -80,7 +80,7 @@ public record ClassShapeTargets(Target target, List<Target> superClasses) {
         var classResource =
                 ontology.listSubjectsWithProperty(RDFA.uuid, classUUID.toString()).next();
         var superClasses =
-                superClassesOf(classResource).stream()
+                CIMClassUtils.listSuperClasses(classResource).stream()
                         .filter(superClass -> superClass.hasProperty(RDFA.uuid))
                         .map(ClassShapeTargets::targetOf)
                         .toList();
@@ -138,7 +138,7 @@ public record ClassShapeTargets(Target target, List<Target> superClasses) {
                                                 inversePropertiesOf(ontology, property.getURI())))
                         .toList();
         var superClassLabels = new LinkedHashSet<String>();
-        superClassesOf(classResource)
+        CIMClassUtils.listSuperClasses(classResource)
                 .forEach(superClass -> superClassLabels.addAll(labelsOf(superClass)));
         return new Target(
                 UUID.fromString(classResource.getProperty(RDFA.uuid).getString()),
@@ -146,25 +146,6 @@ public record ClassShapeTargets(Target target, List<Target> superClasses) {
                 attributes,
                 associations,
                 superClassLabels);
-    }
-
-    /** The superclasses of a class, all levels up, the nearest first. */
-    private static List<Resource> superClassesOf(Resource classResource) {
-        var found = new LinkedHashSet<Resource>();
-        var queue = new ArrayDeque<Resource>(List.of(classResource));
-        while (!queue.isEmpty()) {
-            classResource
-                    .getModel()
-                    .listObjectsOfProperty(queue.pop(), RDFS.subClassOf)
-                    .filterKeep(RDFNode::isURIResource)
-                    .mapWith(RDFNode::asResource)
-                    .toList()
-                    .stream()
-                    .sorted(Comparator.comparing(Resource::getURI))
-                    .filter(found::add)
-                    .forEach(queue::add);
-        }
-        return List.copyOf(found);
     }
 
     private static List<String> labelsOf(Resource classResource) {

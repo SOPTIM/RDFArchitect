@@ -2,7 +2,8 @@
 # associations in them, and the associations from a class of the schema to an external class,
 # whose label contains a search term. An external package has a UUID but no label. Every result
 # has an external package, so the mode "none" matches nothing. A resource with several stereotypes
-# or packages spans several rows.
+# or packages spans several rows; for an association between two external packages, the row with the
+# package of its class comes first.
 # Parameters, named without "?" because ParameterizedSparqlString also replaces them in comments:
 # - searchTerm: the text to search for, case-insensitive
 # - packageFilterMode: "any" for all resources, "none" for resources without a package, "uuid"
@@ -12,18 +13,20 @@ PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 
-SELECT DISTINCT ?uri ?uuid ?label ?typeURI ?typeUUID ?typeLabel ?packageURI
+SELECT ?uri ?uuid ?label ?typeURI ?typeUUID ?typeLabel ?packageURI
        (IF(contains(str(?packageURI), "#"),
            strafter(str(?packageURI), "#"),
            str(?packageURI)) AS ?packageLabel)
        ?packageUUID ?domainURI ?domainLabel ?domainUUID ?stereotype
 WHERE {
   {
-    # External packages
-    ?uri <http://example.org#uuid> ?uuid .
-    FILTER NOT EXISTS {
-      ?uri rdfs:label ?anyLabel ;
-           rdf:type ?anyType .
+    # External packages. The nested group selects them before the labels are built.
+    {
+      ?uri <http://example.org#uuid> ?uuid .
+      FILTER NOT EXISTS {
+        ?uri rdfs:label ?anyLabel ;
+             rdf:type ?anyType .
+      }
     }
 
     BIND(?uri AS ?packageURI)
@@ -38,7 +41,41 @@ WHERE {
   }
   UNION
   {
-    # Other external resources
+    # Other external resources. Starts at the external packages because a schema has few of them.
+    {
+      SELECT DISTINCT ?packageURI ?packageUUID
+      WHERE {
+        ?anyMember cims:belongsToCategory ?packageURI .
+        ?packageURI <http://example.org#uuid> ?packageUUID .
+        FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
+      }
+    }
+
+    {
+      # External classes
+      ?uri cims:belongsToCategory ?packageURI .
+      BIND(1 AS ?packageRank)
+    }
+    UNION
+    {
+      # Attributes of external classes and associations between external classes
+      ?domainURI cims:belongsToCategory ?packageURI .
+      ?uri rdfs:domain ?domainURI .
+      ?domainURI rdfs:label ?domainLabel .
+      ?domainURI <http://example.org#uuid> ?domainUUID .
+      BIND(2 AS ?packageRank)
+    }
+    UNION
+    {
+      # Associations from a class of the schema to an external class
+      ?rangeURI cims:belongsToCategory ?packageURI .
+      ?uri rdfs:range ?rangeURI .
+      ?uri rdfs:domain ?domainURI .
+      ?domainURI rdfs:label ?domainLabel .
+      ?domainURI <http://example.org#uuid> ?domainUUID .
+      BIND(3 AS ?packageRank)
+    }
+
     ?uri <http://example.org#uuid> ?uuid ;
          rdfs:label ?label ;
          rdf:type ?typeURI .
@@ -47,34 +84,6 @@ WHERE {
     OPTIONAL { ?typeURI rdfs:label ?typeLabel }
     OPTIONAL { ?typeURI <http://example.org#uuid> ?typeUUID }
     OPTIONAL { ?uri cims:stereotype ?stereotype }
-
-    {
-      # External classes
-      ?uri cims:belongsToCategory ?packageURI .
-      ?packageURI <http://example.org#uuid> ?packageUUID .
-      FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
-    }
-    UNION
-    {
-      # External attributes and associations
-      ?uri rdfs:domain ?domainURI .
-      ?domainURI rdfs:label ?domainLabel .
-      ?domainURI <http://example.org#uuid> ?domainUUID .
-
-      {
-        # Attributes of external classes and associations between external classes
-        ?domainURI cims:belongsToCategory ?packageURI .
-      }
-      UNION
-      {
-        # Associations from a class of the schema to an external class
-        ?uri rdfs:range ?rangeURI .
-        ?rangeURI cims:belongsToCategory ?packageURI .
-      }
-
-      ?packageURI <http://example.org#uuid> ?packageUUID .
-      FILTER NOT EXISTS { ?packageURI rdfs:label ?anyPackageLabel }
-    }
   }
 
   FILTER(
@@ -83,4 +92,4 @@ WHERE {
     || (?packageFilterMode = "uuid" && str(?packageUUID) = ?filterPackageUUID)
   )
 }
-ORDER BY ?label
+ORDER BY ?label ?packageRank

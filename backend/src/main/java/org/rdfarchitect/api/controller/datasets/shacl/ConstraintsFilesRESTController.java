@@ -179,7 +179,9 @@ public class ConstraintsFilesRESTController {
             description =
                     "Imports a Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) or N-Triples (.nt) file."
                             + " Turtle is stored as written without a byte order mark; the other"
-                            + " formats are stored as Turtle under the base name with .ttl. With"
+                            + " formats are stored as Turtle under the base name with .ttl. In a"
+                            + " name that is not allowed, invalid characters become _ and a"
+                            + " reserved name gets a trailing _. With"
                             + " replaceFileId and replaceRevision, the upload replaces the text of"
                             + " that file, which needs the same name. Turtle that does not parse is"
                             + " stored; its parse error is part of the response.",
@@ -197,8 +199,8 @@ public class ConstraintsFilesRESTController {
                         responseCode = "400",
                         description =
                                 "The upload is RDF/XML or N-Triples that does not parse, is"
-                                        + " Turtle but not UTF-8, its name is invalid, or only"
-                                        + " one of replaceFileId and replaceRevision is given."),
+                                        + " Turtle or N-Triples but not UTF-8, or only one of"
+                                        + " replaceFileId and replaceRevision is given."),
                 @ApiResponse(responseCode = "404", description = "The file to replace is unknown."),
                 @ApiResponse(
                         responseCode = "409",

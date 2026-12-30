@@ -22,8 +22,19 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 public interface ImportIntoNewWorkspaceUseCase {
+
+    /**
+     * The files read from a source.
+     *
+     * @param files the graph files to import
+     * @param onWorkspaceKept called with the workspace name once the import stored a schema and was
+     *     not cancelled, before the job reports its end. Not called if the workspace existed before
+     *     the job wrote to it
+     */
+    record SourceFiles(List<MultipartFile> files, Consumer<String> onWorkspaceKept) {}
 
     /** Reads the files to import, on the job's thread. */
     @FunctionalInterface
@@ -33,14 +44,14 @@ public interface ImportIntoNewWorkspaceUseCase {
          * Reads the files.
          *
          * @param cancelled tells whether the job was cancelled; a long read should stop then
-         * @return the graph files to import
+         * @return the graph files to import, and what to do with the workspace if it is kept
          * @throws java.util.concurrent.CancellationException if reading stopped because the job was
          *     cancelled
          * @throws org.springframework.web.server.ResponseStatusException with a 4xx status if the
          *     files cannot be read for a reason the user can act on; its reason becomes the error
          *     message of the job
          */
-        List<MultipartFile> read(BooleanSupplier cancelled);
+        SourceFiles read(BooleanSupplier cancelled);
     }
 
     /**

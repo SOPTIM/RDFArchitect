@@ -24,7 +24,7 @@ import org.apache.jena.arq.querybuilder.UpdateBuilder;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
-import org.apache.jena.rdf.model.Literal;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.ResourceFactory;
@@ -34,7 +34,6 @@ import org.apache.jena.update.UpdateExecutionFactory;
 import org.apache.jena.update.UpdateRequest;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.database.inmemory.SessionDataStore;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMAssociation;
@@ -45,7 +44,6 @@ import org.rdfarchitect.models.cim.data.dto.CIMEnumEntry;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
 import org.rdfarchitect.models.cim.data.dto.relations.AttributeValueNode;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.CIMSDataType;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
@@ -53,10 +51,10 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
 import org.rdfarchitect.rdf.RDFUtils;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -69,11 +67,12 @@ public class CIMUpdates {
     private static final String ANY_4 = "?any4";
 
     /**
-     * replaces a class in a {@link Graph} with a new {@link CIMClassUMLAdapted}
+     * Replaces a class with all its members, see {@link ClassSave}.
      *
      * @param graph The graph to replace the class in.
      * @param prefixMapping The {@link PrefixMapping} of the graph.
-     * @param newClass The new {@link CIMClassUMLAdapted} to replace.
+     * @param newClass The class as the editor sends it. Its URI is set to the one it is saved
+     *     under.
      * @param newValuesAsBlankNode whether to persist new attribute fixed/default values as
      *     blank-node wrappers (existing attributes always keep their existing shape).
      * @return the uuid that a referenced only resource lost because the class took over its uri, or
@@ -85,36 +84,8 @@ public class CIMUpdates {
             PrefixMapping prefixMapping,
             CIMClassUMLAdapted newClass,
             boolean newValuesAsBlankNode) {
-        assertNoPackageWithSameIri(graph, newClass.getUri());
-        var releasedUuid =
-                releaseUriFromExternalResource(graph, newClass.getUri(), newClass.getUuid());
-        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
-        // replace attributes in database
-        var updateAttributes =
-                replaceAttributes(
-                        graph,
-                        prefixMapping,
-                        null,
-                        newClass.getUuid(),
-                        newClass.getAttributes(),
-                        newValuesAsBlankNode);
-        UpdateExecutionFactory.create(updateAttributes, dataset).execute();
-        // replace associations in database
-        var updateAssociations =
-                replaceAssociations(
-                        prefixMapping, null, newClass.getUuid(), newClass.getAssociationPairs());
-        UpdateExecutionFactory.create(updateAssociations.build(), dataset).execute();
-        // replace enum entries in database
-        var updateEnumEntries =
-                replaceEnumEntries(
-                        prefixMapping, null, newClass.getUuid(), newClass.getEnumEntries());
-        UpdateExecutionFactory.create(updateEnumEntries.build(), dataset).execute();
-        // update other references to this class
-        updateReferences(graph, prefixMapping, newClass.getUuid(), newClass.getUri());
-        // replace classObject in database
-        var updateClassBase = replaceClassBase(prefixMapping, null, newClass);
-        UpdateExecutionFactory.create(updateClassBase.build(), dataset).execute();
-        return releasedUuid;
+        return new ClassSave(graph, prefixMapping, newClass.getUuid(), newValuesAsBlankNode)
+                .saveClass(newClass);
     }
 
     public UUID insertClass(Graph graph, PrefixMapping prefixMapping, CIMClass newClass) {
@@ -142,9 +113,7 @@ public class CIMUpdates {
         }
         if (newClass.getComment() != null) {
             classBaseUpdate.addInsert(
-                    newClassURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newClass.getComment()));
+                    newClassURI, RDFS.comment, newClass.getComment().asTypedLiteral());
         }
         if (newClass.getBelongsToCategory() != null) {
             classBaseUpdate.addInsert(
@@ -226,6 +195,8 @@ public class CIMUpdates {
     }
 
     public void deleteClass(Graph graph, PrefixMapping prefixMapping, UUID classUUID) {
+        DerivedDomainUtils.moveToOtherIncludedClass(
+                CIMResourceUtils.findResourceForUuid(graph, classUUID));
         var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
         UpdateExecutionFactory.create(deleteAttributes(prefixMapping, null, classUUID), dataset)
                 .execute();
@@ -235,27 +206,6 @@ public class CIMUpdates {
         UpdateExecutionFactory.create(classBaseDelete.build(), dataset).execute();
 
         deleteUuidIfNotReferencedAnyWhereElse(graph, classUUID);
-    }
-
-    /**
-     * Deletes a single attribute and any blank-node fixed/default value wrappers attached to it.
-     * The wrapper sub-triples ({@code _:b rdfs:Literal "..."}) are not reachable via {@code
-     * attribute SPO}, so they are removed by separate operations bundled into the same {@link
-     * UpdateRequest}.
-     */
-    public UpdateRequest deleteAttribute(
-            PrefixMapping prefixMapping, String schemaName, UUID attributeUUID) {
-        var request = deleteAttributeValueNodes(schemaName, attributeUUID);
-        request.add(
-                new CIMBaseUpdateBuilder()
-                        .addPrefixes(prefixMapping)
-                        .setGraph(schemaName)
-                        .build()
-                        .addWhere(CIMQueryVars.URI, RDFA.uuid, attributeUUID.toString())
-                        .addDelete(CIMQueryVars.URI, "?pre", "?obj")
-                        .addWhere(CIMQueryVars.URI, "?pre", "?obj")
-                        .build());
-        return request;
     }
 
     /**
@@ -284,27 +234,18 @@ public class CIMUpdates {
                         // would fire for every triple in the graph and duplicate any blank-node
                         // value wrappers (which produce a fresh blank-node id per match).
                         .addBind("1", "?__insertAttribute");
-
         return appendInsertAttribute(baseUpdate, attribute);
     }
 
-    /**
-     * Replaces a single attribute: delete (including any blank-node value wrappers) followed by
-     * insert. See {@link #deleteAttribute} for why the blank-node cleanup is part of the delete.
-     * The fixed/default value shape and XSD datatype are resolved against {@code graph} via {@link
-     * AttributeFixedDefaultResolver} (caller must hold an open transaction).
-     */
-    public UpdateRequest replaceAttribute(
+    /** Replaces a single attribute of the class, or adds it, see {@link ClassSave}. */
+    public void replaceAttribute(
             Graph graph,
             PrefixMapping prefixMapping,
-            String schemaName,
+            UUID classUUID,
             CIMAttribute attribute,
             boolean newValuesAsBlankNode) {
-        var request = deleteAttribute(prefixMapping, schemaName, attribute.getUuid());
-        request.add(
-                insertAttribute(graph, prefixMapping, schemaName, attribute, newValuesAsBlankNode)
-                        .build());
-        return request;
+        new ClassSave(graph, prefixMapping, classUUID, newValuesAsBlankNode)
+                .saveAttribute(attribute);
     }
 
     private UpdateBuilder appendInsertAttribute(UpdateBuilder baseUpdate, CIMAttribute attribute) {
@@ -334,10 +275,7 @@ public class CIMUpdates {
         }
         // comment
         if (attribute.getComment() != null) {
-            baseUpdate.addInsert(
-                    newURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(attribute.getComment()));
+            baseUpdate.addInsert(newURI, RDFS.comment, attribute.getComment().asTypedLiteral());
         }
         // isFixed
         appendValueNode(baseUpdate, newURI, CIMS.isFixed, attribute.getFixedValue());
@@ -392,33 +330,17 @@ public class CIMUpdates {
     }
 
     /**
-     * Replaces all attributes of the given class: delete (including any blank-node value wrappers)
-     * followed by one insert per new attribute. See {@link #deleteAttributes} for why the
-     * blank-node cleanup is part of the delete. Each attribute's fixed/default value shape and XSD
-     * datatype are resolved against {@code graph} via {@link AttributeFixedDefaultResolver} (caller
-     * must hold an open transaction).
+     * Replaces all attributes of the given class, see {@link ClassSave}. Attributes the class
+     * editor shows and that are not in the list are deleted; attributes it cannot show stay.
      */
-    public UpdateRequest replaceAttributes(
+    public void replaceAttributes(
             Graph graph,
             PrefixMapping prefixMapping,
-            String schemaName,
             UUID classUUID,
             List<CIMAttribute> attributes,
             boolean newValuesAsBlankNode) {
-        var request = deleteAttributes(prefixMapping, schemaName, classUUID);
-        for (CIMAttribute attribute : attributes) {
-            // Reuse the already-resolved attribute shape; pass the same flag for symmetry but the
-            // resolver's existing-shape branch makes this a no-op for already-resolved nodes.
-            request.add(
-                    insertAttribute(
-                                    graph,
-                                    prefixMapping,
-                                    schemaName,
-                                    attribute,
-                                    newValuesAsBlankNode)
-                            .build());
-        }
-        return request;
+        new ClassSave(graph, prefixMapping, classUUID, newValuesAsBlankNode)
+                .saveAttributes(attributes);
     }
 
     private static final String VAR_ATTRIBUTE = "?__attribute";
@@ -432,35 +354,8 @@ public class CIMUpdates {
 
     /**
      * Builds SPARQL updates that remove any blank-node fixed/default value wrappers attached to the
-     * attribute identified by {@code attributeUUID}. Uses {@link UpdateBuilder} so {@code
-     * attributeUUID} flows through Jena's node coercion rather than being interpolated into a
-     * SPARQL string. One operation is emitted per value predicate (UpdateBuilder has no VALUES
-     * clause primitive), and they are bundled into a single {@link UpdateRequest}.
-     */
-    private UpdateRequest deleteAttributeValueNodes(String schemaName, UUID attributeUUID) {
-        var request = new UpdateRequest();
-        if (attributeUUID == null) {
-            return request;
-        }
-        for (var predicate : VALUE_NODE_PREDICATES) {
-            request.add(
-                    new CIMBaseUpdateBuilder()
-                            .setGraph(schemaName)
-                            .build()
-                            .addDelete(VAR_BLANK, VAR_BLANK_P, VAR_BLANK_O)
-                            .addWhere(VAR_ATTRIBUTE, RDFA.uuid, attributeUUID.toString())
-                            .addWhere(VAR_ATTRIBUTE, predicate, VAR_BLANK)
-                            .addWhere(VAR_BLANK, VAR_BLANK_P, VAR_BLANK_O)
-                            .addFilter(new ExprFactory().isBlank(VAR_BLANK))
-                            .build());
-        }
-        return request;
-    }
-
-    /**
-     * Same as {@link #deleteAttributeValueNodes(String, UUID)} but for every attribute belonging to
-     * the given class. {@code classUUID} is passed through Jena's node coercion rather than
-     * interpolated.
+     * attributes of the given class. One operation is emitted per value predicate (UpdateBuilder
+     * has no VALUES clause primitive), and they are bundled into a single {@link UpdateRequest}.
      */
     private UpdateRequest deleteAttributeValueNodesForClass(String schemaName, UUID classUUID) {
         var request = new UpdateRequest();
@@ -484,21 +379,6 @@ public class CIMUpdates {
         return request;
     }
 
-    public UpdateBuilder deleteAssociation(
-            PrefixMapping prefixMapping, String schemaName, UUID fromAssociationUUID) {
-        // init baseUpdate
-        var baseUpdate =
-                new CIMBaseUpdateBuilder().addPrefixes(prefixMapping).setGraph(schemaName).build();
-
-        return baseUpdate
-                .addDelete(CIMQueryVars.URI, ANY_1, ANY_2)
-                .addDelete(CIMQueryVars.Inverse.URI, ANY_3, ANY_4)
-                .addWhere(CIMQueryVars.URI, RDFA.uuid, fromAssociationUUID.toString())
-                .addWhere(CIMQueryVars.URI, CIMS.inverseRoleName, CIMQueryVars.Inverse.URI)
-                .addWhere(CIMQueryVars.URI, ANY_1, ANY_2)
-                .addWhere(CIMQueryVars.Inverse.URI, ANY_3, ANY_4);
-    }
-
     public UpdateBuilder insertAssociation(
             PrefixMapping prefixMapping, String schemaName, CIMAssociationPair associationPair) {
         var baseUpdate =
@@ -511,12 +391,28 @@ public class CIMUpdates {
         return appendInsertAssociationPair(baseUpdate, associationPair);
     }
 
-    public UpdateBuilder replaceAssociation(
-            PrefixMapping prefixMapping, String schemaName, CIMAssociationPair associationPair) {
-        var baseUpdate =
-                deleteAssociation(prefixMapping, schemaName, associationPair.getFrom().getUuid());
+    /**
+     * Replaces an association and its inverse, or adds them, see {@link ClassSave}. New ends get a
+     * uuid.
+     */
+    public void replaceAssociation(
+            Graph graph,
+            PrefixMapping prefixMapping,
+            UUID classUUID,
+            CIMAssociationPair associationPair) {
+        new ClassSave(graph, prefixMapping, classUUID, false).saveAssociation(associationPair);
+    }
 
-        return appendInsertAssociationPair(baseUpdate, associationPair);
+    /**
+     * Replaces all associations of a class, see {@link ClassSave}. Associations the class editor
+     * shows and that are not in the list are deleted; associations it cannot show stay.
+     */
+    public void replaceAssociations(
+            Graph graph,
+            PrefixMapping prefixMapping,
+            UUID classUUID,
+            List<CIMAssociationPair> associationPairs) {
+        new ClassSave(graph, prefixMapping, classUUID, false).saveAssociations(associationPairs);
     }
 
     private UpdateBuilder appendInsertAssociationPair(
@@ -561,7 +457,7 @@ public class CIMUpdates {
             baseUpdate.addInsert(
                     association.getUri().toNode(),
                     RDFS.comment,
-                    asLiteralWithOptionalNormalization(association.getComment()));
+                    association.getComment().asTypedLiteral());
         }
         for (CIMSStereotype stereotype : association.getStereotypes()) {
             baseUpdate.addInsert(
@@ -569,37 +465,6 @@ public class CIMUpdates {
                     CIMS.stereotype,
                     RDFUtils.wrapURLorLiteral(stereotype.getStereotype()));
         }
-    }
-
-    private UpdateBuilder deleteAssociations(
-            PrefixMapping prefixMapping, String schemaName, UUID classUUID) {
-        // init baseUpdate
-        var baseUpdate =
-                new CIMBaseUpdateBuilder().addPrefixes(prefixMapping).setGraph(schemaName).build();
-        return baseUpdate
-                .addDelete(CIMQueryVars.URI, ANY_1, ANY_2)
-                .addDelete(CIMQueryVars.Inverse.URI, ANY_3, ANY_4)
-                .addWhere(CIMQueryVars.DOMAIN_URI, RDFA.uuid, classUUID.toString())
-                .addWhere(CIMQueryVars.URI, RDFS.domain, CIMQueryVars.DOMAIN_URI)
-                .addWhere(CIMQueryVars.URI, ANY_1, ANY_2)
-                .addWhere(CIMQueryVars.URI, CIMS.inverseRoleName, CIMQueryVars.Inverse.URI)
-                .addWhere(CIMQueryVars.Inverse.URI, ANY_3, ANY_4);
-    }
-
-    public UpdateBuilder replaceAssociations(
-            PrefixMapping prefixMapping,
-            String schemaName,
-            UUID classUUID,
-            List<CIMAssociationPair> associationPairs) {
-        var baseUpdate = CIMUpdates.deleteAssociations(prefixMapping, schemaName, classUUID);
-        var seenFromUUIDs = new HashSet<UUID>();
-        for (CIMAssociationPair associationPair : associationPairs) {
-            seenFromUUIDs.add(associationPair.getFrom().getUuid());
-            if (!seenFromUUIDs.contains(associationPair.getTo().getUuid())) {
-                appendInsertAssociationPair(baseUpdate, associationPair);
-            }
-        }
-        return baseUpdate;
     }
 
     public UpdateBuilder deleteAttributesOfType(
@@ -612,14 +477,6 @@ public class CIMUpdates {
                 .addDelete(CIMQueryVars.URI, ANY_1, ANY_2)
                 .addWhere(CIMQueryVars.URI, RDFS.range, CIMQueryVars.RANGE_URI)
                 .addWhere(CIMQueryVars.URI, ANY_1, ANY_2);
-    }
-
-    public UpdateBuilder replaceClassBase(
-            PrefixMapping prefixMapping, String schemaName, CIMClass newClass) {
-        return insertClass(prefixMapping, schemaName, newClass)
-                .addDelete(CIMQueryVars.URI, "?pre", "?obj")
-                .addWhere(CIMQueryVars.URI, RDFA.uuid, newClass.getUuid().toString())
-                .addOptional(CIMQueryVars.URI, "?pre", "?obj");
     }
 
     public UpdateBuilder deleteBase(
@@ -653,9 +510,7 @@ public class CIMUpdates {
         }
         if (newEnumEntry.getComment() != null) {
             baseUpdate.addInsert(
-                    newEnumEntryURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newEnumEntry.getComment()));
+                    newEnumEntryURI, RDFS.comment, newEnumEntry.getComment().asTypedLiteral());
         }
         if (newEnumEntry.getStereotype() != null) {
             baseUpdate.addInsert(newEnumEntryURI, CIMS.stereotype, CIMStereotypes.enumLiteral);
@@ -690,38 +545,25 @@ public class CIMUpdates {
                 .addWhere(CIMQueryVars.URI, ANY_1, ANY_2);
     }
 
-    public UpdateBuilder replaceEnumEntries(
-            PrefixMapping prefixMapping,
-            String schemaName,
-            UUID classUUID,
-            List<CIMEnumEntry> enumEntries) {
-        var baseUpdate = CIMUpdates.deleteEnumEntries(prefixMapping, schemaName, classUUID);
-        for (CIMEnumEntry enumEntry : enumEntries) {
-            appendInsertEnumEntry(baseUpdate, enumEntry);
-        }
-        return baseUpdate;
-    }
-
-    public void replaceEnumEntry(Graph graph, PrefixMapping prefixMapping, CIMEnumEntry enumEntry) {
-        deleteEnumEntry(graph, prefixMapping, enumEntry.getUuid());
-        insertEnumEntry(graph, prefixMapping, enumEntry);
+    /** Replaces an enum entry of the class, or adds it, see {@link ClassSave}. */
+    public void replaceEnumEntry(
+            Graph graph, PrefixMapping prefixMapping, UUID classUUID, CIMEnumEntry enumEntry) {
+        new ClassSave(graph, prefixMapping, classUUID, false).saveEnumEntry(enumEntry);
     }
 
     public void replacePackage(Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
-        assertNoClassWithSameIri(graph, newPackage.getUri());
-        // update belongsToCategory references from classes
+        var insert = packageInsert(graph, prefixMapping, newPackage);
         updateReferences(graph, prefixMapping, newPackage.getUuid(), newPackage.getUri());
-
-        // delete old package
         deletePackage(graph, prefixMapping, newPackage.getUuid());
-
-        // insert new package
-        insertPackage(graph, prefixMapping, newPackage);
+        executeInsert(graph, insert);
     }
 
     public void insertPackage(Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
-        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
+        executeInsert(graph, packageInsert(graph, prefixMapping, newPackage));
+    }
 
+    private UpdateBuilder packageInsert(
+            Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
         var newPackageURI = newPackage.getUri().toNode();
         assertNoClassWithSameIri(graph, newPackage.getUri());
         var packageUpdateBuilder =
@@ -733,14 +575,13 @@ public class CIMUpdates {
             packageUpdateBuilder.addInsert(
                     newPackageURI, RDFA.uuid, newPackage.getUuid().toString());
         }
-        if (newPackage.getComment() != null) {
-            packageUpdateBuilder.addInsert(
-                    newPackageURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newPackage.getComment()));
-        }
+        appendPackageComment(graph, packageUpdateBuilder, newPackage);
+        return packageUpdateBuilder;
+    }
 
-        UpdateExecutionFactory.create(packageUpdateBuilder.build(), dataset).execute();
+    private void executeInsert(Graph graph, UpdateBuilder insert) {
+        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
+        UpdateExecutionFactory.create(insert.build(), dataset).execute();
     }
 
     public void deletePackage(Graph graph, PrefixMapping prefixMapping, UUID packageUUID) {
@@ -786,28 +627,32 @@ public class CIMUpdates {
     }
 
     /**
-     * Prepares the target URI of a rename for its new owner. A URI that is only referenced by other
-     * resources carries a {@code rdfa:uuid} of its own; that identity is dropped so the renamed
-     * resource becomes the single owner of the URI. A URI that is still owned by another existing
-     * resource cannot be taken over.
+     * Prepares a URI for its new owner. A URI that is only referenced by other resources, or is
+     * left over from a deleted resource, carries a {@code rdfa:uuid} of its own; that identity is
+     * dropped so the new owner becomes the single owner of the URI. A URI with any other statement
+     * of its own cannot be taken over.
      *
+     * @param graph The graph that contains the URI.
+     * @param uri The URI to take over.
+     * @param newOwnerUuid The uuid of the resource that takes over the URI.
      * @return the dropped uuid, or {@code null} if the uri carried no foreign identity.
+     * @throws ResourceConflictException if the URI has any other statement of its own.
      */
-    private UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
+    public UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
         var model = ModelFactory.createModelForGraph(graph);
         var resource = model.getResource(uri.toString());
+        if (!CIMResourceUtils.isExternalResource(resource)) {
+            throw new ResourceConflictException(
+                    "Cannot save "
+                            + uri
+                            + " because another resource with the same IRI already exists.");
+        }
         var foreignUuids =
                 resource.listProperties(RDFA.uuid).toList().stream()
                         .filter(stmt -> !stmt.getString().equals(newOwnerUuid.toString()))
                         .toList();
         if (foreignUuids.isEmpty()) {
             return null;
-        }
-        if (!CIMResourceUtils.isExternalResource(resource)) {
-            throw new ResourceConflictException(
-                    "Cannot rename resource to "
-                            + uri
-                            + " because another resource with the same IRI already exists.");
         }
         model.remove(foreignUuids);
         return UUID.fromString(foreignUuids.getFirst().getString());
@@ -834,12 +679,35 @@ public class CIMUpdates {
         }
     }
 
-    private Literal asLiteralWithOptionalNormalization(RDFSComment comment) {
+    /**
+     * Adds the comment of a package. The editor sends only text, so unchanged text keeps the stored
+     * literals with their datatypes.
+     */
+    private void appendPackageComment(Graph graph, UpdateBuilder update, CIMPackage newPackage) {
+        var comment = newPackage.getComment();
         if (comment == null) {
-            return null;
+            return;
         }
-        return UserSettingsContext.get().normalizeComments()
-                ? comment.asTypedLiteral()
-                : comment.asLiteral();
+        var subject = newPackage.getUri().toNode();
+        var stored = findStoredComments(graph, newPackage.getUuid());
+        if (stored.stream()
+                .anyMatch(node -> node.getLiteralLexicalForm().equals(comment.getValue()))) {
+            stored.forEach(node -> update.addInsert(subject, RDFS.comment, node));
+        } else {
+            update.addInsert(subject, RDFS.comment, comment.asTypedLiteral());
+        }
+    }
+
+    private List<Node> findStoredComments(Graph graph, UUID uuid) {
+        if (uuid == null) {
+            return List.of();
+        }
+        var id = NodeFactory.createLiteralString(uuid.toString());
+        return graph.stream(Node.ANY, RDFA.uuid.asNode(), id)
+                .map(Triple::getSubject)
+                .flatMap(subject -> graph.stream(subject, RDFS.comment.asNode(), Node.ANY))
+                .map(Triple::getObject)
+                .filter(Node::isLiteral)
+                .toList();
     }
 }
