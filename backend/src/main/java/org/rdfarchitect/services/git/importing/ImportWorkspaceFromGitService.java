@@ -19,6 +19,8 @@ package org.rdfarchitect.services.git.importing;
 
 import lombok.RequiredArgsConstructor;
 
+import org.apache.jena.query.ReadWrite;
+import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.api.dto.git.GitImportRequestMapper;
 import org.rdfarchitect.database.DatabasePort;
@@ -108,7 +110,24 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
                         .map(ImportWorkspaceFromGitService::toMultipartFile)
                         .toList();
         return new SourceFiles(
-                files, workspaceName -> databasePort.setGitLink(workspaceName, gitLink));
+                files,
+                workspaceName -> {
+                    databasePort.setGitLink(workspaceName, gitLink);
+                    keepOnlyPrefixesOfSchemas(workspaceName);
+                });
+    }
+
+    /** Removes the default prefixes of a new workspace that none of the imported files declares. */
+    private void keepOnlyPrefixesOfSchemas(String workspaceName) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
+            var prefixes = new PrefixMappingImpl();
+            for (var schemaName : transaction.schemaNames()) {
+                prefixes.setNsPrefixes(
+                        transaction.graph(schemaName).getRdfGraph().getPrefixMapping());
+            }
+            transaction.setPrefixes(prefixes);
+            transaction.commitWithoutHistory();
+        }
     }
 
     /** Checked before fetching, so that a taken name does not cost a download. */

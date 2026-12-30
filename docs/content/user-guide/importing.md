@@ -80,7 +80,7 @@ A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape*
 - Matching graphs need no message. An `rdf:XMLLiteral` comment matches an `xsd:string` comment if their text, including any XML markup, is identical. Differences in whitespace and language tags still count.
 - If only the `Package_` prefix differs in package names or labels, the summary shows an information note. Other differences and missing, unreadable, ambiguous or not comparable files produce warnings. The saved schema is kept in every case.
 - If the folder contains several workspace files, choose another folder or move each workspace into its own folder in Git.
-- If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
+- If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts). The workspace gets only the prefixes of these files, without the [defaults](/user-guide/namespaces#defaults-and-rules) of a new workspace.
 
 **Access and import**
 
