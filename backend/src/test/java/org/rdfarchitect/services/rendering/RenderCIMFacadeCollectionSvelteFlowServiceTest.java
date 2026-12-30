@@ -208,6 +208,19 @@ class RenderCIMFacadeCollectionSvelteFlowServiceTest {
     }
 
     @Test
+    void renderUML_classWithLabelsInTwoLanguages_rendersItOnceWithItsEnglishLabel() {
+        model.getResource(NS + "Child").addProperty(RDFS.label, "Ableitung", "de");
+
+        var result =
+                (SvelteFlowDTO)
+                        renderer.renderUML(facade, coreFilter(), null, List.of(), null, null);
+
+        assertThat(result.getNodes())
+                .extracting(node -> node.getData().getLabel())
+                .containsExactlyInAnyOrder("Root", "Base", "Child", "PhaseCode", "Terminal");
+    }
+
+    @Test
     @DisplayName("marks a deleted class that is still referenced by a kept association as external")
     void marksReferencedOnlyAssociationTargetAsExternal() {
         var deleted = model.createResource(NS + "Deleted");

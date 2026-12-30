@@ -17,11 +17,13 @@
 
 package org.rdfarchitect.models.cim.data.dto.facade;
 
+import org.apache.jena.rdf.model.Literal;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.models.cim.data.CIMObjectFactory;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
@@ -30,8 +32,10 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 abstract class CIMResource implements ICIMResource {
 
@@ -85,53 +89,49 @@ abstract class CIMResource implements ICIMResource {
 
     @Override
     public RDFSLabel getLabel() {
-        var node = getUniqueJenaPropertyNode(RDFS.label);
-        if (node == null) {
+        var label = getLabelOrNull();
+        if (label == null) {
             throw new IllegalStateException(
-                    "Required property "
+                    "No literal found for required property "
                             + RDFS.label
-                            + " not found for resource with UUID "
+                            + " of resource with UUID "
                             + uuid
                             + ".");
         }
-        if (!node.isLiteral()) {
-            throw new IllegalStateException(
-                    "Label for resource with UUID " + uuid + " is not a literal.");
-        }
-        return asLabel(node);
+        return label;
     }
 
     /**
      * The label of this resource, or null when the model holds none. For the places a label is nice
      * to have rather than required, such as a diagram label that is simply left out when the
-     * resource has none.
+     * resource has none. Of several labels, {@link CIMObjectFactory#SHOWN_LABEL_FIRST} decides.
      *
      * @return the label of this resource, or null
      */
     @Override
     public RDFSLabel getLabelOrNull() {
-        var node = getUniqueJenaPropertyNode(RDFS.label);
-        return node != null && node.isLiteral() ? asLabel(node) : null;
+        return getLiterals(RDFS.label)
+                .map(literal -> new RDFSLabel(literal.getString(), literal.getLanguage()))
+                .min(CIMObjectFactory.SHOWN_LABEL_FIRST)
+                .orElse(null);
     }
 
-    private RDFSLabel asLabel(RDFNode node) {
-        var langLiteral = node.asLiteral();
-        return new RDFSLabel(langLiteral.getString(), langLiteral.getLanguage());
-    }
-
+    /**
+     * The comment of this resource, or null when the model holds none. Of several comments, the
+     * first in alphabetical order is returned.
+     *
+     * @return the comment of this resource, or null
+     */
     @Override
     public RDFSComment getComment() {
-        var node = getUniqueJenaPropertyNode(RDFS.comment);
-        if (node == null) {
-            return null;
-        }
-        if (!node.isLiteral()) {
-            throw new IllegalStateException(
-                    "Comment for resource with UUID " + uuid + " is not a literal.");
-        }
-        var langLiteral = node.asLiteral();
-        return new RDFSComment(
-                langLiteral.getString(), new URI(langLiteral.getDatatype().getURI()));
+        return getLiterals(RDFS.comment)
+                .min(Comparator.comparing(Literal::getString))
+                .map(
+                        literal ->
+                                new RDFSComment(
+                                        literal.getString(),
+                                        new URI(literal.getDatatype().getURI())))
+                .orElse(null);
     }
 
     // helper
@@ -163,6 +163,12 @@ abstract class CIMResource implements ICIMResource {
     protected List<RDFNode> getJenaPropertyNodes(Property property) {
         var resource = getJenaResource();
         return model.listObjectsOfProperty(resource, property).toList();
+    }
+
+    private Stream<Literal> getLiterals(Property property) {
+        return getJenaPropertyNodes(property).stream()
+                .filter(RDFNode::isLiteral)
+                .map(RDFNode::asLiteral);
     }
 
     protected RDFNode getUniqueJenaPropertyNode(Property property) {

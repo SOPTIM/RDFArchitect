@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedDTO;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
+import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
@@ -67,6 +68,13 @@ class QueryGraphServiceTest {
                         .setGraphName(graphIdentifier.schemaName())
                         .build();
         TestWorkspaces.createGraph(databasePort, graphIdentifier, graphSource.graph());
+    }
+
+    @Test
+    void listInternalPackages_severalLabelsAndComments_returnsEachPackageOnce() {
+        assertThat(queryGraphService.listInternalPackages(graphIdentifier))
+                .extracting(PackageDTO::getLabel)
+                .containsExactlyInAnyOrder("Core", "ChildPackage", "default");
     }
 
     @Test

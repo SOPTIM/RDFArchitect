@@ -95,8 +95,7 @@ public class CIMAttribute extends CIMResource implements ICIMAttribute {
             return false;
         }
 
-        var label = getUniqueObjectOrNull(resource, RDFS.label);
-        return label != null && label.isLiteral();
+        return getLabelOrNull() != null;
     }
 
     @Override

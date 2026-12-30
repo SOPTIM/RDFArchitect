@@ -19,7 +19,6 @@ package org.rdfarchitect.models.cim.data.dto.facade;
 
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.Resource;
-import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 
@@ -47,10 +46,8 @@ public class CIMClassCategory extends CIMResource implements ICIMClassCategory {
 
     @Override
     public RDFSLabel getLabel() {
-        if (getUniqueJenaPropertyNode(RDFS.label) == null) {
-            return new RDFSLabel(getUri().getSuffix());
-        }
-        return super.getLabel();
+        var label = getLabelOrNull();
+        return label != null ? label : new RDFSLabel(getUri().getSuffix());
     }
 
     @Override

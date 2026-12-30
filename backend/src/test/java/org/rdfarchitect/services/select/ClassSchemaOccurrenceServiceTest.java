@@ -117,13 +117,38 @@ class ClassSchemaOccurrenceServiceTest {
         assertThat(target.stub()).isNull();
     }
 
+    @Test
+    void listSchemaOccurrences_classWithLabelsAndCommentsInTwoLanguages_returnsOneOfEach() {
+        createTurtleGraph(
+                new GraphIdentifier(DATASET, "http://example.org/two-languages"),
+                """
+                @prefix ex:   <http://example.org#> .
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+                ex:Child a rdfs:Class ;
+                    ex:uuid "2c9916ee-a33e-4a2a-a0b8-ad1ba1322ffe" ;
+                    rdfs:label "Ableitung"@de , "Child"@en ;
+                    rdfs:comment "Eine Klasse"@de , "A class"@en .
+                """);
+
+        var occurrences = service.listSchemaOccurrences(DATASET, CHILD_UUID);
+
+        var occurrence =
+                occurrences.stream()
+                        .filter(o -> o.schemaName().equals("http://example.org/two-languages"))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(occurrence.stub().label()).isEqualTo("Child");
+        assertThat(occurrence.stub().comment()).isEqualTo("A class");
+    }
+
     /**
      * A class is offered under the name the navigation tree shows its schema under, so the
      * occurrence has to carry what the profile calls itself and not just its keyword.
      */
     @Test
     void listSchemaOccurrences_namesEachSchemaTheWayTheSchemaPickersDo() {
-        createProfileGraph(new GraphIdentifier(DATASET, "http://example.org/named"));
+        createTurtleGraph(new GraphIdentifier(DATASET, "http://example.org/named"), NAMED_PROFILE);
 
         var occurrences = service.listSchemaOccurrences(DATASET, CHILD_UUID);
 
@@ -151,9 +176,9 @@ class ClassSchemaOccurrenceServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    private void createProfileGraph(GraphIdentifier graphIdentifier) {
+    private void createTurtleGraph(GraphIdentifier graphIdentifier, String turtle) {
         var graph = GraphFactory.createDefaultGraph();
-        RDFParser.create().source(new StringReader(NAMED_PROFILE)).lang(Lang.TURTLE).parse(graph);
+        RDFParser.create().source(new StringReader(turtle)).lang(Lang.TURTLE).parse(graph);
         TestWorkspaces.createGraph(databasePort, graphIdentifier, graph);
     }
 

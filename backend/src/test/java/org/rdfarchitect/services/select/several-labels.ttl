@@ -4,6 +4,16 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX uml:  <http://iec.ch/TC57/NonStandard/UML#>
 PREFIX ex:   <http://example.org#>
 
+ex:Core
+    rdf:type   cims:ClassCategory ;
+    rdfs:label "Core"@en , "Basis"@de .
+
+ex:ChildPackage
+    rdf:type               cims:ClassCategory ;
+    rdfs:label             "ChildPackage"@en ;
+    rdfs:comment           "First" , "Second" ;
+    cims:belongsToCategory ex:Core .
+
 ex:Child
     rdf:type                  rdfs:Class ;
     rdfs:label                "Child"@en ;

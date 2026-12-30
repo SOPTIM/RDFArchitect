@@ -11,6 +11,7 @@ The diagram shows classes with their properties, associations and inheritance. E
 ## Package diagrams {#package-diagrams}
 
 - Selecting a package in the navigation tree shows its diagram.
+- The tree lists each package once, even if the package or its parent has labels in several languages.
 - With the **External Relations** filter on, it also shows, in grey, classes of other packages that its classes are associated with or inherit from.
 - The **default** package diagram shows the classes that belong to no package.
 
@@ -83,6 +84,7 @@ A hidden edge keeps its course. After **Reset Layout**, hidden edges are drawn s
 
 - **Header:** stereotypes in `«...»` above the class name. A class that is not concrete shows `«abstract»`, an enumeration `«enumeration»`, data types `«CIMDatatype»` or `«Primitive»`. The class's package appears as `Package ::` above its name.
 - **Properties:** `label: Type [multiplicity]`. Enumerations list their enum entries.
+- **Labels in several languages:** the English one. Without an English label, the one without a language, otherwise the first in alphabetical order.
 - **Inheritance:** a line with a hollow triangle at the superclass.
 - **Associations:** a line with multiplicity and role name at each end.
 - **Classes of other packages:** grey background.
