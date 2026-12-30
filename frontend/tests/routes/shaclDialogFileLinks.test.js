@@ -238,8 +238,8 @@ test.each([
     editorState.selectedWorkspace.updateValue("ws");
     editorState.selectedGraph.updateValue("eq");
     const data = MENTIONED_BY[sdk]("applies.ttl");
-    const [group] = data.custom;
-    data.custom = [
+    const [group] = data.files;
+    data.files = [
         { ...group, appliesVia: ["EQ", "SC"] },
         { ...group, fileId: "f2", fileName: "mentions.ttl", appliesVia: [] },
     ];
