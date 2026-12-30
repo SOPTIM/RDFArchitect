@@ -99,6 +99,8 @@ vi.mock("$lib/stores/versionControlStore.ts", () => ({
         canRedo: vi.fn(async () => false),
         canUndo: vi.fn(async () => false),
         refreshAfterReload: vi.fn(async () => {}),
+        knownSteppable: vi.fn(() => false),
+        subscribe: vi.fn(() => () => {}),
     },
 }));
 
