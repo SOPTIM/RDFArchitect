@@ -20,6 +20,8 @@ The GitHub Actions workflows in `.github/workflows/` and what they check. Releas
 
 All Java jobs use Temurin 25, all Node.js jobs Node.js 26. `.github/scripts/resolve_version.sh` sets the version of every build: [Version numbers](/developer-guide/workflow/releases#version-numbers).
 
+Maven Central rate-limits the IP addresses shared by GitHub-hosted runners. Maven on the runners uses `.github/maven-settings.xml` as global settings to download dependencies and plugins from Google's mirror of Maven Central, with six retries on Maven 3.9 and 4.
+
 **Backend CI** runs lint, unit and integration tests, the [OpenAPI drift check](#openapi-drift-check) and the third-party license check. On `main` and tags it pushes the backend image to GHCR.
 
 Every Maven build of the backend fails in the `validate` phase when a test library (JUnit, Mockito, AssertJ, the Spring test modules and others) is in a scope other than `test`, because it would end up in the application jar. The rule is the enforcer execution `ban-test-libraries` in `backend/pom.xml`.
