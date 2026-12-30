@@ -111,22 +111,37 @@ export function isValidDiagramName(diagramName, compareDiagrams) {
  * @returns {string[]} the violations, empty for a valid name
  */
 export function isInvalidSchemaName(name, otherNames) {
+    return nameViolations(name, otherNames, "schema");
+}
+
+/**
+ * What is wrong with the name of a constraints file. The backend applies the schema name rule.
+ *
+ * @param {string} name the name as typed
+ * @param {string[]} otherNames the names of the other constraints files of the workspace
+ * @returns {string[]} the violations, empty for a valid name
+ */
+export function isInvalidConstraintsFileName(name, otherNames) {
+    return nameViolations(name, otherNames, "file");
+}
+
+function nameViolations(name, otherNames, noun) {
     const trimmed = (name ?? "").trim();
     if (!trimmed) {
         return ["must not be empty"];
     }
     if (trimmed.length > SCHEMA_NAME_MAX_LENGTH) {
         return [
-            `A schema name must not be longer than ${SCHEMA_NAME_MAX_LENGTH} characters`,
+            `A ${noun} name must not be longer than ${SCHEMA_NAME_MAX_LENGTH} characters`,
         ];
     }
     if (trimmed.includes(";") || !isValidFilename(trimmed)) {
         return [
-            'A schema name must not contain any of \\ / : * ? " < > | ; and must not be a name reserved by the file system',
+            `A ${noun} name must not contain any of \\ / : * ? " < > | ; and must not be a name reserved by the file system`,
         ];
     }
     if (otherNames?.includes(trimmed)) {
-        return ["A schema with this name already exists"];
+        return [`A ${noun} with this name already exists`];
     }
     return [];
 }

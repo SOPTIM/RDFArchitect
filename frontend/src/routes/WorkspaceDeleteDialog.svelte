@@ -39,7 +39,7 @@
     let { showDialog = $bindable(), workspaceName } = $props();
 
     const baseDeletionDescription =
-        "All schemas and packages inside this workspace will be permanently removed.";
+        "All schemas, packages and constraints files inside this workspace will be permanently removed.";
     let graphs = $state(null);
 
     async function onOpen() {

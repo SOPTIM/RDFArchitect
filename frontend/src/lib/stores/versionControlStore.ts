@@ -67,8 +67,12 @@ type MoveResult = {
 type UnsavedChanges = {
     /** Whether the user is moving something right now, e.g. a class. */
     isBusy: () => boolean;
-    /** Saves the changes right away, resolved once the backend has them. */
-    save: () => Promise<unknown>;
+    /**
+     * Saves the changes right away, resolved once the backend has them. Resolves
+     * `false` if they could not be saved, which holds the move back. Gets the
+     * workspace the move is about to change, and the move.
+     */
+    save: (workspace: string, move: Move) => Promise<unknown>;
 };
 
 const LOG = "[versionControlStore]";
@@ -224,17 +228,22 @@ function createVersionControlStore() {
     /**
      * Saves what the editor has not saved yet. A move while the user is still
      * moving something is not made at all: the drop would save the new place
-     * afterwards anyway and take the redo away.
+     * afterwards anyway and take the redo away. Neither is a move after a save
+     * that failed.
      *
+     * @param workspace the workspace the move is about to change
+     * @param move the move that is about to be made
      * @returns whether the move can go ahead
      */
-    async function saveUnsavedChanges() {
+    async function saveUnsavedChanges(workspace: string, move: Move) {
         const sources = [...unsavedChanges];
         if (sources.some(changes => changes.isBusy())) {
             return false;
         }
-        await Promise.all(sources.map(changes => changes.save()));
-        return true;
+        const saved = await Promise.all(
+            sources.map(changes => changes.save(workspace, move)),
+        );
+        return !saved.includes(false);
     }
 
     function enqueue(perform: () => Promise<MoveResult>) {
@@ -316,7 +325,7 @@ function createVersionControlStore() {
         if (!target) {
             return cannotStart(direction, `No ${direction} target selected.`);
         }
-        if (!(await saveUnsavedChanges())) {
+        if (!(await saveUnsavedChanges(target, direction))) {
             return { error: null, skipped: true };
         }
         let expectedChangeId: string | undefined;
@@ -368,7 +377,7 @@ function createVersionControlStore() {
             if (!target) {
                 return cannotStart("restore", "No workspace selected.");
             }
-            if (!(await saveUnsavedChanges())) {
+            if (!(await saveUnsavedChanges(target, "restore"))) {
                 return { error: null, skipped: true };
             }
             const { data, error, response } = await sdkRestore({

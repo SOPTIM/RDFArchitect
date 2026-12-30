@@ -328,7 +328,7 @@
                         faIcon={faUpload}
                         altText="Ctrl+Shift+I"
                     >
-                        Import
+                        Import File into Workspace
                     </ContextMenu.Item.Button>
                     <ContextMenu.Item.Button
                         onSelect={() => {
@@ -338,7 +338,7 @@
                         faIcon={faDownload}
                         altText="Ctrl+Shift+E"
                     >
-                        Export
+                        Export Generated
                     </ContextMenu.Item.Button>
                     <ContextMenu.Item.Button
                         onSelect={() => {
@@ -346,9 +346,8 @@
                             showSHACLFullViewDialog = true;
                         }}
                         faIcon={faEye}
-                        altText="Ctrl+Shift+L"
                     >
-                        View
+                        View Generated
                     </ContextMenu.Item.Button>
                 </ContextMenu.SubMenu.Content>
             </ContextMenu.SubMenu.Root>
@@ -447,7 +446,6 @@
 <SHACLUploadDialog
     bind:showDialog={showSHACLUploadDialog}
     lockedWorkspaceName={workspaceNavEntry.id}
-    lockedSchemaName={graphNavEntry.id}
 />
 <SHACLExportDialog
     bind:showDialog={showSHACLExportDialog}
