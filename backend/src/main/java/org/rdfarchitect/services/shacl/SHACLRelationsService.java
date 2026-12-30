@@ -90,7 +90,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             var ontology = ontology(transaction, graphIdentifier);
             ontology.setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
             var targets = ClassShapeTargets.of(ontology, classUUID);
-            var custom =
+            var files =
                     parsedFiles(transaction, graphIdentifier.schemaName())
                             .map(
                                     parsed ->
@@ -101,7 +101,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
             var generated =
                     new SHACLFromCIMGenerator(ontology, SHACLExportService.SHACL_NAMESPACE, true)
                             .generateForClassOnly(classUUID);
-            return new ClassSHACLDTO(custom, relations(generated, targets));
+            return new ClassSHACLDTO(files, relations(generated, targets));
         }
     }
 
@@ -117,7 +117,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                             .getString();
             var inverseProperties =
                     ClassShapeTargets.inversePropertiesOf(ontology, property.getURI());
-            var custom =
+            var files =
                     parsedFiles(transaction, graphIdentifier.schemaName())
                             .map(
                                     parsed ->
@@ -134,7 +134,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
                     new SHACLFromCIMGenerator(ontology, SHACLExportService.SHACL_NAMESPACE, true)
                             .generateForClassOnly(UUID.fromString(classUUID));
             return new PropertySHACLDTO(
-                    custom,
+                    files,
                     new SHACLShapesFetcher(generated)
                             .getPropertyShapesOfProperty(property.getURI(), inverseProperties));
         }
@@ -201,8 +201,7 @@ public class SHACLRelationsService implements SHACLGetClassRelationsUseCase, SHA
         var assigner = new PropertyShapeToClassAssigner(shacl, targets);
         return SHACLToClassRelations.builder()
                 .namespaces(prefixesAsTurtle(shacl))
-                .nodeShapes(
-                        new SHACLShapesFetcher(shacl).getNodeShapesOfClass(targets.target().uri()))
+                .nodeShapes(new SHACLShapesFetcher(shacl).getNodeShapesOfClass(targets.target()))
                 .propertyShapes(assigner.getPropertyShapes())
                 .derivedPropertyShapes(assigner.getDerivedPropertyShapes())
                 .build();

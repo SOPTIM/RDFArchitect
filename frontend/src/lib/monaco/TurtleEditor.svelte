@@ -51,6 +51,14 @@
     let shownKey = undefined;
 
     /**
+     * The `value` the editor's text stands for: the one last put in, or the one the last edit set.
+     *
+     * After an edit, `value` comes back as this same string. Comparing the two takes no time,
+     * while reading the text from Monaco again to compare it takes longer the larger the text is.
+     */
+    let shownValue = undefined;
+
+    /**
      * Set when `documentKey` changed without a new text: the editor shows the previous document's
      * text under the new key, and the next text from outside opens the document rather than
      * becoming an edit that undo would take back to the previous document.
@@ -129,11 +137,12 @@
                         return;
                     }
                     awaitingText = false;
-                    value =
+                    shownValue =
                         created.getModel().getAlternativeVersionId() ===
                         givenText.version
                             ? givenText.text
                             : created.getValue();
+                    value = shownValue;
                 });
                 if (autoGrow) {
                     const grow = () => {
@@ -156,6 +165,7 @@
             if (created === editor) {
                 editor = null;
                 shownKey = undefined;
+                shownValue = undefined;
             }
         };
     });
@@ -169,7 +179,7 @@
     $effect(() => {
         const next = value ?? "";
         const key = documentKey;
-        if (!editor) {
+        if (!editor || (key === shownKey && next === shownValue)) {
             return;
         }
         applyingExternalChange = true;
@@ -192,6 +202,7 @@
                     text: next,
                 };
             }
+            shownValue = next;
         } finally {
             applyingExternalChange = false;
         }

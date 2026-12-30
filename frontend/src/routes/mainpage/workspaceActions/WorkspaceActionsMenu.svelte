@@ -42,6 +42,7 @@
         PUBLIC_SHARE_SNAPSHOT_ENABLED,
     } from "$lib/config/runtime";
     import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
+    import { eventStack } from "$lib/eventhandling/closeEventManager.svelte.js";
     import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
     import { versionControlStore } from "$lib/stores/versionControlStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -98,11 +99,14 @@
      * last in: the menu was asked of the workspace, so that is what its history should show.
      * Switching goes through the workspace state, which keeps the editor's selection per
      * workspace — otherwise the editor would come back asking this workspace for the graph and
-     * diagram of the one before.
+     * diagram of the one before. Unsaved class edits are asked about first, as switching closes the
+     * class editor.
      */
     function showChangelog() {
-        workspaceState.activate(workspaceName);
-        goto("/changelog?scope=workspace");
+        eventStack.guardAction(() => {
+            workspaceState.activate(workspaceName);
+            goto("/changelog?scope=workspace");
+        });
     }
 
     async function toggleEditing(editingEnabled) {

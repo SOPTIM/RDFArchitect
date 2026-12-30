@@ -55,7 +55,8 @@ public class GraphWithContext implements GraphContext {
      */
     public GraphWithContext(Graph base, WorkspaceTransactionContext txnContext) {
         GraphUtils.enhanceWithUUIDs(base);
-        CIMModifyingUtils.replaceCommentDatatype(base);
+        CIMModifyingUtils.removeCommentLanguageTags(base);
+        CIMModifyingUtils.separateFurtherComments(base);
         this.rdfGraph = new RDFGraphDelta(GraphFactory.createDefaultGraph(), txnContext);
         var rdfModel = ModelFactory.createModelForGraph(rdfGraph);
         rdfModel.setNsPrefixes(base.getPrefixMapping());

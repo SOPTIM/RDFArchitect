@@ -19,9 +19,14 @@ package org.rdfarchitect.services.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.rdfarchitect.services.archive.ArchiveFiles.assertContainsEverythingOf;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 import static org.rdfarchitect.services.archive.ArchiveFiles.unzip;
 
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,11 +38,20 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.git.GitLink;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
+import org.rdfarchitect.services.update.graph.GraphImportListener;
+import org.rdfarchitect.services.update.graph.ImportGraphsService;
 import org.rdfarchitect.services.update.graph.ImportProgressListener;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
@@ -118,6 +132,33 @@ class WorkspaceArchiveRoundTripTest {
     }
 
     @Test
+    void exportImport_domainIncludes_leavesDerivedDomainsOutAndDerivesThemAgain()
+            throws IOException {
+        var path = Path.of("../external/entsoe/NC-AP/NCP/RDFS/DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var file =
+                new MockMultipartFile(
+                        "files", "metadata.rdf", "application/rdf+xml", Files.readAllBytes(path));
+        new ImportGraphsService(databasePort)
+                .importGraphs("original", List.of(file), null, GraphImportListener.NOOP);
+
+        var exported = exportService.exportWorkspace("original");
+        importService.importWorkspace(
+                "imported", new ByteArrayInputStream(exported), ImportProgressListener.NOOP);
+
+        var schema = unzip(exported).get("schemas/metadata/schema.ttl");
+        var title = NodeFactory.createURI("http://purl.org/dc/terms/title");
+        assertThat(schema).doesNotContain(RDFA.URI);
+        assertThat(turtle(schema).contains(title, RDFS.domain.asNode(), Node.ANY)).isFalse();
+        assertThat(storedSchema("imported").isIsomorphicWith(storedSchema("original"))).isTrue();
+    }
+
+    private Graph storedSchema(String workspaceName) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            return GraphUtils.deepCopy(transaction.graph("metadata").getRdfGraph());
+        }
+    }
+
+    @Test
     void importedWorkspace_drawsItsDiagramsWhereTheOriginalDid() {
         var schemaNames =
                 cgmes.build("original", List.of(CgmesWorkspace.HEADER, CgmesWorkspace.TOPOLOGY));
@@ -132,6 +173,24 @@ class WorkspaceArchiveRoundTripTest {
                     .isNotEmpty()
                     .isEqualTo(cgmes.positionsOfFirstPackage("original", schemaName));
         }
+    }
+
+    @Test
+    void importedWorkspace_keepsTheGitLink() {
+        cgmes.build("original", List.of(CgmesWorkspace.HEADER));
+        var gitLink =
+                new GitLink(
+                        "https://git.example.com/profiles.git",
+                        "main",
+                        "rdfs",
+                        "0123456789abcdef0123456789abcdef01234567");
+        databasePort.setGitLink("original", gitLink);
+        var exported = exportService.exportWorkspace("original");
+
+        importService.importWorkspace(
+                "imported", new ByteArrayInputStream(exported), ImportProgressListener.NOOP);
+
+        assertThat(databasePort.getGitLink("imported")).isEqualTo(gitLink);
     }
 
     @Test

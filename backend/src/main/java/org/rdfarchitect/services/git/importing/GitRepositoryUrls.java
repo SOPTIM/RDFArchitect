@@ -34,12 +34,13 @@ public class GitRepositoryUrls {
     private static final Set<String> SCHEMES = Set.of("https", "http");
 
     /**
-     * Checks that a repository URL is an https or http URL with a host and without credentials.
+     * Checks that a repository URL is an https or http URL with a host, without credentials, query
+     * or fragment.
      *
      * @param repositoryUrl the URL as the user entered it
      * @return the URL without surrounding white space
      * @throws GitImportException if the URL is not an https or http URL with a host, or contains
-     *     credentials
+     *     credentials, a query or a fragment
      */
     public URI check(String repositoryUrl) {
         var trimmed = repositoryUrl == null ? "" : repositoryUrl.strip();
@@ -53,6 +54,10 @@ public class GitRepositoryUrls {
         if (scheme == null
                 || !SCHEMES.contains(scheme.toLowerCase(Locale.ROOT))
                 || uri.getHost() == null) {
+            throw invalidUrl();
+        }
+        // A clone URL needs neither; rejecting them keeps tokens in a query out of the Git link.
+        if (uri.getRawQuery() != null || uri.getRawFragment() != null) {
             throw invalidUrl();
         }
         // Rejected so that credentials can neither reach the log nor be sent to the Git host.

@@ -92,6 +92,24 @@ test("superClass_typedUniqueLabel_storesUuidOfClass", () => {
     expect(superClass.isValid).toBe(true);
 });
 
+test("superClass_severalSuperClasses_namesTheOthers", () => {
+    const superClass = new ReactiveValueWrapper(
+        CLASSES[0].uuid,
+        isInvalidSuperClass,
+    );
+    render(SuperClass, {
+        superClass,
+        furtherSuperClasses: [
+            { prefix: CIM.uri, label: "Equipment" },
+            { prefix: EU.uri, label: "Asset" },
+        ],
+    });
+
+    expect(target.textContent).toContain(
+        "Also derived from cim:Equipment, eu:Asset",
+    );
+});
+
 test("package_openList_showsPrefixedNameWithColon", () => {
     const pack = new ReactiveValueWrapper(null, isInvalidPackage);
     render(Package, { pack });
