@@ -79,6 +79,18 @@ beforeEach(() => {
 });
 
 describe("computePartialLayout", () => {
+    test("computePartialLayout_onlyClassOfTheDiagram_neverPlacesItAtTheOrigin", async () => {
+        elkPlaces({ new: { x: 0, y: 0 } });
+
+        const { positions } = await computePartialLayout({
+            classNodes: [classNode("new", 0, 0)],
+            edges: [],
+            classIds: new Set(["new"]),
+        });
+
+        expect(positions.get("new")).not.toEqual({ x: 0, y: 0 });
+    });
+
     test("computePartialLayout_classWithOneNeighbor_placesOnlyItRightNextToTheNeighbor", async () => {
         const nodes = [
             classNode("a", 0, 0),
@@ -530,6 +542,24 @@ describe("computePartialLayout with web workers", () => {
 
         await rejected;
         expect(workers[0].terminate).toHaveBeenCalled();
+    });
+
+    test("computePartialLayout_routingTimesOutAfterPlacing_keepsThePlacementWithStraightEdges", async () => {
+        vi.useFakeTimers();
+        stubWorker({ hangs: true });
+        elkPlaces({ new: { x: 0, y: 200 } });
+
+        const layout = computePartialLayout({
+            classNodes: [...nodes, classNode("new", 0, 0)],
+            edges: [...edges, association("n", "new", "a")],
+            classIds: new Set(["new"]),
+        });
+        await vi.runAllTimersAsync();
+        const { positions, routes, routingFailed } = await layout;
+
+        expect(routingFailed).toBe(true);
+        expect(positions.has("new")).toBe(true);
+        expect(routes.get("n")).toHaveLength(2);
     });
 
     test("computePartialLayout_onlySelfAssociationToRoute_startsNoWorker", async () => {

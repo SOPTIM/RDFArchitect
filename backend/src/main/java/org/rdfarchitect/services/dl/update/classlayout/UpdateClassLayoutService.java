@@ -706,7 +706,8 @@ public class UpdateClassLayoutService
             UUID oldMergedUuid,
             UUID newMergedUuid,
             String newClassUri,
-            Map<UUID, UUID> renamedProperties) {
+            Map<UUID, UUID> renamedProperties,
+            Set<UUID> diagramsShowingOldClass) {
         var renamed = new HashMap<>(renamedProperties);
         renamed.put(oldMergedUuid, newMergedUuid);
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
@@ -715,6 +716,7 @@ public class UpdateClassLayoutService
             var diagramUUIDs = new LinkedHashSet<UUID>();
             diagramUUIDs.add(transaction.crossProfileDiagramId());
             diagramUUIDs.addAll(transaction.diagrams().keySet());
+            diagramUUIDs.removeAll(diagramsShowingOldClass);
 
             for (var diagramUUID : diagramUUIDs) {
                 migrateLayoutToNewClassUri(
@@ -790,23 +792,24 @@ public class UpdateClassLayoutService
      */
     private static void rekeyEdgesAndLabels(
             Model model, UUID diagramUUID, Map<UUID, UUID> renamed) {
+        var renamedResources = new HashMap<Resource, Resource>();
+        renamed.forEach(
+                (oldUuid, newUuid) ->
+                        renamedResources.put(
+                                ResourceFactory.createResource(new MRID(oldUuid).getFullMRID()),
+                                ResourceFactory.createResource(new MRID(newUuid).getFullMRID())));
         var diagramObjects =
                 new ArrayList<>(DLObjectFetcher.fetchDiagramEdgeDOs(model, new MRID(diagramUUID)));
         diagramObjects.addAll(DLObjectFetcher.fetchDiagramLabelDOs(model, diagramUUID));
         for (var diagramObject : diagramObjects) {
             var resource = model.getResource(diagramObject.getMRID().getFullMRID());
             for (var property : List.of(DL.belongsToIdentifiedObject, DL.otherClass)) {
-                for (var entry : renamed.entrySet()) {
-                    var oldObject =
-                            ResourceFactory.createResource(new MRID(entry.getKey()).getFullMRID());
-                    if (model.contains(resource, property, oldObject)) {
-                        model.remove(resource, property, oldObject);
-                        model.add(
-                                resource,
-                                property,
-                                ResourceFactory.createResource(
-                                        new MRID(entry.getValue()).getFullMRID()));
-                    }
+                var statement = resource.getProperty(property);
+                var newObject =
+                        statement == null ? null : renamedResources.get(statement.getObject());
+                if (newObject != null) {
+                    model.remove(statement);
+                    model.add(resource, property, newObject);
                 }
             }
         }

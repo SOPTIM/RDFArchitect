@@ -61,6 +61,8 @@
 
     let displayDiagram = $state(true);
     let diagramRequestKey = null;
+    /** Counts the requests for rendering data, so that an answer to an older one is ignored. */
+    let latestRenderingRequest = 0;
     let showSvelteFlowEmptyState = $derived(
         renderingFormat === SVELTEFLOW_FORMAT &&
             (response?.nodes?.length ?? 0) === 0,
@@ -113,27 +115,31 @@
             coverWhileLoading = true;
         }
 
+        const request = ++latestRenderingRequest;
+        let data = null;
         if (diagramId) {
             if (diagramType === DiagramType.CUSTOM_GRAPH_DIAGRAM) {
-                await fetchGraphDiagramRenderingData(diagramId, filter);
+                data = await fetchGraphDiagramRenderingData(diagramId, filter);
             } else if (diagramType === DiagramType.CUSTOM_WORKSPACE_DIAGRAM) {
-                await fetchWorkspaceDiagramRenderingData(diagramId);
+                data = await fetchWorkspaceDiagramRenderingData(diagramId);
             } else if (diagramType === DiagramType.CROSS_PROFILE) {
-                await fetchCrossProfileRenderingData();
+                data = await fetchCrossProfileRenderingData();
             } else {
-                await fetchPackageRenderingData(
+                data = await fetchPackageRenderingData(
                     workspaceName,
                     schemaName,
                     diagramId,
                     filter,
                 );
             }
-        } else {
-            response = null;
-            renderingFormat = null;
-            displayDiagram = false;
-            isLoading = false;
         }
+        if (request !== latestRenderingRequest) {
+            return;
+        }
+        response = data;
+        renderingFormat = data?.format ?? null;
+        displayDiagram = !!data;
+        isLoading = false;
     });
 
     async function fetchPackageRenderingData(
@@ -159,24 +165,10 @@
                 path: { workspaceName: workspaceName, schemaName: schemaName },
                 body: graphFilter,
             });
-
-            if (error) {
-                response = null;
-                renderingFormat = null;
-                displayDiagram = false;
-                isLoading = false;
-            } else {
-                response = data;
-                renderingFormat = data.format;
-                displayDiagram = true;
-            }
+            return error ? null : data;
         } catch (error) {
             console.error("Error fetching package rendering data:", error);
-            response = null;
-            renderingFormat = null;
-            displayDiagram = false;
-        } finally {
-            isLoading = false;
+            return null;
         }
     }
 
@@ -188,20 +180,10 @@
                     diagramId: diagramId,
                 },
             });
-
-            if (error) {
-                displayDiagram = false;
-            } else {
-                response = data;
-                renderingFormat = response.format;
-                displayDiagram = true;
-            }
+            return error ? null : data;
         } catch (error) {
             console.error("Error fetching custom diagram data:", error);
-            response = null;
-            renderingFormat = null;
-        } finally {
-            isLoading = false;
+            return null;
         }
     }
 
@@ -222,20 +204,10 @@
                         filter.includePropertiesFromOtherProfiles,
                 },
             });
-
-            if (error) {
-                displayDiagram = false;
-            } else {
-                response = data;
-                renderingFormat = response.format;
-                displayDiagram = true;
-            }
+            return error ? null : data;
         } catch (error) {
             console.error("Error fetching custom diagram data:", error);
-            response = null;
-            renderingFormat = null;
-        } finally {
-            isLoading = false;
+            return null;
         }
     }
 
@@ -244,17 +216,7 @@
             editorState.selectedWorkspace.getValue(),
         );
 
-        if (error || !data) {
-            displayDiagram = false;
-            response = null;
-            renderingFormat = null;
-        } else {
-            response = data;
-            renderingFormat = response.format;
-            displayDiagram = true;
-        }
-
-        isLoading = false;
+        return error ? null : (data ?? null);
     }
 
     function getDiagramRequestKey(

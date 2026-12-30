@@ -37,7 +37,7 @@ import { compareEdges, prepareRouting, routePrepared } from "./edgeRouter.js";
 import { layoutDiagram } from "./elkLayout.js";
 import { placeGroups } from "./freeSpotSearch.js";
 import { LAYOUT_SPACING, PARTIAL_LAYOUT_CONFIG } from "./layoutConfig.js";
-import { boundingBox, rectOf } from "./layoutGeometry.js";
+import { boundingBox, centerOf, exitPoint, rectOf } from "./layoutGeometry.js";
 
 const { neighborhoodHops, maxNeighborhoodSize } =
     PARTIAL_LAYOUT_CONFIG.placement;
@@ -46,15 +46,17 @@ const { neighborhoodHops, maxNeighborhoodSize } =
  * Places the given classes into the layout and routes the given edges together with the edges of
  * the placed classes. A self-association that is routed gets its default loop. Every other class
  * keeps its position. The result is the same for the same diagram, whatever order its nodes and edges
- * come in.
+ * come in. If routing fails or takes too long after classes were placed, the placement is kept and
+ * the edges are drawn straight, so the work is not lost.
  *
  * @param {object} input what to lay out
  * @param {Array} input.classNodes the class nodes of the diagram
  * @param {Array} input.edges the edges of the diagram
  * @param {Set<string>} [input.classIds] the ids of the classes to place; they have to be measured
  * @param {Set<string>} [input.edgeIds] the ids of further edges to route
- * @returns {Promise<{positions: Map<string, {x: number, y: number}>, routes: Map<string, Array<{x: number, y: number, role: string}>>}>}
- *     the new positions of the placed classes and the points of the routed edges
+ * @returns {Promise<{positions: Map<string, {x: number, y: number}>, routes: Map<string, Array<{x: number, y: number, role: string}>>, routingFailed: boolean}>}
+ *     the new positions of the placed classes, the points of the routed edges, and whether the
+ *     edges are straight because routing failed
  * @throws {Error} if a class to place is not measured yet
  */
 export async function computePartialLayout({
@@ -76,11 +78,18 @@ export async function computePartialLayout({
     edges
         .filter(edge => classIds.has(edge.source) || classIds.has(edge.target))
         .forEach(edge => edgesToRoute.add(edge.id));
-    const routes = await routeEdgesInBackground(
-        placedNodes,
-        edges,
-        edgesToRoute,
-    );
+    let routes;
+    let routingFailed = false;
+    try {
+        routes = await routeEdgesInBackground(placedNodes, edges, edgesToRoute);
+    } catch (error) {
+        if (positions.size === 0) {
+            throw error;
+        }
+        console.warn("Routing failed, the edges stay straight:", error);
+        routes = straightRoutes(placedNodes, edges, edgesToRoute);
+        routingFailed = true;
+    }
     const nodesById = new Map(placedNodes.map(node => [node.id, node]));
     for (const edge of edges) {
         const node = nodesById.get(edge.source);
@@ -88,7 +97,28 @@ export async function computePartialLayout({
             routes.set(edge.id, defaultSelfLoop(rectOf(node)));
         }
     }
-    return { positions, routes };
+    return { positions, routes, routingFailed };
+}
+
+function straightRoutes(classNodes, edges, edgeIds) {
+    const rects = new Map(classNodes.map(node => [node.id, rectOf(node)]));
+    const routes = new Map();
+    for (const edge of edges) {
+        const source = rects.get(edge.source);
+        const target = rects.get(edge.target);
+        if (!edgeIds.has(edge.id) || !source || !target || source === target) {
+            continue;
+        }
+        const start = centerOf(source);
+        const end = centerOf(target);
+        const from = exitPoint(source, start, end);
+        const to = exitPoint(target, end, start);
+        routes.set(edge.id, [
+            { x: from.x, y: from.y, role: "source" },
+            { x: to.x, y: to.y, role: "target" },
+        ]);
+    }
+    return routes;
 }
 
 function defaultSelfLoop(rect) {
@@ -146,13 +176,23 @@ async function routeEdgesInBackground(classNodes, edges, edgeIds) {
     }
 }
 
-/** Places the given classes next to the classes they are connected with, see {@link computePartialLayout}. */
+/**
+ * Places the given classes next to the classes they are connected with, see
+ * {@link computePartialLayout}. A class never lands exactly at (0, 0), which marks a class without
+ * a layout, so it would be placed again the next time the diagram is loaded.
+ */
 async function placeClasses(classNodes, edges, classIds) {
     const diagram = prepareDiagram(classNodes, edges, classIds);
     if (diagram.targets.some(({ id }) => !diagram.rects.get(id).width)) {
         throw new Error("Classes can only be placed once they are measured.");
     }
-    return placeGroups(diagram, await proposePositions(diagram));
+    const positions = placeGroups(diagram, await proposePositions(diagram));
+    for (const [id, position] of positions) {
+        if (position.x === 0 && position.y === 0) {
+            positions.set(id, { x: 1, y: 0 });
+        }
+    }
+    return positions;
 }
 
 /** Collects what the placement needs, sorted, so that the result never depends on the input order. */

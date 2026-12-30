@@ -71,6 +71,7 @@ import org.rdfarchitect.services.dl.update.edgelayout.UpdateEdgeLayoutDataServic
 import org.rdfarchitect.services.dl.update.labellayout.UpdateLabelLayoutService;
 import org.rdfarchitect.services.rendering.CIMProfileModels;
 import org.rdfarchitect.services.rendering.svelteflow.RenderCIMFacadeCollectionSvelteFlowService;
+import org.rdfarchitect.services.update.classes.RetargetedAssociations;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.charset.StandardCharsets;
@@ -271,6 +272,41 @@ class EdgeLayoutTest {
     }
 
     @Test
+    void forgetCourseOfRetargeted_associationWithOnlyBendPointsRetargeted_dropsItsPoints() {
+        layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
+        var edge = EdgeKey.association(SUB_TO_TARGET, TARGET_TO_SUB);
+        edgeLayoutService.updateEdgeLayouts(
+                graphOne,
+                PACKAGE,
+                List.of(
+                        edgeLayout(
+                                Kind.ASSOCIATION,
+                                SUB_TO_TARGET,
+                                TARGET_TO_SUB,
+                                SUB,
+                                TARGET,
+                                point(newIds(1).getFirst(), 50, 50))));
+        assertThat(pointsOf(edge)).hasSize(1);
+
+        try (var transaction =
+                databasePort.beginTransaction(graphOne.workspaceName(), ReadWrite.WRITE)) {
+            var graph = transaction.graph(graphOne.schemaName()).getRdfGraph();
+            var subUri = "http://example.com#Sub";
+            var ranges = RetargetedAssociations.rangesOf(graph, subUri);
+            var model = ModelFactory.createModelForGraph(graph);
+            var subToTarget = model.getResource("http://example.com#Sub.target");
+            model.removeAll(subToTarget, RDFS.range, null);
+            subToTarget.addProperty(RDFS.range, model.getResource("http://example.com#OtherSuper"));
+            RetargetedAssociations.forgetCourseOfRetargeted(
+                    transaction, graphOne.schemaName(), ranges, subUri);
+            transaction.commit("retarget");
+        }
+        syncDiagramLayoutService.syncDiagramLayout(graphOne);
+
+        assertThat(pointsOf(edge)).isEmpty();
+    }
+
+    @Test
     void syncDiagramLayout_associationUnchanged_keepsThePointsOfItsEdge() {
         layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
         var edge = EdgeKey.association(SUB_TO_TARGET, TARGET_TO_SUB);
@@ -352,23 +388,29 @@ class EdgeLayoutTest {
     }
 
     @Test
-    void syncDiagramLayout_edgeDeleted_forgetsThatItNeedsLayout() {
+    void undo_edgeDeletedBeforeItWasLaidOut_needsLayoutAgain() {
         layoutClasses(SUB, SUPER, OTHER_SUPER, TARGET);
         var oldEdgeMRID = edgeDO(PACKAGE, EdgeKey.inheritance(SUB, SUPER)).getMRID();
         assertThat(needsLayout(oldEdgeMRID)).isTrue();
-
-        editSchema(
-                model -> {
-                    var sub = model.getResource("http://example.com#Sub");
-                    model.removeAll(sub, RDFS.subClassOf, null);
-                    sub.addProperty(
-                            RDFS.subClassOf, model.getResource("http://example.com#OtherSuper"));
-                });
-        syncDiagramLayoutService.syncDiagramLayout(graphOne);
-
-        assertThat(needsLayout(oldEdgeMRID)).isFalse();
+        try (var transaction =
+                databasePort.beginTransaction(graphOne.workspaceName(), ReadWrite.WRITE)) {
+            var model =
+                    ModelFactory.createModelForGraph(
+                            transaction.graph(graphOne.schemaName()).getRdfGraph());
+            var sub = model.getResource("http://example.com#Sub");
+            model.removeAll(sub, RDFS.subClassOf, null);
+            sub.addProperty(RDFS.subClassOf, model.getResource("http://example.com#OtherSuper"));
+            syncDiagramLayoutService.syncDiagramLayout(graphOne);
+            transaction.commit("change the super class");
+        }
         assertThat(needsLayout(edgeDO(PACKAGE, EdgeKey.inheritance(SUB, OTHER_SUPER)).getMRID()))
                 .isTrue();
+
+        databasePort.undo(graphOne.workspaceName());
+
+        assertThat(edgeDO(PACKAGE, EdgeKey.inheritance(SUB, SUPER)).getMRID())
+                .isEqualTo(oldEdgeMRID);
+        assertThat(needsLayout(oldEdgeMRID)).isTrue();
     }
 
     @Test
@@ -1118,7 +1160,8 @@ class EdgeLayoutTest {
                 merged("Sub"),
                 merged("Renamed"),
                 "http://example.com#Renamed",
-                Map.of(merged("Sub.target"), merged("Renamed.target")));
+                Map.of(merged("Sub.target"), merged("Renamed.target")),
+                Set.of());
         syncDiagramLayoutService.syncDiagramLayout(graphOne);
 
         // then

@@ -31,6 +31,7 @@ import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
@@ -56,8 +57,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -113,6 +116,7 @@ public class UpdateClassService
             var oldClass = CIMResourceUtils.findClassToSave(graph, newClass.getUuid());
             var oldClassUri = oldClass.getURI();
             var oldPropertyUris = propertyUrisByUuid(graph, oldClassUri);
+            var oldRanges = RetargetedAssociations.rangesOf(graph, oldClassUri);
 
             var cimClass = classMapper.toCIMObject(newClass);
             if (newClass.getFurtherSuperClasses() == null) {
@@ -136,15 +140,18 @@ public class UpdateClassService
                     graphIdentifier, newClass.getUuid(), newClass.getLabel());
 
             var newClassUri = cimClass.getUri().toString();
-            if (!oldClassUri.equals(newClassUri) && !definedInAnySchema(transaction, oldClassUri)) {
+            if (!oldClassUri.equals(newClassUri)) {
                 crossProfileDiagramLayoutUseCase.migrateLayoutToNewClassUri(
                         graphIdentifier.workspaceName(),
                         CrossProfileUtils.mergedUuid(oldClassUri),
                         CrossProfileUtils.mergedUuid(newClassUri),
                         newClassUri,
-                        renamedProperties(oldPropertyUris, propertyUrisByUuid(graph, newClassUri)));
+                        renamedProperties(oldPropertyUris, propertyUrisByUuid(graph, newClassUri)),
+                        diagramsShowing(transaction, oldClassUri));
             }
 
+            RetargetedAssociations.forgetCourseOfRetargeted(
+                    transaction, graphIdentifier.schemaName(), oldRanges, newClassUri);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(describeClassUpdate(oldClassUri, cimClass.getUri().getSuffix()));
         }
@@ -174,10 +181,38 @@ public class UpdateClassService
     }
 
     /**
-     * Whether a schema of the workspace still defines the class, e.g. a profile it was not renamed
-     * in. Its layout in the workspace diagrams then stays with it, and the renamed class is placed
-     * as a new one.
+     * The workspace diagrams that still show a class with the given IRI after a rename, e.g. one of
+     * a profile it was not renamed in. They keep the layout for it, and the renamed class is placed
+     * there as a new one.
      */
+    private static Set<UUID> diagramsShowing(WorkspaceTransaction transaction, String classUri) {
+        var diagrams = new HashSet<UUID>();
+        if (definedInAnySchema(transaction, classUri)) {
+            diagrams.add(transaction.crossProfileDiagramId());
+        }
+        transaction
+                .diagrams()
+                .forEach(
+                        (diagramUUID, diagram) -> {
+                            if (diagram.getClasses().stream()
+                                    .anyMatch(
+                                            shown -> classUri.equals(uriOf(transaction, shown)))) {
+                                diagrams.add(diagramUUID);
+                            }
+                        });
+        return diagrams;
+    }
+
+    private static String uriOf(WorkspaceTransaction transaction, ClassInDiagram shown) {
+        try {
+            return CIMResourceUtils.findResourceForUuid(
+                            transaction.graph(shown.getSchemaName()).getRdfGraph(), shown.getUuid())
+                    .getURI();
+        } catch (RuntimeException _) {
+            return null;
+        }
+    }
+
     private static boolean definedInAnySchema(WorkspaceTransaction transaction, String classUri) {
         var uri = new URI(classUri);
         return transaction.schemaNames().stream()

@@ -262,9 +262,40 @@ public class EdgeLayoutSync {
         return false;
     }
 
+    /**
+     * Deletes the diagram objects of the association edges with one of the given ends in every
+     * diagram of a diagram layout, together with their points and labels, so the next sync creates
+     * them anew and they are routed again, e.g. after the range of the association changed. Their
+     * docking points alone do not tell such a change when the edge has only bend points.
+     *
+     * @param diagramLayoutModel the diagram layout
+     * @param associationEnds the UUIDs the association ends are identified by in the layout
+     */
+    public void forgetCourseOfAssociations(Model diagramLayoutModel, Set<UUID> associationEnds) {
+        if (associationEnds.isEmpty()) {
+            return;
+        }
+        for (var diagram : DLObjectFetcher.fetchDiagramMRIDs(diagramLayoutModel)) {
+            for (var edgeDO : DLObjectFetcher.fetchDiagramEdgeDOs(diagramLayoutModel, diagram)) {
+                var ends = new HashSet<UUID>();
+                ends.add(edgeDO.getBelongsToIdentifiedObject().getUuid());
+                if (edgeDO.getOtherClass() != null) {
+                    ends.add(edgeDO.getOtherClass().getUuid());
+                }
+                if (edgeDO.getBelongsToDiagramObjectStyle() == DiagramObjectStyle.ASSOCIATION
+                        && ends.stream().anyMatch(associationEnds::contains)) {
+                    deleteEdge(diagramLayoutModel, diagram.getUuid(), edgeDO);
+                }
+            }
+        }
+    }
+
+    /**
+     * Deletes an edge diagram object with its points and labels. Whether it needs a layout is kept,
+     * so an undo that brings it back still routes it.
+     */
     private void deleteEdge(Model diagramLayoutModel, UUID diagramUUID, DiagramObject edgeDO) {
         DiagramLayoutServiceUtils.deleteEdgeLayoutData(diagramLayoutModel, edgeDO.getMRID());
-        markLaidOut(diagramLayoutModel, edgeDO.getMRID());
         if (edgeDO.getBelongsToDiagramObjectStyle() != DiagramObjectStyle.ASSOCIATION) {
             return;
         }

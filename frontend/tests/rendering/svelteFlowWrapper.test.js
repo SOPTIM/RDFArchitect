@@ -25,6 +25,7 @@ import { layoutDiagram } from "$lib/rendering/svelteflow/layout/elkLayout.js";
 import { computePartialLayout } from "$lib/rendering/svelteflow/layout/partialLayout.js";
 import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 const flow = vi.hoisted(() => ({
     svelteFlow: {
@@ -80,6 +81,13 @@ vi.mock("$lib/rendering/svelteflow/layout/elkLayout.js", () => ({
 
 vi.mock("$lib/rendering/svelteflow/layout/partialLayout.js", () => ({
     computePartialLayout: vi.fn(),
+}));
+
+vi.mock("$lib/stores/versionControlStore.ts", () => ({
+    versionControlStore: {
+        canRedo: vi.fn(async () => false),
+        registerUnsavedChanges: vi.fn(() => () => {}),
+    },
 }));
 
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
@@ -263,6 +271,30 @@ describe("svelteFlowWrapper", () => {
             automatic: true,
             classes: [expect.objectContaining({ classUUID: "new" })],
         });
+    });
+
+    test("mount_classNeedingLayoutWhileRedoIsPossible_placesItWithoutSaving", async () => {
+        versionControlStore.canRedo.mockResolvedValueOnce(true);
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        computePartialLayout.mockResolvedValue({
+            positions: new Map([["new", { x: 400, y: 60 }]]),
+            routes: new Map(),
+        });
+
+        await mountDiagram([
+            classNode("a", 10, 20),
+            classNode("new", 0, 0, true),
+        ]);
+        await vi.waitFor(() =>
+            expect(computePartialLayout).toHaveBeenCalledTimes(1),
+        );
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(save).not.toHaveBeenCalled();
+        expect(loading.isLoading).toBe(false);
     });
 
     test("mount_edgeNeedingLayoutBetweenLaidOutClasses_routesOnlyItAsAnAutomaticLayout", async () => {

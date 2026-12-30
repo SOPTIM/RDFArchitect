@@ -68,6 +68,8 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
+import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
@@ -99,6 +101,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -448,7 +451,8 @@ class UpdateClassServiceTest {
                         eq(CrossProfileUtils.mergedUuid(PREFIX + "class")),
                         eq(CrossProfileUtils.mergedUuid(PREFIX + "newClass")),
                         eq(PREFIX + "newClass"),
-                        anyMap());
+                        anyMap(),
+                        eq(Set.of()));
     }
 
     @Test
@@ -470,10 +474,40 @@ class UpdateClassServiceTest {
                         .label("newClass")
                         .build();
 
+        var onlyRenamed = UUID.randomUUID();
+        var withOldClass = UUID.randomUUID();
+        UUID crossProfileDiagram;
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
+            crossProfileDiagram = transaction.crossProfileDiagramId();
+            var renamedClass =
+                    new ClassInDiagram(UUID.fromString(CLASS_UUID), graphIdentifier.schemaName());
+            var oldClass =
+                    new ClassInDiagram(UUID.fromString(CLASS_UUID), otherSchema.schemaName());
+            transaction
+                    .diagrams()
+                    .put(
+                            onlyRenamed,
+                            new CustomDiagram(onlyRenamed, "only renamed", List.of(renamedClass)));
+            transaction
+                    .diagrams()
+                    .put(
+                            withOldClass,
+                            new CustomDiagram(
+                                    withOldClass, "with old", List.of(renamedClass, oldClass)));
+            transaction.commit("diagrams");
+        }
+
         updateClassService.replaceClass(graphIdentifier, newClass);
 
-        verify(mockUpdateClassLayoutService, never())
-                .migrateLayoutToNewClassUri(any(), any(), any(), any(), anyMap());
+        verify(mockUpdateClassLayoutService)
+                .migrateLayoutToNewClassUri(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        anyMap(),
+                        eq(Set.of(crossProfileDiagram, withOldClass)));
     }
 
     /** Referencing a uri that nothing defines makes it a referenced only resource with a uuid. */

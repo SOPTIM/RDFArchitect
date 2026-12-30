@@ -823,7 +823,8 @@
      * Places the classes and routes the edges that need a layout, e.g. classes just added to the
      * diagram or a new association, when the diagram is loaded. The result is saved as automatic, so
      * it becomes part of the latest step in the history, usually the one that brought the classes or
-     * edges into the diagram.
+     * edges into the diagram. While a redo is possible, e.g. right after an undo, it is only shown:
+     * saving it would take the redo away.
      */
     async function layoutNewElements() {
         layouted = true;
@@ -846,17 +847,37 @@
         isLoading = true;
         const laidOutInput = inputNodes;
         try {
-            const [{ positions, routes }] = await Promise.all([
-                computePartialLayout({
-                    classNodes,
-                    edges,
-                    classIds: new Set(classIds),
-                    edgeIds: new Set(edgeIds),
-                }),
-                refreshReadOnlyState(),
-            ]);
+            const [{ positions, routes, routingFailed }, redoPossible] =
+                await Promise.all([
+                    computePartialLayout({
+                        classNodes,
+                        edges,
+                        classIds: new Set(classIds),
+                        edgeIds: new Set(edgeIds),
+                    }),
+                    automatic
+                        ? versionControlStore.canRedo(undefined, true)
+                        : false,
+                    refreshReadOnlyState(),
+                ]);
             if (inputNodes !== laidOutInput) {
                 return false;
+            }
+            if (redoPossible) {
+                const previousEdges = edges;
+                nodes = nodes.map(node =>
+                    positions.has(node.id)
+                        ? { ...laidOut(node), position: positions.get(node.id) }
+                        : node,
+                );
+                edges = applyLayoutedEdges(
+                    edges,
+                    routes,
+                    EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
+                ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
+                edgeLayouts.acceptWithoutSaving(previousEdges, edges);
+                labelLayout.sync(nodes, edges);
+                return true;
             }
             edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
@@ -885,6 +906,12 @@
                 edgeIds: new Set(routes.keys()),
             });
             labelLayout.sync(nodes, edges);
+            if (routingFailed) {
+                toastStore.warning(
+                    "Edges not routed",
+                    "Routing the edges took too long, so the new classes are placed and their edges drawn straight. Reset Layout lays out the whole diagram anew.",
+                );
+            }
             return true;
         } catch (error) {
             console.error("Placing classes or routing edges failed:", error);
