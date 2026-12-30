@@ -4,9 +4,9 @@ title: Exporting
 
 # Exporting
 
-Export a schema as RDF, its SHACL, or documentation as HTML or AsciiDoc.
+Export a schema as RDF, its SHACL, or documentation as HTML or AsciiDoc. Export a whole workspace to Git.
 
-Every export covers one schema and is in **File > Export** and in the schema's context menu. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts). To pass on a whole workspace instead, see [Saving Workspaces](/user-guide/saving-workspaces) and [Sharing](/user-guide/sharing).
+Exports are in **File > Export**. Those of a single schema are also in the schema's context menu. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts). To pass on a whole workspace instead, see [Saving Workspaces](/user-guide/saving-workspaces) and [Sharing](/user-guide/sharing).
 
 ## Schema {#schema}
 
@@ -38,3 +38,48 @@ For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
 - Every class has an anchor prefixed with the schema name, for example `[[EQ_BoundaryPoint]]`, so several schemas can be included in one document. Link to a class with `xref:EQ_BoundaryPoint[]`.
 - Types and superclasses are cross-referenced only when the class is part of the same export.
 - Keep `images/` next to the `.adoc` file, or set `:imagesdir:`.
+
+## Export a workspace to Git {#git-export}
+
+**File > Export > Workspace to Git...** writes the active workspace to a folder in a Git repository: the `.rdfa` file and the RDFS files of its schemas. Both go into one commit, which is pushed to the branch.
+
+- For a workspace imported from or exported to Git, the dialog is filled in with the last repository, branch, folder and file name.
+- **Token:** an access token that may push to the repository. It is used for this export only and not stored.
+- **Branch:** an existing branch. Empty means the default branch.
+- **Folder:** empty means the repository root. A missing folder is created.
+- **File name:** empty means the name of the workspace. `.rdfa` is added if it is missing.
+- **Commit message:** empty means `Export workspace` and the name of the workspace.
+- **Author name** and **Author email:** the author of the commit, visible to everyone who can read the repository. Enter both or neither. Empty means `RDFArchitect`. They are used for this export only and not stored. If the Git host accepts only commits of known users, enter the email address of your account there.
+
+**RDFS files**
+
+- Each schema is compared with the RDFS file of the same name, as in the [import from Git](/user-guide/importing#git-import). Only files whose content differs are written. Language tags and datatypes of comments do not count as a difference.
+- A changed file keeps its name and format (RDF/XML, Turtle or N-Triples). It is written anew: statements are sorted, and comments of the file format, for example a license header in `<!-- -->`, are lost. Comments are written as in the [export of a schema](#schema), without language tags, because a workspace does not keep them. The first commit of a file from another tool therefore changes most of its lines.
+- Package names are written as they are in the workspace. The setting **Use 'Package_' prefix** has no effect here. A file that differs only in this prefix is not written.
+- A schema without a file gets a new RDF/XML file named after the schema.
+- Schemas from a ZIP archive in the folder are not written as RDFS files. Their changes are only in the `.rdfa` file.
+- The same applies to schemas from files in formats that hold several graphs or not every statement, for example JSON-LD, TriG, N-Quads or SHACL Compact.
+- A file with more than a dozen blank nodes is not written if all values match. The dialog lists it.
+- RDFS files that belong to no schema, for example after a schema was renamed or deleted, stay in the folder.
+- After the export, the dialog lists schemas in ZIP archives and in files of such formats, and files without a schema.
+
+**Existing files** are only replaced if the workspace comes from the newest commit of the folder. This also holds for a new branch that starts at this commit.
+
+If somebody changed an RDFS file outside RDFArchitect, the workspace does not contain that change, even after an import: the `.rdfa` file takes precedence. A confirmation dialog then lists the schema files that do not match the `.rdfa` file in Git. **Replace and Push** replaces them with the state of the workspace. **Cancel** writes nothing. To keep the change, make it in the workspace too.
+
+The dialog shows an error and nothing is written if:
+
+- a file would have to be replaced, but the branch has new commits since the last import or export, or the workspace does not come from this folder. Import the workspace again, or choose another folder or branch
+- several RDFS files match a schema, for example `Equipment.rdf` and `Equipment.ttl`, or a new file would differ from another one only in upper and lower case
+- the folder has no `.rdfa` file yet and contains a file named like a schema that is not readable as RDF, for example an XMI export `Equipment.xml`
+- a schema has changed, the folder has no `.rdfa` file yet, and the schema could come from several files, for example from `Equipment.rdf` and from a ZIP archive that also contains it
+- the name of the workspace file, a new RDFS file or a new folder is not allowed on Windows, for example because it contains a colon
+- the branch contains a folder whose path differs only in upper and lower case
+- a schema contains a character that the file format does not allow, for example a control character in a comment
+- the folder contains a workspace file with another name, because an import accepts only one per folder
+- somebody pushes to the branch during the export, or the server is busy with other exports. Try again
+- the Git host refuses the push, for example because the branch is protected or the token has no write access. The dialog shows the reason if the host gives one
+
+If the connection breaks during the push, RDFArchitect checks whether the commit arrived. If the Git host does not answer in time, the dialog asks you to check the branch before you try again.
+
+Every export creates a commit, also if the workspace has not changed.

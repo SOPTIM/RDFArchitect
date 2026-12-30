@@ -42,7 +42,6 @@ import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
-import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.springframework.stereotype.Service;
 
@@ -239,19 +238,9 @@ public class QueryDatasetService
                             readonly,
                             toPrefixPairs(namespaces),
                             namespaces,
-                            toGitLinkDTO(databasePort.getGitLink(workspaceName))));
+                            GitLinkDTO.of(databasePort.getGitLink(workspaceName))));
         }
         return result;
-    }
-
-    private static GitLinkDTO toGitLinkDTO(GitLink gitLink) {
-        return gitLink == null
-                ? null
-                : new GitLinkDTO(
-                        gitLink.repositoryUrl(),
-                        gitLink.branch(),
-                        gitLink.path(),
-                        gitLink.commitId());
     }
 
     private static List<NamespaceDTO> toNamespaces(PrefixMapping prefixMapping) {

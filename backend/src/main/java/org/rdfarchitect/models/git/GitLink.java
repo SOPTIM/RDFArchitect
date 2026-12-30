@@ -18,12 +18,13 @@
 package org.rdfarchitect.models.git;
 
 /**
- * The place in a Git repository a workspace was imported from. Holds no credentials.
+ * The place in a Git repository a workspace was last imported from or exported to. Holds no
+ * credentials.
  *
  * @param repositoryUrl the clone URL of the repository, without user name or token
  * @param branch the name of the branch, e.g. {@code main}
  * @param path the folder in the repository, empty for the repository root
- * @param commitId the full id of the imported commit
+ * @param commitId the full id of the commit
  * @param workspaceFileName the workspace file in this revision, or null for a schema import or a
  *     link restored from a portable workspace file
  */

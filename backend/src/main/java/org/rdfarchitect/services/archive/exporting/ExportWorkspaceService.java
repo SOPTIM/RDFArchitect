@@ -35,7 +35,8 @@ import java.time.Instant;
 import java.util.zip.ZipOutputStream;
 
 @Service
-public class ExportWorkspaceService implements ExportWorkspaceUseCase {
+public class ExportWorkspaceService
+        implements ExportWorkspaceUseCase, ExportWorkspaceWithoutGitLinkUseCase {
 
     private final DatabasePort databasePort;
     private final String appVersion;
@@ -47,8 +48,16 @@ public class ExportWorkspaceService implements ExportWorkspaceUseCase {
 
     @Override
     public byte[] exportWorkspace(String workspaceName) {
+        return export(workspaceName, ArchivedGitLink.of(databasePort.getGitLink(workspaceName)));
+    }
+
+    @Override
+    public byte[] exportWorkspaceWithoutGitLink(String workspaceName) {
+        return export(workspaceName, null);
+    }
+
+    private byte[] export(String workspaceName, ArchivedGitLink gitLink) {
         var readOnly = databasePort.isReadOnly(workspaceName);
-        var gitLink = ArchivedGitLink.of(databasePort.getGitLink(workspaceName));
         var bytes = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(bytes);
                 var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {

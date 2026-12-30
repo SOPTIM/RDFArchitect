@@ -19,6 +19,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { isInvalidGitRepositoryUrl } from "$lib/models/reactive/validity-rules/validityFunctions.js";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+import { sendsTokenUnencrypted } from "$lib/utils/gitToken.js";
 
 import { workspaceArchiveMediaType } from "./fileUtils";
 import {
@@ -47,6 +48,15 @@ export function workspaceFilesIn(folder) {
     return folder.files.filter(name =>
         name.toLowerCase().endsWith(workspaceArchiveMediaType.fileExtension),
     );
+}
+
+/**
+ * Returns the full ref of a branch. The name of a branch can start with "refs/heads/" itself.
+ * @param {string} branch the name of the branch, empty for the default branch
+ * @returns {string} the ref, empty for the default branch
+ */
+export function gitBranchRef(branch) {
+    return branch ? `refs/heads/${branch}` : "";
 }
 
 /**
@@ -110,17 +120,14 @@ export class GitWorkspaceImport {
 
     /** Whether a token would be sent to the Git host without encryption. */
     get sendsTokenUnencrypted() {
-        return (
-            this.token.trim() !== "" &&
-            this.repositoryUrl.trim().toLowerCase().startsWith("http://")
-        );
+        return sendsTokenUnencrypted(this.repositoryUrl, this.token);
     }
 
     validBranch = $derived(this.branches.includes(this.branch));
 
     // A short branch name can itself start with refs/heads/.
     get branchRef() {
-        return this.branch ? `refs/heads/${this.branch}` : "";
+        return gitBranchRef(this.branch);
     }
 
     get normalizedPath() {

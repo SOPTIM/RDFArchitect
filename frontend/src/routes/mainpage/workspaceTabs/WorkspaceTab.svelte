@@ -57,7 +57,6 @@
         "text-nav-text border-transparent bg-window-background";
 
     const readonlyValue = asyncValue(() => name, workspaceStore.isReadOnly);
-    const gitLinkValue = asyncValue(() => name, workspaceStore.getGitLink);
 
     let showDeleteDialog = $state(false);
     let draggedOver = $state(false);
@@ -66,12 +65,16 @@
     const readonly = $derived(readonlyValue.current ?? false);
     const unsaved = $derived(desktopSession.unsavedWorkspaces.includes(name));
     const tabLabel = $derived(unsaved ? `${name} (unsaved changes)` : name);
-    const gitLink = $derived(gitLinkValue.current ?? null);
+    // Read from the store, because an export to Git changes the link without a global reload.
+    const gitLink = $derived(
+        $workspaceStore.data?.find(workspace => workspace.label === name)
+            ?.git ?? null,
+    );
     const tabTitle = $derived(
         gitLink ? `${tabLabel}\n${describeGitLink(gitLink)}` : tabLabel,
     );
     const tabAccessibleName = $derived(
-        gitLink ? `${tabLabel}, imported from Git` : tabLabel,
+        gitLink ? `${tabLabel}, linked to Git` : tabLabel,
     );
     const stateClasses = $derived(
         active
@@ -86,7 +89,7 @@
 
     $effect(() => cancelSwitch);
 
-    /** The lines of the tooltip that say where the workspace came from in Git. */
+    /** The lines of the tooltip that say where the workspace is in Git. */
     function describeGitLink(link) {
         return [
             `Repository: ${link.repositoryUrl}`,

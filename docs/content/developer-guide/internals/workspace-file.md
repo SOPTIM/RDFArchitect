@@ -52,7 +52,7 @@ Contents:
   - `name`: the workspace name
   - `readOnly`: whether editing was disabled
   - `schemas`: the schema names, one folder each under `schemas/`
-  - `git` (optional): where a workspace imported from Git came from, with `repositoryUrl`, `branch`, `path` (empty for the repository root) and `commitId`. Never holds a token. Missing for other workspaces. A link with a missing field, or whose `repositoryUrl` the Git import would refuse (e.g. with a token in it), is left out with a notice
+  - `git` (optional): the place in Git the workspace was last imported from or exported to, with `repositoryUrl`, `branch`, `path` (empty for the repository root) and `commitId`. Never holds a token. Missing for other workspaces and in files written by the [export to Git](/developer-guide/internals/git-import#export), so that they do not reveal another repository. A link with a missing field, or whose `repositoryUrl` the Git import would refuse (e.g. with a token in it), is left out with a notice
 - `namespaces.json`: the workspace's prefixes as a JSON object `prefix -> namespace`, sorted by prefix.
 - `colors.json`: the schema colors as a JSON object `schema name -> color`.
 - `diagrams.json` (workspace):

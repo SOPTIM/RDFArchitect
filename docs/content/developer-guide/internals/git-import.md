@@ -4,7 +4,7 @@ title: Git Import
 
 # Git Import
 
-How a workspace is imported from a Git repository. User view: [Import a workspace from Git](/user-guide/importing#git-import). Settings: [Git import](/admin-guide/configuration#git-import).
+How a workspace is imported from and exported to a Git repository. User view: [Import a workspace from Git](/user-guide/importing#git-import), [Export a workspace to Git](/user-guide/exporting#git-export). Settings: [Git import](/admin-guide/configuration#git-import).
 
 ## Entry points
 
@@ -12,7 +12,7 @@ How a workspace is imported from a Git repository. User view: [Import a workspac
 - `services/git/importing/ImportWorkspaceFromGitService`: maps the DTO to `GitImportRequest` (`GitImportRequestMapper`), checks, reads the folder and starts the import job.
 - `services/git/importing/GitRepositoryUrls`: accepts only `https` and `http` URLs with a host, without user info, query or fragment.
 - `git/GitRepositoryPort` reads a folder for a direct import. `git/GitBrowsePort` lists branches and fetches a temporary `GitSnapshot` for the wizard.
-- `git/jgit/JGitRepositoryAdapter` implements both ports. Only code in `git/jgit/` uses JGit.
+- `git/jgit/JGitRepositoryAdapter` implements both ports and the `GitExportPort`. Only code in `git/jgit/` uses JGit.
   - `GitBranchResolver` resolves the branch with `ls-remote` before anything is fetched. `InterruptibleLookup` and `LimitingConnectionFactory` limit its time and size ([Limits](#limits)).
   - `GitTreeReader` indexes file names for the preview and reads the selected folder for import.
   - `LimitingProgressMonitor` checks cancellation and limits during the fetch and tree walk.
@@ -65,7 +65,7 @@ With one workspace file the job runs the [workspace import](/developer-guide/int
 
 After the workspace import commits, the job enters `CHECKING_SCHEMAS`. The Git callback sets the link and runs `GitSchemaComparison` in a read transaction. It checks each saved schema against exports in the same revision. The workspace name stays reserved until the callback finishes. Cancellation can no longer roll back the workspace.
 
-- Match the schema name exactly against the filename without its final RDF extension. Only single-graph syntaxes qualify. Skip unrelated files, dataset formats and ZIP contents.
+- `services/git/GitSchemaFiles` matches the schema name exactly against the filename without its final RDF extension. Without an exact match it compares with the schema name the import derives from the filename (`SchemaNames.fromFileName`). Only single-graph syntaxes qualify. Skip unrelated files, dataset formats and ZIP contents.
 - Remove internal UUIDs and other internal statements (`CIMModifyingUtils.removeInternalStatements`) from a copy of the saved graph. Compare it directly with the parsed file using `rdf/graph/GraphComparison`. It ignores the ids of blank nodes. With more than a dozen blank nodes it only compares the values, because Jena's `isIsomorphicWith` can then take forever. Such a file gets a warning unless a value differs.
 - If the graphs differ, compare `rdf:XMLLiteral` comments as `xsd:string` in both graphs. Keep whitespace, language tags, XML markup and other datatypes intact.
 - If the graphs still differ, remove the `Package_` prefix from package IRIs and labels in both graphs and compare again. A match at this step goes into `WorkspaceImported.info`. Both steps require the original triple count to stay the same.
@@ -74,6 +74,18 @@ After the workspace import commits, the job enters `CHECKING_SCHEMAS`. The Git c
 With no workspace file the job returns `GraphsImported`. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job replaces the prefixes of the workspace with those of its schemas and sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
 
 The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows both kinds of job (`GET /imports/{jobId}`). If the dialog receives a close request before the job ID arrives, it waits for the ID, requests cancellation and keeps polling for the final result. During `CHECKING_SCHEMAS` it shows a spinner and hides **Cancel**. For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while reading the repository, the dialog shows the form again with the error. Workspace validation problems appear in the import panel.
+
+## Export {#export}
+
+- `api/controller/datasets/GitExportRESTController`: `POST /api/workspaces/{workspaceName}/git-exports` with `GitExportRequestDTO`. The request returns a `GitExportResultDTO` after the push: the new Git link, the written RDFS files and notices about files left as they are. Registered only with `git.import.enabled`.
+- `services/git/exporting/ExportWorkspaceToGitService` decides whether the target may be written, creates the `.rdfa` file with `ExportWorkspaceWithoutGitLinkUseCase` and sets the `GitLink` to the new commit. It runs at most four exports at once.
+- `git/GitExportPort` fetches a branch as `GitCheckout`. It reads the files of the folder and commits a list of files with `commitAndPush`.
+- `git/jgit/GitFileCommitter` builds the commit in the bare repository without a working tree. It reads only the folders on the way to the target, because a small repository can expand to billions of paths. The push is never forced, so the Git host refuses it if the branch moved. A lease on the fetched commit keeps it from creating a deleted branch again. The push has a time limit of its own, also `git.import.timeout`. If the push fails, `ls-remote` tells whether the commit arrived anyway. The export then succeeds, otherwise it reports the error.
+- `services/git/exporting/GitSchemaExport` reads the schemas from the new `.rdfa` file, so that both show the same state. It compares each schema with its file through `GitSchemaFiles`, ignoring language tags and datatypes of comments, and writes the new and changed ones with `SchemaSerializer`. The `Package_` prefix stays as it is in the workspace, so that a later import finds no difference.
+- An RDFS file that differs from its schema in the `.rdfa` file of the same commit was changed by others. The export refuses with `DIVERGED_FILES` and lists the names in the property `files`, until the request sets `replaceDivergedFiles`.
+- An existing file is replaced only if the `GitLink` names the same repository and folder, and its commit is the head of the target branch. The branch name does not matter, because a new branch has the same files. The `.rdfa` file also has to match the file name in the link.
+- Problems use the same `GitImportException` as the import. Its `Problem` holds the HTTP status.
+- The dialog is `frontend/src/routes/GitExportDialog.svelte`.
 
 ## Errors
 
@@ -98,7 +110,7 @@ The adapter reads `git.import.timeout` and `git.import.max-size` from `GitImport
 ## Token and host
 
 - Passed to the port as `GitCredentials` and to JGit as `HostBoundCredentialsProvider` with the user name `oauth2`, which GitHub and GitLab accept, Bitbucket Cloud not. It answers only for the host of the repository URL: JGit follows redirects, so renamed repositories still work, but sends no token to another host.
-- Not stored, not logged. `toString()` of `GitBrowseRequestDTO`, `GitPreviewRequestDTO`, `GitImportRequestDTO` and `GitCredentials` masks it.
+- Not stored, not logged. `toString()` of `GitBrowseRequestDTO`, `GitPreviewRequestDTO`, `GitImportRequestDTO`, `GitExportRequestDTO` and `GitCredentials` masks it.
 
 ## Tests
 
@@ -108,9 +120,11 @@ Backend tests under `backend/src/test/java/org/rdfarchitect/` cover the followin
 - `git/jgit/GitTempDirectoriesTest` checks which directories are deleted at startup.
 - `git/jgit/GitBranchLookupLimitsTest` lists branches of a slow and of an oversized HTTP answer.
 - `services/git/importing/GitBrowseServiceTest` checks the limits on parallel lookups.
+- `git/jgit/JGitExportTest` pushes to a bare repository on disk.
+- `services/git/exporting/ExportWorkspaceToGitServiceTest` checks which files are written and which targets are refused.
 - `services/git/importing/GitRepositoryUrlsTest` checks repository URLs.
 - `services/git/importing/GitPreviewStoreTest` covers cancellation, replacement, expiry and the storage limit.
 - `services/git/importing/ImportWorkspaceFromGitServiceTest` covers import jobs and schema comparisons against an in-memory database.
 - `services/update/graph/ImportJobServiceTest` covers imports into a new workspace.
 
-The frontend tests the import flow in `tests/utils/gitWorkspaceImport.test.js`.
+The frontend tests the import flow in `tests/utils/gitWorkspaceImport.test.js` and the export dialog in `tests/routes/gitExportDialog.test.js`.

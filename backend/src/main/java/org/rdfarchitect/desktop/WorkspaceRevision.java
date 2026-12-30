@@ -24,13 +24,16 @@ import java.util.UUID;
 
 /**
  * Where a workspace stands, as far as a workspace file is concerned. Two equal revisions write the
- * same file. Holds whether editing is disabled, because the file records it and the history does
- * not.
+ * same file. Holds whether editing is disabled and the linked Git commit, because the file records
+ * them and the history does not.
+ *
+ * @param gitCommitId the commit the workspace is linked to, or {@code null} if there is none
  */
-public record WorkspaceRevision(UUID changeId, boolean readOnly) {
+public record WorkspaceRevision(UUID changeId, String gitCommitId, boolean readOnly) {
 
     private static final String READ_ONLY = ":read-only";
     private static final String EDITABLE = ":editable";
+    private static final String COMMIT_SEPARATOR = "@";
 
     /** Returns where the workspace stands now, or {@code null} while another thread writes it. */
     public static WorkspaceRevision current(DatabasePort databasePort, String workspaceName) {
@@ -38,7 +41,11 @@ public record WorkspaceRevision(UUID changeId, boolean readOnly) {
         if (changeId == null) {
             return null;
         }
-        return new WorkspaceRevision(changeId, databasePort.isReadOnly(workspaceName));
+        var gitLink = databasePort.getGitLink(workspaceName);
+        return new WorkspaceRevision(
+                changeId,
+                gitLink == null ? null : gitLink.commitId(),
+                databasePort.isReadOnly(workspaceName));
     }
 
     /**
@@ -49,10 +56,10 @@ public record WorkspaceRevision(UUID changeId, boolean readOnly) {
     public static WorkspaceRevision ofVersion(String version) {
         try {
             if (version.endsWith(READ_ONLY)) {
-                return new WorkspaceRevision(changeIdOf(version, READ_ONLY), true);
+                return ofVersion(version, READ_ONLY, true);
             }
             if (version.endsWith(EDITABLE)) {
-                return new WorkspaceRevision(changeIdOf(version, EDITABLE), false);
+                return ofVersion(version, EDITABLE, false);
             }
         } catch (IllegalArgumentException _) {
             // Not a UUID in front of the suffix.
@@ -62,10 +69,15 @@ public record WorkspaceRevision(UUID changeId, boolean readOnly) {
 
     /** Returns the revision as text, which a window passes back once it has saved the file. */
     public String version() {
-        return changeId + (readOnly ? READ_ONLY : EDITABLE);
+        return changeId
+                + (gitCommitId == null ? "" : COMMIT_SEPARATOR + gitCommitId)
+                + (readOnly ? READ_ONLY : EDITABLE);
     }
 
-    private static UUID changeIdOf(String version, String suffix) {
-        return UUID.fromString(version.substring(0, version.length() - suffix.length()));
+    private static WorkspaceRevision ofVersion(String version, String suffix, boolean readOnly) {
+        var parts =
+                version.substring(0, version.length() - suffix.length()).split(COMMIT_SEPARATOR, 2);
+        return new WorkspaceRevision(
+                UUID.fromString(parts[0]), parts.length == 2 ? parts[1] : null, readOnly);
     }
 }

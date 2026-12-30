@@ -36,7 +36,7 @@ Override any key at runtime, without rebuilding:
 | `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
 | `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
-| `git.import.enabled` | `true` | Import of workspaces from Git and its endpoints ([Git import](#git-import)) |
+| `git.import.enabled` | `true` | Import of workspaces from Git, export to Git and their endpoints ([Git import](#git-import)) |
 | `git.import.timeout` | `45s` | How long reading a repository may take, from the first request to the Git host on |
 | `git.import.max-size` | `500MB` | Maximum size of the fetched repository and, separately, of the files read from the selected folder |
 | `git.import.max-preview-storage` | `5GB` | Disk space for the previews of all sessions together. Values below `git.import.max-size` count as that size |
@@ -99,7 +99,7 @@ Set these variables on the frontend container. It writes them into `env.js` at s
 | --- | --- | --- |
 | `PUBLIC_BACKEND_URL` | empty | Origin of the backend. Empty: the same origin as the frontend, as behind the gateway. The frontend appends `/api/...` itself |
 | `PUBLIC_SHARE_SNAPSHOT_ENABLED` | `true` | Show **Share Snapshot** in the menus |
-| `PUBLIC_GIT_IMPORT_ENABLED` | `true` | Offer the import of workspaces from Git ([Git import](#git-import)) |
+| `PUBLIC_GIT_IMPORT_ENABLED` | `true` | Offer the import of workspaces from Git and the export to Git ([Git import](#git-import)) |
 | `PUBLIC_EMBED_SESSION_HANDSHAKE` | `false` | Hand the session id to an embedding page ([Embedding](#embedding)) |
 | `PUBLIC_APP_VERSION` | set by the release build | Version shown on the home page |
 | `PUBLIC_COMMIT_SHA` | set by the release build | Commit shown on the home page |
@@ -166,12 +166,13 @@ The [import from Git](/user-guide/importing#git-import) lets the backend fetch f
   - The size is checked while objects arrive, so a single large object can exceed the limits for a short time.
   - Leave room for `git.import.max-preview-storage` plus one `git.import.max-size` for each parallel import without a preview.
   - If the server is killed, the next start deletes the directories left behind (`rdfa-git-import-*`).
-- **Reverse proxy:** preview requests wait for the fetch. Allow at least `git.import.timeout` plus a few seconds.
+- **Reverse proxy:** preview requests wait for the fetch. Allow at least `git.import.timeout` plus a few seconds. An export to Git fetches, compares and pushes in one request, and checks the branch if the push gets no answer: allow at least three times `git.import.timeout` plus a minute. If the proxy gives up earlier, the dialog shows an error although the push can still succeed. The gateway in `docker/nginx.local.conf` waits 240 seconds.
 - **Tree limits:** a preview accepts up to 100,000 tree entries and 4 MiB of combined path names. For a larger branch the wizard asks for the folder path and imports without a preview.
+- **Export to Git:** uses the same limits, allowed hosts and proxy as the import. The server runs at most four exports at once. Each fetches the branch and takes up to `git.import.max-size` of temporary disk space while it runs, in addition to the previews.
 - **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:
-  - backend: `GIT_IMPORT_ENABLED=false` removes the import and browse endpoints;
+  - backend: `GIT_IMPORT_ENABLED=false` removes the import, browse and export endpoints;
   - frontend: `PUBLIC_GIT_IMPORT_ENABLED=false` removes the entries from the dialogs and menus.
 
 In the desktop app, the import is on.

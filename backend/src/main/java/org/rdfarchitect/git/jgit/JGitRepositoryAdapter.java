@@ -27,14 +27,20 @@ import org.eclipse.jgit.api.errors.JGitInternalException;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.transport.CredentialsProvider;
+import org.eclipse.jgit.transport.RefLeaseSpec;
 import org.eclipse.jgit.transport.RefSpec;
+import org.eclipse.jgit.transport.RemoteRefUpdate;
 import org.eclipse.jgit.transport.TagOpt;
 import org.rdfarchitect.config.GitImportProperties;
+import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitAuthor;
 import org.rdfarchitect.git.GitBrowsePort;
 import org.rdfarchitect.git.GitBrowsePort.GitBranches;
 import org.rdfarchitect.git.GitBrowsePort.GitPreview;
 import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
 import org.rdfarchitect.git.GitCredentials;
+import org.rdfarchitect.git.GitExportPort;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitRepositoryPort;
@@ -45,19 +51,24 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
- * Reads from Git repositories with JGit. Fetches only the newest commit of one branch into a
- * temporary bare repository, owned by the direct read or the preview. The token is only sent to the
- * host of the repository URL ({@link HostBoundCredentialsProvider}).
+ * Reads from and writes to Git repositories with JGit. Fetches only the newest commit of one branch
+ * into a temporary bare repository, owned by the direct read or the preview. The token is only sent
+ * to the host of the repository URL ({@link HostBoundCredentialsProvider}).
  */
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort {
+public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort, GitExportPort {
 
     // Git hosts take any user name together with a token as password. GitLab needs one that is
     // not empty.
@@ -97,6 +108,149 @@ public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort {
     public GitSnapshot preview(
             GitSource source, GitCredentials credentials, BooleanSupplier cancelled) {
         return fetch(source, credentials, cancelled);
+    }
+
+    @Override
+    public GitCheckout checkOut(GitSource target, GitCredentials credentials) {
+        return new Checkout(
+                fetch(target, credentials, () -> false), folderPath(target.path()), credentials);
+    }
+
+    @RequiredArgsConstructor
+    private final class Checkout implements GitCheckout {
+
+        private final Snapshot snapshot;
+        private final String folder;
+        private final GitCredentials credentials;
+
+        @Override
+        public GitFolder folder() {
+            try {
+                return snapshot.read(folder, GitFile::isImportable);
+            } catch (GitImportException e) {
+                if (e.getProblem() != Problem.PATH_NOT_FOUND) {
+                    throw e;
+                }
+                return new GitFolder(
+                        snapshot.branch(), folder, snapshot.commitId().name(), List.of());
+            }
+        }
+
+        @Override
+        public String commitAndPush(List<GitFile> files, String message, GitAuthor author) {
+            try (var git = Git.open(snapshot.directory().toFile())) {
+                var commitId =
+                        GitFileCommitter.commit(
+                                git.getRepository(),
+                                snapshot.commitId(),
+                                folder,
+                                files,
+                                message,
+                                author);
+                push(git, snapshot, commitId, credentials);
+                log.info(
+                        "Wrote {} file(s) to {}, branch {}, folder {}, commit {}.",
+                        files.size(),
+                        snapshot.url(),
+                        snapshot.branch(),
+                        folder,
+                        commitId.name());
+                return commitId.name();
+            } catch (IOException | JGitInternalException e) {
+                throw GitImportProblems.translate(e, snapshot.url(), properties);
+            }
+        }
+
+        @Override
+        public void close() {
+            snapshot.close();
+        }
+    }
+
+    private void push(Git git, Snapshot snapshot, ObjectId commitId, GitCredentials credentials) {
+        var url = snapshot.url();
+        var ref = Constants.R_HEADS + snapshot.branch();
+        var monitor = new LimitingProgressMonitor(properties, snapshot.directory(), () -> false);
+        var stopped = new AtomicBoolean();
+        var push =
+                git.push()
+                        .setRemote(remoteOf(url))
+                        .setRefSpecs(new RefSpec(commitId.name() + ":" + ref))
+                        // Without the lease, a branch deleted meanwhile would be created again.
+                        .setRefLeaseSpecs(new RefLeaseSpec(ref, snapshot.commitId().name()))
+                        .setCredentialsProvider(provider(url, credentials))
+                        .setTransportConfigCallback(
+                                new HostAllowlist(properties)
+                                        .transportConfig(
+                                                properties.getMaxSize().toBytes(), stopped::get))
+                        .setTimeout(timeoutSeconds(properties))
+                        .setProgressMonitor(monitor);
+        GitImportException problem;
+        try {
+            for (var result :
+                    InterruptibleLookup.run(
+                            push::call, properties.getTimeout(), () -> false, stopped)) {
+                checkAccepted(result.getRemoteUpdate(ref), snapshot, result.getMessages());
+            }
+            return;
+        } catch (TimeoutException _) {
+            problem = GitImportProblems.pushUnanswered(snapshot.branch());
+        } catch (ExecutionException e) {
+            problem =
+                    monitor.exceededLimit() != null
+                            ? monitor.exceededLimit()
+                            : GitImportProblems.translate(e, url, properties);
+            if (problem.getProblem() == Problem.TIME_LIMIT_EXCEEDED) {
+                problem = GitImportProblems.pushUnanswered(snapshot.branch());
+            } else if (problem.getProblem() == Problem.REPOSITORY_NOT_ACCESSIBLE) {
+                problem = GitImportProblems.pushRejected(snapshot.branch(), "");
+            }
+        }
+        // The answer can get lost although the host accepted the commit.
+        if (!isBranchAt(commitId, snapshot, credentials)) {
+            throw problem;
+        }
+    }
+
+    private boolean isBranchAt(ObjectId commitId, Snapshot snapshot, GitCredentials credentials) {
+        var url = snapshot.url();
+        try {
+            var branch =
+                    GitBranchResolver.refs(
+                                    url,
+                                    remoteOf(url),
+                                    provider(url, credentials),
+                                    new HostAllowlist(properties),
+                                    properties,
+                                    () -> false)
+                            .get(Constants.R_HEADS + snapshot.branch());
+            return branch != null && commitId.equals(branch.getObjectId());
+        } catch (GitImportException e) {
+            log.info("Could not check the push to {}: {}", url, e.getMessage());
+            return false;
+        }
+    }
+
+    private static void checkAccepted(
+            RemoteRefUpdate update, Snapshot snapshot, String hostMessages) {
+        switch (update.getStatus()) {
+            case OK, UP_TO_DATE -> {}
+            case REJECTED_NONFASTFORWARD, REJECTED_REMOTE_CHANGED ->
+                    throw GitImportProblems.branchChanged(snapshot.branch());
+            default -> {
+                log.info(
+                        "Push to {}, branch {} refused: {} {}",
+                        snapshot.url(),
+                        snapshot.branch(),
+                        update.getStatus(),
+                        update.getMessage());
+                throw GitImportProblems.pushRejected(
+                        snapshot.branch(),
+                        hostMessages.isBlank()
+                                ? Objects.toString(update.getMessage(), "")
+                                : hostMessages);
+            }
+        }
     }
 
     private record Snapshot(

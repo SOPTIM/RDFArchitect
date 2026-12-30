@@ -20,7 +20,7 @@ flowchart TD
     svc["services/: service implementations"]
     dbp["database/DatabasePort"]
     snp["database/SnapshotPort"]
-    gitp["git/GitRepositoryPort and git/GitBrowsePort"]
+    gitp["git/: GitRepositoryPort, GitBrowsePort and GitExportPort"]
     mem["database/inmemory/: InMemoryDatabaseAdapter"]
     fb["database/snapshots/: FallbackSnapshotAdapter"]
     http["database/implementations/http/: HttpConnectionImpl"]
@@ -66,9 +66,9 @@ Services live in `services/<feature>/`. One service implements several use cases
 
 ## Git ports {#git-port}
 
-`git/GitRepositoryPort` reads a folder directly. `git/GitBrowsePort` lists branches and opens temporary snapshots for previews. `git/jgit/JGitRepositoryAdapter` implements both ports. Only code in `git/jgit/` uses JGit.
+`git/GitRepositoryPort` reads a folder directly. `git/GitBrowsePort` lists branches and opens temporary snapshots for previews. `git/GitExportPort` commits files to a branch and pushes them. `git/jgit/JGitRepositoryAdapter` implements all three ports. Only code in `git/jgit/` uses JGit.
 
-`GitBrowseService` and `ImportWorkspaceFromGitService` share a `GitPreviewStore` in `services/git/importing/`. It manages one pending fetch or snapshot per session. The import job reads the selected folder from that snapshot and stores the workspace source as `models/git/GitLink` through `DatabasePort`. See [Git Import](/developer-guide/internals/git-import).
+`GitBrowseService` and `ImportWorkspaceFromGitService` share a `GitPreviewStore` in `services/git/importing/`. It manages one pending fetch or snapshot per session. The import job reads the selected folder from that snapshot and stores the workspace source as `models/git/GitLink` through `DatabasePort`. `ExportWorkspaceToGitService` in `services/git/exporting/` sets the same link after an export. See [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 

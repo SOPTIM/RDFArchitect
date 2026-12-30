@@ -29,12 +29,15 @@ import {
     createDataset,
     renameDataset,
     importWorkspaceFromGit,
+    exportWorkspaceToGit,
     listGitBranches,
     previewGitBranch,
     discardGitPreview,
     type GitBrowseRequestDto,
     type GitPreviewRequestDto,
     type GitImportRequestDto,
+    type GitExportRequestDto,
+    type GitExportResultDto,
     type GitLinkDto,
 } from "../api/generated";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
@@ -46,7 +49,7 @@ export type WorkspaceInfo = {
     label: string;
     readOnly: boolean | null;
     namespaces: NamespaceDto[];
-    /** Where the workspace was imported from in Git, missing if it did not come from Git. */
+    /** Where the workspace was last imported from or exported to in Git, if it was. */
     git?: GitLinkDto;
 };
 
@@ -98,9 +101,9 @@ function createWorkspaceStore() {
     }
 
     /**
-     * Returns where a workspace was imported from in Git.
+     * Returns where a workspace was last imported from or exported to in Git.
      * @param {string} workspaceName - The workspace to look up
-     * @returns {Promise<GitLinkDto | null>} The Git link, or null if the workspace did not come from Git
+     * @returns {Promise<GitLinkDto | null>} The Git link, or null if the workspace was neither imported from nor exported to Git
      */
     async function getGitLink(
         workspaceName: string,
@@ -416,7 +419,10 @@ function createWorkspaceStore() {
                             fallbackMessage,
                         ),
                     ),
-                    { problem: (error as { problem?: string })?.problem },
+                    {
+                        problem: (error as { problem?: string })?.problem,
+                        files: (error as { files?: string[] })?.files,
+                    },
                 ),
             };
         } catch {
@@ -480,6 +486,25 @@ function createWorkspaceStore() {
         return { error: failure };
     }
 
+    /**
+     * Commits a workspace as workspace file and RDFS files to a branch of a Git repository and pushes it. Errors
+     * are returned, not shown as a toast, so that the dialog can show them next to its fields.
+     * @param {string} workspaceName - The workspace to export
+     * @param {GitExportRequestDto} request - Repository URL, branch, folder, file name, commit message, author and token
+     * @returns {Promise<Result<GitExportResultDto>>} The commit, the written RDFS files and notices, or the error with a message for the user
+     */
+    async function exportToGit(
+        workspaceName: string,
+        request: GitExportRequestDto,
+    ): Promise<Result<GitExportResultDto>> {
+        const result = await gitResult(
+            exportWorkspaceToGit({ path: { workspaceName }, body: request }),
+            "The workspace could not be exported to Git.",
+        );
+        if (!result.error) await getWorkspaces(true);
+        return result;
+    }
+
     return {
         subscribe,
         getWorkspaces,
@@ -498,6 +523,7 @@ function createWorkspaceStore() {
         getGitPreview,
         releaseGitPreview,
         startGitImport,
+        exportToGit,
     };
 }
 
@@ -518,7 +544,7 @@ function gitErrorMessage(
         return "A workspace with this name exists, or another import is still running.";
     }
     if (status === 404) {
-        return "The server does not offer the import from Git.";
+        return "The server does not offer the import from Git or the export to Git.";
     }
     return fallbackMessage;
 }

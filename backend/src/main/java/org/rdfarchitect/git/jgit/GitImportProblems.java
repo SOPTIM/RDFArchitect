@@ -29,6 +29,7 @@ import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.util.stream.Collectors;
 
 import javax.net.ssl.SSLException;
 
@@ -38,6 +39,7 @@ import javax.net.ssl.SSLException;
 class GitImportProblems {
 
     private static final long MEGABYTE = 1024L * 1024L;
+    private static final int MAX_HOST_MESSAGE = 500;
 
     /**
      * Turns what went wrong while talking to the Git host into a problem the user can act on. The
@@ -89,7 +91,7 @@ class GitImportProblems {
     GitImportException hostNotAllowed(String host) {
         return new GitImportException(
                 Problem.HOST_NOT_ALLOWED,
-                "The server does not allow importing from the Git host " + host + ".");
+                "The server does not allow connections to the Git host " + host + ".");
     }
 
     GitImportException branchNotFound(String branch) {
@@ -115,10 +117,79 @@ class GitImportProblems {
                 "The folder \"" + path + "\" does not exist in the branch.");
     }
 
+    GitImportException invalidPath(String path) {
+        return new GitImportException(
+                Problem.INVALID_PATH, "The export cannot write to \"" + path + "\" in the branch.");
+    }
+
+    GitImportException folderNotPortable(String name) {
+        return new GitImportException(
+                Problem.INVALID_PATH,
+                "Windows does not allow the folder name \"" + name + "\". Enter another folder.");
+    }
+
+    GitImportException folderDiffersInCase(String folder, String existing) {
+        return new GitImportException(
+                Problem.INVALID_PATH,
+                "The branch already contains \""
+                        + existing
+                        + "\", which differs from the folder \""
+                        + folder
+                        + "\" only in upper and lower case. Choose the existing folder or another"
+                        + " name.");
+    }
+
+    GitImportException branchChanged(String branch) {
+        return new GitImportException(
+                Problem.BRANCH_CHANGED,
+                "The branch \"" + branch + "\" changed during the export. Try again.");
+    }
+
+    GitImportException pushUnanswered(String branch) {
+        return new GitImportException(
+                Problem.TIME_LIMIT_EXCEEDED,
+                "The Git host did not confirm the push. Check whether the branch \""
+                        + branch
+                        + "\" contains the commit before you try again.");
+    }
+
+    /**
+     * @param hostMessages what the Git host wrote during the push, or an empty text
+     */
+    GitImportException pushRejected(String branch, String hostMessages) {
+        var refused = "The Git host refused the push to the branch \"" + branch + "\"";
+        var reason = readable(hostMessages);
+        return new GitImportException(
+                Problem.PUSH_REJECTED,
+                reason.isEmpty()
+                        ? refused
+                                + ". Check that the token has write access and that the branch is"
+                                + " not protected."
+                        : refused
+                                + ": "
+                                + reason
+                                + (reason.endsWith(".") ? "" : ".")
+                                + " Choose another branch, or use a token that may push to this"
+                                + " one.");
+    }
+
+    /** Joins the lines without control characters and without lines that hold no text. */
+    private String readable(String hostMessages) {
+        var text =
+                hostMessages
+                        .lines()
+                        .map(line -> line.replaceAll("\\p{Cntrl}", "").strip())
+                        .filter(line -> line.chars().anyMatch(Character::isLetterOrDigit))
+                        .collect(Collectors.joining(" "));
+        return text.length() <= MAX_HOST_MESSAGE
+                ? text
+                : text.substring(0, MAX_HOST_MESSAGE) + "...";
+    }
+
     GitImportException sizeLimitExceeded(GitImportProperties properties) {
         return new GitImportException(
                 Problem.SIZE_LIMIT_EXCEEDED,
-                "The repository is larger than the %d MB the server allows for an import."
+                "The repository is larger than the %d MB the server allows."
                         .formatted(Math.ceilDiv(properties.getMaxSize().toBytes(), MEGABYTE)));
     }
 

@@ -49,6 +49,7 @@
 
     import DocumentationExportDialog from "../../DocumentationExportDialog.svelte";
     import ExportDialog from "../../ExportDialog.svelte";
+    import GitExportDialog from "../../GitExportDialog.svelte";
     import GraphDeleteDialog from "../../GraphDeleteDialog.svelte";
     import ImportDialog from "../../ImportDialog.svelte";
     import NewWorkspaceDialog, { Tab } from "../../NewWorkspaceDialog.svelte";
@@ -70,6 +71,7 @@
     let showWorkspaceImportDialog = $state(false);
     let showXmiImportDialog = $state(false);
     let showGitImportDialog = $state(false);
+    let showGitExportDialog = $state(false);
     let showSHACLExportDialog = $state(false);
     let showSHACLUploadDialog = $state(false);
     let showDeleteDialog = $state(false);
@@ -320,6 +322,15 @@
                         Workspace ({workspaceArchiveMediaType.fileExtension})
                     </Menubar.Item.Button>
                 {/if}
+                {#if PUBLIC_GIT_IMPORT_ENABLED}
+                    <Menubar.Item.Button
+                        onSelect={() => (showGitExportDialog = true)}
+                        disabled={!hasWorkspaceSelected}
+                        faIcon={faGitAlt}
+                    >
+                        Workspace to Git...
+                    </Menubar.Item.Button>
+                {/if}
             </Menubar.SubMenu.Content>
         </Menubar.SubMenu.Root>
         <Menubar.Separator />
@@ -374,6 +385,10 @@
     <NewWorkspaceDialog
         bind:showDialog={showGitImportDialog}
         initialTab={Tab.GIT}
+    />
+    <GitExportDialog
+        bind:showDialog={showGitExportDialog}
+        workspaceName={selectedWorkspace}
     />
 {/if}
 <ExportDialog bind:showDialog={showExportDialog} />
