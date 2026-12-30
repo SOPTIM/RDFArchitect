@@ -265,6 +265,9 @@ class ConstraintsFilesRESTControllerTest {
                 "upload/EQ.ttl | turtle   | 201 | EQ.ttl",
                 "EQ.RDF        | rdfxml   | 201 | EQ.ttl",
                 "EQ.nt         | ntriples | 201 | EQ.ttl",
+                "CON.ttl       | turtle   | 201 | CON_.ttl",
+                "a;b:c.TTL     | turtle   | 201 | a_b_c.TTL",
+                "con.rdf       | rdfxml   | 201 | con_.ttl",
                 "EQ.rdf        | turtle   | 400 | none",
                 "EQ.jsonld     | turtle   | 415 | none",
                 "EQ.trig       | turtle   | 415 | none",
@@ -293,6 +296,22 @@ class ConstraintsFilesRESTControllerTest {
             assertThat(file.getParseError()).isNull();
             assertThat(file.text()).doesNotStartWith("\uFEFF").contains("urn:s");
         }
+    }
+
+    @Test
+    void importFile_nameThatIsTooLong_cutsItAndKeepsTheExtension() throws Exception {
+        importFile("a".repeat(250) + ".ttl", TEXT)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("a".repeat(196) + ".ttl"));
+    }
+
+    @Test
+    void importFile_nameTakenOnceMadeValid_answersConflictWithTheHolder() throws Exception {
+        create("a_b.ttl", TEXT);
+
+        importFile("a;b.ttl", TEXT)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.name").value("a_b.ttl"));
     }
 
     @ParameterizedTest

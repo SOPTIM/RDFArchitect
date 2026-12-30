@@ -35,6 +35,7 @@ import org.rdfarchitect.exception.graph.InvalidSelectionException;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
 import org.rdfarchitect.services.archive.importing.InvalidWorkspaceArchiveException;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.FileSource;
+import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceFiles;
 import org.rdfarchitect.services.update.graph.ImportOutcome.GraphsImported;
 import org.rdfarchitect.services.update.graph.ImportOutcome.PackagesScanned;
 import org.rdfarchitect.services.update.graph.ImportOutcome.WorkspaceImported;
@@ -351,9 +352,9 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
      */
     private GraphsImported importIntoNewWorkspace(ImportJob job, FileSource source) {
         job.readingSource();
-        List<MultipartFile> files;
+        SourceFiles read;
         try {
-            files = source.read(job::isCancelled);
+            read = source.read(job::isCancelled);
         } catch (CancellationException _) {
             return new GraphsImported(List.of(), List.of(), List.of());
         }
@@ -361,16 +362,28 @@ public class ImportJobService implements ImportJobUseCase, ImportIntoNewWorkspac
             return new GraphsImported(List.of(), List.of(), List.of());
         }
         job.sourceRead();
-        return importGraphsIntoNewWorkspace(job, files);
+        return importGraphsIntoNewWorkspace(job, read);
     }
 
-    private GraphsImported importGraphsIntoNewWorkspace(ImportJob job, List<MultipartFile> files) {
+    /** Logs a failing callback instead of failing the job, since the schemas are already stored. */
+    private static void keepWorkspace(SourceFiles read, String workspaceName) {
+        try {
+            read.onWorkspaceKept().accept(workspaceName);
+        } catch (RuntimeException e) {
+            logger.warn("Could not finish the new workspace {}", workspaceName, e);
+        }
+    }
+
+    private GraphsImported importGraphsIntoNewWorkspace(ImportJob job, SourceFiles read) {
         var workspaceName = job.getWorkspaceName();
         var existedBefore = databasePort.listDatasets().contains(workspaceName);
         var kept = false;
         try {
-            var outcome = importGraphs(job, files, null);
+            var outcome = importGraphs(job, read.files(), null);
             kept = !job.isCancelled() && !outcome.schemaNames().isEmpty();
+            if (kept && !existedBefore) {
+                keepWorkspace(read, workspaceName);
+            }
             return kept
                     ? outcome
                     : new GraphsImported(List.of(), outcome.failedFileNames(), outcome.warnings());

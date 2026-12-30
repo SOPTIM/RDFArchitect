@@ -129,8 +129,7 @@ class ImportJobServiceTest {
 
     @Test
     void startImport_runsWithTheSessionAndSettingsOfTheRequestThatStartedIt() {
-        // The database is looked up per session and comments are normalized per user setting, both
-        // through thread locals of the request thread, so the import thread has to inherit them.
+        // The import thread inherits both thread-local contexts from the request.
         UserSettingsContext.set(new UserSettings(true, false));
         var observedSession = new AtomicReference<String>();
         var observedSettings = new AtomicReference<UserSettings>();
@@ -493,7 +492,7 @@ class ImportJobServiceTest {
 
         var jobId =
                 service.startImportIntoNewWorkspace(
-                        DATASET, cancelled -> List.of(graphFile("first.ttl")));
+                        DATASET, cancelled -> sourceFiles(graphFile("first.ttl")));
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
         assertThat(database.listDatasets()).doesNotContain(DATASET);
@@ -512,10 +511,49 @@ class ImportJobServiceTest {
 
         var jobId =
                 service.startImportIntoNewWorkspace(
-                        DATASET, cancelled -> List.of(graphFile("first.ttl")));
+                        DATASET, cancelled -> sourceFiles(graphFile("first.ttl")));
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.FAILED);
         assertThat(database.listDatasets()).contains(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_workspaceKeptCallbackThrows_completesAndKeepsTheWorkspace() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service = jobServiceWith(database, new ImportGraphsService(database));
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled ->
+                                new ImportIntoNewWorkspaceUseCase.SourceFiles(
+                                        List.of(graphFile("first.ttl")),
+                                        workspaceName -> {
+                                            throw new IllegalStateException("renamed meanwhile");
+                                        }));
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.listDatasets()).contains(DATASET);
+    }
+
+    @Test
+    void startImportIntoNewWorkspace_workspaceCreatedWhileReading_doesNotCallWorkspaceKept() {
+        var database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        service = jobServiceWith(database, new ImportGraphsService(database));
+        var keptCalls = new AtomicInteger();
+
+        var jobId =
+                service.startImportIntoNewWorkspace(
+                        DATASET,
+                        cancelled -> {
+                            database.createDataset(DATASET);
+                            return new ImportIntoNewWorkspaceUseCase.SourceFiles(
+                                    List.of(graphFile("first.ttl")),
+                                    workspaceName -> keptCalls.incrementAndGet());
+                        });
+
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(keptCalls).hasValue(0);
     }
 
     @Test
@@ -558,6 +596,10 @@ class ImportJobServiceTest {
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.CANCELLED);
         assertThat(database.listDatasets()).doesNotContain(DATASET);
+    }
+
+    private static ImportIntoNewWorkspaceUseCase.SourceFiles sourceFiles(MultipartFile file) {
+        return new ImportIntoNewWorkspaceUseCase.SourceFiles(List.of(file), workspaceName -> {});
     }
 
     private static ImportJobService jobServiceWith(

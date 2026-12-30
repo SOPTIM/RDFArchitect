@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 
@@ -48,6 +49,16 @@ class GitRepositoryUrlsTest {
     })
     void check_invalidUrl_isRejectedWithProblem(String url, Problem problem) {
         assertProblem(() -> GitRepositoryUrls.check(url), problem);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://github.com/entsoe/CGMES-AP.git?private_token=secret",
+                "https://github.com/entsoe/CGMES-AP.git#main"
+            })
+    void check_urlWithQueryOrFragment_isRejected(String url) {
+        assertProblem(() -> GitRepositoryUrls.check(url), Problem.INVALID_URL);
     }
 
     private static void assertProblem(Runnable check, Problem problem) {

@@ -22,6 +22,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import org.apache.commons.io.FileUtils;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.models.git.GitLink;
+import org.rdfarchitect.services.archive.ArchivedGitLink;
 import org.rdfarchitect.services.archive.FormatVersion;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 import org.rdfarchitect.services.archive.WorkspaceArchiveManifest;
@@ -29,6 +32,7 @@ import org.rdfarchitect.services.archive.parts.GraphScope;
 import org.rdfarchitect.services.archive.parts.PartReader;
 import org.rdfarchitect.services.archive.parts.ReadPart;
 import org.rdfarchitect.services.archive.parts.WorkspaceFileParts;
+import org.rdfarchitect.services.git.importing.GitRepositoryUrls;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -121,7 +125,36 @@ public final class WorkspaceArchiveReader {
         if (!problems.isEmpty()) {
             throw new InvalidWorkspaceArchiveException(problems);
         }
-        return new WorkspaceArchive(manifest.readOnly(), graphs, workspaceParts, notices);
+        return new WorkspaceArchive(
+                manifest.readOnly(), readGitLink(manifest.git()), graphs, workspaceParts, notices);
+    }
+
+    /**
+     * Leaves out an incomplete link and one whose URL a Git import would refuse, e.g. one with a
+     * token in it.
+     */
+    private GitLink readGitLink(ArchivedGitLink git) {
+        if (git == null) {
+            return null;
+        }
+        if (!git.isComplete()) {
+            return leaveOutGitLink("is incomplete");
+        }
+        try {
+            GitRepositoryUrls.check(git.repositoryUrl());
+        } catch (GitImportException _) {
+            return leaveOutGitLink("has an invalid repository URL");
+        }
+        return git.toGitLink();
+    }
+
+    private GitLink leaveOutGitLink(String reason) {
+        notices.add(
+                WorkspaceArchiveFormat.MANIFEST
+                        + ": the Git link "
+                        + reason
+                        + " and was left out.");
+        return null;
     }
 
     private WorkspaceArchiveManifest readManifest() {

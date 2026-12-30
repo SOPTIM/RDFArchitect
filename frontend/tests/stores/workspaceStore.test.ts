@@ -68,6 +68,8 @@ function mockListWorkspacesError(error = new Error("network error")) {
 // Mock must be declared before the import of the module under test
 vi.mock("$lib/api/generated", () => ({
     listDatasets: vi.fn(),
+    listGitBranches: vi.fn(),
+    previewGitBranch: vi.fn(),
     deleteDataset: vi.fn(),
     replaceNamespaces: vi.fn(),
     listAvailableNamespaces: vi.fn(),
@@ -500,4 +502,38 @@ describe("WorkspaceStore", () => {
             expect(state.fetchedAt).toBeNull();
         });
     });
+});
+
+test("getGitPreview_failsWithProblemDetail_keepsMessageAndProblem", async () => {
+    vi.mocked(api.previewGitBranch).mockResolvedValue({
+        data: undefined,
+        error: { detail: "Too many paths.", problem: "PREVIEW_TOO_LARGE" },
+        response: new Response(null, { status: 422 }),
+    } as never);
+
+    const { error } = await createWorkspaceStore().getGitPreview(
+        "00000000-0000-0000-0000-000000000000",
+        { repositoryUrl: "https://git.example.com/profiles.git" },
+        new AbortController().signal,
+    );
+
+    expect(error).toMatchObject({
+        message: "Too many paths.",
+        problem: "PREVIEW_TOO_LARGE",
+    });
+});
+
+test("getGitBranches_failsWithoutProblemDetail_namesTheBranches", async () => {
+    vi.mocked(api.listGitBranches).mockResolvedValue({
+        data: undefined,
+        error: "<html>Gateway Timeout</html>",
+        response: new Response(null, { status: 504 }),
+    } as never);
+
+    const { error } = await createWorkspaceStore().getGitBranches(
+        { repositoryUrl: "https://git.example.com/profiles.git" },
+        new AbortController().signal,
+    );
+
+    expect(error).toEqual(new Error("The branches could not be loaded."));
 });

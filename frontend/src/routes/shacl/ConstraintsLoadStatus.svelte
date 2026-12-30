@@ -18,8 +18,7 @@
 <script>
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
 
-    /** "loading" or "failed". */
-    let { status } = $props();
+    let { failed } = $props();
 </script>
 
 <!--
@@ -27,7 +26,7 @@
   What a constraints view shows while its shapes are being loaded, or when they could not be loaded.
 -->
 
-{#if status === "failed"}
+{#if failed}
     <p class="text-red-text" role="alert">
         The constraints could not be loaded.
     </p>

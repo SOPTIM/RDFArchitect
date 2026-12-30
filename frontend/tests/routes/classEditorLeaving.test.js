@@ -34,10 +34,14 @@ async function settle() {
     }
 }
 
-/** Navigates as the router does: every component may cancel. Returns whether one did. */
+/**
+ * Navigates as the router does: every component may cancel. Returns whether one did. A `null` path
+ * stands for reloading or closing the window.
+ */
 async function navigateTo(path) {
     const navigation = {
-        to: { url: new URL(path, "http://localhost") },
+        from: { url: new URL("/mainpage", "http://localhost") },
+        to: path && { url: new URL(path, "http://localhost") },
         cancel: vi.fn(),
     };
     vi.mocked(beforeNavigate).mock.calls.forEach(([guard]) =>
@@ -130,20 +134,31 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test("openConstraintsPage_unsavedClassEdits_asksFirst", async () => {
-    expect(await navigateTo("/shacl")).toBe(false);
-    await editComment();
+test.each(["/shacl?file=f1", "/changelog", "/migrate"])(
+    "openAnotherPage_unsavedClassEdits_asksFirst (%s)",
+    async path => {
+        expect(await navigateTo(path)).toBe(false);
+        await editComment();
 
-    expect(await navigateTo("/shacl?file=f1")).toBe(true);
-    expect(questions()).toHaveLength(1);
-    expect(goto).not.toHaveBeenCalled();
+        expect(await navigateTo(path)).toBe(true);
+        expect(questions()).toHaveLength(1);
+        expect(goto).not.toHaveBeenCalled();
 
-    await click("Discard");
-    expect(goto).toHaveBeenCalledWith(
-        new URL("http://localhost/shacl?file=f1"),
-    );
-    expect(await navigateTo("/shacl?file=f1")).toBe(false);
-});
+        await click("Discard");
+        expect(goto).toHaveBeenCalledWith(new URL(path, "http://localhost"));
+        expect(await navigateTo(path)).toBe(false);
+    },
+);
+
+test.each(["/mainpage?class=c1", null])(
+    "stayOnThePageOrReload_unsavedClassEdits_doesNotAsk (%s)",
+    async path => {
+        await editComment();
+
+        expect(await navigateTo(path)).toBe(false);
+        expect(questions()).toHaveLength(0);
+    },
+);
 
 test("unsavedDialog_escape_forgetsTheAction", async () => {
     const action = vi.fn();

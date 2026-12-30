@@ -78,19 +78,7 @@ class SHACLRelationsServiceTest {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
         databasePort.createDataset("ws");
-        var rdfs =
-                new MockMultipartFile(
-                        "files",
-                        "Topology.rdf",
-                        "application/rdf+xml",
-                        Files.readAllBytes(
-                                CGMES.resolve("RDFS/61970-600-2_Topology-AP-Voc-RDFS2020.rdf")));
-        var schemaName =
-                new ImportGraphsService(databasePort)
-                        .importGraphs("ws", List.of(rdfs), null, GraphImportListener.NOOP)
-                        .importedSchemaNames()
-                        .getFirst();
-        schema = new GraphIdentifier("ws", schemaName);
+        schema = importSchema("61970-600-2_Topology-AP-Voc-RDFS2020.rdf");
         shapesText =
                 Files.readString(
                         CGMES.resolve("SHACL/61970-600-2_Topology-AP-Con-Simple-SHACL.ttl"),
@@ -110,7 +98,7 @@ class SHACLRelationsServiceTest {
     void getSHACLToClassRelations_listsOnlyTheFilesThatMentionTheClass_withLines() {
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .singleElement()
                 .satisfies(
                         file -> {
@@ -125,15 +113,28 @@ class SHACLRelationsServiceTest {
     }
 
     @Test
+    void dialogs_compoundClass_showGeneratedConstraints() throws IOException {
+        schema = importSchema("61970-600-2_GeographicalLocation-AP-Voc-RDFS2020.rdf");
+
+        var classView = service.getSHACLToClassRelations(schema, uuidOf("StreetAddress"));
+        var attributeView = service.getPropertySHACL(schema, uuidOf("StreetAddress.postalCode"));
+
+        assertThat(classView.generated().getNodeShapes()).hasSize(1);
+        assertThat(classView.generated().getPropertyShapes())
+                .extracting(PropertyShapesWrapper::getLabel)
+                .contains("StreetAddress.postalCode", "StreetAddress.streetDetail");
+        assertThat(attributeView.generated())
+                .extracting(PropertyShape::getId)
+                .anyMatch(id -> id.endsWith("#StreetAddress.postalCode-datatype"));
+    }
+
+    @Test
     void getPropertySHACL_listsOnlyTheFilesThatMentionTheProperty_withLines() {
         var groups =
                 propertiesOf("TopologicalNode").stream()
                         .flatMap(
                                 property ->
-                                        service
-                                                .getPropertySHACL(schema, property)
-                                                .custom()
-                                                .stream())
+                                        service.getPropertySHACL(schema, property).files().stream())
                         .toList();
 
         assertThat(groups)
@@ -147,10 +148,10 @@ class SHACLRelationsServiceTest {
     @CsvSource(
             delimiter = '|',
             value = {
-                "[ sh:path cim:TopologicalNode.ConnectivityNodeContainer ]"
+                "[ sh:path cim:TopologicalNode.ConnectivityNodeContainer ; sh:minCount 1 ]"
                         + " | TopologicalNode.ConnectivityNodeContainer",
                 "[ a sh:PropertyShape ; sh:path cim:TopologicalNode.BaseVoltage ],"
-                        + " [ sh:path cim:TopologicalNode.ConnectivityNodeContainer ]"
+                        + " [ sh:path cim:TopologicalNode.ConnectivityNodeContainer ; sh:minCount 1 ]"
                         + " | TopologicalNode.BaseVoltage, TopologicalNode.ConnectivityNodeContainer",
             })
     void getSHACLToClassRelations_blankNodePropertyShapes_showsThemWithoutLines(
@@ -168,13 +169,13 @@ class SHACLRelationsServiceTest {
 
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .extracting(FileClassRelationsDTO::fileName)
                 .containsExactly(SHAPES, "inline.ttl");
-        assertThat(result.custom().getLast().propertyShapes())
+        assertThat(result.files().getLast().propertyShapes())
                 .extracting(PropertyShapesWrapper::getLabel)
                 .containsExactlyInAnyOrder(labels.split(", "));
-        assertThat(result.custom().getLast().propertyShapes())
+        assertThat(result.files().getLast().propertyShapes())
                 .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
                 .allSatisfy(
                         shape -> {
@@ -203,7 +204,7 @@ class SHACLRelationsServiceTest {
 
         var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .filteredOn(file -> file.fileName().equals("subjects.ttl"))
                 .singleElement()
                 .satisfies(
@@ -214,6 +215,99 @@ class SHACLRelationsServiceTest {
                                                         : file.propertyShapes())
                                         .extracting(PropertyShapesWrapper::getLabel)
                                         .containsExactly(path.substring("cim:".length())));
+    }
+
+    @Test
+    void getSHACLToClassRelations_closedShapeListingAllowedProperties_leavesOutTheBarePaths() {
+        addFile(
+                "closed.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:allowed> a sh:NodeShape ;
+                    sh:targetClass cim:TopologicalNode ;
+                    sh:closed true ;
+                    sh:property [ sh:path cim:TopologicalNode.BaseVoltage ],
+                                [ sh:path cim:IdentifiedObject.name ],
+                                [ sh:path cim:TopologicalNode.BaseVoltage ; sh:minCount 1 ] .
+                """);
+
+        var classView = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+        var nameView = service.getPropertySHACL(schema, uuidOf("IdentifiedObject.name"));
+
+        assertThat(classView.files())
+                .filteredOn(file -> file.fileName().equals("closed.ttl"))
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.nodeShapes())
+                                    .singleElement()
+                                    .satisfies(
+                                            shape ->
+                                                    assertThat(shape.getTriples())
+                                                            .contains("cim:IdentifiedObject.name"));
+                            assertThat(file.propertyShapes())
+                                    .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
+                                    .singleElement()
+                                    .satisfies(
+                                            shape ->
+                                                    assertThat(shape.getTriples())
+                                                            .contains("sh:minCount"));
+                            assertThat(file.derivedPropertyShapes()).isEmpty();
+                        });
+        assertThat(nameView.files())
+                .extracting(FilePropertyShapesDTO::fileName)
+                .doesNotContain("closed.ttl");
+    }
+
+    @Test
+    void getSHACLToClassRelations_nodeShapeTargetingSubjectsOfAProperty_listsItWithItsLine() {
+        addFile(
+                "subjects.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:own> a sh:NodeShape ; sh:targetSubjectsOf cim:TopologicalNode.BaseVoltage .
+                <urn:other> a sh:NodeShape ; sh:targetSubjectsOf cim:IdentifiedObject.name .
+                """);
+
+        var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+
+        assertThat(result.files())
+                .filteredOn(file -> file.fileName().equals("subjects.ttl"))
+                .singleElement()
+                .satisfies(
+                        file ->
+                                assertThat(file.nodeShapes())
+                                        .singleElement()
+                                        .satisfies(
+                                                shape -> {
+                                                    assertThat(shape.getId()).isEqualTo("urn:own");
+                                                    assertThat(shape.getLine()).isEqualTo(3);
+                                                }));
+    }
+
+    @Test
+    void getSHACLToClassRelations_shapesWithOrder_sortsGroupsByTheLowestAndShapesWithinAGroup() {
+        addFile(
+                "ordered.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:1> sh:path cim:TopologicalNode.BaseVoltage ; sh:order 9 .
+                <urn:2> sh:path cim:TopologicalNode.BaseVoltage ; sh:order 3 .
+                <urn:3> sh:path cim:TopologicalNode.ConnectivityNodeContainer ; sh:order 7 .
+                <urn:4> sh:path cim:TopologicalNode.ConnectivityNodeContainer ; sh:order 1 .
+                """);
+
+        var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+
+        assertThat(result.files())
+                .filteredOn(file -> file.fileName().equals("ordered.ttl"))
+                .flatExtracting(FileClassRelationsDTO::propertyShapes)
+                .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
+                .extracting(PropertyShape::getId)
+                .containsExactly("urn:4", "urn:3", "urn:2", "urn:1");
     }
 
     @Test
@@ -232,7 +326,7 @@ class SHACLRelationsServiceTest {
         schemaReads.set(0);
         var result = counted.getSHACLToClassRelations(schema, topologicalNode);
 
-        assertThat(result.custom()).hasSize(4);
+        assertThat(result.files()).hasSize(4);
         assertThat(schemaReads.get()).isEqualTo(readsWithOneFile);
     }
 
@@ -245,14 +339,15 @@ class SHACLRelationsServiceTest {
                 @prefix cim: <http://iec.ch/TC57/CIM100#> .
                 <urn:inline> a sh:NodeShape ;
                     sh:targetClass cim:TopologicalNode ;
-                    sh:property [ sh:path cim:TopologicalNode.ConnectivityNodeContainer ] .
+                    sh:property [ sh:path cim:TopologicalNode.ConnectivityNodeContainer ;
+                                  sh:minCount 1 ] .
                 """);
 
         var result =
                 service.getPropertySHACL(
                         schema, uuidOf("TopologicalNode.ConnectivityNodeContainer"));
 
-        assertThat(result.custom())
+        assertThat(result.files())
                 .filteredOn(file -> file.fileName().equals("inline.ttl"))
                 .singleElement()
                 .satisfies(
@@ -336,6 +431,21 @@ class SHACLRelationsServiceTest {
                                 throw e.getCause();
                             }
                         });
+    }
+
+    private GraphIdentifier importSchema(String fileName) throws IOException {
+        var rdfs =
+                new MockMultipartFile(
+                        "files",
+                        fileName,
+                        "application/rdf+xml",
+                        Files.readAllBytes(CGMES.resolve("RDFS").resolve(fileName)));
+        var schemaName =
+                new ImportGraphsService(databasePort)
+                        .importGraphs("ws", List.of(rdfs), null, GraphImportListener.NOOP)
+                        .importedSchemaNames()
+                        .getFirst();
+        return new GraphIdentifier("ws", schemaName);
     }
 
     private void addFile(String name, String text) {

@@ -121,6 +121,7 @@ export class ReactiveClass {
         enumEntries = [],
         getClassByUuid = () => undefined,
         context = [],
+        furtherSuperClasses = [],
     ) {
         let compareClasses = context.classes.filter(c => c.uuid !== uuid);
         this.uuid = new ReactiveValueWrapper(uuid, isInvalidUuid);
@@ -146,6 +147,7 @@ export class ReactiveClass {
             superClass,
             isInvalidSuperClass,
         );
+        this.furtherSuperClasses = furtherSuperClasses;
         this.comment = new ReactiveValueWrapper(comment);
         this.stereotypes = new ReactiveObjectsArrayWrapper(
             stereotypes,
@@ -221,6 +223,12 @@ export class ReactiveClass {
      * @type {ReactiveValueWrapper<string | null>}
      */
     superClass;
+
+    /**
+     * The superclasses besides the editable one, kept when the class is saved
+     * @type {Array<{prefix: string, label: string}>}
+     */
+    furtherSuperClasses;
 
     /**
      * A comment describing the class null if no comment is present
@@ -349,6 +357,7 @@ export class ReactiveClass {
             label: this.label.getPlainObject(),
             package: this.package.getPlainObject(),
             superClass: this.superClass.getPlainObject(),
+            furtherSuperClasses: this.furtherSuperClasses,
             comment: this.comment.getPlainObject(),
             stereotypes: this.stereotypes.getPlainObject(),
             attributes: this.attributes.getPlainObject(),

@@ -20,7 +20,7 @@ flowchart TD
     svc["services/: service implementations"]
     dbp["database/DatabasePort"]
     snp["database/SnapshotPort"]
-    gitp["git/GitRepositoryPort"]
+    gitp["git/GitRepositoryPort and git/GitBrowsePort"]
     mem["database/inmemory/: InMemoryDatabaseAdapter"]
     fb["database/snapshots/: FallbackSnapshotAdapter"]
     http["database/implementations/http/: HttpConnectionImpl"]
@@ -64,9 +64,11 @@ Services live in `services/<feature>/`. One service implements several use cases
 - With `fuseki.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
 - Snapshots go through `SnapshotPort`: Fuseki first, in memory as fallback. Details: [Snapshots](/developer-guide/internals/snapshots).
 
-## The Git port {#git-port}
+## Git ports {#git-port}
 
-`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Details: [Git Import](/developer-guide/internals/git-import).
+`git/GitRepositoryPort` reads a folder directly. `git/GitBrowsePort` lists branches and opens temporary snapshots for previews. `git/jgit/JGitRepositoryAdapter` implements both ports. Only code in `git/jgit/` uses JGit.
+
+`GitBrowseService` and `ImportWorkspaceFromGitService` share a `GitPreviewStore` in `services/git/importing/`. It manages one pending fetch or snapshot per session. The import job reads the selected folder from that snapshot and stores the workspace source as `models/git/GitLink` through `DatabasePort`. See [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
@@ -95,6 +97,10 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 - Parameterised queries live in `src/main/resources/sparql-templates/` and are loaded with `SparqlTemplateLoader`. No queries built by string concatenation in Java.
 - A new `.sparql` file starts with a `#` comment that says what it does and which parameters it expects.
+- Queries over a whole schema should not contain a hash join. For a hash join, Jena reads all matches of one operand in the schema, in the worst case again for every result row.
+  - `Algebra.optimize(Algebra.compile(query))` shows the plan. Hash joins appear as `join` and `leftjoin`; `sequence` and `conditional` look up each row instead.
+  - A typical cause is an `OPTIONAL` nested in another one that binds a variable which can already be bound. A `UNION` in a nested group can cause one too.
+  - `SearchServiceTest` checks the plans of the search queries.
 - The migration templates in `sparql-templates/migration/`: [Migration](/developer-guide/internals/migration).
 
 ## Apache Jena

@@ -520,6 +520,20 @@ test.each([
     expect(editor().value).toBe(text);
 });
 
+test("staleDialog_enterAfterOpening_keepsAsking", async () => {
+    files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("mine\n");
+    await click("Save");
+    const dialog = document.querySelector("[role=dialog]");
+    await vi.waitFor(() => expect(document.activeElement).toBe(dialog));
+
+    await pressEnter(document.activeElement);
+
+    expect(files.saveText).toHaveBeenCalledOnce();
+    expect(dialogTitles()).toContain("File changed elsewhere");
+});
+
 test.each([
     {
         name: "open_brokenElsewhereSinceListed_showsItsError",
@@ -563,6 +577,20 @@ test("readOnlyWorkspace_undoOrSaveWorkspace_leavesTheUnsavedEditsAlone", async (
     expect(files.saveText).not.toHaveBeenCalled();
     expect(editor().value).toBe("edited\n");
     workspaceStore.isReadOnly.mockResolvedValue(false);
+});
+
+test("redo_unsavedEdits_isRefusedAndKeepsTheEdits", async () => {
+    const error = vi.spyOn(toastStore, "error");
+    await click("A.ttl");
+    await type("edited\n");
+
+    const result = await versionControlStore.redo("ws1");
+    await settle();
+
+    expect(files.saveText).not.toHaveBeenCalled();
+    expect(result).toEqual({ error: null, skipped: true });
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(editor().value).toBe("edited\n");
 });
 
 test("delete_withUnsavedEdits_asksToSaveFirst", async () => {

@@ -50,9 +50,9 @@ import org.rdfarchitect.models.cim.data.dto.CIMPackage;
  * <h2>What it writes beyond what an edit writes</h2>
  *
  * A package's parent and an association's stereotypes. The editor supports neither yet: {@code
- * CIMUpdates} writes association stereotypes only where the DTO carries them, which an edit never
- * does, and no package parent at all. A graph written here therefore loses both on the first save.
- * That is deliberate: the import lays the groundwork the editor does not support yet.
+ * CIMUpdates} leaves the stereotypes of a stored association alone, but writes no package parent. A
+ * graph written here therefore loses the parent on the first save. That is deliberate: the import
+ * lays the groundwork the editor does not support yet.
  */
 public interface ICIMModelWriter {
 

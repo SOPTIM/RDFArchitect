@@ -106,6 +106,7 @@ The backend holds workspaces in memory only and stops with its last window, so t
 - Saving a file chosen in the browser: File System Access API, handles kept in `lib/desktop/workspaceFiles.js`. Without that API, Save is a download.
 - Saving a file passed by the operating system: the backend knows the path (`WorkspaceFileLocations`, by workspace id, so it survives renames) and writes it (`DesktopSaveService`).
 - `WorkspaceRecovery`: writes unsaved workspaces to `<data dir>/recovery/` periodically and on shutdown. At the next start the frontend offers them for restoring (`lib/desktop/RecoveryDialog.svelte`).
+- **Later** in that dialog is stored in the browser's local storage with the backend run (`instanceId` of the heartbeat), so the windows of that run do not ask again.
 
 ## Building {#building}
 

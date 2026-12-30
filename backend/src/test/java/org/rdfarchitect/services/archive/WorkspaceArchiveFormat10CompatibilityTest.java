@@ -78,6 +78,7 @@ class WorkspaceArchiveFormat10CompatibilityTest {
         var result = importArchive();
 
         assertThat(result.notices()).isEmpty();
+        assertThat(databasePort.getGitLink("imported")).isNull();
         assertThat(result.importedSchemaNames())
                 .containsExactly(
                         "61970-600-2_Header-AP-Voc-RDFS2020",
@@ -108,7 +109,7 @@ class WorkspaceArchiveFormat10CompatibilityTest {
                                     .isTrue();
                         });
         assertThat(constraintsFiles("reimported")).isEqualTo(constraintsFiles("imported"));
-        // A reader of format 1.0 requires every file of the archive, shacl.ttl empty.
+        // A reader of format 1.0 requires every file of the archive, also an empty shacl.ttl.
         original.replaceAll(
                 (path, content) ->
                         path.endsWith("/" + WorkspaceArchiveFormat.SHACL) ? "" : content);
