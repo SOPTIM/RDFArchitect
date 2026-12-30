@@ -290,14 +290,17 @@ public class CIMObjectFactory {
     }
 
     /**
-     * Creates a List of {@link CIMPackage CIMPackages} .
+     * Returns one package per IRI with its preferred label.
      *
      * @param packageResultSet {@link ResultSet} with results bound to variables from {@link
      *     CIMQueryVars CIMQueryVars}.
      * @return a list containing {@link CIMPackage CIMPackages}.
      */
     public static List<CIMPackage> createCIMPackageList(ResultSet packageResultSet) {
-        return createObjectList(packageResultSet, CIMObjectFactory::createCIMPackage);
+        return firstPerKey(
+                createObjectList(packageResultSet, CIMObjectFactory::createCIMPackage),
+                CIMPackage::getUri,
+                Comparator.comparing(CIMPackage::getLabel, SHOWN_LABEL_FIRST));
     }
 
     /**

@@ -11,6 +11,7 @@ The diagram shows classes with their properties, associations and inheritance. E
 ## Package diagrams {#package-diagrams}
 
 - Selecting a package in the navigation tree shows its diagram.
+- The tree lists each package once, even if the package or its parent has labels in several languages.
 - With the **External Relations** filter on, it also shows, in grey, classes of other packages that its classes are associated with or inherit from.
 - The **default** package diagram shows the classes that belong to no package.
 
