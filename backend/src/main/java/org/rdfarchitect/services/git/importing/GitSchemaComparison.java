@@ -18,6 +18,7 @@
 package org.rdfarchitect.services.git.importing;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.RDFLanguages;
 import org.apache.jena.riot.RDFParser;
@@ -93,9 +94,8 @@ final class GitSchemaComparison {
             return;
         }
 
-        var saved = GraphUtils.deepCopy(schema);
+        var saved = CIMModifyingUtils.copyWithoutInternalStatements(schema);
         GraphUtils.removeUUIDs(saved);
-        CIMModifyingUtils.removeInternalStatements(saved);
         var size = saved.size();
         if (size == external.size()) {
             var result = GraphComparison.compare(saved, external);
@@ -126,6 +126,8 @@ final class GitSchemaComparison {
     }
 
     private static boolean onlyPackagePrefixDiffers(Graph saved, Graph external, int size) {
+        var savedSubjects = countSubjects(saved);
+        var externalSubjects = countSubjects(external);
         try {
             // A CGMES package can have the prefix in its IRI but not in its label.
             CIMModifyingUtils.standardizePackagePrefix(saved, false);
@@ -134,7 +136,14 @@ final class GitSchemaComparison {
             // An invalid package cannot explain away the difference.
             return false;
         }
-        return matches(saved, external, size);
+        // Two packages can have the same name without the prefix.
+        return countSubjects(saved) == savedSubjects
+                && countSubjects(external) == externalSubjects
+                && matches(saved, external, size);
+    }
+
+    private static long countSubjects(Graph graph) {
+        return graph.stream().map(Triple::getSubject).distinct().count();
     }
 
     // Rewriting comments or package IRIs can collapse distinct triples.

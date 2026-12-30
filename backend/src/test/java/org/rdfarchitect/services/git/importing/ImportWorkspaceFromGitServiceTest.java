@@ -174,6 +174,7 @@ class ImportWorkspaceFromGitServiceTest {
                         "Language",
                         "Unprefixed",
                         "Changed",
+                        "Moved",
                         "Missing",
                         "Ambiguous",
                         "Broken");
@@ -191,9 +192,18 @@ class ImportWorkspaceFromGitServiceTest {
                 cim:Gadget cims:belongsToCategory cim:Package_Grid ; cim:property [ rdfs:label "Length" ] .
                 """
                                 .formatted(CIMS.namespace);
+        var twoLoadPackages =
+                schema
+                        + """
+                cim:Package_Load a cims:ClassCategory ; rdfs:label "Load"@en .
+                cim:Load a cims:ClassCategory ; rdfs:label "Load"@en .
+                """;
         database.createDataset("original");
         try (var tx = database.beginTransaction("original", ReadWrite.WRITE)) {
-            names.forEach(name -> tx.createGraph(name, turtle(schema)));
+            names.stream()
+                    .filter(name -> !name.equals("Moved"))
+                    .forEach(name -> tx.createGraph(name, turtle(schema)));
+            tx.createGraph("Moved", turtle(twoLoadPackages + "cim:Load rdfs:comment \"Peak\" ."));
             tx.commitWithoutHistory();
         }
         database.setGitLink(
@@ -216,6 +226,9 @@ class ImportWorkspaceFromGitServiceTest {
                         file(
                                 "Changed.ttl",
                                 schema.replace("Package_", "").replace("Length", "Width")),
+                        file(
+                                "Moved.ttl",
+                                twoLoadPackages + "cim:Package_Load rdfs:comment \"Peak\" ."),
                         file("Missing.nq", "<urn:s> <urn:p> <urn:o> <urn:g> ."),
                         file("Ambiguous.ttl", CIM16_SCHEMA),
                         file("Ambiguous.rdf", ""),
@@ -235,6 +248,7 @@ class ImportWorkspaceFromGitServiceTest {
                 .containsExactlyInAnyOrder(
                         "\"Changed.ttl\" differs from the saved workspace.",
                         "\"Language.ttl\" differs from the saved workspace.",
+                        "\"Moved.ttl\" differs from the saved workspace.",
                         "No RDFS file was found for schema \"Missing\".",
                         "Multiple RDFS files match schema \"Ambiguous\".",
                         "Could not read \"Broken.ttl\".");
