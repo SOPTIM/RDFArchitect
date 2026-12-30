@@ -234,6 +234,30 @@ class ConstraintsFileFindingsServiceTest {
                         });
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"sh:select \"\\n%1$s\"", "\n    # %1$s\n    sh:select \"%1$s\""})
+    void getConstraintsFileFindings_uncertainQueryPosition_usesShapeLineWithoutColumn(
+            String constraint) {
+        addSchema();
+        var query = "SELECT $this WHERE { $this <http://iec.ch/TC57/CIM100#Thing.missing> ?value }";
+        var file =
+                addFile(
+                        "shapes.ttl",
+                        HEAD
+                                + "ex:Shape a sh:NodeShape ; sh:targetClass cim:Thing ; sh:sparql [ "
+                                + constraint.formatted(query)
+                                + " ] .");
+
+        var findings = service.getConstraintsFileFindings("ws", file).findings();
+
+        assertThat(findings)
+                .extracting(
+                        ConstraintsFileFindingDTO::code,
+                        ConstraintsFileFindingDTO::line,
+                        ConstraintsFileFindingDTO::column)
+                .containsExactly(tuple("UNKNOWN_PROPERTY", 5, null));
+    }
+
     @Test
     void getConstraintsFileFindings_twoShapesShareOneQuery_placesEachFindingInItsOwnShape() {
         addSchema();

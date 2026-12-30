@@ -61,6 +61,8 @@ The list below the editor shows the problems of the open file.
 - The list shows the first 500 problems, ordered by line. The numbers above it count all of them.
 - A file that does not parse has no problems list; its parse error is shown instead.
 - **Check all files** checks every file of the workspace. The list on the left then shows each file's number of errors; hovering a file shows its errors, warnings and infos. A save, undo, redo or restore clears the numbers, because a file's problems also depend on the other files and the schemas. If one of them happens during the check, its results are dropped; check all files again.
+- If a file changed elsewhere, the check clears its old counts. For the open file, the problems list reports the change.
+- If an embedded query's position is uncertain, its problem links to the named shape that contains it, when available.
 - If a check fails, the list says that the file could not be checked.
 
 What is checked:

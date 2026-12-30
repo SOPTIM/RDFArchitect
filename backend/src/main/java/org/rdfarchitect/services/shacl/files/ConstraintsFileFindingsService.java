@@ -324,28 +324,21 @@ public class ConstraintsFileFindingsService
             Source source) {
         var holder = source.namedHolderOf(shapes, embedded.container());
         var shapeLine = holder == null ? null : source.lineOf(holder);
-        if (annotation.line() == null) {
+        var query = embedded.rawQuery();
+        if (annotation.line() == null || query == null || query.isEmpty()) {
             return schemaFinding(annotation, shapeLine, null);
         }
         for (var start : source.statementLinesOf(holder)) {
-            var finding = embeddedFindingFrom(start, annotation, embedded, source);
-            if (source.statementLineAt(finding.line()) == start) {
-                return finding;
+            var statement = source.statementText(start);
+            var offset = statement.indexOf(query);
+            // Escapes can change the number of lines. A comment can repeat the query verbatim.
+            if (offset < 0 || offset != statement.lastIndexOf(query)) {
+                continue;
             }
+            var position = EmbeddedSourceMapper.toTurtlePosition(annotation, embedded, statement);
+            return schemaFinding(annotation, start + position[0], position[1] + 1);
         }
-        return embeddedFindingFrom(shapeLine == null ? 1 : shapeLine, annotation, embedded, source);
-    }
-
-    /** Places a finding in the first text of its query from a line on. */
-    private static ConstraintsFileFindingDTO embeddedFindingFrom(
-            int start,
-            SparqlValidationAnnotation annotation,
-            EmbeddedSparql embedded,
-            Source source) {
-        var position =
-                EmbeddedSourceMapper.toTurtlePosition(
-                        annotation, embedded, source.text().substring(source.offsetOfLine(start)));
-        return schemaFinding(annotation, start + position[0], position[1] + 1);
+        return schemaFinding(annotation, shapeLine, null);
     }
 
     private static boolean isShown(SparqlValidationAnnotation annotation) {
@@ -406,10 +399,6 @@ public class ConstraintsFileFindingsService
             this.text = text;
         }
 
-        String text() {
-            return text;
-        }
-
         /** Returns the line each named subject is first written on. */
         Map<String, Integer> lines() {
             if (lines == null) {
@@ -437,13 +426,16 @@ public class ConstraintsFileFindingsService
                     .toList();
         }
 
-        /** Returns the line on which the statement that a line belongs to starts. */
-        int statementLineAt(int line) {
-            return statements().stream()
-                    .mapToInt(TurtleSubjectLines.Statement::line)
-                    .filter(start -> start <= line)
-                    .max()
-                    .orElse(0);
+        /** Returns the lines up to the start of the next statement. */
+        String statementText(int start) {
+            var end =
+                    statements().stream()
+                            .mapToInt(TurtleSubjectLines.Statement::line)
+                            .filter(line -> line > start)
+                            .map(this::offsetOfLine)
+                            .findFirst()
+                            .orElse(text.length());
+            return text.substring(offsetOfLine(start), end);
         }
 
         /** Returns the line of the first IRI in a message that is a subject of the file. */

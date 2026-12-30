@@ -493,14 +493,7 @@
         const check = { number: ++latestCheck, revision: loaded.revision };
         checks[fileId] = { ...check, checking: true };
         const result = await checkFile(workspace, fileId);
-        if (!result) {
-            record(fileId, { ...check, failed: true });
-        } else if (result.revision !== check.revision) {
-            // The findings of a text stored elsewhere meanwhile don't match the lines shown here.
-            record(fileId, { ...check, outdated: true });
-        } else {
-            record(fileId, { ...check, result });
-        }
+        record(fileId, check.number, result, check.revision);
     }
 
     async function checkAll() {
@@ -523,13 +516,7 @@
             );
             return;
         }
-        results.forEach(result =>
-            record(result.fileId, {
-                number,
-                revision: result.revision,
-                result,
-            }),
-        );
+        results.forEach(result => record(result.fileId, number, result));
         const withErrors = results.filter(
             result => countBySeverity(result.findings).ERROR,
         ).length;
@@ -543,19 +530,26 @@
      * Keeps the answer of a check, unless the page was reloaded, a later check of the file started
      * or the page shows another revision of it by now.
      */
-    function record(fileId, check) {
-        if (
-            check.number <= lastForgottenCheck ||
-            check.number < checks[fileId]?.number
-        ) {
+    function record(fileId, number, result, requestedRevision = null) {
+        if (number <= lastForgottenCheck || number < checks[fileId]?.number) {
             return;
         }
-        const shownRevision =
+        const revision =
             fileId === openFile?.id
                 ? loaded.revision
                 : files.find(file => file.id === fileId)?.revision;
-        if (check.revision === shownRevision) {
-            checks[fileId] = check;
+        if (
+            !revision ||
+            (requestedRevision && requestedRevision !== revision)
+        ) {
+            return;
+        }
+        if (!result) {
+            checks[fileId] = { number, revision, failed: true };
+        } else if (result.revision !== revision) {
+            checks[fileId] = { number, revision, outdated: true };
+        } else {
+            checks[fileId] = { number, revision, result };
         }
     }
 

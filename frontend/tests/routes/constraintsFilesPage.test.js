@@ -839,6 +839,27 @@ test("checkOpenFile_schemasTheTermsWereNotCheckedAgainst_namesThem", async () =>
     expect(problems()).toContain("Not checked against Plain");
 });
 
+test("checkAll_filesChangedElsewhere_marksOpenFileOutdatedAndClearsOtherCounts", async () => {
+    files.checkAllFiles
+        .mockResolvedValueOnce([
+            findings("a", "ra"),
+            findings("b", "rb", [UNKNOWN_CLASS]),
+        ])
+        .mockResolvedValueOnce([
+            findings("a", "ra2", [UNKNOWN_CLASS]),
+            findings("b", "rb2"),
+        ]);
+    await click("A.ttl");
+    await click("Check all files");
+    expect(problems()).toContain("No problems found");
+    expect(buttonContaining("B.ttl").title).toContain("1 errors");
+
+    await click("Check all files");
+
+    expect(problems()).toContain("has changed since it was opened here");
+    expect(buttonContaining("B.ttl").title).toBe("B.ttl");
+});
+
 test("checkAll_reloadWhileItRuns_dropsItsOutdatedAnswer", async () => {
     let finishCheck;
     files.checkAllFiles.mockImplementationOnce(
