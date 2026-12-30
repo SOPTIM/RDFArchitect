@@ -256,6 +256,16 @@ export function packageHighlight(workspace, graph, pack, classEntries = []) {
     return null;
 }
 
+/**
+ * Compares two entries of the navigation tree by their label.
+ * @param {{label: string}} a
+ * @param {{label: string}} b
+ * @returns {number}
+ */
+export function compareByLabel(a, b) {
+    return a.label.localeCompare(b.label);
+}
+
 export function getPackageId(pack) {
     if (typeof pack === "string") {
         return pack;
