@@ -65,7 +65,7 @@ Contents:
   - `<id>.ttl`: the stored text as UTF-8 bytes, also when it does not parse
   - The import rejects the file if the index does not parse, an id or a name is listed twice, a name is invalid, an entry has no text, a text has no entry, or a text is not UTF-8.
 - `schemas/<schema name>/`:
-  - `schema.ttl`: the schema graph with its `rdfa:uuid` triples
+  - `schema.ttl`: the schema graph with its `rdfa:uuid` triples, without [derived domains](/developer-guide/mappings/vocabulary#derived-domain)
   - `shacl.ttl`: empty. Formats 1.0 and 1.1 hold the schema's custom SHACL here and require the file. The import turns one with triples into a constraints file named `<schema name>-shacl.ttl`, written as Turtle by Jena. Where that name is taken by another file, `-2`, `-3`, ... goes before `.ttl`; where it would be longer than 200 characters, the schema name is shortened. Generated SHACL is not stored.
   - `layout.ttl`: the layout of the schema's package and schema diagrams
   - `diagrams.json`: `defaultPackageMRID` and `customDiagrams` of the schema, each with `diagramId`, `name` and `classes` (class UUIDs of this schema only)

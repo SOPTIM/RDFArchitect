@@ -18,6 +18,7 @@
 package org.rdfarchitect.services.schemaComparison;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
 import static utils.TestUtils.readMultipartFileFromFile;
 
@@ -26,6 +27,8 @@ import org.apache.jena.vocabulary.RDFS;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
@@ -36,12 +39,16 @@ import org.rdfarchitect.models.changes.triplechanges.TriplePackageChange;
 import org.rdfarchitect.models.changes.triplechanges.TriplePropertyChange;
 import org.rdfarchitect.models.changes.triplechanges.TripleResourceChange;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.compare.SchemaComparisonService;
+import org.rdfarchitect.services.compare.TripleChangeAnalyser;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import utils.TestWorkspaces;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 class SchemaComparisonServiceTest {
@@ -401,6 +408,33 @@ class SchemaComparisonServiceTest {
         assertThat(result).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource(
+            textBlock =
+                    """
+                    "  &lt;md:Model.created&gt;  "^^rdf:XMLLiteral, "&lt;md:Model.created&gt;", 0
+                    "  <b>Line</b>  "^^rdf:XMLLiteral, "<b>Line</b>", 0
+                    "<b>Line</b>"^^rdf:XMLLiteral, "Line", 1
+                    "Line"@en, "Line", 1
+                    "Line"^^xsd:token, "Line", 1
+                    """)
+    void compareGraphs_commentLiterals_sameResultForComparisonAndMigration(
+            String before, String after, int expectedChanges) {
+        var schema =
+                """
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                <http://example.org#Line> a rdfs:Class ; rdfs:comment %s .
+                """;
+        var original = turtle(schema.formatted(before));
+        var updated = turtle(schema.formatted(after));
+
+        assertThat(TripleChangeAnalyser.compareGraphs(original, updated)).hasSize(expectedChanges);
+        assertThat(TripleChangeAnalyser.compareGraphsDisregardingPackages(updated, original))
+                .hasSize(expectedChanges);
+    }
+
     @Test
     void compareSchemas_changedTripleOrder_returnsEmptyList() {
         // arrange
@@ -464,5 +498,52 @@ class SchemaComparisonServiceTest {
 
         // assert
         assertThat(result).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
+    }
+
+    @Test
+    void compareSchemas_importedSchemaWithDomainIncludes_equalsItsFile() {
+        var file =
+                readMultipartFileFromFile(
+                        "../external/entsoe/NC-AP/NCP/RDFS/",
+                        "DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var graphSource =
+                new GraphFileSourceBuilderImpl()
+                        .setFile(file)
+                        .setGraphName(GRAPH_IDENTIFIER.schemaName())
+                        .build();
+        TestWorkspaces.createGraph(databasePort, GRAPH_IDENTIFIER, graphSource.graph());
+
+        assertThat(service.compareSchemas(GRAPH_IDENTIFIER, file)).isEmpty();
+    }
+
+    @Test
+    void compareSchemas_addedPropertyWithDomainIncludes_showsNoDerivedDomain() {
+        var classes =
+                """
+                @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#> .
+                @prefix ex:   <http://example.org#> .
+                ex:Box a rdfs:Class .
+                """;
+        var property =
+                """
+                ex:size a rdf:Property ; cims:dataType ex:T ;
+                    cims:stereotype <http://iec.ch/TC57/NonStandard/UML#attribute> ;
+                    <https://schema.org/domainIncludes> ex:Box .
+                """;
+
+        var result = service.compareSchemas(turtleFile(classes), turtleFile(classes + property));
+
+        var attribute = result.getFirst().getClasses().getFirst().getAttributes().getFirst();
+        assertThat(attribute.getChanges())
+                .extracting(TriplePropertyChange::getPredicate)
+                .contains("https://schema.org/domainIncludes")
+                .doesNotContain(RDFS.domain.getURI(), RDFA.derivedDomain.getURI());
+    }
+
+    private static MultipartFile turtleFile(String content) {
+        return new MockMultipartFile(
+                "file", "schema.ttl", "text/turtle", content.getBytes(StandardCharsets.UTF_8));
     }
 }

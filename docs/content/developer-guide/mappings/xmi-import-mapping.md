@@ -20,7 +20,7 @@ Each is available as a profiles-only and as a full-model export. Where the two d
 | Classes, attributes, associations, enumerations, packages, documentation | supported |
 | Multiplicities, default and fixed values, stereotypes | supported |
 | `cims:AssociationUsed`, `cims:inverseRoleName` | supported, derived |
-| `cims:stereotype ofAggregate` | imported; lost on the first edit of the association |
+| `cims:stereotype ofAggregate` | imported; not shown in the editor |
 | Package nesting (`cims:belongsToCategory` between packages) | imported; lost when the package is edited, see [Package, class, enumeration](#package-class-enumeration) |
 | Profile namespace and prefix table | supported where the export carries one |
 | Profile header | supported in both conventions |
@@ -220,11 +220,11 @@ Every stereotype of a class, attribute or association is imported unchanged, wit
   - `attribute`: the writer adds it itself.
   - `enum`: not written. The CGMES 3.0 releases put it on the literals of some vocabularies and not of others, by no rule the export shows.
 - **Translated**: `enumeration` is stored as the `...NonStandard/UML#enumeration` IRI.
-- **Enum literals**: their stereotypes are not read. An edit writes an entry's stereotype as `enum` whatever it was, so RDFArchitect cannot hold others (CGMES 3.0 has `European` on `LimitKind`'s literals, for example).
+- **Enum literals**: their stereotypes are not read. The editor shows every stereotype of an entry as `enum`. A save keeps others that an RDFS file has, such as `European` on `LimitKind`'s literals in CGMES 3.0.
 
 Unmodelled values are a supported state: the releases keep values like `NC`, `profcim`, `European` and `deprecated` too, and CGMES 3.0 uses a few dozen names RDFArchitect does not model. Moving one to the documentation tier is a one-line change in `ProfileDocumentationStructure.STEREOTYPES`.
 
-`ofAggregate` does not survive an edit. It is written (`CIMAssociation.stereotypes`), but not read back: the select query does not bind association stereotypes and the API has no field for them, so `replaceAssociations` drops it on the first save of either end.
+The editor does not show `ofAggregate`. It is written (`CIMAssociation.stereotypes`), but not read back: the select query does not bind association stereotypes and the API has no field for them. Saving either end keeps it.
 
 ### Diagrams
 
@@ -310,7 +310,7 @@ The import as a whole fails when the file is not an EA export, cannot be read, o
 | Field | Why |
 | --- | --- |
 | `RDFSLabel.lang` | the export carries no language information; the DTO mappers default it to `en` |
-| `RDFSComment.format` | comments are plain text; normalisation to `xsd:string` also discards any language tag |
+| `RDFSComment.format` | EA supplies plain text without language tags. The importer writes it as `xsd:string`. |
 | `dct:issued` | declared on every metadata class but never valued |
 | `owl:backwardCompatibleWith` | declared on the metadata class, almost never valued |
 | `Diagram.orientation` | EA has no equivalent; RDFArchitect always writes `NEGATIVE` |
@@ -345,7 +345,7 @@ Results:
 - **Memory.** A full-model export reaches 100 MB. The reader is a single StAX pass and progress is reported through `ImportJob` and `ImportProgressListener`. Upload limits: [Upload size](/admin-guide/configuration#upload-size). `XmiIndex` holds the whole model (every package, class and association end) in memory, and each schema built from it is held alongside until the import is stored.
 - **OCL bodies are double-escaped.** The file contains `self.BaseVoltage &amp;lt;&amp;gt; null`.
 - **`uml:Boundary` and `uml:Text` are exported as `uml:Class`**, many of them nameless. The extension's `<element xmi:type>` tells them apart; one extension entry has no `xmi:type` at all, and the lookup tolerates that. Names a URI cannot hold are rejected as well: the 2.4.15 Dynamics profile has `dynamics model` and `static power system model`.
-- **A class can have several `<generalization>` elements.** The import writes each as `rdfs:subClassOf`. `ClassDTO` holds a single `superClass` and a validation rule flags multiple inheritance, so saving the class in the editor keeps only the one it shows, which is the first by IRI unless another one is picked.
+- **A class can have several `<generalization>` elements.** The import writes each as `rdfs:subClassOf`. `ClassUMLAdaptedDTO` carries the first by IRI as `superClass` and the others as `furtherSuperClasses`. A validation rule flags multiple inheritance.
 - **The prefix table is taken over unchanged.** In CGMES 3.0, `dcterms` and `dc` carry a trailing `#` the release does not use, and `prof` points at `http://www.w3.org/ns/dx/prof/#` where the release uses `.../CIM/prof-cim#`.
 - **Profile recognition fails silently.** When a schema is read, `QueryDatasetService` wraps it as a CIM profile and ignores the `IllegalArgumentException` if that fails. The schema then has no `label`, `keyword`, `description`, `versionInfo`, `versionIris`, `ontologyHeader`, `profileClassIri` and `profileClassUuid`, without an error. Preconditions:
   - `cim` is bound to one of the CIM namespaces the profile library knows (CIM16, CIM100, UCAIUG). The importer binds `cim` to the model namespace, so this depends on the namespace chosen in the dialog.

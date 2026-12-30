@@ -39,15 +39,11 @@ export async function saveApiAssociationToBackend(
               associationDTO,
           );
 
-    try {
-        if (!res.error) {
-            const associationUUIDs = res.data;
-            return { ok: true, associationUUIDs };
-        }
-
+    if (res.error) {
         return { ok: false };
-    } finally {
-        editorState.selectedClass.trigger();
-        editorState.selectedDiagram.trigger();
     }
+
+    editorState.selectedClass.trigger();
+    editorState.selectedDiagram.trigger();
+    return { ok: true, associationUUIDs: res.data };
 }

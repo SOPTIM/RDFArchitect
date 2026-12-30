@@ -21,10 +21,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.update.UpdateAction;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.migration.ClassPropertyMappingOverview;
 import org.rdfarchitect.api.dto.migration.ClassPropertyMappings;
 import org.rdfarchitect.api.dto.migration.PropertyMappingOverview;
@@ -41,19 +44,20 @@ import org.rdfarchitect.models.changes.semanticchanges.SemanticResourceChangeTyp
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.services.compare.TripleChangeAnalyser;
+import org.rdfarchitect.services.schemamigration.artifacts.SparqlMigrationBuilder;
+import org.rdfarchitect.services.schemamigration.artifacts.SparqlUpdateGenerator;
 import org.rdfarchitect.services.schemamigration.defaults.DefaultValuesService;
 import org.rdfarchitect.services.schemamigration.renamings.ClassMappingService;
 import org.rdfarchitect.services.schemamigration.renamings.PropertyMappingService;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Covers how a renamed datatype class is reported to the default-values step: a rename is not a
- * datatype change and must not ask the user for a default value.
- */
 class SchemaMigrationFlowTest {
 
     private static final String PREFIX = "http://example.org#";
@@ -72,6 +76,36 @@ class SchemaMigrationFlowTest {
         classMappingService = new ClassMappingService(migrationSessionStore);
         propertyMappingService = new PropertyMappingService(migrationSessionStore);
         defaultValuesService = new DefaultValuesService(migrationSessionStore);
+    }
+
+    @Test
+    void confirmPropertyMappings_onlyIriAndCommentDatatypeDiffer_migratesAttributeIri() {
+        var original = schema("SwitchState", "Switch.state");
+        var updated = schema("SwitchState", "Switch.switchState");
+        var oldProperty = original.getProperty(PREFIX + "Switch.state");
+        var newProperty = updated.getProperty(PREFIX + "Switch.switchState");
+        oldProperty.addProperty(RDFS.comment, "State", RDF.dtXMLLiteral);
+        newProperty.removeAll(RDFS.label).addProperty(RDFS.label, "state");
+        newProperty.addProperty(RDFS.comment, "State");
+
+        initContext(original, updated);
+        confirmDetectedClassRenames();
+        confirmAttributeRename("Switch", "state", "switchState");
+
+        var changes = migrationSessionStore.getContext().getDiffAfterPropertyConfirm();
+        var attribute = changes.getFirst().getAttributes().getFirst();
+        assertThat(attribute.getSemanticResourceChangeType())
+                .isEqualTo(SemanticResourceChangeType.RENAME);
+        assertThat(attribute.getChanges()).isEmpty();
+
+        var data = ModelFactory.createDefaultModel();
+        var state = data.createResource(PREFIX + "SwitchState.open");
+        var instance = data.createResource(PREFIX + "s1").addProperty(oldProperty, state);
+        var builder = new SparqlMigrationBuilder(new SparqlUpdateGenerator(migrationSessionStore));
+        UpdateAction.parseExecute(builder.generateMigrationScript(changes), data);
+
+        assertThat(data.listStatements().toList())
+                .containsExactly(data.createStatement(instance, newProperty, state));
     }
 
     @Test
@@ -123,6 +157,71 @@ class SchemaMigrationFlowTest {
         assertThat(fieldChangeTypesOf("state"))
                 .contains(SemanticFieldChangeType.DATATYPE_CHANGE)
                 .doesNotContain(SemanticFieldChangeType.DATATYPE_RENAME);
+    }
+
+    private static final String DOMAIN_INCLUDES_SCHEMA =
+            """
+            @prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+            @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+            @prefix cims:   <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#> .
+            @prefix uml:    <http://iec.ch/TC57/NonStandard/UML#> .
+            @prefix schema: <https://schema.org/> .
+            @prefix ex:     <http://example.org#> .
+
+            ex:Report a rdfs:Class ; rdfs:label "Report" ; cims:stereotype uml:concrete .
+            ex:DraftReport a rdfs:Class ; rdfs:label "DraftReport" ;
+                cims:stereotype uml:concrete ; rdfs:subClassOf ex:Report .
+            ex:Agenda a rdfs:Class ; rdfs:label "Agenda" ; cims:stereotype uml:concrete .
+            ex:%1$s a rdf:Property ; rdfs:label "%1$s" ; cims:dataType ex:String ;
+                cims:stereotype uml:attribute ; cims:multiplicity cims:M:0..1 ;
+                schema:domainIncludes %2$s .
+            """;
+
+    private void openMigration(String original, String updated) {
+        new MigrationContextService(migrationSessionStore, null)
+                .setMigrationContext(schemaFile(original), schemaFile(updated), false);
+    }
+
+    private static MultipartFile schemaFile(String turtle) {
+        var content = turtle.getBytes(StandardCharsets.UTF_8);
+        return new MockMultipartFile("file", "schema.ttl", "text/turtle", content);
+    }
+
+    @Test
+    void setMigrationContext_classAddedToDomainIncludesSortsFirst_keepsDomain() {
+        openMigration(
+                DOMAIN_INCLUDES_SCHEMA.formatted("title", "ex:Report"),
+                DOMAIN_INCLUDES_SCHEMA.formatted("title", "ex:Agenda , ex:Report"));
+
+        assertThat(migrationSessionStore.getContext().getSemanticDiff())
+                .allSatisfy(change -> assertThat(change.getAttributes()).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ex:DraftReport , ex:Report", "ex:Agenda , ex:Report"})
+    void generateMigrationScript_renamedAttributeStillIncludesOldClass_keepsValues(
+            String domainIncludes) {
+        var removedFromSubclass = "ex:x a rdf:Property ; rdfs:domain ex:DraftReport .";
+        openMigration(
+                DOMAIN_INCLUDES_SCHEMA.formatted("title", "ex:Report") + removedFromSubclass,
+                DOMAIN_INCLUDES_SCHEMA.formatted("titles", domainIncludes));
+        confirmDetectedClassRenames();
+        confirmDetectedPropertyRenames();
+        defaultValuesService.submitDefaultValues(defaultValuesService.getDefaultValueViews());
+
+        var script =
+                new SparqlMigrationBuilder(new SparqlUpdateGenerator(migrationSessionStore))
+                        .generateMigrationScript(
+                                migrationSessionStore
+                                        .getContext()
+                                        .getDiffAfterDefaultValueConfirm());
+        var data = ModelFactory.createDefaultModel();
+        var report =
+                data.createResource(PREFIX + "report1", data.createResource(PREFIX + "Report"))
+                        .addProperty(data.createProperty(PREFIX, "title"), "Outages");
+        UpdateAction.parseExecute(script, data);
+
+        assertThat(report.hasProperty(data.createProperty(PREFIX, "titles"), "Outages")).isTrue();
     }
 
     private void initContext(Model original, Model updated) {

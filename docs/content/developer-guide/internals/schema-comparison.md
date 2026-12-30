@@ -26,12 +26,13 @@ Schemas from different workspaces are deep-copied first: a thread may hold a tra
 
 - Resources are matched by IRI only, so a renamed class is one deleted and one added class.
 - Classes are grouped by `cims:belongsToCategory` in either schema, so a class whose package changed appears in both. Classes without a package go into a package labelled `default`. A package that neither schema declares as `cims:ClassCategory` is marked `external`.
-- Attributes and associations belong to the class that is their `rdfs:domain` in either schema. Attributes need the `attribute` stereotype, associations `cims:AssociationUsed`, enum entries the class as `rdf:type`. Other properties are skipped.
+- Attributes and associations belong to the class that is their `rdfs:domain` in either schema. Attributes need the `attribute` stereotype, associations `cims:AssociationUsed`, enum entries the class as `rdf:type`. Other properties are skipped. A property with only `schema:domainIncludes` belongs to its [derived domain](/developer-guide/mappings/vocabulary#derived-domain), in files and in stored schemas.
 - Associations are compared in one direction; the inverse end at its own class.
-- Labels are IRI local names. Attributes and enum entries drop the `Class.` part, so their IRIs must contain a `.`. Associations keep it.
-- `rdfa:uuid` is ignored.
-- `rdfs:comment` is compared after trimming, with language and datatype.
-- `cims:stereotype` is compared as a set. For every other predicate only one value per resource is compared.
+- Labels are IRI local names. Attributes and enum entries drop the `Class.` part. IRIs of enum entries must contain a `.`. Associations keep the part.
+- UUIDs and derived domains (`DerivedDomainUtils.isInternal`) are ignored.
+- Comparison and migration trim `rdfs:comment` values and compare `rdf:XMLLiteral` values as `xsd:string`. The comparison includes the literal XML markup and preserves other datatypes. The change objects carry these comparison values so that confirmed renames use the same rules.
+- `GraphWithContext` removes language tags from comments when loading a schema into a workspace. Files uploaded directly for comparison or migration retain their tags, which participate in the comparison.
+- `cims:stereotype` and `schema:domainIncludes` are compared as sets. For every other predicate only one value per resource is compared, the first in alphabetical order.
 
 `compareGraphsDisregardingPackages` returns the class changes without packages, for the migration.
 

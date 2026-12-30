@@ -26,6 +26,10 @@
         /** Called with the option picked from the list, after `callOnInput`. */
         callOnSelect = () => {},
         optionValues = [],
+        /** Offer all options on click when the field already holds a valid selection. */
+        showAllForSelection = false,
+        /** How many matches the list shows at most; a hint asks to keep typing for the others. */
+        maxVisibleOptions = Infinity,
         getOptionIsDisabled = () => false,
         id = crypto.randomUUID(),
         highlight = false,
@@ -44,24 +48,30 @@
     const listId = crypto.randomUUID();
 
     let containerRef = $state(null);
-    let listPosition = $state({ left: 0, top: 0, width: 0, clipTop: 0 });
+    let listPosition = $state.raw({});
     let listRequested = $state(false);
     let anchorVisible = $state(true);
     let highlightedIndex = $state(-1);
 
+    let showOptions = $state(false);
     let searchTerm = $derived(
-        String(value ?? "")
-            .trim()
-            .toLowerCase(),
+        showOptions
+            ? ""
+            : String(value ?? "")
+                  .trim()
+                  .toLowerCase(),
     );
-    let suggestions = $derived(
+    let matches = $derived(
         optionValues.filter(option =>
             String(option).toLowerCase().includes(searchTerm),
         ),
     );
+    let suggestions = $derived(matches.slice(0, maxVisibleOptions));
     let inputIsOnlySuggestion = $derived(
         suggestions.length === 1 &&
-            String(suggestions[0]).toLowerCase() === searchTerm,
+            (showAllForSelection
+                ? !showOptions && suggestions[0] === value
+                : String(suggestions[0]).toLowerCase() === searchTerm),
     );
     let listActive = $derived(
         listRequested && suggestions.length > 0 && !inputIsOnlySuggestion,
@@ -89,12 +99,18 @@
         if (!rect) {
             return;
         }
+        const below = window.innerHeight - rect.bottom;
+        const above = below < rect.top && below < 4 * rect.height;
         const top = rect.bottom + 4;
         const visibleArea = scrollContainersVisibleArea();
         anchorVisible = rect.bottom <= visibleArea.bottom + 1;
         listPosition = {
             left: rect.left,
-            top,
+            top: above ? undefined : top + "px",
+            bottom: above
+                ? window.innerHeight - rect.top + 4 + "px"
+                : undefined,
+            height: Math.max(0, (above ? rect.top : below) - 8),
             width: rect.width,
             clipTop: Math.max(0, visibleArea.top - top),
         };
@@ -122,6 +138,24 @@
         return area;
     }
 
+    function openOptions() {
+        showOptions =
+            showAllForSelection &&
+            (!suggestions.length || optionValues.includes(value));
+        openList();
+    }
+
+    /** Selects the text as well, so that typing replaces the current selection. */
+    function handleClick(event) {
+        const input = event.currentTarget;
+        const wasOpen = listRequested;
+        openOptions();
+        if (showOptions && !wasOpen) {
+            // After a click on selected text, the browser places the caret once this event is over.
+            setTimeout(() => input.select());
+        }
+    }
+
     function openList() {
         if (disabled || readonly) {
             return;
@@ -131,6 +165,7 @@
     }
 
     function closeList() {
+        showOptions = false;
         listRequested = false;
         highlightedIndex = -1;
     }
@@ -147,7 +182,7 @@
 
     function moveHighlight(step) {
         if (!listOpen) {
-            openList();
+            openOptions();
             return;
         }
         const count = suggestions.length;
@@ -161,6 +196,9 @@
         for (let tries = 0; tries < count; tries++) {
             if (!getOptionIsDisabled(suggestions[index])) {
                 highlightedIndex = index;
+                document
+                    .getElementById(listId + "-" + index)
+                    ?.scrollIntoView?.({ block: "nearest" });
                 return;
             }
             index = (index + step + count) % count;
@@ -169,6 +207,7 @@
     }
 
     function handleInput(newValue) {
+        showOptions = false;
         openList();
         highlightedIndex = -1;
         callOnInput(newValue);
@@ -219,7 +258,7 @@
     </label>
     <div
         bind:this={containerRef}
-        onfocusin={openList}
+        onfocusin={showAllForSelection ? undefined : openList}
         onfocusout={handleFocusOut}
         onkeydown={handleKeyDown}
         role="none"
@@ -231,6 +270,7 @@
             {warn}
             {placeholder}
             bind:value
+            onclick={showAllForSelection ? handleClick : undefined}
             callOnInput={handleInput}
             {disabled}
             {readonly}
@@ -255,7 +295,9 @@
         data-dialog-layer
         class="menu-surface combobox-menu pointer-events-auto fixed snap-y snap-mandatory scroll-py-[0.35rem] overflow-y-auto scroll-smooth"
         style:left="{listPosition.left}px"
-        style:top="{listPosition.top}px"
+        style:top={listPosition.top}
+        style:bottom={listPosition.bottom}
+        style:--available-height="{listPosition.height}px"
         style:width="{listPosition.width}px"
         style:clip-path={listPosition.clipTop > 0
             ? `inset(${listPosition.clipTop}px 0 0 0)`
@@ -273,6 +315,7 @@
                 class:menu-item--interactive={!getOptionIsDisabled(option)}
                 class:menu-item--disabled={getOptionIsDisabled(option)}
                 class:menu-item--highlighted={index === highlightedIndex}
+                title={String(option)}
                 onclick={() => selectSuggestion(option)}
             >
                 {#if item}
@@ -282,14 +325,20 @@
                 {/if}
             </li>
         {/each}
+        {#if matches.length > suggestions.length}
+            <li role="presentation" class="px-2 py-1 text-sm opacity-70">
+                {suggestions.length} of {matches.length} shown. Keep typing to narrow
+                the list.
+            </li>
+        {/if}
     </ul>
 {/if}
 
 <style>
     /* Stands out from the dialog, whose background the shared menu surface uses. */
     .combobox-menu {
-        /* Six entries of 2.25rem plus padding and border, so no entry is cut off at the bottom. */
-        max-height: calc(6 * 2.25rem + 0.7rem + 2px);
+        /* At most six entries plus padding and border. */
+        max-height: min(var(--available-height), 6 * 2.25rem + 0.7rem + 2px);
         background: var(--color-input-default-background);
         border-color: var(--color-button-border);
         box-shadow:

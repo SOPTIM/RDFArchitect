@@ -35,6 +35,7 @@ import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUti
 import org.rdfarchitect.models.cim.relations.model.CIMResourceTypeIdentifyingUtils.CimResourceType;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMPropertyUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -83,9 +85,14 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
 
     private void deleteResources(Model model, List<ResourceDeleteRequest> deleteRequests) {
         var resolvedRequests = resolveAll(model, deleteRequests);
+        var deletedResources =
+                resolvedRequests.stream()
+                        .filter(resolved -> resolved.action() == DeleteAction.DELETE)
+                        .map(ResolvedDeleteRequest::resource)
+                        .collect(Collectors.toSet());
         for (var resolved : resolvedRequests) {
             try {
-                deleteResource(resolved);
+                deleteResource(resolved, deletedResources);
             } catch (UnsupportedOperationException | IllegalArgumentException e) {
                 logger.warn(
                         "Skipping deletion of resource {} due to unsupported action: {} : {}",
@@ -133,10 +140,10 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
         }
     }
 
-    private void deleteResource(ResolvedDeleteRequest resolved) {
+    private void deleteResource(ResolvedDeleteRequest resolved, Set<Resource> deletedResources) {
         switch (resolved.type()) {
             case PACKAGE -> deletePackage(resolved);
-            case CLASS -> deleteClass(resolved);
+            case CLASS -> deleteClass(resolved, deletedResources);
             case ATTRIBUTE -> deleteAttribute(resolved);
             case ASSOCIATION -> deleteAssociation(resolved);
             case ENUM_ENTRY -> deleteEnumEntry(resolved);
@@ -189,24 +196,30 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
                     .filter(stmt -> stmt.getObject().isAnon())
                     .forEach(stmt -> queue.add(stmt.getObject().asResource()));
 
-            // Delete inverse association
-            var inverseStmt = current.getProperty(CIMS.inverseRoleName);
-            if (inverseStmt != null && inverseStmt.getObject().isResource()) {
-                var inverse = inverseStmt.getObject().asResource();
+            var inverse = findMutualInverse(current);
+            if (inverse != null) {
                 model.remove(inverse, CIMS.inverseRoleName, current);
                 queue.add(inverse);
             }
 
             if (isReferencedElsewhere(model, current)) {
                 var uuidStmt = current.getProperty(RDFA.uuid);
-                current.listProperties().forEach(model::remove);
+                current.listProperties().toList().forEach(model::remove);
                 if (uuidStmt != null) {
                     model.add(uuidStmt);
                 }
             } else {
-                current.listProperties().forEach(model::remove);
+                current.listProperties().toList().forEach(model::remove);
             }
         }
+    }
+
+    /** Returns the inverse of an association if that names the association as its inverse too. */
+    private Resource findMutualInverse(Resource association) {
+        var inverse = association.getPropertyResourceValue(CIMS.inverseRoleName);
+        return inverse != null && inverse.hasProperty(CIMS.inverseRoleName, association)
+                ? inverse
+                : null;
     }
 
     private boolean isReferencedElsewhere(Model model, Resource resource) {
@@ -224,10 +237,11 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
 
     /**
      * Deletes a class and all its owned resources (attributes, associations, and enum entries). If
-     * the action is {@link DeleteAction#REMOVE_SUBCLASS_REFERENCE}, only the {@code
-     * rdfs:subClassOf} triple is removed, leaving the class itself intact.
+     * the action is {@link DeleteAction#REMOVE_SUBCLASS_REFERENCE}, only {@code rdfs:subClassOf} is
+     * removed, leaving the class itself intact. Of several superclasses, only those in {@code
+     * deletedResources} are removed.
      */
-    private void deleteClass(ResolvedDeleteRequest resolved) {
+    private void deleteClass(ResolvedDeleteRequest resolved, Set<Resource> deletedResources) {
         if (shouldSkipOrThrow(
                 resolved.action(),
                 CimResourceType.CLASS,
@@ -240,7 +254,13 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
         var model = resource.getModel();
 
         if (resolved.action() == DeleteAction.REMOVE_SUBCLASS_REFERENCE) {
-            resource.listProperties(RDFS.subClassOf).forEach(model::remove);
+            var references = resource.listProperties(RDFS.subClassOf).toList();
+            references.stream()
+                    .filter(
+                            reference ->
+                                    references.size() == 1
+                                            || deletedResources.contains(reference.getResource()))
+                    .forEach(model::remove);
             return;
         }
 
@@ -248,6 +268,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
             resource.listProperties(CIMS.belongsToCategory).forEach(model::remove);
             return;
         }
+
+        DerivedDomainUtils.moveToOtherIncludedClass(resource);
 
         // Delete attributes
         model.listSubjectsWithProperty(RDFS.domain, resource)
@@ -282,8 +304,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
     }
 
     /**
-     * Deletes an association and its inverse. Since associations reference each other via {@code
-     * cims:inverseRoleName}, the mutual references are removed first to prevent {@link
+     * Deletes an association and its mutual inverse. Since associations reference each other via
+     * {@code cims:inverseRoleName}, the mutual references are removed first to prevent {@link
      * #removeResource} from preserving stale UUID triples due to the circular reference.
      */
     private void deleteAssociation(ResolvedDeleteRequest resolved) {
@@ -294,9 +316,8 @@ public class DeleteResourcesService implements DeleteResourcesUseCase {
         var resource = resolved.resource();
         var model = resource.getModel();
 
-        var inverseStmt = resource.getProperty(CIMS.inverseRoleName);
-        if (inverseStmt != null && inverseStmt.getObject().isResource()) {
-            var inverse = inverseStmt.getObject().asResource();
+        var inverse = findMutualInverse(resource);
+        if (inverse != null) {
             // Break circular reference before deleting
             model.remove(inverse, CIMS.inverseRoleName, resource);
             model.remove(resource, CIMS.inverseRoleName, inverse);
