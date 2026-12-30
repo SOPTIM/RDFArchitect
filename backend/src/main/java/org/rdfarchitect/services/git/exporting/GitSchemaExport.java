@@ -18,11 +18,13 @@
 package org.rdfarchitect.services.git.exporting;
 
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.shared.JenaException;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.vocabulary.RDF;
+import org.rdfarchitect.api.dto.git.GitExportRequestDTO;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitFile;
@@ -33,6 +35,7 @@ import org.rdfarchitect.services.git.GitSchemaFiles;
 import org.rdfarchitect.services.git.GitSchemaFiles.Difference;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -54,33 +57,37 @@ final class GitSchemaExport {
     private final List<String> existingNames;
     private final Map<String, Graph> baseSchemas;
     private final boolean mayReplace;
-    private final boolean replaceDiverged;
+    private final GitExportRequestDTO request;
 
     /** The names of the schemas in ZIP archives and in files of formats that are not written. */
     private final Set<String> readOnlySchemas = new HashSet<>();
 
     private final List<GitFile> files = new ArrayList<>();
+    private final List<GitFile> unchanged = new ArrayList<>();
+    private final List<GitFile> reformatted = new ArrayList<>();
+    private final List<GitFile> reformattedUnchanged = new ArrayList<>();
     private final List<String> diverged = new ArrayList<>();
     private final List<String> notComparable = new ArrayList<>();
     private final List<String> notices = new ArrayList<>();
+    private boolean licenseTextFound;
 
     /**
      * @param folder the files directly in the folder
      * @param baseSchemas the schemas of the workspace file in the folder, or {@code null} if there
      *     is none. An RDFS file that differs from them was changed by others.
      * @param mayReplace whether the workspace comes from the newest commit of the folder
-     * @param replaceDiverged whether the user agreed to replace files changed by others
+     * @param request the choices of the user about files that are replaced
      */
     GitSchemaExport(
             List<GitFile> folder,
             Map<String, Graph> baseSchemas,
             boolean mayReplace,
-            boolean replaceDiverged) {
+            GitExportRequestDTO request) {
         this.existing = new GitSchemaFiles(folder);
         this.existingNames = folder.stream().map(GitFile::name).toList();
         this.baseSchemas = baseSchemas;
         this.mayReplace = mayReplace;
-        this.replaceDiverged = replaceDiverged;
+        this.request = request;
         folder.stream().filter(file -> GitFile.isArchive(file.name())).forEach(this::readArchive);
         folder.stream()
                 .map(GitFile::name)
@@ -94,6 +101,14 @@ final class GitSchemaExport {
         return files;
     }
 
+    /**
+     * Returns the files that had another layout, with their content from Git in the layout of
+     * RDFArchitect. Empty if no changed file had another layout.
+     */
+    List<GitFile> reformattedFiles() {
+        return Stream.concat(reformatted.stream(), reformattedUnchanged.stream()).toList();
+    }
+
     /** Returns what the user has to know about files that were left as they are. */
     List<String> notices() {
         return notices;
@@ -104,8 +119,8 @@ final class GitSchemaExport {
      *
      * @param schemas the schemas by name
      * @param prefixes the prefixes of the workspace
-     * @throws GitImportException if a schema matches several files, or a file differs that must not
-     *     be replaced
+     * @throws GitImportException if a schema matches several files, a file differs that must not be
+     *     replaced, or the user has to confirm the changes first
      */
     void collect(Map<String, Graph> schemas, PrefixMapping prefixes) {
         var unused = new ArrayList<>(existing.names());
@@ -119,15 +134,10 @@ final class GitSchemaExport {
             collect(name, schemas.get(name), prefixes, matches);
             matches.forEach(file -> unused.remove(file.name()));
         }
-        if (!diverged.isEmpty() && !replaceDiverged) {
-            var refusal =
-                    new GitImportException(
-                            Problem.DIVERGED_FILES,
-                            "These schema files do not match the .rdfa file in Git: %s. The export would replace them with the state of this workspace."
-                                    .formatted(String.join(", ", diverged)));
-            refusal.getBody().setProperty("files", List.copyOf(diverged));
-            throw refusal;
+        if (!reformatted.isEmpty()) {
+            unchanged.forEach(file -> reformat(file, reformattedUnchanged));
         }
+        checkConfirmed();
         if (!readOnly.isEmpty()) {
             notices.add(
                     "ZIP archives and files in formats such as JSON-LD, TriG and SHACL Compact are not updated. They contain: %s."
@@ -144,6 +154,27 @@ final class GitSchemaExport {
                     "These files belong to no schema of the workspace and were not changed: %s."
                             .formatted(String.join(", ", unused)));
         }
+    }
+
+    private void checkConfirmed() {
+        var replaces = !diverged.isEmpty() && !Boolean.TRUE.equals(request.replaceDivergedFiles());
+        var reformats = !reformatted.isEmpty() && request.separateReformatCommit() == null;
+        if (!replaces && !reformats) {
+            return;
+        }
+        var refusal =
+                new GitImportException(
+                        Problem.CONFIRMATION_REQUIRED,
+                        "The export replaces schema files that others changed or that are formatted differently. Confirm this first.");
+        refusal.getBody().setProperty("divergedFiles", List.copyOf(diverged));
+        refusal.getBody().setProperty("reformattedFiles", names(reformatted));
+        refusal.getBody().setProperty("reformattedUnchangedFiles", names(reformattedUnchanged));
+        refusal.getBody().setProperty("licenseTextFound", licenseTextFound);
+        throw refusal;
+    }
+
+    private static List<String> names(List<GitFile> files) {
+        return files.stream().map(GitFile::name).toList();
     }
 
     private void collect(
@@ -173,13 +204,15 @@ final class GitSchemaExport {
                         "The name of another file or schema differs from \"%s\" only in upper and lower case. Rename one of them."
                                 .formatted(name));
             }
-            files.add(write(name, Lang.RDFXML, schema, prefixes));
+            files.add(write(name, Lang.RDFXML, schema, prefixes, ""));
             return;
         }
         var file = matches.getFirst();
         var difference = GitSchemaFiles.compareIgnoringCommentTypes(schema, file);
         if (difference == Difference.NOT_COMPARABLE) {
             notComparable.add(file.name());
+        } else if (isSame(difference)) {
+            unchanged.add(file);
         }
         if (isSame(difference)) {
             return;
@@ -206,6 +239,7 @@ final class GitSchemaExport {
                                         baseSchemas.get(schemaName), file)))) {
             diverged.add(file.name());
         }
+        var licenseText = reformat(file, reformatted);
         files.add(
                 write(
                         file.name(),
@@ -213,7 +247,8 @@ final class GitSchemaExport {
                         schema,
                         difference == Difference.UNREADABLE
                                 ? prefixes
-                                : prefixesFor(file, schema, prefixes)));
+                                : prefixesFor(file, schema, prefixes),
+                        licenseText));
     }
 
     /**
@@ -239,6 +274,42 @@ final class GitSchemaExport {
         return prefixes;
     }
 
+    /**
+     * Adds the file in the layout of RDFArchitect to the list if it has another one.
+     *
+     * @return the license text the file is written with
+     */
+    private String reformat(GitFile file, List<GitFile> target) {
+        var licenseText = SchemaFileLayout.licenseText(file);
+        if (hasOtherLayout(file, licenseText)) {
+            licenseTextFound |= !licenseText.isEmpty();
+            if (Boolean.FALSE.equals(request.keepLicenseText())) {
+                licenseText = "";
+            }
+            target.add(rewrite(file, licenseText));
+        }
+        return licenseText;
+    }
+
+    /** Files that cannot be rewritten without the change do not count. */
+    private static boolean hasOtherLayout(GitFile file, String licenseText) {
+        try {
+            return !SchemaFileLayout.hasSameLines(file, rewrite(file, licenseText));
+        } catch (RuntimeException _) {
+            return false;
+        }
+    }
+
+    private static GitFile rewrite(GitFile file, String licenseText) {
+        var graph = GitSchemaFiles.read(file);
+        return write(
+                file.name(),
+                RDFFileLanguages.of(file.name()),
+                graph,
+                graph.getPrefixMapping(),
+                licenseText);
+    }
+
     /** Graphs that cannot be compared have the same values, so an edit is very unlikely. */
     private static boolean isSame(Difference difference) {
         return difference == Difference.NONE
@@ -246,10 +317,13 @@ final class GitSchemaExport {
                 || difference == Difference.NOT_COMPARABLE;
     }
 
-    private static GitFile write(String name, Lang lang, Graph schema, PrefixMapping prefixes) {
+    private static GitFile write(
+            String name, Lang lang, Graph schema, PrefixMapping prefixes, String licenseText) {
         var copy = SchemaSerializer.copyForExport(schema, prefixes, lang);
         try {
-            return new GitFile(name, SchemaSerializer.write(copy, lang).toByteArray());
+            var content = SchemaSerializer.write(copy, lang).toByteArray();
+            return new GitFile(
+                    name, ArrayUtils.addAll(licenseText.getBytes(StandardCharsets.UTF_8), content));
         } catch (JenaException e) {
             throw new GitImportException(
                     Problem.SCHEMA_NOT_WRITABLE,

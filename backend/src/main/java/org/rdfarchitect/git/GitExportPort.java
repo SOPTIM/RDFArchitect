@@ -47,17 +47,16 @@ public interface GitExportPort {
         GitFolder folder();
 
         /**
-         * Commits files to the folder in one commit and pushes it. Replaces existing files, creates
-         * missing folders and leaves everything else as it is.
+         * Adds commits with files in the folder and pushes them together. Replaces existing files,
+         * creates missing folders and leaves everything else as it is.
          *
-         * @param files the files to write
-         * @param message the commit message
-         * @param author the author and committer of the commit
-         * @return the full id of the new commit
+         * @param commits the commits, the oldest first
+         * @param author the author and committer of the commits
+         * @return the full id of the last commit
          * @throws GitImportException if Git does not allow a path, a limit is exceeded, the branch
          *     moved since it was fetched or the Git host refuses the push
          */
-        String commitAndPush(List<GitFile> files, String message, GitAuthor author);
+        String commitAndPush(List<GitCommit> commits, GitAuthor author);
 
         /** Deletes the fetched files. */
         @Override

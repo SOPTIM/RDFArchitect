@@ -50,7 +50,7 @@ public class GitExportRESTController {
     @Operation(
             summary = "Export a workspace to Git",
             description =
-                    "Writes the workspace as a .rdfa file, and its new and changed schemas as RDFS files, to a folder of an existing branch and pushes them as one commit. Existing files are only replaced if the workspace comes from the newest commit of the branch. RDFS files changed by others since the last export are only replaced with replaceDivergedFiles, otherwise the answer is a DIVERGED_FILES problem that lists their names in the property files. Schemas in ZIP archives are not updated. notices lists them and the RDFS files without a schema. Returns once the Git host has accepted the push. The token needs write access, is used for this export only and is not stored. authorName and authorEmail set the author and committer of the commit and are not stored. Without them it is RDFArchitect.",
+                    "Writes the workspace as a .rdfa file, and its new and changed schemas as RDFS files, to a folder of an existing branch and pushes them. Existing files are only replaced if the workspace comes from the newest commit of the branch. RDFS files changed by others since the last export are only replaced with replaceDivergedFiles. If replaced files have another layout than RDFArchitect writes, separateReformatCommit decides whether an additional first commit only reformats them and all other schema files with such a layout. keepLicenseText keeps the comments at their top. Without a needed decision the answer is a CONFIRMATION_REQUIRED problem with the properties divergedFiles, reformattedFiles, reformattedUnchangedFiles and licenseTextFound. Schemas in ZIP archives are not updated. notices lists them and the RDFS files without a schema. Returns once the Git host has accepted the push. The token needs write access, is used for this export only and is not stored. authorName and authorEmail set the author and committer of the commits and are not stored. Without them it is RDFArchitect.",
             tags = {"dataset"},
             responses = {
                 @ApiResponse(responseCode = "200"),
@@ -71,7 +71,7 @@ public class GitExportRESTController {
                 @ApiResponse(
                         responseCode = "409",
                         description =
-                                "The export would replace files of others, the folder contains another workspace file or several files for one schema, or the branch changed",
+                                "The export needs a confirmation or would replace files of others, the folder contains another workspace file or several files for one schema, or the branch changed",
                         content =
                                 @Content(
                                         mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

@@ -45,6 +45,7 @@ import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
+import org.rdfarchitect.git.GitCommit;
 import org.rdfarchitect.git.GitExportPort;
 import org.rdfarchitect.git.GitExportPort.GitCheckout;
 import org.rdfarchitect.git.GitFile;
@@ -91,7 +92,7 @@ class ExportWorkspaceToGitServiceTest {
     @BeforeEach
     void setUp() {
         when(git.checkOut(any(), any())).thenReturn(checkout);
-        when(checkout.commitAndPush(any(), any(), any())).thenReturn(NEW_COMMIT);
+        when(checkout.commitAndPush(any(), any())).thenReturn(NEW_COMMIT);
         folder();
         SessionContext.setSessionId("session");
         database.createDataset("Grid");
@@ -170,7 +171,8 @@ class ExportWorkspaceToGitServiceTest {
             nullValues = "NULL")
     void exportWorkspaceToGit_incompleteOrInvalidAuthor_isRefused(String name, String email) {
         var request =
-                new GitExportRequestDTO(URL, "main", "CGMES", "", "", name, email, null, "sample");
+                new GitExportRequestDTO(
+                        URL, "main", "CGMES", "", "", name, email, null, null, null, "sample");
 
         assertThatThrownBy(() -> service.exportWorkspaceToGit("Grid", request))
                 .isInstanceOfSatisfying(
@@ -200,14 +202,13 @@ class ExportWorkspaceToGitServiceTest {
                                 + " updated. They contain: Zipped.",
                         "These files belong to no schema of the workspace and were not changed:"
                                 + " Extra.ttl.");
-        ArgumentCaptor<List<GitFile>> written = ArgumentCaptor.captor();
-        verify(checkout).commitAndPush(written.capture(), any(), any());
-        assertThat(written.getValue())
+        var files = commits().getLast().files();
+        assertThat(files)
                 .extracting(GitFile::name)
                 .containsExactly("Changed.ttl", "New.rdf", "Grid.rdfa");
         try (var tx = database.beginTransaction("Grid", ReadWrite.READ)) {
             var schema = tx.graph("Changed").getRdfGraph();
-            assertThat(written.getValue().subList(0, 2))
+            assertThat(files.subList(0, 2))
                     .allSatisfy(
                             file ->
                                     assertThat(GitSchemaFiles.compare(schema, file))
@@ -230,10 +231,8 @@ class ExportWorkspaceToGitServiceTest {
 
         export(null);
 
-        ArgumentCaptor<List<GitFile>> written = ArgumentCaptor.captor();
-        verify(checkout).commitAndPush(written.capture(), any(), any());
         assertThat(
-                        GitSchemaFiles.read(written.getValue().getFirst())
+                        GitSchemaFiles.read(commits().getLast().files().getFirst())
                                 .getPrefixMapping()
                                 .getNsPrefixMap())
                 .containsOnlyKeys("rdfs", "c", "cims", "dc");
@@ -263,13 +262,13 @@ class ExportWorkspaceToGitServiceTest {
         folder(theirs, new GitFile("Grid.rdfa", archives.exportWorkspace("Grid")));
         database.setGitLink("Grid", new GitLink(URL, "main", "CGMES", HEAD, "Grid.rdfa"));
 
-        assertRefused(null, Problem.DIVERGED_FILES);
+        assertRefused(null, Problem.CONFIRMATION_REQUIRED);
         assertThatThrownBy(() -> export(null))
                 .isInstanceOfSatisfying(
                         GitImportException.class,
                         error ->
                                 assertThat(error.getBody().getProperties())
-                                        .containsEntry("files", List.of("Changed.ttl")));
+                                        .containsEntry("divergedFiles", List.of("Changed.ttl")));
         assertThat(export(null, true).schemaFiles()).containsExactly("Changed.ttl");
     }
 
@@ -286,6 +285,95 @@ class ExportWorkspaceToGitServiceTest {
         }
 
         assertThat(export(null).schemaFiles()).containsExactly("Changed.ttl");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Changed.ttl", "Changed.rdf"})
+    void exportWorkspaceToGit_fileWithOtherLayout_reformatsItInAnOwnCommit(String fileName) {
+        var theirs = linkToFileWithOtherLayout(fileName);
+
+        assertThatThrownBy(() -> export(null, null, null))
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        error ->
+                                assertThat(error.getBody().getProperties())
+                                        .containsEntry("divergedFiles", List.of())
+                                        .containsEntry("reformattedFiles", List.of(fileName))
+                                        .containsEntry("licenseTextFound", true));
+        export(null, true, null);
+
+        var commits = commits();
+        assertThat(commits)
+                .extracting(GitCommit::message)
+                .containsExactly("Reformat RDFS files", "Export workspace Grid");
+        var reformatted = commits.getFirst().files().getFirst();
+        assertThat(GitSchemaFiles.read(reformatted).isIsomorphicWith(GitSchemaFiles.read(theirs)))
+                .isTrue();
+        var changed = commits.getLast().files().getFirst();
+        assertThat(List.of(reformatted, changed))
+                .allSatisfy(
+                        file ->
+                                assertThat(file.content())
+                                        .asString(StandardCharsets.UTF_8)
+                                        .startsWith(SchemaFileLayout.licenseText(theirs))
+                                        .containsOnlyOnce("Licensed to \u00c4"));
+
+        // The reformatted file needs no other decision.
+        folder(reformatted);
+        database.setGitLink("Grid", new GitLink(URL, "main", "CGMES", HEAD, null));
+        assertThat(export(null, null, null).schemaFiles()).containsExactly(fileName);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void exportWorkspaceToGit_unchangedFileWithOtherLayout_isOnlyWrittenByTheReformatCommit(
+            boolean separateReformatCommit) {
+        createSchemas("Unchanged");
+        folder(
+                linkToFileWithOtherLayout("Changed.ttl"),
+                new GitFile("Unchanged.ttl", bytes(SCHEMA)));
+
+        assertThatThrownBy(() -> export(null, null, null))
+                .isInstanceOfSatisfying(
+                        GitImportException.class,
+                        error ->
+                                assertThat(error.getBody().getProperties())
+                                        .containsEntry("reformattedFiles", List.of("Changed.ttl"))
+                                        .containsEntry(
+                                                "reformattedUnchangedFiles",
+                                                List.of("Unchanged.ttl")));
+        export(null, separateReformatCommit, null);
+
+        var written = commits().stream().map(ExportWorkspaceToGitServiceTest::fileNames).toList();
+        var changes = List.of("Changed.ttl", "Grid.rdfa");
+        assertThat(written)
+                .isEqualTo(
+                        separateReformatCommit
+                                ? List.of(List.of("Changed.ttl", "Unchanged.ttl"), changes)
+                                : List.of(changes));
+    }
+
+    @Test
+    void exportWorkspaceToGit_onlyUnchangedFilesWithOtherLayout_needsNoDecision() {
+        createSchemas("Unchanged");
+        folder(new GitFile("Unchanged.ttl", bytes(SCHEMA)));
+
+        assertThat(export(null, null, null).schemaFiles()).isEmpty();
+    }
+
+    @Test
+    void exportWorkspaceToGit_licenseTextNotWanted_writesOneCommitWithoutIt() {
+        linkToFileWithOtherLayout("Changed.rdf");
+
+        export(null, false, false);
+
+        assertThat(commits())
+                .singleElement()
+                .satisfies(
+                        commit ->
+                                assertThat(commit.files().getFirst().content())
+                                        .asString()
+                                        .doesNotContain("Licensed"));
     }
 
     @Test
@@ -316,9 +404,7 @@ class ExportWorkspaceToGitServiceTest {
 
         export(null);
 
-        ArgumentCaptor<List<GitFile>> written = ArgumentCaptor.captor();
-        verify(checkout).commitAndPush(written.capture(), any(), any());
-        var archive = written.getValue().getFirst().content();
+        var archive = commits().getFirst().files().getFirst().content();
         assertThat(WorkspaceArchiveReader.read(new ByteArrayInputStream(archive)).gitLink())
                 .isNull();
     }
@@ -421,7 +507,7 @@ class ExportWorkspaceToGitServiceTest {
 
     @Test
     void exportWorkspaceToGit_renamedDuringThePush_linksTheRenamedWorkspace() {
-        when(checkout.commitAndPush(any(), any(), any()))
+        when(checkout.commitAndPush(any(), any()))
                 .thenAnswer(
                         _ -> {
                             database.renameDataset("Grid", "Renamed");
@@ -438,7 +524,7 @@ class ExportWorkspaceToGitServiceTest {
     @Test
     void exportWorkspaceToGit_otherExportsRunning_isRefusedUntilTheyEnd() {
         var refused = new ArrayList<Problem>();
-        when(checkout.commitAndPush(any(), any(), any()))
+        when(checkout.commitAndPush(any(), any()))
                 .thenAnswer(
                         _ -> {
                             try {
@@ -456,6 +542,39 @@ class ExportWorkspaceToGitServiceTest {
         assertThat(refused)
                 .hasSize(ExportWorkspaceToGitService.MAX_EXPORTS + 1)
                 .containsOnly(Problem.TOO_MANY_EXPORTS);
+    }
+
+    /** The file differs from the schema of the workspace and starts with a license text. */
+    private GitFile linkToFileWithOtherLayout(String fileName) {
+        createSchemas("Changed");
+        var content =
+                fileName.endsWith(".ttl")
+                        ? "# Licensed to \u00c4\n# everyone\n\n"
+                                + SCHEMA.replace("Gadget\"", "Old\"")
+                        : """
+                        <?xml version="1.0" encoding="UTF-8"?>
+                        <!--Licensed to \u00c4
+                          everyone-->
+                        <r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                            xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+                          <!-- Classes -->
+                          <rdfs:Class r:about="http://iec.ch/TC57/CIM100#Gadget"/>
+                        </r:RDF>
+                        """;
+        var file = new GitFile(fileName, bytes(content));
+        folder(file);
+        database.setGitLink("Grid", new GitLink(URL, "main", "CGMES", HEAD, null));
+        return file;
+    }
+
+    private static List<String> fileNames(GitCommit commit) {
+        return commit.files().stream().map(GitFile::name).toList();
+    }
+
+    private List<GitCommit> commits() {
+        ArgumentCaptor<List<GitCommit>> commits = ArgumentCaptor.captor();
+        verify(checkout).commitAndPush(commits.capture(), any());
+        return commits.getValue();
     }
 
     private void createSchemas(String... names) {
@@ -483,9 +602,37 @@ class ExportWorkspaceToGitServiceTest {
         return service.exportWorkspaceToGit("Grid", request(fileName, replaceDivergedFiles));
     }
 
+    private GitExportResultDTO export(
+            Boolean replaceDivergedFiles, Boolean separateReformatCommit, Boolean keepLicenseText) {
+        return service.exportWorkspaceToGit(
+                "Grid",
+                new GitExportRequestDTO(
+                        URL,
+                        "main",
+                        "CGMES",
+                        "",
+                        "",
+                        "",
+                        "",
+                        replaceDivergedFiles,
+                        separateReformatCommit,
+                        keepLicenseText,
+                        "sample"));
+    }
+
     private static GitExportRequestDTO request(String fileName, boolean replaceDivergedFiles) {
         return new GitExportRequestDTO(
-                URL, "main", "CGMES", fileName, "", "", "", replaceDivergedFiles, "sample");
+                URL,
+                "main",
+                "CGMES",
+                fileName,
+                "",
+                "",
+                "",
+                replaceDivergedFiles,
+                false,
+                null,
+                "sample");
     }
 
     private void assertRefused(String fileName, Problem problem) {
@@ -493,7 +640,7 @@ class ExportWorkspaceToGitServiceTest {
                 .isInstanceOfSatisfying(
                         GitImportException.class,
                         error -> assertThat(error.getProblem()).isEqualTo(problem));
-        verify(checkout, never()).commitAndPush(any(), any(), any());
+        verify(checkout, never()).commitAndPush(any(), any());
         verify(checkout).close();
     }
 }

@@ -19,6 +19,7 @@
     import { faUpload, faXmark } from "@fortawesome/free-solid-svg-icons";
     import { tick } from "svelte";
 
+    import CheckBoxEditControl from "$lib/components/CheckBoxEditControl.svelte";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import InfoBox from "$lib/components/InfoBox.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
@@ -39,9 +40,10 @@
     let target = $state(emptyTarget());
     let exporting = $state(false);
     let error = $state("");
-    let showReplaceDialog = $state(false);
-    /** @type {string[]} */
-    let divergedFiles = $state([]);
+    let showConfirmation = $state(false);
+    /** @type {{ divergedFiles: string[], reformattedFiles: string[], reformattedUnchangedFiles: string[], licenseTextFound: boolean }} */
+    let confirmation = $state(noConfirmation());
+    let keepLicenseText = $state(true);
     /** @type {import("$lib/api/generated").GitExportResultDto | undefined} */
     let result = $state();
 
@@ -53,6 +55,18 @@
     const authorIncomplete = $derived(
         !target.authorName.trim() !== !target.authorEmail.trim(),
     );
+
+    const replaces = $derived(confirmation.divergedFiles.length > 0);
+    const reformats = $derived(confirmation.reformattedFiles.length > 0);
+
+    function noConfirmation() {
+        return {
+            divergedFiles: [],
+            reformattedFiles: [],
+            reformattedUnchangedFiles: [],
+            licenseTextFound: false,
+        };
+    }
 
     function emptyTarget() {
         return {
@@ -84,24 +98,25 @@
     // The push cannot be taken back, so its result has to be seen.
     function onClose() {
         if (exporting) return false;
-        showReplaceDialog = false;
+        showConfirmation = false;
         target = emptyTarget();
     }
 
-    async function exportToGit(replaceDivergedFiles) {
+    async function exportToGit(choices = {}) {
         exporting = true;
         error = "";
         const answer = await workspaceStore.exportToGit(workspaceName, {
             ...target,
             repositoryUrl: target.repositoryUrl.trim(),
             branch: gitBranchRef(target.branch.trim()),
-            replaceDivergedFiles,
+            ...choices,
         });
         exporting = false;
         if (answer.error) {
-            if (answer.error.problem === "DIVERGED_FILES") {
-                divergedFiles = answer.error.files;
-                showReplaceDialog = true;
+            if (answer.error.problem === "CONFIRMATION_REQUIRED") {
+                confirmation = answer.error;
+                keepLicenseText = true;
+                showConfirmation = true;
                 return;
             }
             error = answer.error.message;
@@ -128,9 +143,13 @@
         document.getElementById(id + "token")?.focus({ preventScroll: true });
     }
 
-    function replaceFiles() {
-        showReplaceDialog = false;
-        exportToGit(true);
+    function confirm(separateReformatCommit) {
+        showConfirmation = false;
+        exportToGit({
+            replaceDivergedFiles: replaces,
+            separateReformatCommit,
+            keepLicenseText,
+        });
     }
 </script>
 
@@ -169,7 +188,7 @@
         : exporting
           ? "Exporting..."
           : "Commit and Push"}
-    onPrimary={result ? undefined : () => exportToGit(false)}
+    onPrimary={result ? undefined : () => exportToGit()}
     closeOnPrimary={!!result}
     disablePrimary={!result &&
         (exporting ||
@@ -270,7 +289,7 @@
 </ActionDialog>
 
 <AlertDialog
-    bind:showDialog={showReplaceDialog}
+    bind:showDialog={showConfirmation}
     size="w-full max-w-lg"
     onCloseAutoFocus={event => {
         event.preventDefault();
@@ -279,34 +298,93 @@
 >
     {#snippet title()}
         <span class="text-default-text text-lg leading-9 font-semibold">
-            Replace schema files?
+            {#if replaces && reformats}
+                Replace and reformat schema files?
+            {:else if replaces}
+                Replace schema files?
+            {:else}
+                Reformat schema files?
+            {/if}
         </span>
     {/snippet}
 
     {#snippet description()}
         <div class="text-text-subtle space-y-2 pt-2 pb-1 text-sm">
-            <p>These schema files do not match the .rdfa file in Git:</p>
-            <div class="max-h-[40vh] overflow-y-auto">
-                {@render fileList(divergedFiles)}
-            </div>
-            <p>The export replaces them with the state of this workspace.</p>
+            {#if replaces}
+                <p>These schema files do not match the .rdfa file in Git:</p>
+                <div class="max-h-[25vh] overflow-y-auto">
+                    {@render fileList(confirmation.divergedFiles)}
+                </div>
+                <p>
+                    The export replaces them with the state of this workspace.
+                </p>
+            {/if}
+            {#if reformats}
+                <p>
+                    RDFArchitect formats these schema files differently, so most
+                    of their lines change:
+                </p>
+                <div class="max-h-[25vh] overflow-y-auto">
+                    {@render fileList(confirmation.reformattedFiles)}
+                </div>
+                <p>
+                    With two commits, the first one only reformats the files and
+                    the second one contains your changes.
+                </p>
+                {#if confirmation.reformattedUnchangedFiles.length > 0}
+                    <p>
+                        The first commit also reformats these unchanged files,
+                        so that later exports only show real changes:
+                    </p>
+                    <div class="max-h-[25vh] overflow-y-auto">
+                        {@render fileList(
+                            confirmation.reformattedUnchangedFiles,
+                        )}
+                    </div>
+                {/if}
+                {#if confirmation.licenseTextFound}
+                    <CheckBoxEditControl
+                        label="Keep license text"
+                        labelFirst={false}
+                        bind:value={keepLicenseText}
+                    />
+                {/if}
+            {/if}
         </div>
     {/snippet}
     <div class="flex flex-row justify-end gap-2 px-2 pb-2">
         <div>
             <FaIconButton
-                callOnClick={() => (showReplaceDialog = false)}
+                callOnClick={() => (showConfirmation = false)}
                 icon={faXmark}
                 text="Cancel"
             />
         </div>
-        <div>
-            <FaIconButton
-                callOnClick={replaceFiles}
-                icon={faUpload}
-                variant="danger"
-                text="Replace and Push"
-            />
-        </div>
+        {#if reformats}
+            <div>
+                <FaIconButton
+                    callOnClick={() => confirm(false)}
+                    icon={faUpload}
+                    text="One Commit"
+                />
+            </div>
+            <div>
+                <FaIconButton
+                    callOnClick={() => confirm(true)}
+                    icon={faUpload}
+                    variant={replaces ? "danger" : "default"}
+                    text="Two Commits"
+                />
+            </div>
+        {:else}
+            <div>
+                <FaIconButton
+                    callOnClick={() => confirm()}
+                    icon={faUpload}
+                    variant="danger"
+                    text="Replace and Push"
+                />
+            </div>
+        {/if}
     </div>
 </AlertDialog>

@@ -32,7 +32,7 @@ import org.eclipse.jgit.lib.TreeFormatter;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
 import org.eclipse.jgit.util.Paths;
 import org.rdfarchitect.git.GitAuthor;
-import org.rdfarchitect.git.GitFile;
+import org.rdfarchitect.git.GitCommit;
 import org.rdfarchitect.git.PortableFileNames;
 
 import java.io.IOException;
@@ -57,18 +57,17 @@ class GitFileCommitter {
             Repository repository,
             ObjectId parent,
             String folder,
-            List<GitFile> files,
-            String message,
+            GitCommit content,
             GitAuthor author)
             throws IOException {
         var tree = repository.parseCommit(parent).getTree();
-        for (var file : files) {
+        for (var file : content.files()) {
             checkPath(folder.isEmpty() ? file.name() : folder + "/" + file.name());
         }
         try (var inserter = repository.newObjectInserter();
                 var reader = repository.newObjectReader()) {
             var blobs = new HashMap<String, ObjectId>();
-            for (var file : files) {
+            for (var file : content.files()) {
                 blobs.put(file.name(), inserter.insert(Constants.OBJ_BLOB, file.content()));
             }
             var folders = folder.isEmpty() ? List.<String>of() : List.of(folder.split("/"));
@@ -79,7 +78,7 @@ class GitFileCommitter {
             var person = new PersonIdent(author.name(), author.email());
             commit.setAuthor(person);
             commit.setCommitter(person);
-            commit.setMessage(message);
+            commit.setMessage(content.message());
             var id = inserter.insert(commit);
             inserter.flush();
             return id;
