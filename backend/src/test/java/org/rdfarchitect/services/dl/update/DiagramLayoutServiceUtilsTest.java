@@ -60,6 +60,19 @@ class DiagramLayoutServiceUtilsTest {
     }
 
     @Test
+    void hasNoClassLayout_diagramCreatedWithItsPackage_returnsTrue() {
+        var diagramUuid = UUID.randomUUID();
+        DiagramLayoutServiceUtils.insertDiagram(model, diagramUuid, "Package_Core");
+
+        assertThat(DiagramLayoutServiceUtils.hasNoClassLayout(model, diagramUuid)).isTrue();
+    }
+
+    @Test
+    void hasNoClassLayout_diagramWithClasses_returnsFalse() {
+        assertThat(DiagramLayoutServiceUtils.hasNoClassLayout(model, PACKAGE_DIAGRAM)).isFalse();
+    }
+
+    @Test
     void resolveClassGluePoint_returnsTheGluePointAClassHas() {
         assertThat(DiagramLayoutServiceUtils.resolveClassGluePoint(model, SUB_DO))
                 .isEqualTo(SUB_GLUE_POINT);
