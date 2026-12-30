@@ -839,16 +839,39 @@ test("checkOpenFile_schemasTheTermsWereNotCheckedAgainst_namesThem", async () =>
     expect(problems()).toContain("Not checked against Plain");
 });
 
-test("checkAll_filesChangedElsewhere_marksOpenFileOutdatedAndClearsOtherCounts", async () => {
+test("open_fileChangedElsewhere_clearsOtherFilesCounts", async () => {
+    files.checkAllFiles.mockResolvedValueOnce([
+        findings("a", "ra"),
+        findings("b", "rb", [UNKNOWN_CLASS]),
+    ]);
+    await click("Check all files");
+    expect(buttonContaining("B.ttl").title).toContain("1 errors");
+    files.readFile.mockResolvedValueOnce({ text: "new\n", revision: "ra2" });
+    files.listFiles.mockResolvedValueOnce([{ ...A, revision: "ra2" }, B]);
+    files.checkFile.mockResolvedValueOnce(findings("a", "ra2"));
+
+    await click("A.ttl");
+
+    expect(buttonContaining("B.ttl").title).toBe("B.ttl");
+    expect(problems()).toContain("No problems found");
+});
+
+test.each([
+    {
+        name: "checkAll_filesChangedElsewhere_marksOpenFileOutdatedAndClearsOtherCounts",
+        results: [findings("a", "ra2", [UNKNOWN_CLASS]), findings("b", "rb2")],
+    },
+    {
+        name: "checkAll_filesDeletedElsewhere_marksOpenFileOutdatedAndClearsOtherCounts",
+        results: [],
+    },
+])("$name", async ({ results }) => {
     files.checkAllFiles
         .mockResolvedValueOnce([
             findings("a", "ra"),
             findings("b", "rb", [UNKNOWN_CLASS]),
         ])
-        .mockResolvedValueOnce([
-            findings("a", "ra2", [UNKNOWN_CLASS]),
-            findings("b", "rb2"),
-        ]);
+        .mockResolvedValueOnce(results);
     await click("A.ttl");
     await click("Check all files");
     expect(problems()).toContain("No problems found");

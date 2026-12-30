@@ -357,7 +357,10 @@
                 toastStore.error("Could not open the file");
                 return;
             }
-            files = list ?? files;
+            if (list) {
+                files = list;
+                forgetChecks();
+            }
             openFile = files.find(file => file.id === fileId) ?? null;
             loaded = read;
             text = read.text;
@@ -516,7 +519,9 @@
             );
             return;
         }
-        results.forEach(result => record(result.fileId, number, result));
+        // A missing file in a successful workspace check was deleted elsewhere.
+        const byId = new Map(results.map(result => [result.fileId, result]));
+        files.forEach(file => record(file.id, number, byId.get(file.id)));
         const withErrors = results.filter(
             result => countBySeverity(result.findings).ERROR,
         ).length;
@@ -544,9 +549,9 @@
         ) {
             return;
         }
-        if (!result) {
+        if (!result && requestedRevision) {
             checks[fileId] = { number, revision, failed: true };
-        } else if (result.revision !== revision) {
+        } else if (result?.revision !== revision) {
             checks[fileId] = { number, revision, outdated: true };
         } else {
             checks[fileId] = { number, revision, result };

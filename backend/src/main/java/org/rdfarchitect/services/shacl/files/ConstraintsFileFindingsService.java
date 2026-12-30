@@ -328,17 +328,21 @@ public class ConstraintsFileFindingsService
         if (annotation.line() == null || query == null || query.isEmpty()) {
             return schemaFinding(annotation, shapeLine, null);
         }
+        ConstraintsFileFindingDTO match = null;
         for (var start : source.statementLinesOf(holder)) {
             var statement = source.statementText(start);
             var offset = statement.indexOf(query);
-            // Escapes can change the number of lines. A comment can repeat the query verbatim.
-            if (offset < 0 || offset != statement.lastIndexOf(query)) {
+            if (offset < 0) {
                 continue;
             }
+            // A comment can repeat the query in this or another statement of the same shape.
+            if (match != null || offset != statement.lastIndexOf(query)) {
+                return schemaFinding(annotation, shapeLine, null);
+            }
             var position = EmbeddedSourceMapper.toTurtlePosition(annotation, embedded, statement);
-            return schemaFinding(annotation, start + position[0], position[1] + 1);
+            match = schemaFinding(annotation, start + position[0], position[1] + 1);
         }
-        return schemaFinding(annotation, shapeLine, null);
+        return match != null ? match : schemaFinding(annotation, shapeLine, null);
     }
 
     private static boolean isShown(SparqlValidationAnnotation annotation) {
@@ -423,6 +427,7 @@ public class ConstraintsFileFindingsService
             return statements().stream()
                     .filter(statement -> subject != null && subject.equals(statement.subject()))
                     .map(TurtleSubjectLines.Statement::line)
+                    .distinct()
                     .toList();
         }
 

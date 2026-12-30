@@ -147,6 +147,18 @@ class ConstraintsFileCollectionTest {
         assertThat(graph()).isNull();
     }
 
+    @Test
+    void parsedConstraintsGraph_fileDeleted_dropsItsCachedGraph() {
+        var removed = new ConstraintsFile(ID, "a.ttl", "<urn:s> <urn:p> <urn:o> .");
+        commit(files -> files.put(ID, removed));
+        assertThat(graph()).isNotNull();
+        commit(files -> files.remove(ID));
+
+        try (var transaction = workspace.begin(ReadWrite.READ)) {
+            assertThat(transaction.parsedConstraintsGraph(removed)).isNull();
+        }
+    }
+
     private Graph graph() {
         try (var transaction = workspace.begin(ReadWrite.READ)) {
             return transaction.constraintsGraph(transaction.constraintsFiles().get(ID));

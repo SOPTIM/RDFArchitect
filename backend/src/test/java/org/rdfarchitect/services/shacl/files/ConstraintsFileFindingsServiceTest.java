@@ -235,7 +235,12 @@ class ConstraintsFileFindingsServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"sh:select \"\\n%1$s\"", "\n    # %1$s\n    sh:select \"%1$s\""})
+    @ValueSource(
+            strings = {
+                "sh:sparql [ sh:select \"\\n%1$s\" ]",
+                "sh:sparql [\n    # %1$s\n    sh:select \"%1$s\" ]",
+                "sh:message \"test\" .\n# %1$s\nex:Shape sh:sparql [ sh:select \"%1$s\" ]"
+            })
     void getConstraintsFileFindings_uncertainQueryPosition_usesShapeLineWithoutColumn(
             String constraint) {
         addSchema();
@@ -244,9 +249,9 @@ class ConstraintsFileFindingsServiceTest {
                 addFile(
                         "shapes.ttl",
                         HEAD
-                                + "ex:Shape a sh:NodeShape ; sh:targetClass cim:Thing ; sh:sparql [ "
+                                + "ex:Shape a sh:NodeShape ; sh:targetClass cim:Thing ; "
                                 + constraint.formatted(query)
-                                + " ] .");
+                                + " .");
 
         var findings = service.getConstraintsFileFindings("ws", file).findings();
 

@@ -76,6 +76,7 @@ class ConstraintsFileCollection extends SnapshotParticipant<Map<UUID, Constraint
 
     /** Returns the graph of a file if its revision has been parsed already, without parsing it. */
     Graph parsedGraph(ConstraintsFile file) {
+        dropGraphsOfRevisionsNoLongerHeld();
         return graphsByRevision.get(file.getRevision());
     }
 
