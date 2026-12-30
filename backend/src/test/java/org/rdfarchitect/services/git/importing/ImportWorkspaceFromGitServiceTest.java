@@ -50,6 +50,7 @@ import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitRepositoryPort;
 import org.rdfarchitect.git.GitSource;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.GraphUtils;
@@ -185,6 +186,8 @@ class ImportWorkspaceFromGitServiceTest {
                 cim:Package_Grid a cims:ClassCategory ; rdfs:label "Grid"@en .
                 cim:Package_Grid rdfs:comment "<b>Grid</b>"^^xsd:string .
                 cim:Gadget rdfs:comment "See &lt;md:Model.created&gt;"^^xsd:string .
+                cim:Gadget rdfs:comment "Zero"^^xsd:string .
+                cim:Gadget.size a rdf:Property ; <https://schema.org/domainIncludes> cim:Gadget .
                 cim:Gadget cims:belongsToCategory cim:Package_Grid ; cim:property [ rdfs:label "Length" ] .
                 """
                                 .formatted(CIMS.namespace);
@@ -238,6 +241,7 @@ class ImportWorkspaceFromGitServiceTest {
         try (var tx = database.beginTransaction(WORKSPACE, ReadWrite.READ)) {
             var saved = GraphUtils.deepCopy(tx.graph("Changed").getRdfGraph());
             GraphUtils.removeUUIDs(saved);
+            CIMModifyingUtils.removeInternalStatements(saved);
             assertThat(saved.isIsomorphicWith(turtle(schema))).isTrue();
         }
     }

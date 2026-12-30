@@ -95,6 +95,7 @@ final class GitSchemaComparison {
 
         var saved = GraphUtils.deepCopy(schema);
         GraphUtils.removeUUIDs(saved);
+        CIMModifyingUtils.removeInternalStatements(saved);
         var size = saved.size();
         if (size == external.size()) {
             var result = GraphComparison.compare(saved, external);
