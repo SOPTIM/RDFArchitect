@@ -28,9 +28,11 @@ import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.RDFLanguages;
 import org.apache.jena.riot.RDFParser;
+import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.config.DatabaseConfig;
@@ -133,5 +135,23 @@ class FusekiSnapshotAdapterTest {
         } else {
             assertThat(storedGraphs).containsOnlyKeys(SchemaIri.of("EQ"));
         }
+    }
+
+    @Test
+    void createSnapshot_constraintsFilesWithoutSchema_writesThePrefixes() {
+        var file = new ConstraintsFile(UUID.randomUUID(), "EQ.ttl", "# rules\n");
+        databasePort.createWorkspaceIfAbsent(WORKSPACE);
+        try (var transaction = databasePort.beginTransaction(WORKSPACE, ReadWrite.WRITE)) {
+            transaction.setPrefixes(
+                    PrefixMapping.Factory.create().setNsPrefix("ex", "http://example.org/ns#"));
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("added the prefix and the file");
+        }
+
+        adapter.createSnapshot(WORKSPACE);
+
+        assertThat(storedGraphs).containsOnlyKeys(ConstraintsFilesGraph.IRI);
+        assertThat(storedGraphs.get(ConstraintsFilesGraph.IRI).getNsPrefixMap())
+                .isEqualTo(Map.of("ex", "http://example.org/ns#"));
     }
 }

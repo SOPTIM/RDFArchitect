@@ -99,7 +99,9 @@ public class FusekiSnapshotAdapter implements SnapshotPort {
             }
             var files = transaction.constraintsFiles().values();
             if (!files.isEmpty()) {
-                modelsByGraphIri.put(ConstraintsFilesGraph.IRI, ConstraintsFilesGraph.write(files));
+                modelsByGraphIri.put(
+                        ConstraintsFilesGraph.IRI,
+                        ConstraintsFilesGraph.write(files).setNsPrefixes(transaction.prefixes()));
             }
         }
         return modelsByGraphIri;

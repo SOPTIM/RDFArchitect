@@ -53,7 +53,7 @@ Not included: layout, custom diagrams, colors, history. Layout and diagrams refe
 
 `FusekiSnapshotAdapter` uses the admin API (`FusekiHttpAdminProtocol`) and the SPARQL endpoints of the dataset. Loading is in `SessionDataStoreImpl.fetchSnapshot`.
 
-- Create: one `tdb2` dataset per snapshot. Each schema is a named graph `urn:rdfa:schema:<percent-encoded schema name>` (`SchemaIri`), written with the workspace prefixes in one write transaction, together with the [constraints files graph](#constraints-files) if the workspace has files. On failure the dataset is deleted.
+- Create: one `tdb2` dataset per snapshot. Each schema is a named graph `urn:rdfa:schema:<percent-encoded schema name>` (`SchemaIri`), written in one write transaction together with the [constraints files graph](#constraints-files) if the workspace has files. Each graph is written with the workspace prefixes. On failure the dataset is deleted.
 - Load: prefixes come from the [prefixes service](/admin-guide/fuseki#prefixes-service). The load history is dropped ([Change History](/developer-guide/internals/change-history#changes-without-history)), so the snapshot opens with an empty changelog.
 - The admin API under `/$/` must be reachable from the backend: [admin endpoints](/admin-guide/fuseki#admin-endpoints).
 

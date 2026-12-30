@@ -32,6 +32,7 @@ Snapshots are not available in the desktop app.
 - The recipient needs network access to the same RDFArchitect instance. The snapshot is a link, not a file.
 - The snapshot opens read-only. **Enable Editing** makes the opened copy editable; the stored snapshot does not change ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
 - The link opens the snapshot, also when the session holds other workspaces.
+- Opening the same link again in the same session overwrites edits to the snapshot's schemas, namespaces and constraints files in the opened copy.
 - Snapshots are kept in the server's snapshot store. If it is not available, they are kept in memory and stop working when the server restarts ([Snapshot Store](/admin-guide/fuseki)).
 
 A workspace file can also be exported and sent, as in the desktop app.
