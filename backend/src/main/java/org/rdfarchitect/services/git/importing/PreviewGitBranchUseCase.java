@@ -27,7 +27,7 @@ public interface PreviewGitBranchUseCase {
      * Indexes a branch for a subsequent import in this session.
      *
      * @param previewId unique identifier for this preview
-     * @param request repository, branch and optional token
+     * @param request repository, branch (empty for the default branch) and optional token
      * @return candidate file names grouped by folder
      * @throws org.rdfarchitect.exception.git.GitImportException if the branch cannot be read
      */

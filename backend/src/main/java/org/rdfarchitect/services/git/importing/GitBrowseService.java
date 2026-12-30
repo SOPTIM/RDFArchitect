@@ -101,9 +101,6 @@ public class GitBrowseService
     public GitPreview previewGitBranch(UUID previewId, GitPreviewRequestDTO request) {
         var url = GitRepositoryUrls.check(request.repositoryUrl());
         var source = new GitSource(url, request.branch(), "");
-        if (source.branch().isEmpty()) {
-            throw new GitImportException(Problem.BRANCH_NOT_FOUND, "Choose a branch.");
-        }
         var credentials = new GitCredentials(request.token());
         return previews.create(
                 previewId, source, cancelled -> git.preview(source, credentials, cancelled));

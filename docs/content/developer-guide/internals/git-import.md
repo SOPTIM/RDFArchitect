@@ -87,7 +87,7 @@ The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows bot
 - If a confirmation is missing, the export refuses with `CONFIRMATION_REQUIRED` and the properties `divergedFiles`, `reformattedFiles` and `licenseTextFound`. Only one of the two lists has entries.
 - An existing file is replaced only if the `GitLink` names the same repository and folder, and its commit is the head of the target branch. The branch name does not matter, because a new branch has the same files. The `.rdfa` file also has to match the file name in the link.
 - Problems use the same `GitImportException` as the import. Its `Problem` holds the HTTP status.
-- The dialog is `frontend/src/routes/GitExportDialog.svelte`.
+- The dialog is `frontend/src/routes/GitExportDialog.svelte`. `frontend/src/lib/utils/gitBrowser.svelte.js` loads its branches and folders with the browse requests of the import and releases the preview at once, because the export fetches the branch itself. Both dialogs show the folders with `GitFolderPicker.svelte`.
 
 ## Errors
 

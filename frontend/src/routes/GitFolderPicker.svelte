@@ -26,37 +26,53 @@
     import { Fa } from "svelte-fa";
 
     import TreeSelect from "$lib/components/TreeSelect.svelte";
-    import { workspaceFilesIn } from "$lib/utils/gitWorkspaceImport.svelte.js";
+    import {
+        normalizeGitPath,
+        workspaceFilesIn,
+    } from "$lib/utils/gitWorkspaceImport.svelte.js";
     import { counted } from "$lib/utils/plural.js";
 
-    let { gitImport, id } = $props();
+    let {
+        id,
+        folders,
+        /** The entry of `folders` the path stands for. */
+        selected,
+        path = $bindable(),
+        /** Whether folders without importable files can be selected. */
+        selectEmpty = false,
+        /** Whether to start with all folders instead of those that match the path. */
+        startUnfiltered = false,
+        /** Shown below the tree. Receives whether a folder matches the search. */
+        hint = undefined,
+    } = $props();
     const revealed = new SvelteSet();
     // Reopening the step shows the selected folder, even in a tree with many pages.
-    let query = $state(untrack(() => gitImport.normalizedPath.toLowerCase()));
-    const folders = $derived(gitImport.preview.folders);
-    const selected = $derived(gitImport.selectedFolder);
-    const hasFiles = $derived(folders.some(folder => folder.files.length));
+    let query = $state(
+        untrack(() =>
+            startUnfiltered ? "" : normalizeGitPath(path).toLowerCase(),
+        ),
+    );
 
     // Git returns parents before children. Keep the ancestors of matching paths.
     const tree = $derived.by(() => {
         const children = new Map();
         const initiallyOpen = new Set();
         for (const folder of folders.toReversed()) {
-            const path = folder.path;
-            const nested = children.get(path) ?? [];
-            const matches = path.toLowerCase().includes(query);
+            const id = folder.path;
+            const nested = children.get(id) ?? [];
+            const matches = id.toLowerCase().includes(query);
             if (!nested.length && !matches) continue;
-            const slash = path.lastIndexOf("/");
-            if (nested.length) initiallyOpen.add(path);
+            const slash = id.lastIndexOf("/");
+            if (nested.length) initiallyOpen.add(id);
             const node = {
-                id: path,
-                name: path.slice(slash + 1) || "Repository root",
+                id,
+                name: id.slice(slash + 1) || "Repository root",
                 folder,
                 matches,
                 children: nested.reverse(),
             };
-            if (!path) return { nodes: [node], initiallyOpen };
-            const parent = path.slice(0, Math.max(0, slash));
+            if (!id) return { nodes: [node], initiallyOpen };
+            const parent = id.slice(0, Math.max(0, slash));
             if (!children.has(parent)) children.set(parent, []);
             children.get(parent).push(node);
         }
@@ -64,8 +80,12 @@
     });
     let expanded = $derived(tree?.initiallyOpen);
 
+    function isSelectable(folder) {
+        return selectEmpty || folder.files.length > 0;
+    }
+
     function rowClass({ folder }) {
-        if (!folder.files.length) return "";
+        if (!isSelectable(folder)) return "";
         return [
             "group hover:bg-button-hover-background hover:text-button-hover-text",
             selected === folder && "bg-lightblue text-default-text",
@@ -90,14 +110,14 @@
     }
 
     function filterByPath(value) {
-        gitImport.path = value;
-        query = gitImport.normalizedPath.toLowerCase();
+        path = value;
+        query = normalizeGitPath(value).toLowerCase();
         revealed.clear();
     }
 </script>
 
 {#snippet row({ folder, name, matches }, open, toggle)}
-    {@const selectable = folder.files.length > 0}
+    {@const selectable = isSelectable(folder)}
     <button
         type="button"
         aria-disabled={!selectable}
@@ -108,7 +128,7 @@
         class:cursor-pointer={!!toggle}
         onclick={() => {
             if (!selectable) return;
-            gitImport.path = folder.path;
+            path = folder.path;
             if (matches) return;
             if (folder.path) {
                 revealed.add(folder);
@@ -147,7 +167,6 @@
     {/each}
 {/snippet}
 
-<label for={id} class="mt-2 font-semibold">3. Folder</label>
 <input
     {id}
     type="search"
@@ -155,7 +174,7 @@
     placeholder="Search or enter a path"
     autocomplete="off"
     spellcheck="false"
-    bind:value={() => gitImport.path, filterByPath}
+    bind:value={() => path, filterByPath}
 />
 <div class="border-border mt-1 rounded border p-2">
     <div class="max-h-[32vh] overflow-auto" class:h-64={folders.length > 1}>
@@ -176,20 +195,4 @@
         {/if}
     </div>
 </div>
-{#if !hasFiles}
-    <div class="text-nav-secondary-text text-sm">
-        No workspace files, RDFS files or ZIP archives on this branch.
-    </div>
-{:else if gitImport.folderError}
-    <div class="text-red text-sm" role="alert">
-        {gitImport.folderError}
-    </div>
-{:else if selected?.path && !selected.files.length}
-    <div class="text-nav-secondary-text text-sm">
-        No matching files in this folder.
-    </div>
-{:else if !selected?.files.length && tree}
-    <div class="text-nav-secondary-text text-sm">
-        Select a folder from the list.
-    </div>
-{/if}
+{@render hint?.(!!tree)}

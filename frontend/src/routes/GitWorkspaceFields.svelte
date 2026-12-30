@@ -169,7 +169,38 @@
                     of the folder, for example CGMES/RDFS.
                 </div>
             {:else if gitImport.step === "folder"}
-                <GitFolderPicker {gitImport} id={fieldId} />
+                {@const folders = gitImport.preview.folders}
+                {@const selected = gitImport.selectedFolder}
+                <label for={fieldId} class="mt-2 font-semibold">
+                    3. Folder
+                </label>
+                <GitFolderPicker
+                    id={fieldId}
+                    {folders}
+                    {selected}
+                    bind:path={gitImport.path}
+                >
+                    {#snippet hint(hasMatches)}
+                        {#if !folders.some(folder => folder.files.length)}
+                            <div class="text-nav-secondary-text text-sm">
+                                No workspace files, RDFS files or ZIP archives
+                                on this branch.
+                            </div>
+                        {:else if gitImport.folderError}
+                            <div class="text-red text-sm" role="alert">
+                                {gitImport.folderError}
+                            </div>
+                        {:else if selected?.path && !selected.files.length}
+                            <div class="text-nav-secondary-text text-sm">
+                                No matching files in this folder.
+                            </div>
+                        {:else if !selected?.files.length && hasMatches}
+                            <div class="text-nav-secondary-text text-sm">
+                                Select a folder from the list.
+                            </div>
+                        {/if}
+                    {/snippet}
+                </GitFolderPicker>
             {:else}
                 {@render summary(
                     "folder",

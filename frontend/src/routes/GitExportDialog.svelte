@@ -20,6 +20,7 @@
     import { tick } from "svelte";
 
     import CheckBoxEditControl from "$lib/components/CheckBoxEditControl.svelte";
+    import ComboBoxEditControl from "$lib/components/ComboBoxEditControl.svelte";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import InfoBox from "$lib/components/InfoBox.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
@@ -28,8 +29,14 @@
     import { isInvalidGitRepositoryUrl } from "$lib/models/reactive/validity-rules/validityFunctions.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
     import { workspaceArchiveMediaType } from "$lib/utils/fileUtils.ts";
+    import { GitBrowser } from "$lib/utils/gitBrowser.svelte.js";
     import { sendsTokenUnencrypted } from "$lib/utils/gitToken.js";
-    import { gitBranchRef } from "$lib/utils/gitWorkspaceImport.svelte.js";
+    import {
+        gitBranchRef,
+        normalizeGitPath,
+    } from "$lib/utils/gitWorkspaceImport.svelte.js";
+
+    import GitFolderPicker from "./GitFolderPicker.svelte";
 
     let { showDialog = $bindable(), workspaceName } = $props();
 
@@ -38,6 +45,8 @@
         "border-border bg-window-background focus:border-blue h-9 w-full rounded border-2 p-2 outline-none disabled:opacity-60";
 
     let target = $state(emptyTarget());
+    let browser = $state.raw(new GitBrowser(() => target));
+    let showFolders = $state(false);
     let exporting = $state(false);
     let error = $state("");
     let showConfirmation = $state(false);
@@ -54,6 +63,21 @@
     );
     const authorIncomplete = $derived(
         !target.authorName.trim() !== !target.authorEmail.trim(),
+    );
+
+    const selectedFolder = $derived(
+        browser.folders?.find(
+            folder => folder.path === normalizeGitPath(target.path),
+        ),
+    );
+
+    /** Windows and macOS cannot keep two folders that differ only in case. */
+    const similarFolder = $derived(
+        browser.folders?.find(
+            folder =>
+                folder.path.toLowerCase() ===
+                normalizeGitPath(target.path).toLowerCase(),
+        ),
     );
 
     const replaces = $derived(confirmation.divergedFiles.length > 0);
@@ -82,6 +106,8 @@
     async function onOpen() {
         target = emptyTarget();
         error = "";
+        browser = new GitBrowser(() => target);
+        showFolders = false;
         result = undefined;
         const opened = target;
         const link = await workspaceStore.getGitLink(workspaceName);
@@ -97,10 +123,12 @@
     function onClose() {
         if (exporting) return false;
         showConfirmation = false;
+        browser.stop();
         target = emptyTarget();
     }
 
     async function exportToGit(choices = {}) {
+        browser.stop();
         exporting = true;
         error = "";
         const answer = await workspaceStore.exportToGit(workspaceName, {
@@ -136,6 +164,31 @@
         }
     }
 
+    async function browseBranches() {
+        if (!(await browser.loadBranches()) || isTyping()) return;
+        await tick();
+        const input = document.getElementById(id + "branch");
+        input?.focus();
+        // A click opens the list.
+        input?.click();
+    }
+
+    async function browseFolders() {
+        if (showFolders && browser.folders) {
+            showFolders = false;
+            return;
+        }
+        if (!browser.folders && !(await browser.loadFolders())) return;
+        showFolders = true;
+        await tick();
+        if (!isTyping()) document.getElementById(id + "path")?.focus();
+    }
+
+    /** The fields stay editable while a list loads. */
+    function isTyping() {
+        return !!document.activeElement?.matches("input, textarea");
+    }
+
     function focusToken() {
         // The error message at the end of the form has to stay in view.
         document.getElementById(id + "token")?.focus({ preventScroll: true });
@@ -151,8 +204,12 @@
     }
 </script>
 
-{#snippet field(key, label, { type = "text", placeholder } = {})}
+{#snippet field(key, label, options)}
     <label for={id + key} class="mt-2">{label}</label>
+    {@render input(key, options)}
+{/snippet}
+
+{#snippet input(key, { type = "text", placeholder } = {})}
     <input
         id={id + key}
         class={inputClasses}
@@ -166,6 +223,32 @@
         disabled={exporting}
         bind:value={target[key]}
     />
+{/snippet}
+
+{#snippet browseLabel(key, label, browse, action = "Browse...")}
+    <div class="mt-2 flex items-center justify-between gap-2">
+        <label for={id + key}>{label}</label>
+        <button
+            type="button"
+            class="text-blue cursor-pointer text-sm hover:underline disabled:cursor-default disabled:no-underline disabled:opacity-50"
+            aria-label="{action} ({label})"
+            disabled={exporting ||
+                !!browser.loading ||
+                !target.repositoryUrl.trim() ||
+                !!urlError}
+            onclick={browse}
+        >
+            {browser.loading === key ? "Loading..." : action}
+        </button>
+    </div>
+{/snippet}
+
+{#snippet browseError(key)}
+    {#if browser.error?.field === key}
+        <div class="text-red text-sm wrap-anywhere" role="alert">
+            {browser.error.message}
+        </div>
+    {/if}
 {/snippet}
 
 {#snippet fileList(names)}
@@ -241,12 +324,53 @@
             <div class="text-nav-secondary-text text-sm">
                 The token is not stored.
             </div>
-            {@render field("branch", "Branch", {
-                placeholder: "Default branch",
-            })}
-            {@render field("path", "Folder", {
-                placeholder: "Repository root",
-            })}
+            {@render browseLabel("branch", "Branch", browseBranches)}
+            <div data-enter-skip>
+                <ComboBoxEditControl
+                    id={id + "branch"}
+                    placeholder={browser.defaultBranch
+                        ? `Default branch (${browser.defaultBranch})`
+                        : "Default branch"}
+                    bind:value={target.branch}
+                    optionValues={browser.branches}
+                    showAllForSelection
+                    maxVisibleOptions={100}
+                    disabled={exporting}
+                />
+            </div>
+            {@render browseError("branch")}
+            {#if showFolders && browser.folders && !exporting}
+                {@render browseLabel(
+                    "path",
+                    "Folder",
+                    browseFolders,
+                    "Hide folders",
+                )}
+                <div data-enter-skip>
+                    <GitFolderPicker
+                        id={id + "path"}
+                        folders={browser.folders}
+                        selected={selectedFolder}
+                        selectEmpty
+                        startUnfiltered
+                        bind:path={target.path}
+                    />
+                </div>
+            {:else}
+                {@render browseLabel("path", "Folder", browseFolders)}
+                {@render input("path", { placeholder: "Repository root" })}
+            {/if}
+            {@render browseError("path")}
+            {#if browser.folders && !selectedFolder}
+                <div class="text-orange text-sm wrap-anywhere">
+                    {#if similarFolder}
+                        Differs from the folder "{similarFolder.path}" only in
+                        upper and lower case.
+                    {:else}
+                        New folder. The export creates it.
+                    {/if}
+                </div>
+            {/if}
             {@render field("fileName", "File name", {
                 placeholder:
                     workspaceName + workspaceArchiveMediaType.fileExtension,

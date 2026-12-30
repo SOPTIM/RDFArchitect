@@ -45,8 +45,8 @@ For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
 
 - For a workspace imported from or exported to Git, the dialog is filled in with the last repository, branch, folder and file name.
 - **Token:** an access token that may push to the repository. It is used for this export only and not stored.
-- **Branch:** an existing branch. Empty means the default branch.
-- **Folder:** empty means the repository root. A missing folder is created.
+- **Branch:** an existing branch. Empty means the default branch. **Browse...** loads the branches of the repository to choose from and shows the name of the default branch in the empty field.
+- **Folder:** empty means the repository root. A missing folder is created. **Browse...** shows the folders of the branch with their files, as in the [import from Git](/user-guide/importing#git-import). Every folder can be selected. A path that does not exist is marked as a new folder. A private repository needs the token first. If the branch is too large to list, enter the path.
 - **File name:** empty means the name of the workspace. `.rdfa` is added if it is missing.
 - **Commit message:** empty means `Export workspace` and the name of the workspace.
 - **Author name** and **Author email:** the author of the commit, visible to everyone who can read the repository. Enter both or neither. Empty means `RDFArchitect`. They are used for this export only and not stored. If the Git host accepts only commits of known users, enter the email address of your account there.
