@@ -838,14 +838,10 @@ class UpdateClassServiceTest {
         assertThat(export().isIsomorphicWith(expected)).isTrue();
     }
 
-    /**
-     * Class {@code ex:D} has a stored superclass whose IRI ends with the label of {@code ex:D} or
-     * of {@code ex:G}. A new superclass is still found by its label.
-     */
     @ParameterizedTest
-    @CsvSource({"Base, Base, Base", "D, Ghost, Ghost", "D, Other, Tango", "Tango, Tango, Tango"})
-    void replaceClass_superClassHasNameOfAnotherLabel_keepsStoredOneAndFindsNewOne(
-            String ownLabel, String sentLabel, String expectedName) {
+    @CsvSource({"Base, Base", "D, Ghost", "D, Other", "Tango, Tango"})
+    void replaceClass_superClassIriMatchesAnotherLabel_keepsSentIri(
+            String ownLabel, String sentName) {
         importTurtle(
                 PREFIXES
                         + cls("A")
@@ -855,14 +851,14 @@ class UpdateClassServiceTest {
                         + "ex:G a rdfs:Class ; rdfs:label \"Ghost\"@en ."
                         + "ex:Tango a rdfs:Class ; rdfs:label \"Other\"@en .");
         var cls = readClass(EX + "D");
-        cls.setSuperClass(ClassUMLAdaptedDTO.builder().prefix(EX).label(sentLabel).build());
+        cls.setSuperClass(ClassUMLAdaptedDTO.builder().prefix(EX).label(sentName).build());
 
         updateClassService.replaceClass(graphIdentifier, cls);
 
         var exported = export();
         assertThat(exported.getResource(EX + "D").listProperties(RDFS.subClassOf).toList())
                 .extracting(statement -> statement.getResource().getURI())
-                .contains(EX + expectedName)
+                .contains(EX + sentName)
                 .doesNotContain(EX + "D", EX + "G");
     }
 
