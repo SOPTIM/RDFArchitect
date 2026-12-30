@@ -67,6 +67,7 @@ Check:
 - A split is only proposed when a single property of that name is lost. If a superclass and a subclass each lose their own property of that name, the wizard proposes one rename per class.
 - **Conflicting** rows are skipped with a warning. Their properties stay a plain deletion and a plain addition.
 - A property can only be mapped to a class above or below its own in the hierarchy. A property that moved to an unrelated class cannot be mapped.
+- A confirmed rename updates the property IRI in the instance data even if the label and all other fields stay the same.
 - Renames of associations that cannot be instantiated (`AssociationUsed = No`) are accepted without asking.
 
 ## Step 5: Review Default Values

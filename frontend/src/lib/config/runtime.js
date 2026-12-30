@@ -57,6 +57,13 @@ export const PUBLIC_DESKTOP_HEARTBEAT_SECONDS = readPositiveNumber(
 export const PUBLIC_SHARE_SNAPSHOT_ENABLED =
     readPublicValue("PUBLIC_SHARE_SNAPSHOT_ENABLED").toLowerCase() !== "false";
 
+/**
+ * Whether the import of workspaces from Git is offered. On unless set to `false`, together with the
+ * backend's `git.import.enabled`.
+ */
+export const PUBLIC_GIT_IMPORT_ENABLED =
+    readPublicValue("PUBLIC_GIT_IMPORT_ENABLED").toLowerCase() !== "false";
+
 function readPositiveNumber(key, fallback) {
     const value = Number(readPublicValue(key));
     return Number.isFinite(value) && value > 0 ? value : fallback;

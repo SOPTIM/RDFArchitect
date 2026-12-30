@@ -98,7 +98,7 @@ These files are generated and MUST NOT be edited by hand. When the trigger appli
 - Documentation MUST describe the current state only, without history ("previously …", "since v1.7 …").
 - Documentation SHOULD be descriptive: what exists and how to use it, not background or motivation.
 - Documentation SHOULD use short sentences and prefer bullet points.
-- Screenshots SHOULD be created as Playwright scenes in `docs/screenshots/scenes/`, with data from `external/entsoe-application-profiles-library/`. After changing a view that a screenshot shows, its scene SHOULD be run again with `npm run screenshots -- scenes/<image name>` in `docs/screenshots/`. Images without a scene are listed in `docs/content/developer-guide/workflow/screenshots.md` and SHOULD NOT be overwritten.
+- Screenshots SHOULD be created as Playwright scenes in `docs/screenshots/scenes/`, with data from `external/entsoe/`. After changing a view that a screenshot shows, its scene SHOULD be run again with `npm run screenshots -- scenes/<image name>` in `docs/screenshots/`. Images without a scene are listed in `docs/content/developer-guide/workflow/screenshots.md` and SHOULD NOT be overwritten.
 
 ## Tests and checks
 
@@ -114,7 +114,7 @@ These files are generated and MUST NOT be edited by hand. When the trigger appli
 - Tests SHOULD only cover the changed behavior. A focused test per fix or behavior is preferred over many variations of the same case.
 - Existing tests and test files SHOULD be extended before new ones are created.
 - Tests SHOULD NOT be written that only check that a mocked dependency was called or that a method passes its arguments through unchanged.
-- Realistic test input SHOULD come from the public ENTSO-E profiles in `external/entsoe-application-profiles-library/` or be written as small synthetic fixtures.
+- Realistic test input SHOULD come from the public ENTSO-E profiles in `external/entsoe/` or be written as small synthetic fixtures.
 - Test data MUST NOT contain internal, customer or otherwise non-public data, even if the user provides such data as an example. Use it to understand the problem and write a generic test instead.
 
 ### Running tests

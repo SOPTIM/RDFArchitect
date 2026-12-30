@@ -40,7 +40,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.shacl.ConstraintsFileMapper;
+import org.rdfarchitect.config.FrontendConfig;
 import org.rdfarchitect.config.SchemaConfig;
+import org.rdfarchitect.config.WebConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
@@ -57,14 +59,23 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 class ConstraintsFilesRESTControllerTest {
 
     private static final String FILES = "/api/workspaces/ws/shacl/files";
     private static final String TEXT = "<urn:s> <urn:p> <urn:o> .\r\n";
+
+    /** A frontend on another origin than the API, as in development. */
+    private static final String FRONTEND_URL = "http://localhost:1407";
 
     /** "# é" in ISO-8859-1, which is no valid UTF-8. */
     private static final byte[] NOT_UTF8 = {'#', ' ', (byte) 0xE9, '\n'};
@@ -98,6 +109,7 @@ class ConstraintsFilesRESTControllerTest {
                                         service,
                                         Mappers.getMapper(ConstraintsFileMapper.class)))
                         .setControllerAdvice(new GenericExceptionHandler())
+                        .addFilters(corsOfWebConfig())
                         .build();
     }
 
@@ -150,6 +162,28 @@ class ConstraintsFilesRESTControllerTest {
                         "Renamed a.ttl to b.ttl",
                         "Changed a.ttl",
                         "Created a.ttl");
+    }
+
+    @Test
+    void getText_requestFromAnotherOrigin_exposesTheRevision() throws Exception {
+        var id = body(create("a.ttl", TEXT)).get("id").asText();
+
+        var response =
+                mockMvc.perform(get(FILES + "/" + id).header(HttpHeaders.ORIGIN, FRONTEND_URL))
+                        .andExpect(status().isOk())
+                        .andExpect(
+                                header().string(
+                                                HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
+                                                FRONTEND_URL))
+                        .andReturn()
+                        .getResponse();
+
+        assertThat(response.getHeaders(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
+                .flatMap(value -> List.of(value.split(",\\s*")))
+                .contains(
+                        ConstraintsFilesRESTController.REVISION_HEADER,
+                        HttpHeaders.ETAG,
+                        HttpHeaders.CONTENT_DISPOSITION);
     }
 
     @Test
@@ -210,11 +244,12 @@ class ConstraintsFilesRESTControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void importFile_turtleNotUtf8_answersBadRequest() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"EQ.ttl", "EQ.nt"})
+    void importFile_notUtf8_answersBadRequest(String uploadName) throws Exception {
         mockMvc.perform(
                         multipart(FILES + "/import")
-                                .file(new MockMultipartFile("file", "EQ.ttl", null, NOT_UTF8)))
+                                .file(new MockMultipartFile("file", uploadName, null, NOT_UTF8)))
                 .andExpect(status().isBadRequest());
 
         assertThat(databasePort.listChanges("ws"))
@@ -230,12 +265,16 @@ class ConstraintsFilesRESTControllerTest {
                 "upload/EQ.ttl | turtle   | 201 | EQ.ttl",
                 "EQ.RDF        | rdfxml   | 201 | EQ.ttl",
                 "EQ.nt         | ntriples | 201 | EQ.ttl",
+                "CON.ttl       | turtle   | 201 | CON_.ttl",
+                "a;b:c.TTL     | turtle   | 201 | a_b_c.TTL",
+                "con.rdf       | rdfxml   | 201 | con_.ttl",
                 "EQ.rdf        | turtle   | 400 | none",
                 "EQ.jsonld     | turtle   | 415 | none",
                 "EQ.trig       | turtle   | 415 | none",
                 "EQ.xyz        | turtle   | 415 | none",
                 "EQ            | turtle   | 415 | none",
                 "EQ.nt         | broken   | 400 | none",
+                "EQ.nt         | cut off  | 400 | none",
             })
     void importFile_uploadInEachFormat_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
@@ -245,6 +284,7 @@ class ConstraintsFilesRESTControllerTest {
                     case "ntriples" ->
                             "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n";
                     case "broken" -> "<urn:s> <urn:p>";
+                    case "cut off" -> "<urn:s> <urn:p> \"o\"^^";
                     default -> "\uFEFF" + TEXT;
                 };
 
@@ -256,6 +296,22 @@ class ConstraintsFilesRESTControllerTest {
             assertThat(file.getParseError()).isNull();
             assertThat(file.text()).doesNotStartWith("\uFEFF").contains("urn:s");
         }
+    }
+
+    @Test
+    void importFile_nameThatIsTooLong_cutsItAndKeepsTheExtension() throws Exception {
+        importFile("a".repeat(250) + ".ttl", TEXT)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("a".repeat(196) + ".ttl"));
+    }
+
+    @Test
+    void importFile_nameTakenOnceMadeValid_answersConflictWithTheHolder() throws Exception {
+        create("a_b.ttl", TEXT);
+
+        importFile("a;b.ttl", TEXT)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.name").value("a_b.ttl"));
     }
 
     @ParameterizedTest
@@ -317,6 +373,23 @@ class ConstraintsFilesRESTControllerTest {
 
         assertThat(file(UUID.fromString(existing.get("id").asText())).text())
                 .isEqualTo(expected == 200 ? TEXT : "");
+    }
+
+    /** Applies the CORS rules of {@link WebConfig} for a frontend at {@link #FRONTEND_URL}. */
+    private static CorsFilter corsOfWebConfig() {
+        var frontend = new FrontendConfig();
+        frontend.setUrl(FRONTEND_URL);
+        frontend.setAccessRoute("/api");
+        var registry =
+                new CorsRegistry() {
+                    Map<String, CorsConfiguration> configurations() {
+                        return getCorsConfigurations();
+                    }
+                };
+        new WebConfig(frontend).addCorsMappings(registry);
+        var source = new UrlBasedCorsConfigurationSource();
+        source.setCorsConfigurations(registry.configurations());
+        return new CorsFilter(source);
     }
 
     private static void part(

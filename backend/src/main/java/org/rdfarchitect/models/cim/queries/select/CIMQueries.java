@@ -26,6 +26,7 @@ import org.apache.jena.arq.querybuilder.SelectBuilder;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.models.cim.queries.CIMQueryVars;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 
@@ -132,8 +133,8 @@ public class CIMQueries {
                         .addPrefixes(prefixMapping)
                         .setGraph(schemaName)
                         .setOrder()
-                        .setType(RDF.Property)
                         .setDomain(classUUID)
+                        .setType(RDF.Property)
                         .filterStereotypes(CIMStereotypes.attribute.getURI())
                         .build();
         var builder = new CIMQueryBuilder(baseQuery);
@@ -166,8 +167,8 @@ public class CIMQueries {
                         .setGraph(schemaName)
                         .addPrefixes(prefixMapping)
                         .setOrder()
-                        .setType(RDF.Property)
                         .setDomain(classUUID)
+                        .setType(RDF.Property)
                         .addWhereThisNotExists(
                                 CIMS.stereotype.getURI(), CIMStereotypes.attribute.getURI())
                         .build();
@@ -206,8 +207,8 @@ public class CIMQueries {
                         .setGraph(schemaName)
                         .addPrefixes(prefixMapping)
                         .setOrder()
-                        .setType(RDF.Property)
                         .setDomain(classUUID)
+                        .setType(RDF.Property)
                         .addWhereThisNotExists(
                                 CIMS.stereotype.getURI(), CIMStereotypes.attribute.getURI())
                         .build();
@@ -278,7 +279,7 @@ public class CIMQueries {
      * Get a {@link SelectBuilder} for a query that retrieves the superclasses of all classes
      * carrying one of the given UUIDs in a single query. The UUID of the class a superclass belongs
      * to is bound to {@link org.rdfarchitect.models.cim.queries.CIMQueryVars#UUID}, so the results
-     * can be grouped per class.
+     * can be grouped per class. The superclasses are ordered by their URI.
      *
      * <p>Superclasses are read with a query of their own and not with the class, the way
      * stereotypes are: a class may declare several, and bound in the class query they would
@@ -302,7 +303,8 @@ public class CIMQueries {
 
         return builder.appendUUIDQuery(REQUIRED)
                 .appendSuperClassQuery(REQUIRED)
-                .buildSelectBuilder();
+                .buildSelectBuilder()
+                .addOrderBy(CIMQueryVars.SUPER_CLASS_URI);
     }
 
     /**

@@ -29,13 +29,16 @@ import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.system.PrefixEntry;
 import org.apache.jena.shacl.ShaclValidator;
 import org.apache.jena.shacl.lib.ShLib;
+import org.apache.jena.shacl.validation.ReportEntry;
 import org.apache.jena.shacl.validation.Severity;
+import org.apache.jena.shacl.vocabulary.SHACL;
 import org.apache.jena.shacl.vocabulary.SHACLM;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,13 +46,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 class SHACLFromCIMGeneratorTest {
 
     private static final String TEST_DATA_DIR = "src/test/java/org/rdfarchitect/shacl/testdata/";
 
-    private static final String ENTSOE_CURRENT_RELEASE =
-            "../external/entsoe-application-profiles-library/CGMES/CurrentRelease/";
+    private static final String ENTSOE_CURRENT_RELEASE = "../external/entsoe/CGMES-AP/CGMES/";
     private static final String EQUIPMENT_RDFS = "61970-600-2_Equipment-AP-Voc-RDFS2020.rdf";
     private static final String EQUIPMENT_SHACL = "61970-600-2_Equipment-AP-Con-Simple-SHACL.ttl";
     private static final String SEASON_START_DATE = "http://iec.ch/TC57/CIM100#Season.startDate";
@@ -84,7 +87,7 @@ class SHACLFromCIMGeneratorTest {
             RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "RDFS/" + EQUIPMENT_RDFS))
                     .parse(ontology);
             var official = ModelFactory.createDefaultModel();
-            RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "SHACL/TTL/" + EQUIPMENT_SHACL))
+            RDFParser.source(Path.of(ENTSOE_CURRENT_RELEASE + "SHACL/" + EQUIPMENT_SHACL))
                     .parse(official);
 
             // when
@@ -368,6 +371,29 @@ class SHACLFromCIMGeneratorTest {
 
         @ParameterizedTest
         @ValueSource(booleans = {true, false})
+        void validate_uriAttributeForms_reportsOnlyValueThatIsNoUri(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("uriAttributeForms.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.getEntries()).hasSize(1);
+            var entry = report.getEntries().iterator().next();
+            assertThat(entry.severity()).isEqualTo(Severity.Violation);
+            assertThat(entry.resultPath())
+                    .hasToString("<http://iec.ch/TC57/CIM100#Child.childUriAtt>");
+            assertThat(entry.value().getLiteralLexicalForm()).isEqualTo("42");
+            assertThat(entry.message())
+                    .isEqualTo(
+                            "The value is neither an IRI (Internationalized Resource Identifier) nor a literal of the datatype xsd:anyURI.");
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
         void validate_inValidDatatypeParentAtt_fails(boolean closed) {
             // Arrange
             var ontology = readFile("ontology.ttl");
@@ -388,6 +414,197 @@ class SHACLFromCIMGeneratorTest {
                     .hasToString("<http://iec.ch/TC57/CIM100#Parent.parentAtt>");
             assertThat(entry1.message())
                     .isEqualTo("The datatype is not literal or it violates the xsd datatype.");
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_compoundAttributeAsBlankNode_passes(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("compoundAttributeAsBlankNode.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_dataTypeViolationChildCompoundAttIsLiteral_fails(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("dataTypeViolationChildCompoundAtt.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.conforms()).isFalse();
+            assertThat(report.getEntries())
+                    .extracting(ReportEntry::sourceConstraintComponent)
+                    .containsExactlyInAnyOrder(
+                            SHACL.ClassConstraintComponent, SHACL.NodeKindConstraintComponent);
+            assertThat(report.getEntries())
+                    .allSatisfy(
+                            entry -> {
+                                assertThat(entry.severity()).isEqualTo(Severity.Violation);
+                                assertThat(entry.focusNode().getURI())
+                                        .isEqualTo("http://example.org/instances#child1");
+                                assertThat(entry.resultPath())
+                                        .hasToString(
+                                                "<http://iec.ch/TC57/CIM100#Child.childCompoundAtt>");
+                                assertThat(entry.message())
+                                        .isEqualTo(
+                                                "Blank node (compound datatype) violation. Either it is not a blank node (nested structure, compound datatype) or it is not the right class.");
+                            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_nestedDifferenceSet_passes(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("nestedDifferenceSet.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_dataTypeViolationNestedDifferenceSet_fails(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("dataTypeViolationNestedDifferenceSet.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.getEntries())
+                    .hasSize(4)
+                    .allSatisfy(
+                            entry -> {
+                                assertThat(entry.severity()).isEqualTo(Severity.Violation);
+                                assertThat(entry.sourceConstraintComponent())
+                                        .isEqualTo(SHACL.OrConstraintComponent);
+                                assertThat(entry.resultPath())
+                                        .hasToString(
+                                                "<http://iec.ch/TC57/CIM100#Difference.statement>");
+                                assertThat(entry.message())
+                                        .isEqualTo(
+                                                "The value is neither a literal of the required datatype nor a blank node (nested structure, compound datatype) of the right class.");
+                            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_unknownTypeAttributeWithValues_passes(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("unknownTypeAttributeWithValues.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            ShLib.printReport(report);
+            assertThat(report.conforms()).isTrue();
+        }
+    }
+
+    @Nested
+    class CompoundClassTests {
+
+        private static final String COMPOUND_CLASS = "http://iec.ch/TC57/CIM100#CompoundClass";
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void validate_invalidValuesInsideCompoundValue_fails(boolean closed) {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var instance = readFile("compoundAttributeWithInvalidNestedValues.ttl");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, closed).generate();
+            var report = ShaclValidator.get().validate(shacl.getGraph(), instance.getGraph());
+
+            // Assert
+            assertThat(report.conforms()).isFalse();
+            assertThat(report.getEntries())
+                    .allSatisfy(
+                            entry -> {
+                                assertThat(entry.severity()).isEqualTo(Severity.Violation);
+                                assertThat(entry.focusNode().isBlank()).isTrue();
+                            })
+                    .extracting(
+                            entry -> entry.resultPath().toString(),
+                            ReportEntry::sourceConstraintComponent,
+                            ReportEntry::message)
+                    .containsExactlyInAnyOrder(
+                            tuple(
+                                    "<http://iec.ch/TC57/CIM100#CompoundClass.compoundAtt>",
+                                    SHACL.MinCountConstraintComponent,
+                                    "Missing required property (attribute)."),
+                            tuple(
+                                    "<http://iec.ch/TC57/CIM100#NestedCompoundClass.nestedAtt>",
+                                    SHACL.DatatypeConstraintComponent,
+                                    "The datatype is not literal or it violates the xsd datatype."));
+        }
+
+        @Test
+        void generate_compoundClassWithRdfStereotype_createsNoNodeShape() {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var statementsClass = ontology.getResource("http://iec.ch/TC57/CIM100#Statements");
+
+            // Act
+            var shacl = new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true).generate();
+
+            // Assert
+            assertThat(shacl.listSubjectsWithProperty(SHACLM.targetClass, statementsClass).toList())
+                    .isEmpty();
+        }
+
+        @Test
+        void generateForClassOnly_compoundClass_createsNodeShapeWithItsPropertyShapes() {
+            // Arrange
+            var ontology = readFile("ontology.ttl");
+            var classUuid = UUID.randomUUID();
+            ontology.getResource(COMPOUND_CLASS).addProperty(RDFA.uuid, classUuid.toString());
+
+            // Act
+            var shacl =
+                    new SHACLFromCIMGenerator(ontology, PREFIX_ENTRY, true)
+                            .generateForClassOnly(classUuid);
+
+            // Assert
+            var nodeShape = shacl.getResource(PREFIX_ENTRY.getUri() + "CompoundClass");
+            assertThat(
+                            shacl.contains(
+                                    nodeShape,
+                                    SHACLM.targetClass,
+                                    shacl.getResource(COMPOUND_CLASS)))
+                    .isTrue();
+            assertThat(shacl.listObjectsOfProperty(nodeShape, SHACLM.property).toList())
+                    .extracting(shape -> shape.asResource().getURI())
+                    .containsExactlyInAnyOrder(
+                            PREFIX_ENTRY.getUri() + "CompoundClass.compoundAtt-cardinality",
+                            PREFIX_ENTRY.getUri() + "CompoundClass.compoundAtt-datatype",
+                            PREFIX_ENTRY.getUri() + "CompoundClass.nestedCompoundAtt-cardinality",
+                            PREFIX_ENTRY.getUri() + "CompoundClass.nestedCompoundAtt-datatype");
         }
     }
 

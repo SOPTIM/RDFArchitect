@@ -56,6 +56,7 @@ public class RuntimeConfigController {
             AppVersionResolver versionResolver,
             DesktopProperties properties,
             @Value("${snapshots.enabled}") boolean snapshotsEnabled,
+            @Value("${git.import.enabled}") boolean gitImportEnabled,
             @Value("${desktop.repository-url:https://github.com/SOPTIM/RDFArchitect}")
                     String repositoryUrl) {
         var config = new LinkedHashMap<String, String>();
@@ -69,6 +70,7 @@ public class RuntimeConfigController {
                 "PUBLIC_DESKTOP_HEARTBEAT_SECONDS",
                 Long.toString(properties.getHeartbeatInterval().toSeconds()));
         config.put("PUBLIC_SHARE_SNAPSHOT_ENABLED", Boolean.toString(snapshotsEnabled));
+        config.put("PUBLIC_GIT_IMPORT_ENABLED", Boolean.toString(gitImportEnabled));
         this.script = render(config);
     }
 

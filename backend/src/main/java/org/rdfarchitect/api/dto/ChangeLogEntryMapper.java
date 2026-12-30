@@ -26,7 +26,7 @@ import org.rdfarchitect.models.changelog.ContextDelta;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
-import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -184,7 +184,7 @@ public interface ChangeLogEntryMapper {
             return null;
         }
         return graph.stream()
-                .filter(triple -> !triple.getPredicate().equals(RDFA.uuid.asNode()))
+                .filter(triple -> !DerivedDomainUtils.isInternal(triple, graph))
                 .map(this::mapTriple)
                 .toList();
     }

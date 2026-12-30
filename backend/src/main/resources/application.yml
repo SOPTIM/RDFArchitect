@@ -5,6 +5,7 @@ spring:
     import:
       - application-database.yml
       - application-frontend.yml
+      - application-git.yml
       - application-graph.yml
       - application-rendering.yml
       - application-schema.yml
@@ -26,7 +27,7 @@ server:
         name: RDFA_SESSION_ID
         same-site: lax      #für production: lax, strict oder none?
         secure: false       #für production: setz das auf true
-        http-only: false    #für production: setz das auf true
+        http-only: true
         path: /
         max-age: 365d
       timeout: 365d

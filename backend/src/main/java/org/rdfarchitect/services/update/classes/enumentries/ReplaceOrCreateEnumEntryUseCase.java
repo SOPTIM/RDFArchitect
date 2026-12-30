@@ -24,5 +24,14 @@ import java.util.UUID;
 
 public interface ReplaceOrCreateEnumEntryUseCase {
 
-    UUID replaceOrCreateEnumEntry(GraphIdentifier graphIdentifier, EnumEntryDTO enumEntry);
+    /**
+     * Replaces an enum entry of a class, or adds it if it has no UUID.
+     *
+     * @param graphIdentifier the schema that contains the class
+     * @param classUUID the UUID of the class; it decides, not the type of the enum entry
+     * @param enumEntry the enum entry with the values to save
+     * @return the UUID of the enum entry
+     */
+    UUID replaceOrCreateEnumEntry(
+            GraphIdentifier graphIdentifier, UUID classUUID, EnumEntryDTO enumEntry);
 }

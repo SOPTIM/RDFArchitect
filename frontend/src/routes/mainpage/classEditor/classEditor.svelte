@@ -16,7 +16,7 @@
   -->
 
 <script>
-    import { onDestroy, onMount, setContext } from "svelte";
+    import { onDestroy, onMount, setContext, tick } from "svelte";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
     import ButtonControl from "$lib/components/ButtonControl.svelte";
@@ -36,6 +36,7 @@
     } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { leavesForAnotherPage } from "$lib/utils/navigation.js";
 
     import ShaclPropertySpecificDialog from "../../shacl/SHACLPropertySpecificDialog.svelte";
     import {
@@ -55,6 +56,8 @@
     import Stereotypes from "./components/stereotypes/Stereotypes.svelte";
     import SuperClass from "./components/SuperClass.svelte";
     import { getPackages } from "./fetch-class-editor-context.js";
+
+    import { beforeNavigate, goto } from "$app/navigation";
 
     const { workspaceName, schemaName, classUuid } = $props();
 
@@ -325,6 +328,21 @@
         propertyShaclRulesDialog.showDialog = true;
     }
 
+    // Another page replaces the editor, whichever way it is opened, such as with the menu, a link
+    // or the browser's Back.
+    beforeNavigate(async navigation => {
+        if (!reactiveClass?.isModified || !leavesForAnotherPage(navigation)) {
+            return;
+        }
+        const target = navigation.to.url;
+        navigation.cancel();
+        await tick();
+        // The dialog of a property asks about its own edits first.
+        if (!document.querySelector('[role="alertdialog"]')) {
+            withUnsavedChangesCheck(() => goto(target));
+        }
+    });
+
     setContext(
         "classEditor",
         createClassEditorContextValue(
@@ -407,6 +425,7 @@
                                     <Package pack={reactiveClass.package} />
                                     <SuperClass
                                         superClass={reactiveClass.superClass}
+                                        furtherSuperClasses={reactiveClass.furtherSuperClasses}
                                     />
                                     <Stereotypes
                                         classStereotypes={reactiveClass.stereotypes}

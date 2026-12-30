@@ -108,6 +108,12 @@
 - **License:** Apache License 2.0
 - **URL:** [https://springdoc.org/springdoc-openapi-starter-webmvc-ui/](https://springdoc.org/springdoc-openapi-starter-webmvc-ui/)
 
+### JGit - Core
+- **Package:** org.eclipse.jgit
+- **Version:** 7.8.1.202611041320-r
+- **License:** BSD 3-Clause License
+- **URL:** [https://www.eclipse.org/jgit//org.eclipse.jgit](https://www.eclipse.org/jgit//org.eclipse.jgit)
+
 ### Lombok Mapstruct Binding
 - **Package:** org.projectlombok
 - **Version:** 0.2.0

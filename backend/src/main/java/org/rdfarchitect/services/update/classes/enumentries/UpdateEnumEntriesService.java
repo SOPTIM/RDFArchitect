@@ -39,47 +39,27 @@ public class UpdateEnumEntriesService implements ReplaceOrCreateEnumEntryUseCase
 
     @Override
     public UUID replaceOrCreateEnumEntry(
-            GraphIdentifier graphIdentifier, EnumEntryDTO enumEntryDTO) {
-        String message;
-        UUID uuid;
-
+            GraphIdentifier graphIdentifier, UUID classUUID, EnumEntryDTO enumEntryDTO) {
+        if (enumEntryDTO.getLabel() == null || enumEntryDTO.getLabel().trim().isEmpty()) {
+            throw new IllegalArgumentException("New enum entry label cannot be null or empty");
+        }
+        var isNew = enumEntryDTO.getUuid() == null;
+        if (isNew) {
+            enumEntryDTO.setUuid(UUID.randomUUID());
+        }
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
-            var ctx = transaction.graph(graphIdentifier.schemaName());
-            var graph = ctx.getRdfGraph();
-            if (enumEntryDTO.getLabel() == null || enumEntryDTO.getLabel().trim().isEmpty()) {
-                throw new IllegalArgumentException("New enum entry label cannot be null or empty");
-            }
-
-            var cimEnumEntry = mapper.toCIMObject(enumEntryDTO);
-            if (enumEntryDTO.getUuid() == null) {
-                uuid = UUID.randomUUID();
-                cimEnumEntry.setUuid(uuid);
-                CIMUpdates.insertEnumEntry(
-                        graph,
-                        databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                        cimEnumEntry);
-                message =
-                        ChangeDescriptions.actionOn(
-                                "Created",
-                                "enum entry",
-                                ChangeDescriptions.name(cimEnumEntry.getLabel().getValue()));
-            } else {
-                uuid = enumEntryDTO.getUuid();
-                CIMUpdates.replaceEnumEntry(
-                        graph,
-                        databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
-                        cimEnumEntry);
-                message =
-                        ChangeDescriptions.actionOn(
-                                "Replaced",
-                                "enum entry",
-                                ChangeDescriptions.name(cimEnumEntry.getLabel().getValue()));
-            }
-
-            transaction.commit(message);
+            CIMUpdates.replaceEnumEntry(
+                    transaction.graph(graphIdentifier.schemaName()).getRdfGraph(),
+                    databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
+                    classUUID,
+                    mapper.toCIMObject(enumEntryDTO));
+            transaction.commit(
+                    ChangeDescriptions.actionOn(
+                            isNew ? "Created" : "Replaced",
+                            "enum entry",
+                            ChangeDescriptions.name(enumEntryDTO.getLabel())));
         }
-
-        return uuid;
+        return enumEntryDTO.getUuid();
     }
 }

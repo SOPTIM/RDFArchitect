@@ -10,7 +10,7 @@ Run the backend and the frontend from source. PR rules: [`CONTRIBUTING.md`](http
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| Git | any recent | The repository uses a submodule. |
+| Git | any recent | The repository uses submodules. |
 | Java | 25 | |
 | Maven | 3.9.9 or later | There is no Maven wrapper. |
 | Node.js | 26 or later | |
@@ -24,7 +24,13 @@ Run the backend and the frontend from source. PR rules: [`CONTRIBUTING.md`](http
 git clone --recurse-submodules https://github.com/SOPTIM/RDFArchitect.git
 ```
 
-The submodule holds the ENTSO-E profiles used by the backend tests. In an existing clone:
+The submodules in `external/entsoe/` hold the ENTSO-E profiles used by the backend tests and the documentation screenshots:
+
+- `CGMES-AP`: CGMES 3.0, from `entsoe/CGMES-AP`.
+- `NC-AP`: the Network Code profiles, from `entsoe/NC-AP`.
+- `cgmes-v2-4`: CGMES 2.4.15, from the `cgmes-v2-4` branch of `entsoe/application-profiles-library`.
+
+In an existing clone:
 
 ```bash
 git submodule update --init --recursive
@@ -46,6 +52,12 @@ Without Fuseki:
 
 ```bash
 FUSEKI_ENABLED=false SNAPSHOTS_ENABLED=false mvn spring-boot:run
+```
+
+With debug output on the console and in `backend/logs/` ([Logging](/admin-guide/configuration#logging)):
+
+```bash
+LOGGING_LEVEL_ORG_RDFARCHITECT=DEBUG mvn spring-boot:run
 ```
 
 ## Run the frontend

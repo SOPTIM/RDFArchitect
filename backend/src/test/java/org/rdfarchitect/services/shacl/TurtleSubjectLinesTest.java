@@ -43,7 +43,7 @@ class TurtleSubjectLinesTest {
     private static final String EX = "http://example.org/";
     private static final String PREFIXES =
             "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <http://example.org/> .\n";
-    private static final Path LIBRARY = Path.of("../external/entsoe-application-profiles-library");
+    private static final Path LIBRARY = Path.of("../external/entsoe");
 
     static Stream<Arguments> texts() {
         return Stream.of(

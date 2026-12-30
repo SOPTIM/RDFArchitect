@@ -47,6 +47,7 @@ import org.rdfarchitect.models.changelog.WorkspaceChangeLog;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLog.HistorySince;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.wrapper.DiagramLayoutDelta;
 import org.rdfarchitect.rdf.graph.wrapper.TransactionParticipant;
 import org.rdfarchitect.rdf.graph.wrapper.WorkspaceTransactionContext;
@@ -87,6 +88,9 @@ public class Workspace {
     private static final String INITIAL_CHANGE_MESSAGE = "Loaded the workspace";
 
     @Setter @Getter private volatile boolean isReadOnly = true;
+
+    /** Where the workspace was imported from, {@code null} if it did not come from Git. */
+    @Setter @Getter private volatile GitLink gitLink;
 
     /** Stays the same through every change and rename; a workspace created anew gets another. */
     @Getter private final UUID id = UUID.randomUUID();

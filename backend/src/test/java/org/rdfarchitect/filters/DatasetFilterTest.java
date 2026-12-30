@@ -158,6 +158,13 @@ class DatasetFilterTest {
     }
 
     @Test
+    void doFilter_gitImport_isAllowedForAnUnknownName() throws Exception {
+        filter.doFilter(request("POST", "/api/workspaces/brandNew/git-imports"), response, chain);
+
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @Test
     void doFilter_importJobProgress_isAllowedForAnUnknownName() throws Exception {
         filter.doFilter(request("GET", "/api/workspaces/brandNew/imports/42"), response, chain);
 

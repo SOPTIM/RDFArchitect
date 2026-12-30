@@ -1,0 +1,13 @@
+git:
+  import:
+    # false: the import of workspaces from Git is switched off and its endpoint is not registered
+    enabled: true
+    # How long reading a repository may take
+    timeout: 45s
+    # How much a fetch may download
+    max-size: 500MB
+    # How much disk space the previews of all sessions may take together; a running fetch counts
+    # with max-size
+    max-preview-storage: 5GB
+    # The Git hosts the import may connect to, also through redirects; empty: every host
+    allowed-hosts: []

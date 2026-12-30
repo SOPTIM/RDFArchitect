@@ -37,6 +37,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.archive.ArchiveFiles;
 import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
@@ -159,6 +160,31 @@ class ImportWorkspaceServiceTest {
         assertThatThrownBy(() -> importAs("imported", zip(files), ImportProgressListener.NOOP))
                 .isInstanceOf(InvalidWorkspaceArchiveException.class);
         assertThat(databasePort.listDatasets()).doesNotContain("imported");
+    }
+
+    @Test
+    void importWorkspace_renamedWhileImporting_keepsTheGitLinkAndTheReadOnlyFlag() {
+        var gitLink = new GitLink("https://example.com/r.git", "main", "rdfs", "abc");
+        databasePort.setGitLink("original", gitLink);
+        var linkedArchive =
+                new ExportWorkspaceService(databasePort, new AppVersionResolver("1.2.3"))
+                        .exportWorkspace("original");
+        var listener =
+                new ImportProgressListener() {
+                    @Override
+                    public void started(int index) {
+                        if (index == 0) {
+                            databasePort.renameDataset("imported", "renamed");
+                        }
+                    }
+                };
+
+        var result = importAs("imported", linkedArchive, listener);
+
+        assertThat(result.importedSchemaNames()).containsExactlyInAnyOrder(CORE, EXTENSION);
+        assertThat(databasePort.listDatasets()).contains("renamed").doesNotContain("imported");
+        assertThat(databasePort.getGitLink("renamed")).isEqualTo(gitLink);
+        assertThat(databasePort.isReadOnly("renamed")).isTrue();
     }
 
     @Test
