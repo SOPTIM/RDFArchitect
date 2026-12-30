@@ -55,6 +55,7 @@ For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
 
 - Each schema is compared with the RDFS file of the same name, as in the [import from Git](/user-guide/importing#git-import). Only files whose content differs are written. Language tags and datatypes of comments do not count as a difference.
 - A changed file keeps its name and format (RDF/XML, Turtle or N-Triples). It is written anew: statements are sorted, and comments of the file format, for example a license header in `<!-- -->`, are lost. Comments are written as in the [export of a schema](#schema), without language tags, because a workspace does not keep them. The first commit of a file from another tool therefore changes most of its lines.
+- A changed file keeps its own prefixes. Prefixes of the workspace are only added for properties whose namespace the file does not declare. A new file gets the prefixes of the workspace.
 - Package names are written as they are in the workspace. The setting **Use 'Package_' prefix** has no effect here. A file that differs only in this prefix is not written.
 - A schema without a file gets a new RDF/XML file named after the schema.
 - Schemas from a ZIP archive in the folder are not written as RDFS files. Their changes are only in the `.rdfa` file.

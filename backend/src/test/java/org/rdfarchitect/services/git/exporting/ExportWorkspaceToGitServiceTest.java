@@ -216,6 +216,30 @@ class ExportWorkspaceToGitServiceTest {
     }
 
     @Test
+    void exportWorkspaceToGit_changedSchema_keepsThePrefixesOfItsFile() {
+        try (var tx = database.beginTransaction("Grid", ReadWrite.WRITE)) {
+            tx.createGraph(
+                    "Changed",
+                    turtle(
+                            SCHEMA
+                                    + "cim:Gadget <http://purl.org/dc/elements/1.1/title> \"New\" ."));
+            tx.commitWithoutHistory();
+        }
+        folder(new GitFile("Changed.ttl", bytes(SCHEMA.replace("cim:", "c:"))));
+        database.setGitLink("Grid", new GitLink(URL, "main", "CGMES", HEAD, null));
+
+        export(null);
+
+        ArgumentCaptor<List<GitFile>> written = ArgumentCaptor.captor();
+        verify(checkout).commitAndPush(written.capture(), any(), any());
+        assertThat(
+                        GitSchemaFiles.read(written.getValue().getFirst())
+                                .getPrefixMapping()
+                                .getNsPrefixMap())
+                .containsOnlyKeys("rdfs", "c", "cims", "dc");
+    }
+
+    @Test
     void exportWorkspaceToGit_changedSchemaAndBranchMoved_isRefused() {
         createSchemas("Changed");
         folder(new GitFile("Changed.ttl", bytes(SCHEMA.replace("Gadget\"", "Theirs\""))));

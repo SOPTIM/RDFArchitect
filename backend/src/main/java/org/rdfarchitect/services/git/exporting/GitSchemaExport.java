@@ -22,6 +22,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.shared.JenaException;
 import org.apache.jena.shared.PrefixMapping;
+import org.apache.jena.vocabulary.RDF;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitFile;
@@ -205,7 +206,37 @@ final class GitSchemaExport {
                                         baseSchemas.get(schemaName), file)))) {
             diverged.add(file.name());
         }
-        files.add(write(file.name(), RDFFileLanguages.of(file.name()), schema, prefixes));
+        files.add(
+                write(
+                        file.name(),
+                        RDFFileLanguages.of(file.name()),
+                        schema,
+                        difference == Difference.UNREADABLE
+                                ? prefixes
+                                : prefixesFor(file, schema, prefixes)));
+    }
+
+    /**
+     * Returns the prefixes of the file. RDF/XML needs one for each property, so those of the
+     * workspace are added for properties whose namespace the file does not declare.
+     */
+    private static PrefixMapping prefixesFor(
+            GitFile file, Graph schema, PrefixMapping workspacePrefixes) {
+        var prefixes = GitSchemaFiles.read(file).getPrefixMapping();
+        schema.stream()
+                .map(triple -> triple.getPredicate().getNameSpace())
+                .distinct()
+                // Every format can write rdf:type without a declared prefix.
+                .filter(namespace -> !RDF.getURI().equals(namespace))
+                .filter(namespace -> prefixes.getNsURIPrefix(namespace) == null)
+                .forEach(
+                        namespace -> {
+                            var prefix = workspacePrefixes.getNsURIPrefix(namespace);
+                            if (prefix != null && prefixes.getNsPrefixURI(prefix) == null) {
+                                prefixes.setNsPrefix(prefix, namespace);
+                            }
+                        });
+        return prefixes;
     }
 
     /** Graphs that cannot be compared have the same values, so an edit is very unlikely. */

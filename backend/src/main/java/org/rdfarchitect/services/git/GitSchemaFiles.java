@@ -114,6 +114,18 @@ public final class GitSchemaFiles {
         return fileName.substring(0, fileName.lastIndexOf('.'));
     }
 
+    /**
+     * Reads an RDFS file with its prefixes.
+     *
+     * @throws RuntimeException if the file is no valid RDF
+     */
+    public static Graph read(GitFile file) {
+        return RDFParser.source(new ByteArrayInputStream(file.content()))
+                .lang(RDFFileLanguages.of(file.name()))
+                .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging)
+                .toGraph();
+    }
+
     /** Compares a schema of the workspace, with its internal UUIDs, to a file. */
     public static Difference compare(Graph schema, GitFile file) {
         return compare(schema, file, UnaryOperator.identity());
@@ -131,11 +143,7 @@ public final class GitSchemaFiles {
             Graph schema, GitFile file, UnaryOperator<Node> commentTransform) {
         Graph external;
         try {
-            external =
-                    RDFParser.source(new ByteArrayInputStream(file.content()))
-                            .lang(RDFFileLanguages.of(file.name()))
-                            .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging)
-                            .toGraph();
+            external = read(file);
         } catch (RuntimeException _) {
             return Difference.UNREADABLE;
         }
