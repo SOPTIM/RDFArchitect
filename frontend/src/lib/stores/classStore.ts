@@ -45,6 +45,7 @@ import {
     type CopyClassResponseDto,
 } from "../api/generated";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
+import { crossProfileStore } from "./crossProfileStore";
 import { graphStore } from "./graphStore";
 import { type GraphKey, loadSlot, makeGraphKey } from "./storeHelpers";
 import { describeError, refusalMessage } from "./storeLogging";
@@ -370,6 +371,7 @@ function createClassStore() {
         }
 
         invalidateGraph(workspaceName, schemaName);
+        crossProfileStore.invalidateWorkspace(workspaceName);
         console.log(`${LOG_PREFIX} Created class with uuid="${data ?? ""}"`);
         toastStore.success("Class created", "Class successfully created.");
         return { error: null, data: data ?? undefined };

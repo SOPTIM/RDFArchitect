@@ -26,6 +26,7 @@ import {
 import {
     desktopSession,
     refreshDesktopStatus,
+    saveUnappliedEdits,
 } from "./desktopSession.svelte.js";
 import { workspaceFiles } from "./workspaceFiles.js";
 
@@ -85,8 +86,10 @@ export function suggestedFileName(workspaceName) {
 /**
  * Saves the workspace to a workspace file: to the file it was opened from or last saved to, or
  * to one the user chooses for Save As or when there is none. The backend writes a file the
- * operating system handed over; the browser can only write files it chose itself. One save runs
- * at a time.
+ * operating system handed over; the browser can only write files it chose itself. Edits not sent
+ * yet, such as those of the constraints page, are saved first; if that fails, nothing is written.
+ * That includes the picker, which empties the file the user chooses.
+ * One save runs at a time.
  *
  * @param {string} workspaceName
  * @param {{saveAs?: boolean}} [options]
@@ -109,14 +112,16 @@ export async function saveWorkspace(workspaceName, { saveAs = false } = {}) {
 
 async function save(workspaceName, saveAs) {
     try {
+        if (!(await saveEditsFirst(workspaceName))) {
+            return "failed";
+        }
         const workspaceId = desktopSession.workspaceIds[workspaceName] ?? null;
         let handle = saveAs ? null : (workspaceFiles.get(workspaceId) ?? null);
-        if (
+        const toItsFile =
             !saveAs &&
             !handle &&
-            desktopSession.workspacesWithFile.includes(workspaceName) &&
-            (await saveWorkspaceToItsFile(workspaceName))
-        ) {
+            desktopSession.workspacesWithFile.includes(workspaceName);
+        if (toItsFile && (await saveWorkspaceToItsFile(workspaceName))) {
             await refreshDesktopStatus();
             toastStore.success(
                 "Workspace saved",
@@ -124,14 +129,8 @@ async function save(workspaceName, saveAs) {
             );
             return "saved";
         }
-        if (canChooseFiles()) {
-            // Browsers only open a picker while the user's click or key press still counts.
-            if (!handle) {
-                handle = await window.showSaveFilePicker({
-                    ...PICKER_OPTIONS,
-                    suggestedName: suggestedFileName(workspaceName),
-                });
-            }
+        if (canChooseFiles() && !handle) {
+            handle = await chooseTargetFile(workspaceName);
         }
         const file = await fetchWorkspaceFile(workspaceName);
         if (handle && !saveAs && file.workspaceId !== workspaceId) {
@@ -169,6 +168,46 @@ async function save(workspaceName, saveAs) {
         );
         return "failed";
     }
+}
+
+/** Lets the user choose the file to write. The browser empties an existing file right away. */
+async function chooseTargetFile(workspaceName) {
+    try {
+        return await window.showSaveFilePicker({
+            ...PICKER_OPTIONS,
+            suggestedName: suggestedFileName(workspaceName),
+        });
+    } catch (error) {
+        if (error?.name === "SecurityError") {
+            // Saving the edits took longer than the few seconds for which a click counts. They are
+            // saved now, so the next try asks at once.
+            throw new Error(
+                "The browser asks for a file only right after a click or key press. Save the workspace again.",
+                { cause: error },
+            );
+        }
+        throw error;
+    }
+}
+
+/**
+ * Saves the edits not sent yet, such as those of the constraints page, and tells why it could not,
+ * unless the editor already does, as its dialog for a file changed elsewhere does.
+ *
+ * @returns {Promise<boolean>} whether nothing is left unsaved
+ */
+async function saveEditsFirst(workspaceName) {
+    const unsaved = await saveUnappliedEdits(workspaceName);
+    if (!unsaved) {
+        return true;
+    }
+    if (unsaved.error) {
+        toastStore.error(
+            "Save failed",
+            `"${unsaved.name}" could not be saved, so workspace "${workspaceName}" was not saved either. ${unsaved.error}`,
+        );
+    }
+    return false;
 }
 
 /**

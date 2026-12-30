@@ -20,6 +20,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as api from "../../src/lib/api/generated";
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
 import { createClassStore } from "../../src/lib/stores/classStore";
+import { crossProfileStore } from "../../src/lib/stores/crossProfileStore";
 import { graphStore } from "../../src/lib/stores/graphStore";
 
 import type {
@@ -76,6 +77,7 @@ function err(e = new Error("api error")) {
 vi.mock("$lib/api/generated", () => ({
     getClassList: vi.fn(),
     getClassInformation: vi.fn(),
+    getCrossProfileDiagram: vi.fn(),
     addClass: vi.fn(),
     replaceClass: vi.fn(),
     deleteClass: vi.fn(),
@@ -306,6 +308,21 @@ describe("ClassStore", () => {
             // Cache should be invalidated: next fetch re-calls the API
             await store.getClasses(WORKSPACE, GRAPH);
             expect(api.getClassList).toHaveBeenCalledTimes(2);
+        });
+
+        test("addClass_mergedDiagramCached_nextReadHasTheNewClass", async () => {
+            const withNewClass = { classes: [{ uuid: "new-uuid" }] };
+            vi.mocked(api.getCrossProfileDiagram)
+                .mockResolvedValueOnce(ok({ classes: [] }) as never)
+                .mockResolvedValueOnce(ok(withNewClass) as never);
+            vi.mocked(api.addClass).mockResolvedValue(ok("new-uuid"));
+            await crossProfileStore.getDiagram(WORKSPACE);
+
+            await store.addClass(WORKSPACE, GRAPH, {} as never);
+
+            expect(await crossProfileStore.getDiagram(WORKSPACE)).toEqual(
+                withNewClass,
+            );
         });
 
         test("shows success toast on success", async () => {

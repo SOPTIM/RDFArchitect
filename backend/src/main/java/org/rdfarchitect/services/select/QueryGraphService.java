@@ -265,12 +265,11 @@ public class QueryGraphService
                                 graphIdentifier.workspaceName(), ReadWrite.READ);
                 var out = new ByteArrayOutputStream()) {
             var ctx = transaction.graph(graphIdentifier.schemaName());
-            var copiedGraph = GraphUtils.deepCopy(ctx.getRdfGraph());
+            var copiedGraph = CIMModifyingUtils.copyForExport(ctx.getRdfGraph(), format.getLang());
             copiedGraph
                     .getPrefixMapping()
                     .setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
             GraphUtils.removeUUIDs(copiedGraph);
-            CIMModifyingUtils.removeInternalStatements(copiedGraph);
             CIMModifyingUtils.standardizePackagePrefix(
                     copiedGraph, UserSettingsContext.get().usePackagePrefix());
             var sortedModel = new CimSortedModel(ModelFactory.createModelForGraph(copiedGraph));

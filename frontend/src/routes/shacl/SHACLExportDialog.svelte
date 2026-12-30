@@ -16,7 +16,6 @@
   -->
 
 <script>
-    import ButtonControl from "$lib/components/ButtonControl.svelte";
     import { PUBLIC_BACKEND_URL } from "$lib/config/runtime";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import GraphExport from "$lib/GraphExport.svelte";
@@ -31,8 +30,6 @@
     const [first, second, ...rest] = supportedRDFMediaTypes;
     const reorderedSupportedRDFMediaTypes = [second, first, ...rest];
 
-    let exportMode = $state("generate");
-
     let disablePrimary = $state(false);
     let shaclExportDialog = $state(null);
     let onPrimary = $derived(
@@ -45,23 +42,10 @@
                           encodeURIComponent(workspaceName) +
                           "/schemas/" +
                           encodeURIComponent(schemaName) +
-                          "/shacl/" +
-                          exportMode +
-                          "/file",
+                          "/shacl/generate/file",
                   )
             : null,
     );
-
-    function toggleGeneratedOrCustom() {
-        if (exportMode === "generate") {
-            exportMode = "custom";
-        } else if (exportMode === "custom") {
-            exportMode = "combined";
-        } else {
-            exportMode = "generate";
-        }
-        console.log(exportMode);
-    }
 </script>
 
 <ActionDialog
@@ -69,13 +53,8 @@
     primaryLabel="Export"
     {disablePrimary}
     {onPrimary}
-    title="Export Constraints (SHACL)"
+    title="Export Generated Constraints (SHACL)"
 >
-    <div class="h-10 w-24">
-        <ButtonControl callOnClick={toggleGeneratedOrCustom}>
-            {exportMode}
-        </ButtonControl>
-    </div>
     {#key showDialog}
         <GraphExport
             bind:this={shaclExportDialog}

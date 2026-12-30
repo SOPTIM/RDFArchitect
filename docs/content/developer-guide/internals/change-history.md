@@ -95,8 +95,8 @@ A workspace built from a Fuseki dataset drops its load history, so the first ent
 - Undo refuses if a part of the workspace gained a version no entry recorded (changed outside a workspace transaction).
 - Restoring the whole workspace steps back, or forward to an undone change. It writes nothing.
 - Restoring some schemas (`RevertScope`) writes a new commit:
-  - Schema, SHACL, layout and custom diagrams of a schema go back together.
-  - Workspace-level parts (set of schemas, namespaces, colors, workspace diagrams) are not touched.
+  - Schema, layout and custom diagrams of a schema go back together.
+  - Workspace-level parts (set of schemas, namespaces, colors, workspace diagrams, constraints files) are not touched.
   - Only for changes that are not undone and not older than the schema. Otherwise `422`.
 - The client sends `expectedCurrentChangeId` and `expectedNewestChangeId` (`HistoryPosition`). If either moved, the restore is refused with `409`. A side left out is not checked.
 

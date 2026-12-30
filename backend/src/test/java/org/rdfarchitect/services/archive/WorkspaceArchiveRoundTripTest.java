@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
@@ -83,6 +84,15 @@ class WorkspaceArchiveRoundTripTest {
                         CgmesWorkspace.HEADER,
                         CgmesWorkspace.TOPOLOGY,
                         CgmesWorkspace.DIAGRAM_LAYOUT));
+        try (var transaction = databasePort.beginTransaction("original", ReadWrite.WRITE)) {
+            var broken =
+                    new ConstraintsFile(
+                            UUID.randomUUID(),
+                            "broken.ttl",
+                            "\uFEFF@prefix ex: <http://example.org/> .\r\nex:a ex:b .\r\n");
+            transaction.constraintsFiles().put(broken.getId(), broken);
+            transaction.commit("added a file that does not parse");
+        }
         var exported = exportService.exportWorkspace("original");
 
         importService.importWorkspace(
@@ -92,6 +102,33 @@ class WorkspaceArchiveRoundTripTest {
         var original = unzip(exported);
         assertThat(reexported.keySet()).isEqualTo(original.keySet());
         assertContainsEverythingOf(original, reexported);
+    }
+
+    @Test
+    void importWorkspace_customShaclNamedLikeAListedFile_keepsEveryNameUnique() {
+        var schemaName = cgmes.build("original", List.of(CgmesWorkspace.HEADER)).getFirst();
+        var taken = schemaName + "-shacl.ttl";
+        try (var transaction = databasePort.beginTransaction("original", ReadWrite.WRITE)) {
+            var file = new ConstraintsFile(UUID.randomUUID(), taken, "# listed");
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("added a file");
+        }
+        var files = unzip(exportService.exportWorkspace("original"));
+        files.put(
+                WorkspaceArchiveFormat.schemaEntry(schemaName, WorkspaceArchiveFormat.SHACL),
+                "<urn:shape> a <http://www.w3.org/ns/shacl#NodeShape> .\n");
+
+        importService.importWorkspace(
+                "imported",
+                new ByteArrayInputStream(ArchiveFiles.zip(files)),
+                ImportProgressListener.NOOP);
+
+        try (var transaction = databasePort.beginTransaction("imported", ReadWrite.READ)) {
+            assertThat(transaction.constraintsFiles().values())
+                    .extracting(ConstraintsFile::getName)
+                    .contains(taken, schemaName + "-shacl-2.ttl")
+                    .doesNotHaveDuplicates();
+        }
     }
 
     @Test

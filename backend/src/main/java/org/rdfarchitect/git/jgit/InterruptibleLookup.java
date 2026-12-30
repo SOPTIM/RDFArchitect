@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -44,12 +45,15 @@ class InterruptibleLookup {
      * @param request the request to the Git host
      * @param timeout how long the request may take in total
      * @param cancelled tells whether the caller no longer needs the result
+     * @param stopped set before the thread is interrupted. The request has to check it before it
+     *     waits for the Git host, because JGit clears interrupts between two reads
      * @return the result of the request
      * @throws TimeoutException if the request took too long; its connection is closed
      * @throws CancellationException if the caller cancelled; the connection is closed
      * @throws ExecutionException if the request failed
      */
-    <T> T run(Callable<T> request, Duration timeout, BooleanSupplier cancelled)
+    <T> T run(
+            Callable<T> request, Duration timeout, BooleanSupplier cancelled, AtomicBoolean stopped)
             throws TimeoutException, ExecutionException {
         var end = System.nanoTime() + timeout.toNanos();
         var task = new FutureTask<>(request);
@@ -76,6 +80,7 @@ class InterruptibleLookup {
             Thread.currentThread().interrupt();
             throw new CancellationException("The read from Git was interrupted.");
         } finally {
+            stopped.set(true);
             thread.interrupt();
         }
     }
