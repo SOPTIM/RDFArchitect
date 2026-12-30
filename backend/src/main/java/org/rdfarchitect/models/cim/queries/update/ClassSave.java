@@ -215,7 +215,7 @@ class ClassSave {
                 .collect(Collectors.toSet());
     }
 
-    /** Returns a stored superclass as it is, also if another class has its name as label. */
+    /** Keeps a stored superclass even if the edited class takes its IRI. */
     private Resource findSuperClass(URI uri) {
         var superClass = model.createResource(uri.toString());
         return cls.hasProperty(RDFS.subClassOf, superClass) ? superClass : findClass(uri, null);
@@ -766,8 +766,8 @@ class ClassSave {
     // resources
 
     /**
-     * Finds the class the editor means. It builds the IRI of a class from namespace and label, but
-     * the label can differ from the end of the IRI.
+     * Keeps the supplied IRI, even for an undeclared class. A reference to the edited class by its
+     * new IRI must use the stored resource until the rename is applied.
      *
      * @param shown the class the editor shows, or {@code null}; it is returned if it has the IRI
      */
@@ -776,26 +776,7 @@ class ClassSave {
         if (resource.equals(shown)) {
             return shown;
         }
-        if (resource.equals(cls) || newUriOf(cls).equals(uri)) {
-            return cls;
-        }
-        if (resource.hasProperty(RDF.type, RDFS.Class)) {
-            return resource;
-        }
-        if (hasName(cls, uri)) {
-            return cls;
-        }
-        return model.listSubjectsWithProperty(RDF.type, RDFS.Class).toList().stream()
-                .filter(Resource::isURIResource)
-                .filter(candidate -> hasName(candidate, uri))
-                .findFirst()
-                .orElse(resource);
-    }
-
-    private static boolean hasName(Resource candidate, URI uri) {
-        return uriOf(candidate).getPrefix().equals(uri.getPrefix())
-                && candidate.listProperties(RDFS.label).toList().stream()
-                        .anyMatch(label -> label.getString().equals(uri.getSuffix()));
+        return newUriOf(cls).equals(uri) ? cls : resource;
     }
 
     private Resource findMember(UUID uuid) {
