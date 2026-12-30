@@ -24,6 +24,10 @@
     import { resolveIri as fetchResolveIRI } from "$lib/api/generated/index";
     import { asyncValue } from "$lib/asyncValue.svelte.js";
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
+    import {
+        answerCorePackageRequest,
+        corePackageRequest,
+    } from "$lib/corePackageRequest.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import { extendSourceRequest } from "$lib/extendSourceRequest.svelte.js";
     import { fileDragState } from "$lib/fileDragState.svelte.js";
@@ -37,6 +41,7 @@
     import PropertyEditorHost from "./classEditor/PropertyEditorHost.svelte";
     import NoSchemaPlaceholder from "./emptyStates/NoSchemaPlaceholder.svelte";
     import NoWorkspacePlaceholder from "./emptyStates/NoWorkspacePlaceholder.svelte";
+    import CorePackageDialog from "./packageNavigation/CorePackageDialog.svelte";
     import ExtendSourceDialog from "./packageNavigation/ExtendSourceDialog.svelte";
     import PackageNavigation from "./packageNavigation/packageNavigation.svelte";
     import PackageWindow from "./packageWindow.svelte";
@@ -182,5 +187,14 @@
         candidates={extendSourceRequest.candidates}
         targetLabel={extendSourceRequest.targetLabel}
         onPick={picked => extendSourceRequest.onPick?.(picked)}
+    />
+{/if}
+
+{#if corePackageRequest.open}
+    <CorePackageDialog
+        bind:showDialog={corePackageRequest.open}
+        {...corePackageRequest.props}
+        onPick={answerCorePackageRequest}
+        onCancel={() => answerCorePackageRequest(null)}
     />
 {/if}

@@ -490,6 +490,20 @@ test.each([
     expect(editor().value).toBe(text);
 });
 
+test("staleDialog_enterAfterOpening_keepsAsking", async () => {
+    files.saveText.mockResolvedValue({ stale: true });
+    await click("A.ttl");
+    await type("mine\n");
+    await click("Save");
+    const dialog = document.querySelector("[role=dialog]");
+    await vi.waitFor(() => expect(document.activeElement).toBe(dialog));
+
+    await pressEnter(document.activeElement);
+
+    expect(files.saveText).toHaveBeenCalledOnce();
+    expect(dialogTitles()).toContain("File changed elsewhere");
+});
+
 test.each([
     {
         name: "open_brokenElsewhereSinceListed_showsItsError",
