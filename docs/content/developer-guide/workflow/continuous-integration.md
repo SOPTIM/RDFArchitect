@@ -10,7 +10,7 @@ The GitHub Actions workflows in `.github/workflows/` and what they check. Releas
 
 | Workflow | File | Runs on |
 | --- | --- | --- |
-| Backend CI | `backend-ci.yml` | every push, tags `vX.Y.Z`, every PR |
+| Backend CI | `backend-ci.yml` | pushes to `main`, tags `vX.Y.Z`, every PR |
 | Frontend CI | `frontend-ci.yml` | every push, tags `vX.Y.Z`, every PR |
 | Desktop App | `desktop.yml` | tags `vX.Y.Z`; pushes to `main` and PRs that change the desktop packaging, `backend/pom.xml` or the desktop-only backend code; manual |
 | Deploy Docs | `deploy-docs.yml` | pushes and PRs to `main` that change `docs/`; manual |
