@@ -20,6 +20,7 @@
 
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { classStore } from "$lib/stores/classStore.ts";
+    import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
     import { datatypesStore } from "$lib/stores/datatypesStore.ts";
     import { customDiagramStore } from "$lib/stores/diagramStore.ts";
     import { graphStore } from "$lib/stores/graphStore.ts";
@@ -69,6 +70,7 @@
         datatypesStore.invalidateGraph(workspaceName, schemaName);
         ontologyStore.invalidateGraph(workspaceName, schemaName);
         customDiagramStore.invalidateGraph(workspaceName, schemaName);
+        crossProfileStore.invalidateWorkspace(workspaceName);
 
         forceReloadTrigger.trigger();
     }

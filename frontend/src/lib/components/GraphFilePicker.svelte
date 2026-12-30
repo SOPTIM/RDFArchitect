@@ -156,12 +156,10 @@
     >
         <p class="text-font-secondary mt-2 text-xs">
             Each file becomes a schema named after the file. ZIP files are
-            unpacked and imported automatically.
+            unpacked and imported automatically, including their subfolders.
             <br />
             Supported file extensions:
             <b>{allowedFileExtensions}</b>
-            . In ZIP files, schemas must be located at the root level; folders are
-            ignored.
             <br />
             Dropped folders are skipped; pack them into a ZIP.
         </p>
