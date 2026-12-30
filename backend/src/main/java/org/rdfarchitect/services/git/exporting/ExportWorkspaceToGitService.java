@@ -119,8 +119,7 @@ public class ExportWorkspaceToGitService implements ExportWorkspaceToGitUseCase 
         var files = new ArrayList<>(schemas.files());
         files.add(workspaceFile);
         var commits = new ArrayList<GitCommit>();
-        if (Boolean.TRUE.equals(request.separateReformatCommit())
-                && !schemas.reformattedFiles().isEmpty()) {
+        if (!schemas.reformattedFiles().isEmpty()) {
             commits.add(new GitCommit(REFORMAT_MESSAGE, schemas.reformattedFiles()));
         }
         commits.add(new GitCommit(message, files));

@@ -318,58 +318,55 @@ class ExportWorkspaceToGitServiceTest {
                                         .startsWith(SchemaFileLayout.licenseText(theirs))
                                         .containsOnlyOnce("Licensed to \u00c4"));
 
-        // The reformatted file needs no other decision.
+        // The reformatted file needs no confirmation.
         folder(reformatted);
         database.setGitLink("Grid", new GitLink(URL, "main", "CGMES", HEAD, null));
         assertThat(export(null, null, null).schemaFiles()).containsExactly(fileName);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void exportWorkspaceToGit_unchangedFileWithOtherLayout_isOnlyWrittenByTheReformatCommit(
-            boolean separateReformatCommit) {
+    @Test
+    void exportWorkspaceToGit_firstExportWithoutChanges_reformatsAfterConfirmation() {
         createSchemas("Unchanged");
-        folder(
-                linkToFileWithOtherLayout("Changed.ttl"),
-                new GitFile("Unchanged.ttl", bytes(SCHEMA)));
+        folder(new GitFile("Unchanged.ttl", bytes(SCHEMA)));
 
         assertThatThrownBy(() -> export(null, null, null))
                 .isInstanceOfSatisfying(
                         GitImportException.class,
                         error ->
                                 assertThat(error.getBody().getProperties())
-                                        .containsEntry("reformattedFiles", List.of("Changed.ttl"))
                                         .containsEntry(
-                                                "reformattedUnchangedFiles",
-                                                List.of("Unchanged.ttl")));
-        export(null, separateReformatCommit, null);
-
-        var written = commits().stream().map(ExportWorkspaceToGitServiceTest::fileNames).toList();
-        var changes = List.of("Changed.ttl", "Grid.rdfa");
-        assertThat(written)
-                .isEqualTo(
-                        separateReformatCommit
-                                ? List.of(List.of("Changed.ttl", "Unchanged.ttl"), changes)
-                                : List.of(changes));
-    }
-
-    @Test
-    void exportWorkspaceToGit_onlyUnchangedFilesWithOtherLayout_needsNoDecision() {
-        createSchemas("Unchanged");
-        folder(new GitFile("Unchanged.ttl", bytes(SCHEMA)));
-
-        assertThat(export(null, null, null).schemaFiles()).isEmpty();
-    }
-
-    @Test
-    void exportWorkspaceToGit_licenseTextNotWanted_writesOneCommitWithoutIt() {
-        linkToFileWithOtherLayout("Changed.rdf");
-
-        export(null, false, false);
+                                                "reformattedFiles", List.of("Unchanged.ttl")));
+        export(null, true, null);
 
         assertThat(commits())
-                .singleElement()
-                .satisfies(
+                .extracting(ExportWorkspaceToGitServiceTest::fileNames)
+                .containsExactly(List.of("Unchanged.ttl"), List.of("Grid.rdfa"));
+    }
+
+    @Test
+    void exportWorkspaceToGit_laterExport_reformatsWithoutConfirmation() {
+        createSchemas("Unchanged");
+        folder(
+                new GitFile("Unchanged.ttl", bytes(SCHEMA)),
+                new GitFile("Grid.rdfa", archives.exportWorkspace("Grid")));
+        database.setGitLink("Grid", new GitLink(URL, "main", "CGMES", HEAD, "Grid.rdfa"));
+
+        export(null, null, null);
+
+        assertThat(commits())
+                .extracting(ExportWorkspaceToGitServiceTest::fileNames)
+                .containsExactly(List.of("Unchanged.ttl"), List.of("Grid.rdfa"));
+    }
+
+    @Test
+    void exportWorkspaceToGit_licenseTextNotWanted_writesNoCommitWithIt() {
+        linkToFileWithOtherLayout("Changed.rdf");
+
+        export(null, true, false);
+
+        assertThat(commits())
+                .hasSize(2)
+                .allSatisfy(
                         commit ->
                                 assertThat(commit.files().getFirst().content())
                                         .asString()
@@ -603,7 +600,7 @@ class ExportWorkspaceToGitServiceTest {
     }
 
     private GitExportResultDTO export(
-            Boolean replaceDivergedFiles, Boolean separateReformatCommit, Boolean keepLicenseText) {
+            Boolean replaceDivergedFiles, Boolean reformatFiles, Boolean keepLicenseText) {
         return service.exportWorkspaceToGit(
                 "Grid",
                 new GitExportRequestDTO(
@@ -615,7 +612,7 @@ class ExportWorkspaceToGitServiceTest {
                         "",
                         "",
                         replaceDivergedFiles,
-                        separateReformatCommit,
+                        reformatFiles,
                         keepLicenseText,
                         "sample"));
     }
@@ -630,7 +627,7 @@ class ExportWorkspaceToGitServiceTest {
                 "",
                 "",
                 replaceDivergedFiles,
-                false,
+                true,
                 null,
                 "sample");
     }

@@ -31,9 +31,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param authorEmail the email address of the author
  * @param replaceDivergedFiles whether to replace RDFS files whose changes the workspace does not
  *     contain
- * @param separateReformatCommit whether all schema files with another layout than RDFArchitect
- *     writes are first reformatted in a commit of their own, also unchanged ones; {@code null}
- *     refuses the export if a changed file has another layout
+ * @param reformatFiles whether to reformat all schema files with another layout than RDFArchitect
+ *     writes, in a commit of their own; only asked for if the folder has no workspace file yet
  * @param keepLicenseText whether reformatted files keep the comments at their top, {@code null} for
  *     yes
  * @param token an access token with write access to the repository
@@ -47,7 +46,7 @@ public record GitExportRequestDTO(
         String authorName,
         String authorEmail,
         Boolean replaceDivergedFiles,
-        Boolean separateReformatCommit,
+        Boolean reformatFiles,
         Boolean keepLicenseText,
         @Schema(format = "password") String token) {
 

@@ -41,7 +41,7 @@
     let exporting = $state(false);
     let error = $state("");
     let showConfirmation = $state(false);
-    /** @type {{ divergedFiles: string[], reformattedFiles: string[], reformattedUnchangedFiles: string[], licenseTextFound: boolean }} */
+    /** @type {{ divergedFiles: string[], reformattedFiles: string[], licenseTextFound: boolean }} */
     let confirmation = $state(noConfirmation());
     let keepLicenseText = $state(true);
     /** @type {import("$lib/api/generated").GitExportResultDto | undefined} */
@@ -57,13 +57,11 @@
     );
 
     const replaces = $derived(confirmation.divergedFiles.length > 0);
-    const reformats = $derived(confirmation.reformattedFiles.length > 0);
 
     function noConfirmation() {
         return {
             divergedFiles: [],
             reformattedFiles: [],
-            reformattedUnchangedFiles: [],
             licenseTextFound: false,
         };
     }
@@ -143,11 +141,11 @@
         document.getElementById(id + "token")?.focus({ preventScroll: true });
     }
 
-    function confirm(separateReformatCommit) {
+    function confirm() {
         showConfirmation = false;
         exportToGit({
             replaceDivergedFiles: replaces,
-            separateReformatCommit,
+            reformatFiles: !replaces,
             keepLicenseText,
         });
     }
@@ -298,57 +296,39 @@
 >
     {#snippet title()}
         <span class="text-default-text text-lg leading-9 font-semibold">
-            {#if replaces && reformats}
-                Replace and reformat schema files?
-            {:else if replaces}
-                Replace schema files?
-            {:else}
-                Reformat schema files?
-            {/if}
+            {replaces
+                ? "Replace schema files?"
+                : "Set up this folder for RDFArchitect?"}
         </span>
     {/snippet}
 
     {#snippet description()}
         <div class="text-text-subtle space-y-2 pt-2 pb-1 text-sm">
+            <p>
+                {#if replaces}
+                    These schema files do not match the .rdfa file in Git:
+                {:else}
+                    These schema files are reformatted once in a separate
+                    commit, so that later exports only show real changes:
+                {/if}
+            </p>
+            <div class="max-h-[25vh] overflow-y-auto">
+                {@render fileList(
+                    replaces
+                        ? confirmation.divergedFiles
+                        : confirmation.reformattedFiles,
+                )}
+            </div>
             {#if replaces}
-                <p>These schema files do not match the .rdfa file in Git:</p>
-                <div class="max-h-[25vh] overflow-y-auto">
-                    {@render fileList(confirmation.divergedFiles)}
-                </div>
                 <p>
                     The export replaces them with the state of this workspace.
                 </p>
-            {/if}
-            {#if reformats}
-                <p>
-                    RDFArchitect formats these schema files differently, so most
-                    of their lines change:
-                </p>
-                <div class="max-h-[25vh] overflow-y-auto">
-                    {@render fileList(confirmation.reformattedFiles)}
-                </div>
-                <p>
-                    With two commits, the first one only reformats the files and
-                    the second one contains your changes.
-                </p>
-                {#if confirmation.reformattedUnchangedFiles.length > 0}
-                    <p>
-                        The first commit also reformats these unchanged files,
-                        so that later exports only show real changes:
-                    </p>
-                    <div class="max-h-[25vh] overflow-y-auto">
-                        {@render fileList(
-                            confirmation.reformattedUnchangedFiles,
-                        )}
-                    </div>
-                {/if}
-                {#if confirmation.licenseTextFound}
-                    <CheckBoxEditControl
-                        label="Keep license text"
-                        labelFirst={false}
-                        bind:value={keepLicenseText}
-                    />
-                {/if}
+            {:else if confirmation.licenseTextFound}
+                <CheckBoxEditControl
+                    label="Keep license text"
+                    labelFirst={false}
+                    bind:value={keepLicenseText}
+                />
             {/if}
         </div>
     {/snippet}
@@ -360,31 +340,13 @@
                 text="Cancel"
             />
         </div>
-        {#if reformats}
-            <div>
-                <FaIconButton
-                    callOnClick={() => confirm(false)}
-                    icon={faUpload}
-                    text="One Commit"
-                />
-            </div>
-            <div>
-                <FaIconButton
-                    callOnClick={() => confirm(true)}
-                    icon={faUpload}
-                    variant={replaces ? "danger" : "default"}
-                    text="Two Commits"
-                />
-            </div>
-        {:else}
-            <div>
-                <FaIconButton
-                    callOnClick={() => confirm()}
-                    icon={faUpload}
-                    variant="danger"
-                    text="Replace and Push"
-                />
-            </div>
-        {/if}
+        <div>
+            <FaIconButton
+                callOnClick={confirm}
+                icon={faUpload}
+                variant={replaces ? "danger" : "default"}
+                text={replaces ? "Replace and Push" : "Reformat and Push"}
+            />
+        </div>
     </div>
 </AlertDialog>

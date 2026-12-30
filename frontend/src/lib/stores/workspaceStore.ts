@@ -414,7 +414,6 @@ function createWorkspaceStore() {
                 problem?: string;
                 divergedFiles?: string[];
                 reformattedFiles?: string[];
-                reformattedUnchangedFiles?: string[];
                 licenseTextFound?: boolean;
             };
             return {
@@ -430,8 +429,6 @@ function createWorkspaceStore() {
                         problem: details?.problem,
                         divergedFiles: details?.divergedFiles,
                         reformattedFiles: details?.reformattedFiles,
-                        reformattedUnchangedFiles:
-                            details?.reformattedUnchangedFiles,
                         licenseTextFound: details?.licenseTextFound,
                     },
                 ),

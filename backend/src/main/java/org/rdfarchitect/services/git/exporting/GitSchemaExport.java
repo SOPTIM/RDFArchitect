@@ -63,9 +63,7 @@ final class GitSchemaExport {
     private final Set<String> readOnlySchemas = new HashSet<>();
 
     private final List<GitFile> files = new ArrayList<>();
-    private final List<GitFile> unchanged = new ArrayList<>();
     private final List<GitFile> reformatted = new ArrayList<>();
-    private final List<GitFile> reformattedUnchanged = new ArrayList<>();
     private final List<String> diverged = new ArrayList<>();
     private final List<String> notComparable = new ArrayList<>();
     private final List<String> notices = new ArrayList<>();
@@ -102,11 +100,11 @@ final class GitSchemaExport {
     }
 
     /**
-     * Returns the files that had another layout, with their content from Git in the layout of
-     * RDFArchitect. Empty if no changed file had another layout.
+     * Returns the changed and unchanged files that had another layout, with their content from Git
+     * in the layout of RDFArchitect.
      */
     List<GitFile> reformattedFiles() {
-        return Stream.concat(reformatted.stream(), reformattedUnchanged.stream()).toList();
+        return reformatted;
     }
 
     /** Returns what the user has to know about files that were left as they are. */
@@ -134,9 +132,6 @@ final class GitSchemaExport {
             collect(name, schemas.get(name), prefixes, matches);
             matches.forEach(file -> unused.remove(file.name()));
         }
-        if (!reformatted.isEmpty()) {
-            unchanged.forEach(file -> reformat(file, reformattedUnchanged));
-        }
         checkConfirmed();
         if (!readOnly.isEmpty()) {
             notices.add(
@@ -158,7 +153,11 @@ final class GitSchemaExport {
 
     private void checkConfirmed() {
         var replaces = !diverged.isEmpty() && !Boolean.TRUE.equals(request.replaceDivergedFiles());
-        var reformats = !reformatted.isEmpty() && request.separateReformatCommit() == null;
+        // Later exports to the folder reformat without asking again.
+        var reformats =
+                baseSchemas == null
+                        && !reformatted.isEmpty()
+                        && !Boolean.TRUE.equals(request.reformatFiles());
         if (!replaces && !reformats) {
             return;
         }
@@ -167,14 +166,12 @@ final class GitSchemaExport {
                         Problem.CONFIRMATION_REQUIRED,
                         "The export replaces schema files that others changed or that are formatted differently. Confirm this first.");
         refusal.getBody().setProperty("divergedFiles", List.copyOf(diverged));
-        refusal.getBody().setProperty("reformattedFiles", names(reformatted));
-        refusal.getBody().setProperty("reformattedUnchangedFiles", names(reformattedUnchanged));
+        refusal.getBody()
+                .setProperty(
+                        "reformattedFiles",
+                        reformats ? reformatted.stream().map(GitFile::name).toList() : List.of());
         refusal.getBody().setProperty("licenseTextFound", licenseTextFound);
         throw refusal;
-    }
-
-    private static List<String> names(List<GitFile> files) {
-        return files.stream().map(GitFile::name).toList();
     }
 
     private void collect(
@@ -212,7 +209,7 @@ final class GitSchemaExport {
         if (difference == Difference.NOT_COMPARABLE) {
             notComparable.add(file.name());
         } else if (isSame(difference)) {
-            unchanged.add(file);
+            reformat(file);
         }
         if (isSame(difference)) {
             return;
@@ -239,7 +236,7 @@ final class GitSchemaExport {
                                         baseSchemas.get(schemaName), file)))) {
             diverged.add(file.name());
         }
-        var licenseText = reformat(file, reformatted);
+        var licenseText = reformat(file);
         files.add(
                 write(
                         file.name(),
@@ -275,18 +272,18 @@ final class GitSchemaExport {
     }
 
     /**
-     * Adds the file in the layout of RDFArchitect to the list if it has another one.
+     * Collects the file in the layout of RDFArchitect if it has another one.
      *
      * @return the license text the file is written with
      */
-    private String reformat(GitFile file, List<GitFile> target) {
+    private String reformat(GitFile file) {
         var licenseText = SchemaFileLayout.licenseText(file);
         if (hasOtherLayout(file, licenseText)) {
             licenseTextFound |= !licenseText.isEmpty();
             if (Boolean.FALSE.equals(request.keepLicenseText())) {
                 licenseText = "";
             }
-            target.add(rewrite(file, licenseText));
+            reformatted.add(rewrite(file, licenseText));
         }
         return licenseText;
     }

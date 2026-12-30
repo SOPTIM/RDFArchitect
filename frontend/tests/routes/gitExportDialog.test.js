@@ -160,7 +160,6 @@ test("exportToGit_filesChangedByOthers_replacesThemOnlyAfterConfirmation", async
             problem: "CONFIRMATION_REQUIRED",
             divergedFiles: ["Equipment.ttl", "Topology.rdf"],
             reformattedFiles: [],
-            reformattedUnchangedFiles: [],
             licenseTextFound: false,
         }),
     });
@@ -190,47 +189,40 @@ test("exportToGit_filesChangedByOthers_replacesThemOnlyAfterConfirmation", async
     expect(consents).toEqual([undefined, undefined, true]);
 });
 
-test.each([
-    ["Two Commits", true],
-    ["One Commit", false],
-])(
-    "exportToGit_filesWithOtherFormat_sendsTheChoice (%s)",
-    async (label, separateReformatCommit) => {
-        workspaceStore.exportToGit.mockResolvedValueOnce({
-            error: Object.assign(new Error("Confirm."), {
-                problem: "CONFIRMATION_REQUIRED",
-                divergedFiles: [],
-                reformattedFiles: ["Equipment.rdf"],
-                reformattedUnchangedFiles: ["Topology.rdf"],
-                licenseTextFound: true,
-            }),
-        });
-        workspaceStore.exportToGit.mockResolvedValueOnce({
-            error: new Error("Stop."),
-        });
-        await render(LINK);
-        button("Commit and Push").click();
-        await vi.waitFor(() => expect(button(label)).toBeDefined());
-        expect(field("Keep license text").checked).toBe(true);
-        const listed = document.querySelectorAll("[role='alertdialog'] li");
-        expect([...listed].map(item => item.textContent)).toEqual([
-            "Equipment.rdf",
-            "Topology.rdf",
-        ]);
+test("exportToGit_filesWithOtherFormat_reformatsAfterConfirmation", async () => {
+    workspaceStore.exportToGit.mockResolvedValueOnce({
+        error: Object.assign(new Error("Confirm."), {
+            problem: "CONFIRMATION_REQUIRED",
+            divergedFiles: [],
+            reformattedFiles: ["Equipment.rdf", "Topology.rdf"],
+            licenseTextFound: true,
+        }),
+    });
+    workspaceStore.exportToGit.mockResolvedValueOnce({
+        error: new Error("Stop."),
+    });
+    await render(LINK);
+    button("Commit and Push").click();
+    await vi.waitFor(() => expect(button("Reformat and Push")).toBeDefined());
+    expect(field("Keep license text").checked).toBe(true);
+    const listed = document.querySelectorAll("[role='alertdialog'] li");
+    expect([...listed].map(item => item.textContent)).toEqual([
+        "Equipment.rdf",
+        "Topology.rdf",
+    ]);
 
-        flushSync(() => field("Keep license text").click());
-        button(label).click();
-        await vi.waitFor(() =>
-            expect(workspaceStore.exportToGit).toHaveBeenCalledTimes(2),
-        );
+    flushSync(() => field("Keep license text").click());
+    button("Reformat and Push").click();
+    await vi.waitFor(() =>
+        expect(workspaceStore.exportToGit).toHaveBeenCalledTimes(2),
+    );
 
-        expect(workspaceStore.exportToGit.mock.lastCall[1]).toMatchObject({
-            replaceDivergedFiles: false,
-            separateReformatCommit,
-            keepLicenseText: false,
-        });
-    },
-);
+    expect(workspaceStore.exportToGit.mock.lastCall[1]).toMatchObject({
+        replaceDivergedFiles: false,
+        reformatFiles: true,
+        keepLicenseText: false,
+    });
+});
 
 test("onClose_openConfirmation_closesItToo", async () => {
     workspaceStore.exportToGit.mockResolvedValue({
@@ -238,7 +230,6 @@ test("onClose_openConfirmation_closesItToo", async () => {
             problem: "CONFIRMATION_REQUIRED",
             divergedFiles: ["Equipment.ttl"],
             reformattedFiles: [],
-            reformattedUnchangedFiles: [],
             licenseTextFound: false,
         }),
     });
