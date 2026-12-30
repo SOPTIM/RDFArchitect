@@ -23,18 +23,19 @@ import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
  * Loads a value for the key returned by `getKey` and reloads it whenever the
  * key changes or a global reload is triggered. `current` stays null until the
  * loaded value belongs to the current key, so a value of a previous key is
- * never shown.
+ * never shown. `failed` tells whether loading for the current key failed.
  *
  * Must be called while a component initialises, since it installs an effect.
  *
  * @template K, V
  * @param {() => K} getKey key to load for; null or undefined loads nothing
  * @param {(key: K) => Promise<V>} load
- * @returns {{ current: V | null }}
+ * @returns {{ current: V | null, failed: boolean }}
  */
 export function asyncValue(getKey, load) {
     let value = $state(null);
     let valueKey = $state(null);
+    let failed = $state(false);
     let latestRequest = 0;
 
     $effect(() => {
@@ -44,6 +45,7 @@ export function asyncValue(getKey, load) {
         if (key === null || key === undefined) {
             value = null;
             valueKey = null;
+            failed = false;
             return;
         }
         untrack(async () => {
@@ -54,13 +56,15 @@ export function asyncValue(getKey, load) {
                 }
                 value = loaded;
                 valueKey = key;
+                failed = false;
             } catch (err) {
                 if (request !== latestRequest) {
                     return;
                 }
                 console.error("Failed to load value for", key, err);
                 value = null;
-                valueKey = null;
+                valueKey = key;
+                failed = true;
             }
         });
     });
@@ -68,6 +72,9 @@ export function asyncValue(getKey, load) {
     return {
         get current() {
             return valueKey === getKey() ? value : null;
+        },
+        get failed() {
+            return failed && valueKey === getKey();
         },
     };
 }

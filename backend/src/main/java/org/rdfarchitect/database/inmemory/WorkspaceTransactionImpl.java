@@ -20,6 +20,7 @@ package org.rdfarchitect.database.inmemory;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shared.PrefixMapping;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.GraphContext;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
@@ -56,6 +57,7 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     private final DiagramLayoutDelta diagramLayout;
     private final WorkspaceColorInfo workspaceColorInfo;
     private final WorkspacePrefixes prefixes;
+    private final ConstraintsFileCollection constraintsFiles;
 
     private boolean closed;
 
@@ -68,6 +70,7 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
         this.diagramLayout = workspace.getDiagramLayout();
         this.workspaceColorInfo = workspace.getWorkspaceColorInfo();
         this.prefixes = workspace.getPrefixes();
+        this.constraintsFiles = workspace.getConstraintsFiles();
     }
 
     @Override
@@ -83,6 +86,16 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     @Override
     public Map<UUID, CustomDiagram> diagrams() {
         return customDiagrams.get();
+    }
+
+    @Override
+    public Map<UUID, ConstraintsFile> constraintsFiles() {
+        return constraintsFiles.get();
+    }
+
+    @Override
+    public Graph constraintsGraph(ConstraintsFile file) {
+        return constraintsFiles.graph(file);
     }
 
     @Override

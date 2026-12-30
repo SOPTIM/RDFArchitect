@@ -602,12 +602,7 @@ class ClassSave {
     private void editComment(Resource stored, RDFSComment shown, RDFSComment edited) {
         var newComment = edited == null ? "" : textOf(edited.getValue());
         if (!newComment.equals(shown == null ? "" : textOf(shown.getValue()))) {
-            replace(
-                    stored,
-                    RDFS.comment,
-                    newComment.isEmpty()
-                            ? null
-                            : CIMUpdates.asLiteralWithOptionalNormalization(edited));
+            replace(stored, RDFS.comment, newComment.isEmpty() ? null : edited.asTypedLiteral());
         }
     }
 

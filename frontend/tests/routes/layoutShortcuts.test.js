@@ -23,6 +23,9 @@ import { editorState } from "$lib/sharedState.svelte.js";
 
 import Layout from "../../src/routes/+layout.svelte";
 
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
+
 let mounted = null;
 let target = null;
 let field = null;
@@ -178,4 +181,34 @@ test.each([
     unregister();
     window.getSelection().removeAllRanges();
     text.remove();
+});
+
+test.each([
+    {
+        name: "onConstraintsPage_opensWorkspaceLog",
+        path: "/shacl",
+        expected: "/changelog?scope=workspace",
+    },
+    {
+        name: "elsewhere_opensChangelog",
+        path: "/mainpage",
+        expected: "/changelog",
+    },
+])("keydown_ctrlShiftH_$name", ({ path, expected }) => {
+    page.url = new URL(`http://localhost${path}`);
+    field.blur();
+
+    document.body.dispatchEvent(
+        new KeyboardEvent("keydown", {
+            key: "H",
+            code: "KeyH",
+            ctrlKey: true,
+            shiftKey: true,
+            bubbles: true,
+            cancelable: true,
+        }),
+    );
+
+    expect(goto).toHaveBeenLastCalledWith(expected);
+    page.url = new URL("http://localhost/changelog");
 });

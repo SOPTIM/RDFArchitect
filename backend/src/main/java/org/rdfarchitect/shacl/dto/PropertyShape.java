@@ -19,6 +19,7 @@ package org.rdfarchitect.shacl.dto;
 
 import lombok.Builder;
 import lombok.Getter;
+import lombok.Setter;
 
 @Builder
 @Getter
@@ -29,4 +30,7 @@ public class PropertyShape {
     private double order;
 
     private String triples;
+
+    /** The line the shape's subject is written on in its file, {@code null} if unknown. */
+    @Setter private Integer line;
 }

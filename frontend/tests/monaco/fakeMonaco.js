@@ -28,11 +28,19 @@
 export const fake = createFakeMonaco();
 
 function createFakeMonaco() {
-    const state = { model: null, contentHeight: 100, sizeListeners: [] };
+    const state = {
+        model: null,
+        contentHeight: 100,
+        sizeListeners: [],
+        position: null,
+        revealedLine: null,
+    };
     const api = {
         editor: {
             create: (_container, options) => {
                 state.sizeListeners = [];
+                state.position = null;
+                state.revealedLine = null;
                 state.model = createModel(options.value ?? "");
                 return createEditor(state);
             },
@@ -98,7 +106,13 @@ function createEditor(state) {
         saveViewState: () => null,
         restoreViewState: () => {},
         setScrollPosition: () => {},
-        setPosition: () => {},
+        setPosition: position => {
+            state.position = position;
+        },
+        revealLineInCenter: line => {
+            state.revealedLine = line;
+        },
+        focus: () => {},
         dispose: () => {},
     };
 }

@@ -30,6 +30,7 @@ import { compareGraphs } from "$lib/utils/graph-order.js";
 import { getPackageDisplayLabel } from "$lib/utils/package-label.js";
 
 import {
+    compareByLabel,
     isSelectedGraph,
     isSelectedPackage,
     isSelectedClass,
@@ -150,7 +151,7 @@ export async function populateGraph(workspaceNavObject, graphNavObject) {
     ].sort((a, b) => {
         if (!a?.label || a.label === "default") return 1;
         if (!b?.label || b.label === "default") return -1;
-        return a.label.localeCompare(b.label);
+        return compareByLabel(a, b);
     });
 
     if (graphNavObject.children) {
@@ -213,7 +214,7 @@ function populatePackage(packageNavObject, allClasses, workspaceId, graphId) {
     allClasses = allClasses ?? [];
     const freshEntries = allClasses
         .filter(cls => packageNavObject.id === (cls.package?.uuid ?? "default"))
-        .sort((a, b) => a.label.localeCompare(b.label))
+        .sort(compareByLabel)
         .map(cls =>
             reuseOrCreate(existingClassList, {
                 id: cls.uuid,

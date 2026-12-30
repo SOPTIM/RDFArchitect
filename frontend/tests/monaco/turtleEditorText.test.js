@@ -21,6 +21,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import TurtleEditor from "../../src/lib/monaco/TurtleEditor.svelte";
 import { fake } from "./fakeMonaco.js";
 import { reactiveProps } from "./reactiveProps.svelte.js";
+/** Lets a test hold Monaco back, as a slow network does. */
+const loading = vi.hoisted(() => ({ ready: Promise.resolve() }));
 
 let mounted;
 let target;
@@ -42,14 +44,39 @@ async function showEditor(initial) {
 }
 
 vi.mock("$app/environment", () => ({ browser: true }));
+
 vi.mock("$lib/monaco/monaco.js", () => ({
-    loadMonaco: () => Promise.resolve(fake.api),
+    loadMonaco: () => loading.ready.then(() => fake.api),
     TURTLE_LANGUAGE_ID: "turtle",
 }));
 
 afterEach(() => {
     unmount(mounted);
     target.remove();
+    loading.ready = Promise.resolve();
+});
+
+test("reveal_loadedEditor_putsTheCursorOnTheLine", async () => {
+    await showEditor({ value: "a\nb\nc\n", documentKey: 1 });
+
+    await mounted.reveal(3);
+
+    expect(fake.state.position).toEqual({ lineNumber: 3, column: 1 });
+    expect(fake.state.revealedLine).toBe(3);
+});
+
+test("reveal_beforeMonacoLoaded_showsTheLineOnceTheTextIsIn", async () => {
+    let finishLoading;
+    loading.ready = new Promise(resolve => (finishLoading = resolve));
+    await showEditor({ value: "a\nb\nc\n", documentKey: 1 });
+
+    await mounted.reveal(2);
+    finishLoading();
+    await settle();
+
+    expect(fake.state.model.getValue()).toBe("a\nb\nc\n");
+    expect(fake.state.position).toEqual({ lineNumber: 2, column: 1 });
+    expect(fake.state.revealedLine).toBe(2);
 });
 
 test("openDocument_mixedLineEndings_keepsValueAsGivenUntilEdited", async () => {

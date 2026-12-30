@@ -20,6 +20,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as api from "../../src/lib/api/generated";
 import { toastStore } from "../../src/lib/eventhandling/toastStore.svelte.js";
+import { crossProfileStore } from "../../src/lib/stores/crossProfileStore";
 import { createGraphStore } from "../../src/lib/stores/graphStore";
 
 // ---------------------------------------------------------------------------
@@ -69,6 +70,7 @@ async function sentRequest(): Promise<FakeXMLHttpRequest> {
 // ---------------------------------------------------------------------------
 
 vi.mock("$lib/api/generated", () => ({
+    getCrossProfileDiagram: vi.fn(),
     listGraphs: vi.fn(),
     deleteGraph: vi.fn(),
     replaceGraph: vi.fn(),
@@ -428,6 +430,29 @@ describe("graphStore", () => {
                 path: { workspaceName: WORKSPACE_A, jobId: JOB_ID },
             });
             expect(result.error).toBeNull();
+        });
+    });
+
+    // -------------------------------------------------------------------------
+    describe("renameGraph", () => {
+        test("renameGraph_mergedDiagramCached_nextReadHasTheNewName", async () => {
+            const diagramOf = (schemaName: string) => ({
+                classes: [{ sources: [{ schema: { name: schemaName } }] }],
+            });
+            vi.mocked(api.getCrossProfileDiagram)
+                .mockResolvedValueOnce({ data: diagramOf("old") } as never)
+                .mockResolvedValueOnce({ data: diagramOf("new") } as never);
+            vi.mocked(api.renameGraph).mockResolvedValue({
+                data: undefined,
+                error: undefined,
+            } as never);
+            await crossProfileStore.getDiagram(WORKSPACE_A);
+
+            await store.renameGraph(WORKSPACE_A, "old", "new");
+
+            expect(await crossProfileStore.getDiagram(WORKSPACE_A)).toEqual(
+                diagramOf("new"),
+            );
         });
     });
 
