@@ -56,6 +56,22 @@ class GitBranchResolver {
             HostAllowlist allowlist,
             GitImportProperties properties,
             BooleanSupplier cancelled) {
+        return branchesOf(
+                refs(repositoryUrl, remote, credentialsProvider, allowlist, properties, cancelled));
+    }
+
+    /**
+     * Reads the refs like {@link #list}.
+     *
+     * @return the refs by their full name
+     */
+    Map<String, Ref> refs(
+            URI repositoryUrl,
+            String remote,
+            CredentialsProvider credentialsProvider,
+            HostAllowlist allowlist,
+            GitImportProperties properties,
+            BooleanSupplier cancelled) {
         var maxBytes = Math.min(MAX_BYTES, properties.getMaxSize().toBytes());
         var stopped = new AtomicBoolean();
         var command =
@@ -65,16 +81,17 @@ class GitBranchResolver {
                         .setTransportConfigCallback(
                                 allowlist.transportConfig(maxBytes, stopped::get))
                         .setTimeout(JGitRepositoryAdapter.timeoutSeconds(properties));
-        Map<String, Ref> refs;
         try {
-            refs =
-                    InterruptibleLookup.run(
-                            command::callAsMap, properties.getTimeout(), cancelled, stopped);
+            return InterruptibleLookup.run(
+                    command::callAsMap, properties.getTimeout(), cancelled, stopped);
         } catch (TimeoutException _) {
             throw GitImportProblems.timeLimitExceeded(properties);
         } catch (ExecutionException e) {
             throw GitImportProblems.translate(e, repositoryUrl, properties);
         }
+    }
+
+    private GitBranches branchesOf(Map<String, Ref> refs) {
         var head = refs.get(Constants.HEAD);
         var branches =
                 refs.keySet().stream()

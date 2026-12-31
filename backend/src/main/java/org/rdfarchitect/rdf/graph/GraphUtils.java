@@ -91,10 +91,16 @@ public class GraphUtils {
     }
 
     public static Node commentForComparison(Node value) {
-        if (!value.isLiteral() || !RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())) {
-            return value;
-        }
-        return NodeFactory.createLiteralString(value.getLiteralLexicalForm());
+        return value.isLiteral() && RDF.xmlLiteral.getURI().equals(value.getLiteralDatatypeURI())
+                ? plainComment(value)
+                : value;
+    }
+
+    /** Returns a literal without its language tag and datatype, any other node as it is. */
+    public static Node plainComment(Node value) {
+        return !value.isLiteral()
+                ? value
+                : NodeFactory.createLiteralString(value.getLiteralLexicalForm());
     }
 
     /**

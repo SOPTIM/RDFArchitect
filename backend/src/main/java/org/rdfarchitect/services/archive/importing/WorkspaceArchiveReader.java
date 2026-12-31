@@ -20,6 +20,7 @@ package org.rdfarchitect.services.archive.importing;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import org.apache.commons.io.FileUtils;
+import org.apache.jena.graph.Graph;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.git.GitImportException;
@@ -31,6 +32,7 @@ import org.rdfarchitect.services.archive.WorkspaceArchiveManifest;
 import org.rdfarchitect.services.archive.parts.GraphScope;
 import org.rdfarchitect.services.archive.parts.PartReader;
 import org.rdfarchitect.services.archive.parts.ReadPart;
+import org.rdfarchitect.services.archive.parts.SchemaPart;
 import org.rdfarchitect.services.archive.parts.WorkspaceFileParts;
 import org.rdfarchitect.services.git.importing.GitRepositoryUrls;
 
@@ -66,6 +68,27 @@ public final class WorkspaceArchiveReader {
         return read(archive, MAX_UNPACKED_SIZE);
     }
 
+    /**
+     * Reads only the schemas of a workspace file.
+     *
+     * @param archive the workspace file
+     * @return the schemas by name
+     * @throws InvalidWorkspaceArchiveException if the file or a schema cannot be read
+     */
+    public static Map<String, Graph> readSchemas(InputStream archive) {
+        var reader = new WorkspaceArchiveReader(unzip(archive, MAX_UNPACKED_SIZE));
+        var schemaNames = reader.readSchemaNames(reader.readReadableManifest().schemas());
+        var in = new PartReader(reader.entries, schemaNames, reader.problems);
+        var schemas = new HashMap<String, Graph>();
+        for (var name : schemaNames) {
+            schemas.put(name, new SchemaPart().read(in.inSchema(name)));
+        }
+        if (!reader.problems.isEmpty()) {
+            throw new InvalidWorkspaceArchiveException(reader.problems);
+        }
+        return schemas;
+    }
+
     static WorkspaceArchive read(InputStream archive, long maxUnpackedSize) {
         return new WorkspaceArchiveReader(unzip(archive, maxUnpackedSize)).read();
     }
@@ -99,11 +122,7 @@ public final class WorkspaceArchiveReader {
     }
 
     private WorkspaceArchive read() {
-        var manifest = readManifest();
-        if (manifest == null || !isReadable(manifest.formatVersion(), manifest.appVersion())) {
-            throw new InvalidWorkspaceArchiveException(problems);
-        }
-
+        var manifest = readReadableManifest();
         var schemaNames = readSchemaNames(manifest.schemas());
         var in = new PartReader(entries, schemaNames, problems);
         var graphs = new ArrayList<WorkspaceArchive.ArchivedGraph>();
@@ -155,6 +174,14 @@ public final class WorkspaceArchiveReader {
                         + reason
                         + " and was left out.");
         return null;
+    }
+
+    private WorkspaceArchiveManifest readReadableManifest() {
+        var manifest = readManifest();
+        if (manifest == null || !isReadable(manifest.formatVersion(), manifest.appVersion())) {
+            throw new InvalidWorkspaceArchiveException(problems);
+        }
+        return manifest;
     }
 
     private WorkspaceArchiveManifest readManifest() {

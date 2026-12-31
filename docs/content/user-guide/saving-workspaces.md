@@ -29,7 +29,7 @@ Saving and opening are in the **File** menu. The context menu of the workspace t
 
 - **Unsaved** in the toolbar marks the active workspace; click it to save. A dot marks every workspace tab with unsaved changes.
 - Undoing back to the saved state makes the workspace saved again.
-- Renaming a workspace marks it unsaved. A workspace with neither a schema nor a [constraints file](/user-guide/shacl) is never marked unsaved.
+- Renaming a workspace or exporting it to Git marks it unsaved. A workspace with neither a schema nor a [constraints file](/user-guide/shacl) is never marked unsaved.
 
 </TabItem>
 <TabItem value="server" label="Server">
@@ -50,7 +50,7 @@ A workspace file holds:
 - the workspace's [constraints files](/user-guide/shacl), each with its text as written
 - the workspace's namespaces, workspace diagrams and schema colors
 - whether the workspace is read-only
-- for a workspace imported from Git: repository URL, branch, path and commit, but no token
+- for a workspace imported from or exported to Git: repository URL, branch, path and commit, but no token
 
 It does not hold the undo history.
 

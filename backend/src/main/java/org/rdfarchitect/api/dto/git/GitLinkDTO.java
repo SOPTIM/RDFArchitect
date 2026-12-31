@@ -19,16 +19,34 @@ package org.rdfarchitect.api.dto.git;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import org.rdfarchitect.models.git.GitLink;
+
 /**
- * Where a workspace was imported from in Git.
+ * The place in Git a workspace was last imported from or exported to.
  *
  * @param repositoryUrl the clone URL of the repository
  * @param branch the name of the branch
  * @param path the folder in the repository, empty for the repository root
- * @param commitId the full id of the imported commit
+ * @param commitId the full id of the commit
+ * @param workspaceFileName the workspace file, or null if the workspace was imported from schema
+ *     files
  */
 public record GitLinkDTO(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String repositoryUrl,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String branch,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String path,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String commitId) {}
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String commitId,
+        @Schema(types = {"string", "null"}) String workspaceFileName) {
+
+    /** Returns the DTO of a Git link, or {@code null} if there is none. */
+    public static GitLinkDTO of(GitLink gitLink) {
+        return gitLink == null
+                ? null
+                : new GitLinkDTO(
+                        gitLink.repositoryUrl(),
+                        gitLink.branch(),
+                        gitLink.path(),
+                        gitLink.commitId(),
+                        gitLink.workspaceFileName());
+    }
+}

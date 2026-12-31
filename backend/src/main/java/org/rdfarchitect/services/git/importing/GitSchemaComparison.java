@@ -18,46 +18,22 @@
 package org.rdfarchitect.services.git.importing;
 
 import org.apache.jena.graph.Graph;
-import org.apache.jena.graph.Triple;
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.riot.RDFLanguages;
-import org.apache.jena.riot.RDFParser;
-import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.git.GitFile;
-import org.rdfarchitect.models.cim.CIMModifyingUtils;
-import org.rdfarchitect.rdf.RDFFileLanguages;
-import org.rdfarchitect.rdf.graph.GraphComparison;
-import org.rdfarchitect.rdf.graph.GraphComparison.Result;
-import org.rdfarchitect.rdf.graph.GraphUtils;
+import org.rdfarchitect.services.git.GitSchemaFiles;
 import org.rdfarchitect.services.update.graph.ImportIntoNewWorkspaceUseCase.SourceReport;
 
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /** Compares each saved schema with its RDFS export in the same Git folder. */
 final class GitSchemaComparison {
 
-    private final Map<String, List<GitFile>> filesBySchema;
+    private final GitSchemaFiles files;
 
-    GitSchemaComparison(List<GitFile> files) {
-        filesBySchema =
-                files.stream()
-                        .filter(GitSchemaComparison::isSchemaFile)
-                        .collect(Collectors.groupingBy(GitSchemaComparison::stem));
-    }
-
-    private static boolean isSchemaFile(GitFile file) {
-        var lang = RDFFileLanguages.of(file.name());
-        return lang != null && RDFLanguages.isTriples(lang) && !RDFLanguages.isQuads(lang);
-    }
-
-    private static String stem(GitFile file) {
-        var name = file.name();
-        return name.substring(0, name.lastIndexOf('.'));
+    GitSchemaComparison(List<GitFile> folder) {
+        files = new GitSchemaFiles(folder);
     }
 
     SourceReport compare(DatabasePort database, String workspaceName) {
@@ -71,7 +47,7 @@ final class GitSchemaComparison {
     }
 
     private void compare(String schemaName, Graph schema, SourceReport report) {
-        var matches = filesBySchema.getOrDefault(schemaName, List.of());
+        var matches = files.of(schemaName);
         if (matches.isEmpty()) {
             report.warnings()
                     .add("No RDFS file was found for schema \"%s\".".formatted(schemaName));
@@ -82,74 +58,23 @@ final class GitSchemaComparison {
             return;
         }
         var file = matches.getFirst();
-        Graph external;
-        try {
-            external =
-                    RDFParser.source(new ByteArrayInputStream(file.content()))
-                            .lang(RDFFileLanguages.of(file.name()))
-                            .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging)
-                            .toGraph();
-        } catch (RuntimeException _) {
-            report.warnings().add("Could not read \"%s\".".formatted(file.name()));
-            return;
+        switch (GitSchemaFiles.compare(schema, file)) {
+            case NONE -> {}
+            case PACKAGE_PREFIX ->
+                    report.info()
+                            .add(
+                                    "\"%s\" differs only in the use of the Package_ prefix."
+                                            .formatted(file.name()));
+            case CONTENT ->
+                    report.warnings()
+                            .add("\"%s\" differs from the saved workspace.".formatted(file.name()));
+            case NOT_COMPARABLE ->
+                    report.warnings()
+                            .add(
+                                    "\"%s\" could not be compared with the saved workspace, because it has too many blank nodes."
+                                            .formatted(file.name()));
+            case UNREADABLE ->
+                    report.warnings().add("Could not read \"%s\".".formatted(file.name()));
         }
-
-        var saved = CIMModifyingUtils.copyWithoutInternalStatements(schema);
-        GraphUtils.removeUUIDs(saved);
-        var size = saved.size();
-        if (size == external.size()) {
-            var result = GraphComparison.compare(saved, external);
-            if (result == Result.SAME) {
-                return;
-            }
-            if (result == Result.UNDECIDED) {
-                report.warnings()
-                        .add(
-                                "\"%s\" could not be compared with the saved workspace, because it has too many blank nodes."
-                                        .formatted(file.name()));
-                return;
-            }
-            GraphUtils.mapComments(saved, GraphUtils::commentForComparison);
-            GraphUtils.mapComments(external, GraphUtils::commentForComparison);
-            if (matches(saved, external, size)) {
-                return;
-            }
-            if (onlyPackagePrefixDiffers(saved, external, size)) {
-                report.info()
-                        .add(
-                                "\"%s\" differs only in the use of the Package_ prefix."
-                                        .formatted(file.name()));
-                return;
-            }
-        }
-        report.warnings().add("\"%s\" differs from the saved workspace.".formatted(file.name()));
-    }
-
-    private static boolean onlyPackagePrefixDiffers(Graph saved, Graph external, int size) {
-        var savedSubjects = countSubjects(saved);
-        var externalSubjects = countSubjects(external);
-        try {
-            // A CGMES package can have the prefix in its IRI but not in its label.
-            CIMModifyingUtils.standardizePackagePrefix(saved, false);
-            CIMModifyingUtils.standardizePackagePrefix(external, false);
-        } catch (RuntimeException _) {
-            // An invalid package cannot explain away the difference.
-            return false;
-        }
-        // Two packages can have the same name without the prefix.
-        return countSubjects(saved) == savedSubjects
-                && countSubjects(external) == externalSubjects
-                && matches(saved, external, size);
-    }
-
-    private static long countSubjects(Graph graph) {
-        return graph.stream().map(Triple::getSubject).distinct().count();
-    }
-
-    // Rewriting comments or package IRIs can collapse distinct triples.
-    private static boolean matches(Graph saved, Graph external, int size) {
-        return saved.size() == size
-                && external.size() == size
-                && GraphComparison.compare(saved, external) == Result.SAME;
     }
 }

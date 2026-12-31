@@ -55,13 +55,10 @@ import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
 import org.rdfarchitect.models.cim.umladapted.data.CIMClassUMLAdapted;
-import org.rdfarchitect.rdf.graph.GraphUtils;
-import org.rdfarchitect.rdf.model.wrapper.CimSortedModel;
+import org.rdfarchitect.rdf.SchemaSerializer;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -261,22 +258,15 @@ public class QueryGraphService
     @Override
     public ByteArrayOutputStream getSchema(GraphIdentifier graphIdentifier, RDFFormat format) {
         try (var transaction =
-                        databasePort.beginTransaction(
-                                graphIdentifier.workspaceName(), ReadWrite.READ);
-                var out = new ByteArrayOutputStream()) {
-            var ctx = transaction.graph(graphIdentifier.schemaName());
-            var copiedGraph = CIMModifyingUtils.copyForExport(ctx.getRdfGraph(), format.getLang());
-            copiedGraph
-                    .getPrefixMapping()
-                    .setNsPrefixes(databasePort.getPrefixMapping(graphIdentifier.workspaceName()));
-            GraphUtils.removeUUIDs(copiedGraph);
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var copiedGraph =
+                    SchemaSerializer.copyForExport(
+                            transaction.graph(graphIdentifier.schemaName()).getRdfGraph(),
+                            transaction.prefixes(),
+                            format.getLang());
             CIMModifyingUtils.standardizePackagePrefix(
                     copiedGraph, UserSettingsContext.get().usePackagePrefix());
-            var sortedModel = new CimSortedModel(ModelFactory.createModelForGraph(copiedGraph));
-            sortedModel.write(out, format.getLang().getName());
-            return out;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            return SchemaSerializer.write(copiedGraph, format.getLang());
         }
     }
 

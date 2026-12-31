@@ -1194,6 +1194,67 @@
         ],
         "type" : "object"
       },
+      "GitExportRequestDTO" : {
+        "properties" : {
+          "authorEmail" : {
+            "type" : "string"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "branch" : {
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "replaceDivergedFiles" : {
+            "type" : "boolean"
+          },
+          "repositoryUrl" : {
+            "type" : "string"
+          },
+          "token" : {
+            "format" : "password",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "repositoryUrl"
+        ],
+        "type" : "object"
+      },
+      "GitExportResultDTO" : {
+        "properties" : {
+          "git" : {
+            "$ref" : "#/components/schemas/GitLinkDTO"
+          },
+          "notices" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "schemaFiles" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "git",
+          "notices",
+          "schemaFiles"
+        ],
+        "type" : "object"
+      },
       "GitImportRequestDTO" : {
         "properties" : {
           "branch" : {
@@ -1232,6 +1293,12 @@
           },
           "repositoryUrl" : {
             "type" : "string"
+          },
+          "workspaceFileName" : {
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -6099,6 +6166,99 @@
           }
         },
         "summary" : "export workspace",
+        "tags" : [
+          "dataset"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/git-exports" : {
+      "post" : {
+        "description" : "Writes the workspace as a .rdfa file, and its new and changed schemas as RDFS files, to a folder of an existing branch and pushes them as one commit. Existing files are only replaced if the workspace comes from the newest commit of the branch. RDFS files changed by others since the last export are only replaced with replaceDivergedFiles, otherwise the answer is a DIVERGED_FILES problem that lists their names in the property files. Schemas in ZIP archives are not updated. notices lists them and the RDFS files without a schema. Returns once the Git host has accepted the push. The token needs write access, is used for this export only and is not stored. authorName and authorEmail set the author and committer of the commit and are not stored. Without them it is RDFArchitect.",
+        "operationId" : "exportWorkspaceToGit",
+        "parameters" : [
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GitExportRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GitExportResultDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid repository URL, folder, file name or author"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Git host not allowed"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The export would replace files of others, the folder contains another workspace file or several files for one schema, or the branch changed"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The branch cannot be read, a limit is exceeded or the Git host refused the push"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The server is busy with other exports"
+          }
+        },
+        "summary" : "Export a workspace to Git",
         "tags" : [
           "dataset"
         ]

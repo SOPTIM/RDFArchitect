@@ -41,6 +41,7 @@ import org.rdfarchitect.desktop.WorkspaceFileLocations;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
 import org.rdfarchitect.exception.desktop.InvalidDesktopRequestException;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceUseCase;
 
 import java.nio.charset.StandardCharsets;
@@ -142,6 +143,20 @@ class DesktopSaveServiceTest {
 
         service.markWorkspaceSaved(WORKSPACE, file.revision().version());
 
+        assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
+    }
+
+    @Test
+    void markWorkspaceSaved_linkedToAnotherCommitAfterTheDownload_staysUnsaved() {
+        var service = service();
+        databasePort.setGitLink(WORKSPACE, new GitLink("https://example.com", "main", "", "1"));
+        var version = service.getWorkspaceFile(WORKSPACE).revision().version();
+
+        service.markWorkspaceSaved(WORKSPACE, version);
+        assertThat(savedWorkspaces.unsavedWorkspaces()).isEmpty();
+
+        databasePort.setGitLink(WORKSPACE, new GitLink("https://example.com", "main", "", "2"));
+        service.markWorkspaceSaved(WORKSPACE, version);
         assertThat(savedWorkspaces.unsavedWorkspaces()).containsExactly(WORKSPACE);
     }
 
