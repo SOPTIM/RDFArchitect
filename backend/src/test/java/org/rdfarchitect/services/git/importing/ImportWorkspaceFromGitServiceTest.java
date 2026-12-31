@@ -19,6 +19,7 @@ package org.rdfarchitect.services.git.importing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -27,6 +28,7 @@ import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.RDFFormat;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -276,13 +278,16 @@ class ImportWorkspaceFromGitServiceTest {
     }
 
     @Test
-    void importWorkspaceFromGit_prefixDiffersFromDefaultPrefixes_importsWithoutAsking() {
+    void importWorkspaceFromGit_prefixDiffersFromDefaultPrefixes_usesOnlyThoseOfTheFile() {
         var jobId =
                 service(folderWith("Profile.ttl", CIM16_SCHEMA))
                         .importWorkspaceFromGit(WORKSPACE, REQUEST);
 
         assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
-        assertThat(database.listDatasets()).contains(WORKSPACE);
+        assertThat(database.getPrefixMapping(WORKSPACE).getNsPrefixMap())
+                .containsOnly(
+                        entry("rdfs", RDFS.getURI()),
+                        entry("cim", "http://iec.ch/TC57/2013/CIM-schema-cim16#"));
     }
 
     @Test

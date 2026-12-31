@@ -13,6 +13,7 @@ Every workspace has one list of namespaces, each with a prefix such as `cim:` an
 ## Defaults and rules
 
 - A new workspace starts with `rdf`, `rdfs`, `owl`, `xsd` and `dc`, plus the ones the administrator configured ([Configuration](/admin-guide/configuration)).
+- A workspace imported from [Git](/user-guide/importing#git-import) starts with the prefixes of the imported files instead.
 - Importing a schema adds the prefixes of the file.
 - A prefix must be unique and a valid prefix name. A trailing `:` is optional.
 - The IRI must be valid and end with `#` or `/`.
