@@ -26,7 +26,7 @@
         getRenderingDataParameterized,
     } from "$lib/api/generated/index.ts";
     import EmptyStateCard from "$lib/components/EmptyStateCard.svelte";
-    import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
+    import LoadingOverlay from "$lib/components/LoadingOverlay.svelte";
     import MermaidWrapper from "$lib/rendering/mermaid/mermaidWrapper.svelte";
     import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
     import { renderOptions } from "$lib/renderOptions.svelte.js";
@@ -44,6 +44,12 @@
     const SVELTEFLOW_FORMAT = "SVELTEFLOW";
 
     let isLoading = $state(false);
+    /**
+     * Whether the loading overlay hides the diagram, when it is opened or laid out anew. Otherwise,
+     * e.g. while new classes of the open diagram are placed, it only blocks input, also of the
+     * filter bar.
+     */
+    let coverWhileLoading = $state(false);
 
     let svelteFlowAPI = $state({});
 
@@ -55,10 +61,22 @@
 
     let displayDiagram = $state(true);
     let diagramRequestKey = null;
+    /** Counts the requests for rendering data, so that an answer to an older one is ignored. */
+    let latestRenderingRequest = 0;
     let showSvelteFlowEmptyState = $derived(
         renderingFormat === SVELTEFLOW_FORMAT &&
             (response?.nodes?.length ?? 0) === 0,
     );
+
+    $effect(() => {
+        if (isLoading) {
+            return;
+        }
+        // Loading the rendering data ends before the diagram starts its own layout; waiting a task
+        // keeps the cover over that handover.
+        const timer = setTimeout(() => (coverWhileLoading = false));
+        return () => clearTimeout(timer);
+    });
 
     $effect(async () => {
         forceReloadTrigger.subscribe();
@@ -94,29 +112,34 @@
 
         if (showBlockingLoading) {
             isLoading = true;
+            coverWhileLoading = true;
         }
 
+        const request = ++latestRenderingRequest;
+        let data = null;
         if (diagramId) {
             if (diagramType === DiagramType.CUSTOM_GRAPH_DIAGRAM) {
-                await fetchGraphDiagramRenderingData(diagramId, filter);
+                data = await fetchGraphDiagramRenderingData(diagramId, filter);
             } else if (diagramType === DiagramType.CUSTOM_WORKSPACE_DIAGRAM) {
-                await fetchWorkspaceDiagramRenderingData(diagramId);
+                data = await fetchWorkspaceDiagramRenderingData(diagramId);
             } else if (diagramType === DiagramType.CROSS_PROFILE) {
-                await fetchCrossProfileRenderingData();
+                data = await fetchCrossProfileRenderingData();
             } else {
-                await fetchPackageRenderingData(
+                data = await fetchPackageRenderingData(
                     workspaceName,
                     schemaName,
                     diagramId,
                     filter,
                 );
             }
-        } else {
-            response = null;
-            renderingFormat = null;
-            displayDiagram = false;
-            isLoading = false;
         }
+        if (request !== latestRenderingRequest) {
+            return;
+        }
+        response = data;
+        renderingFormat = data?.format ?? null;
+        displayDiagram = !!data;
+        isLoading = false;
     });
 
     async function fetchPackageRenderingData(
@@ -142,24 +165,10 @@
                 path: { workspaceName: workspaceName, schemaName: schemaName },
                 body: graphFilter,
             });
-
-            if (error) {
-                response = null;
-                renderingFormat = null;
-                displayDiagram = false;
-                isLoading = false;
-            } else {
-                response = data;
-                renderingFormat = data.format;
-                displayDiagram = true;
-            }
+            return error ? null : data;
         } catch (error) {
             console.error("Error fetching package rendering data:", error);
-            response = null;
-            renderingFormat = null;
-            displayDiagram = false;
-        } finally {
-            isLoading = false;
+            return null;
         }
     }
 
@@ -171,20 +180,10 @@
                     diagramId: diagramId,
                 },
             });
-
-            if (error) {
-                displayDiagram = false;
-            } else {
-                response = data;
-                renderingFormat = response.format;
-                displayDiagram = true;
-            }
+            return error ? null : data;
         } catch (error) {
             console.error("Error fetching custom diagram data:", error);
-            response = null;
-            renderingFormat = null;
-        } finally {
-            isLoading = false;
+            return null;
         }
     }
 
@@ -205,20 +204,10 @@
                         filter.includePropertiesFromOtherProfiles,
                 },
             });
-
-            if (error) {
-                displayDiagram = false;
-            } else {
-                response = data;
-                renderingFormat = response.format;
-                displayDiagram = true;
-            }
+            return error ? null : data;
         } catch (error) {
             console.error("Error fetching custom diagram data:", error);
-            response = null;
-            renderingFormat = null;
-        } finally {
-            isLoading = false;
+            return null;
         }
     }
 
@@ -227,17 +216,7 @@
             editorState.selectedWorkspace.getValue(),
         );
 
-        if (error || !data) {
-            displayDiagram = false;
-            response = null;
-            renderingFormat = null;
-        } else {
-            response = data;
-            renderingFormat = response.format;
-            displayDiagram = true;
-        }
-
-        isLoading = false;
+        return error ? null : (data ?? null);
     }
 
     function getDiagramRequestKey(
@@ -264,25 +243,34 @@
 </script>
 
 {#if editorState.selectedDiagram.getProperty("id")}
-    <div class="bg-window-background flex h-full flex-col">
+    <div class="bg-window-background relative flex h-full flex-col">
+        {#if displayDiagram && !coverWhileLoading}
+            <LoadingOverlay
+                active={isLoading}
+                mode="light"
+                ariaLabel="Loading diagram"
+            />
+        {/if}
         {#if displayDiagram}
             <RenderFilterBar
                 diagramType={editorState.selectedDiagram.getProperty("type")}
                 onResetView={() => handleResetView()}
-                onResetLayout={async () =>
-                    await svelteFlowWrapper.applyELKLayout()}
+                onResetLayout={async () => {
+                    coverWhileLoading = true;
+                    await svelteFlowWrapper.applyELKLayout();
+                }}
                 showResetLayout={!isWorkspaceReadOnly &&
                     renderingFormat === SVELTEFLOW_FORMAT}
             />
         {/if}
         <div class="relative min-h-0 flex-1 overflow-hidden">
             {#if displayDiagram}
-                {#if isLoading}
-                    <div
-                        class="bg-window-background absolute inset-0 z-10 flex w-full items-center justify-center"
-                    >
-                        <LoadingSpinner ariaLabel="Loading diagram" />
-                    </div>
+                {#if coverWhileLoading}
+                    <LoadingOverlay
+                        active={isLoading}
+                        mode="cover"
+                        ariaLabel="Loading diagram"
+                    />
                 {/if}
                 {#if renderingFormat === MERMAID_FORMAT}
                     <MermaidWrapper

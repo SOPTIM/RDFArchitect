@@ -24,6 +24,8 @@ import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
 import org.rdfarchitect.dl.data.dto.relations.DiagramObjectStyle;
 import org.rdfarchitect.services.diagrams.CrossProfileUtils;
 import org.rdfarchitect.services.dl.update.DiagramLayoutServiceUtils;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeResolver;
 import org.rdfarchitect.xmi.map.XmiDiagrams.ImportedDiagram;
 import org.rdfarchitect.xmi.map.XmiDiagrams.PlacedClass;
 import org.slf4j.Logger;
@@ -35,6 +37,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Stores the diagrams of an export as custom diagrams.
@@ -69,13 +72,14 @@ class XmiDiagramStore {
             List<ImportedDiagram> diagrams,
             BooleanSupplier cancelled) {
         var stored = 0;
+        var mergedEdges = EdgeResolver.lazily(() -> EdgeResolver.forTransaction(transaction));
         for (var diagram : diagrams) {
             if (cancelled.getAsBoolean()) {
                 logger.info("Stopped after {} diagram(s): the import was cancelled.", stored);
                 return stored;
             }
             try {
-                storeOne(transaction, diagram);
+                storeOne(transaction, diagram, mergedEdges);
                 stored++;
             } catch (RuntimeException exception) {
                 // A diagram that cannot be stored costs its positions, not the schemas it draws.
@@ -88,7 +92,10 @@ class XmiDiagramStore {
         return stored;
     }
 
-    private void storeOne(WorkspaceTransaction transaction, ImportedDiagram diagram) {
+    private void storeOne(
+            WorkspaceTransaction transaction,
+            ImportedDiagram diagram,
+            Supplier<EdgeResolver> mergedEdges) {
         var schemaUri = diagram.schemaUri();
         if (schemaUri != null) {
             var graph = transaction.graph(schemaUri);
@@ -96,13 +103,15 @@ class XmiDiagramStore {
                     graph.getCustomDiagrams(),
                     graph.getDiagramLayout().getDiagramLayoutModel(),
                     diagram,
-                    placed -> placed.location().uuid());
+                    placed -> placed.location().uuid(),
+                    () -> EdgeResolver.forGraph(schemaUri, graph.getRdfGraph()));
         } else {
             store(
                     transaction.diagrams(),
                     transaction.layout().getDiagramLayoutModel(),
                     diagram,
-                    placed -> CrossProfileUtils.mergedUuid(placed.location().classUri()));
+                    placed -> CrossProfileUtils.mergedUuid(placed.location().classUri()),
+                    mergedEdges);
         }
     }
 
@@ -110,13 +119,20 @@ class XmiDiagramStore {
      * Lays the diagram out before listing it. A failure cannot be rolled back on its own — an abort
      * takes the whole import with it — so the diagram is only listed once it is complete, and a
      * failure leaves at most positions no diagram refers to.
+     *
+     * <p>The edges between the classes get their diagram objects right away, without points and
+     * without being routed later: the export brings no course for them, and they are kept as they
+     * come, see {@link EdgeLayoutSync#addEdgesOfImportedLayout(Model, UUID, EdgeResolver)}.
      */
     private void store(
             Map<UUID, CustomDiagram> customDiagrams,
             Model diagramLayoutModel,
             ImportedDiagram diagram,
-            Function<PlacedClass, UUID> identityOf) {
+            Function<PlacedClass, UUID> identityOf,
+            Supplier<EdgeResolver> edgeResolver) {
         writeLayout(diagramLayoutModel, diagram, identityOf);
+        EdgeLayoutSync.addEdgesOfImportedLayout(
+                diagramLayoutModel, diagram.id(), edgeResolver.get());
         customDiagrams.put(
                 diagram.id(), new CustomDiagram(diagram.id(), diagram.name(), classesIn(diagram)));
     }

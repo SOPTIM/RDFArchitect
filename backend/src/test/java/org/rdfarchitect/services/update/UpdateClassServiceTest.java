@@ -20,6 +20,8 @@ package org.rdfarchitect.services.update;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,6 +59,9 @@ import org.rdfarchitect.api.dto.association.AssociationPairDTO;
 import org.rdfarchitect.api.dto.association.AssociationPairMapper;
 import org.rdfarchitect.api.dto.attributes.AttributeDTO;
 import org.rdfarchitect.api.dto.attributes.AttributeMapper;
+import org.rdfarchitect.api.dto.dl.ClassPositionDTO;
+import org.rdfarchitect.api.dto.dl.EdgeLayoutDTO;
+import org.rdfarchitect.api.dto.dl.EdgePointDTO;
 import org.rdfarchitect.api.dto.enumentries.EnumEntryMapper;
 import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
@@ -66,6 +71,12 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
+import org.rdfarchitect.database.inmemory.diagrams.CustomDiagram;
+import org.rdfarchitect.dl.data.dto.relations.EdgeKey;
+import org.rdfarchitect.dl.data.dto.relations.MRID;
+import org.rdfarchitect.dl.data.dto.relations.XYZPosition;
+import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
@@ -75,9 +86,12 @@ import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.umladapted.CIMUMLObjectFactory;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
+import org.rdfarchitect.services.diagrams.CrossProfileUtils;
 import org.rdfarchitect.services.diagrams.CustomDiagramService;
+import org.rdfarchitect.services.dl.update.SyncDiagramLayoutService;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
 import org.rdfarchitect.services.dl.update.classlayout.UpdateClassLayoutService;
+import org.rdfarchitect.services.dl.update.edgelayout.UpdateEdgeLayoutDataService;
 import org.rdfarchitect.services.select.QueryGraphService;
 import org.rdfarchitect.services.update.classes.UpdateClassService;
 import org.rdfarchitect.services.update.classes.associations.AssociationsService;
@@ -96,6 +110,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -426,6 +441,82 @@ class UpdateClassServiceTest {
                     .map(superClass -> superClass.getURI().substring(PREFIX.length()))
                     .toList();
         }
+    }
+
+    @Test
+    void replaceClass_renamed_movesTheLayoutInTheWorkspaceDiagrams() {
+        var newClass =
+                ClassUMLAdaptedDTO.builder()
+                        .uuid(UUID.fromString(CLASS_UUID))
+                        .prefix(PREFIX)
+                        .label("newClass")
+                        .build();
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        verify(mockUpdateClassLayoutService)
+                .migrateLayoutToNewClassUri(
+                        eq(graphIdentifier.workspaceName()),
+                        eq(CrossProfileUtils.mergedUuid(PREFIX + "class")),
+                        eq(CrossProfileUtils.mergedUuid(PREFIX + "newClass")),
+                        eq(PREFIX + "newClass"),
+                        anyMap(),
+                        eq(Set.of()));
+    }
+
+    @Test
+    void replaceClass_renamedButStillDefinedInAnotherSchema_keepsTheLayoutWithTheOldClass() {
+        var otherSchema =
+                new GraphIdentifier(graphIdentifier.workspaceName(), "http://example.org/other");
+        TestWorkspaces.createGraph(
+                databasePort,
+                otherSchema,
+                new GraphFileSourceBuilderImpl()
+                        .setFile(readMultipartFileFromFile(PATH, "class.ttl"))
+                        .setGraphName(otherSchema.schemaName())
+                        .build()
+                        .graph());
+        var newClass =
+                ClassUMLAdaptedDTO.builder()
+                        .uuid(UUID.fromString(CLASS_UUID))
+                        .prefix(PREFIX)
+                        .label("newClass")
+                        .build();
+
+        var onlyRenamed = UUID.randomUUID();
+        var withOldClass = UUID.randomUUID();
+        UUID crossProfileDiagram;
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
+            crossProfileDiagram = transaction.crossProfileDiagramId();
+            var renamedClass =
+                    new ClassInDiagram(UUID.fromString(CLASS_UUID), graphIdentifier.schemaName());
+            var oldClass =
+                    new ClassInDiagram(UUID.fromString(CLASS_UUID), otherSchema.schemaName());
+            transaction
+                    .diagrams()
+                    .put(
+                            onlyRenamed,
+                            new CustomDiagram(onlyRenamed, "only renamed", List.of(renamedClass)));
+            transaction
+                    .diagrams()
+                    .put(
+                            withOldClass,
+                            new CustomDiagram(
+                                    withOldClass, "with old", List.of(renamedClass, oldClass)));
+            transaction.commit("diagrams");
+        }
+
+        updateClassService.replaceClass(graphIdentifier, newClass);
+
+        verify(mockUpdateClassLayoutService)
+                .migrateLayoutToNewClassUri(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        anyMap(),
+                        eq(Set.of(crossProfileDiagram, withOldClass)));
     }
 
     /** Referencing a uri that nothing defines makes it a referenced only resource with a uuid. */
@@ -1204,5 +1295,281 @@ class UpdateClassServiceTest {
                 .contains("title", "identifier");
         assertThat(export().contains(ResourceFactory.createResource(DCTERMS + "license"), null))
                 .isFalse();
+    }
+
+    private static final UUID DIAGRAM = UUID.fromString("0a0a0a0a-0000-4000-8000-000000000001");
+    private static final UUID WORKSPACE_DIAGRAM =
+            UUID.fromString("0a0a0a0a-0000-4000-8000-000000000002");
+
+    private static final String SCHEMA_WITH_LAYOUT =
+            PREFIXES
+                    + cls("A")
+                    + cls("B")
+                    + cls("C")
+                    + "ex:P a cims:ClassCategory ; rdfs:label \"P\"@en ; "
+                    + "<http://example.org#uuid> \"%s\" . ".formatted(DIAGRAM)
+                    + "ex:A cims:belongsToCategory ex:P . ex:B cims:belongsToCategory ex:P . "
+                    + "ex:C cims:belongsToCategory ex:P . "
+                    + association(
+                            "A.parent",
+                            "A.child",
+                            "rdfs:label \"parent\"@en ; rdfs:domain ex:A ; rdfs:range ex:A")
+                    + association(
+                            "A.child",
+                            "A.parent",
+                            "rdfs:label \"child\"@en ; rdfs:domain ex:A ; rdfs:range ex:A")
+                    + association(
+                            "A.b",
+                            "B.a",
+                            "rdfs:label \"b\"@en ; rdfs:domain ex:A ; rdfs:range ex:B")
+                    + association(
+                            "B.a",
+                            "A.b",
+                            "rdfs:label \"a\"@en ; rdfs:domain ex:B ; rdfs:range ex:A");
+
+    @Test
+    void replaceClass_renamedClass_keepsTheCourseOfItsAssociations() {
+        layOutSchema();
+        var cls = readClass(EX + "A");
+        rename(cls, "Renamed");
+
+        serviceWithLayout().replaceClass(graphIdentifier, cls);
+
+        assertThat(readClass(EX + "Renamed").getAssociationPairs()).hasSize(3);
+        assertThat(bendPointsInSchemaDiagram("parent", "child")).isEqualTo(1);
+        assertThat(bendPointsInSchemaDiagram("b", "a")).isEqualTo(1);
+        assertThat(bendPointsInWorkspaceDiagram("Renamed.parent", "Renamed.child")).isEqualTo(1);
+        assertThat(bendPointsInWorkspaceDiagram("Renamed.b", "B.a")).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A", "Renamed"})
+    void replaceClass_retargetedAssociation_dropsOnlyItsCourse(String newLabel) {
+        layOutSchema();
+        var cls = readClass(EX + "A");
+        rename(cls, newLabel);
+        retarget(cls, "b", "C");
+
+        serviceWithLayout().replaceClass(graphIdentifier, cls);
+
+        assertThat(bendPointsInSchemaDiagram("b", "a")).isZero();
+        assertThat(bendPointsInSchemaDiagram("parent", "child")).isEqualTo(1);
+        assertThat(bendPointsInWorkspaceDiagram(newLabel + ".parent", newLabel + ".child"))
+                .isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A", "Renamed"})
+    void replaceClass_associationRetargetedToItsOwnClass_dropsItsCourse(String newLabel) {
+        layOutSchema();
+        var cls = readClass(EX + "A");
+        rename(cls, newLabel);
+        retarget(cls, "b", newLabel);
+
+        serviceWithLayout().replaceClass(graphIdentifier, cls);
+
+        assertThat(bendPointsInSchemaDiagram("b", "a")).isZero();
+    }
+
+    @Test
+    void replaceClass_renamedButStillDefinedInAnotherSchema_keepsItsPositionInItsDiagram() {
+        layOutSchema();
+        var otherSchema =
+                new GraphIdentifier(graphIdentifier.workspaceName(), "http://example.org/other");
+        TestWorkspaces.createGraph(
+                databasePort,
+                otherSchema,
+                parse(
+                        new MockMultipartFile(
+                                "file",
+                                "schema.ttl",
+                                "text/turtle",
+                                (PREFIXES + cls("A")).getBytes(StandardCharsets.UTF_8))));
+        var cls = readClass(EX + "A");
+        rename(cls, "Renamed");
+
+        serviceWithLayout().replaceClass(graphIdentifier, cls);
+
+        var position = positionInWorkspaceDiagram("Renamed");
+        assertThat(position.getX()).isEqualTo(100);
+        assertThat(position.getY()).isEqualTo(200);
+        assertThat(bendPointsInWorkspaceDiagram("Renamed.b", "B.a")).isEqualTo(1);
+    }
+
+    private UpdateClassService serviceWithLayout() {
+        var layoutService = new UpdateClassLayoutService(databasePort, packageMapper);
+        var syncService = new SyncDiagramLayoutService(databasePort);
+        return new UpdateClassService(
+                databasePort,
+                classMapper,
+                packageMapper,
+                layoutService,
+                layoutService,
+                layoutService,
+                false,
+                layoutService,
+                new CustomDiagramService(databasePort, workspaceName -> List.of(), syncService),
+                syncService);
+    }
+
+    /** Shows all classes in a diagram of the schema and of the workspace, each edge with a bend. */
+    private void layOutSchema() {
+        importTurtle(SCHEMA_WITH_LAYOUT);
+        var classes = Stream.of("A", "B", "C").map(label -> readClass(EX + label)).toList();
+        var workspaceName = graphIdentifier.workspaceName();
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
+            var shown =
+                    classes.stream()
+                            .map(
+                                    cls ->
+                                            new ClassInDiagram(
+                                                    cls.getUuid(), graphIdentifier.schemaName()))
+                            .toList();
+            transaction
+                    .diagrams()
+                    .put(WORKSPACE_DIAGRAM, new CustomDiagram(WORKSPACE_DIAGRAM, "diagram", shown));
+            transaction.commit("diagram");
+        }
+        var classLayout = new UpdateClassLayoutService(databasePort, packageMapper);
+        classLayout.updateClassPositions(
+                graphIdentifier,
+                DIAGRAM,
+                classes.stream().map(cls -> positionOf(cls.getUuid())).toList());
+        classLayout.updateClassPositions(
+                workspaceName,
+                WORKSPACE_DIAGRAM,
+                Stream.of("A", "B", "C").map(label -> positionOf(merged(label))).toList());
+        var a = classes.get(0).getUuid();
+        var b = classes.get(1).getUuid();
+        var edgeLayout = new UpdateEdgeLayoutDataService(databasePort);
+        edgeLayout.updateEdgeLayouts(
+                graphIdentifier,
+                DIAGRAM,
+                List.of(
+                        edgeWithBend(uuidOf("parent"), uuidOf("child"), a, a),
+                        edgeWithBend(uuidOf("b"), uuidOf("a"), a, b)));
+        edgeLayout.updateEdgeLayouts(
+                workspaceName,
+                WORKSPACE_DIAGRAM,
+                List.of(
+                        edgeWithBend(
+                                merged("A.parent"), merged("A.child"), merged("A"), merged("A")),
+                        edgeWithBend(merged("A.b"), merged("B.a"), merged("A"), merged("B"))));
+        assertThat(bendPointsInSchemaDiagram("parent", "child")).isEqualTo(1);
+        assertThat(bendPointsInSchemaDiagram("b", "a")).isEqualTo(1);
+        assertThat(bendPointsInWorkspaceDiagram("A.parent", "A.child")).isEqualTo(1);
+        assertThat(bendPointsInWorkspaceDiagram("A.b", "B.a")).isEqualTo(1);
+    }
+
+    /** Renames a class like the editor, which also names it in its association ends. */
+    private static void rename(ClassUMLAdaptedDTO cls, String newLabel) {
+        var oldLabel = cls.getLabel();
+        cls.setLabel(newLabel);
+        for (var pair : cls.getAssociationPairs()) {
+            for (var end : List.of(pair.getFrom(), pair.getTo())) {
+                if (end.getDomain().equals(EX + oldLabel)) {
+                    end.setDomain(EX + newLabel);
+                }
+                if (end.getRange().getLabel().equals(oldLabel)) {
+                    end.getRange().setLabel(newLabel);
+                }
+            }
+        }
+    }
+
+    private static void retarget(ClassUMLAdaptedDTO cls, String association, String newTarget) {
+        var pair =
+                cls.getAssociationPairs().stream()
+                        .filter(candidate -> candidate.getFrom().getLabel().equals(association))
+                        .findFirst()
+                        .orElseThrow();
+        pair.getFrom().getRange().setLabel(newTarget);
+        pair.getTo().setDomain(EX + newTarget);
+    }
+
+    private static UUID merged(String label) {
+        return CrossProfileUtils.mergedUuid(EX + label);
+    }
+
+    /** The UUID of the association end with the given label. */
+    private UUID uuidOf(String label) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var model =
+                    ModelFactory.createModelForGraph(
+                            transaction.graph(graphIdentifier.schemaName()).getRdfGraph());
+            var end = model.listSubjectsWithProperty(RDFS.label, label, "en").next();
+            return UUID.fromString(end.getProperty(RDFA.uuid).getString());
+        }
+    }
+
+    private static ClassPositionDTO positionOf(UUID classUUID) {
+        var position = new ClassPositionDTO();
+        position.setClassUUID(classUUID);
+        position.setXPosition(100);
+        position.setYPosition(200);
+        return position;
+    }
+
+    private static EdgeLayoutDTO edgeWithBend(
+            UUID sourceEnd, UUID targetEnd, UUID sourceClass, UUID targetClass) {
+        var edge = new EdgeLayoutDTO();
+        edge.setKind(EdgeLayoutDTO.Kind.ASSOCIATION);
+        edge.setSourceObject(sourceEnd);
+        edge.setTargetObject(targetEnd);
+        edge.setSourceClass(sourceClass);
+        edge.setTargetClass(targetClass);
+        edge.setPoints(List.of(new EdgePointDTO(UUID.randomUUID().toString(), 50, 50, null)));
+        return edge;
+    }
+
+    private int bendPointsInSchemaDiagram(String from, String to) {
+        var edge = EdgeKey.association(uuidOf(from), uuidOf(to));
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            return bendPoints(
+                    transaction
+                            .graph(graphIdentifier.schemaName())
+                            .getDiagramLayout()
+                            .getDiagramLayoutModel(),
+                    DIAGRAM,
+                    edge);
+        }
+    }
+
+    private int bendPointsInWorkspaceDiagram(String from, String to) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            return bendPoints(
+                    transaction.layout().getDiagramLayoutModel(),
+                    WORKSPACE_DIAGRAM,
+                    EdgeKey.association(merged(from), merged(to)));
+        }
+    }
+
+    private static int bendPoints(Model layout, UUID diagram, EdgeKey edge) {
+        return DLObjectFetcher.fetchDiagramEdgeDOs(layout, new MRID(diagram)).stream()
+                .filter(edgeDO -> edge.equals(EdgeKey.of(edgeDO)))
+                .mapToInt(edgeDO -> DLObjectFetcher.fetchDOPsForDO(layout, edgeDO.getMRID()).size())
+                .sum();
+    }
+
+    private XYZPosition positionInWorkspaceDiagram(String label) {
+        try (var transaction =
+                databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.READ)) {
+            var layout = transaction.layout().getDiagramLayoutModel();
+            return DLObjectFetcher.fetchDiagramClassDOs(layout, new MRID(WORKSPACE_DIAGRAM))
+                    .stream()
+                    .filter(
+                            classDO ->
+                                    merged(label)
+                                            .equals(
+                                                    classDO.getBelongsToIdentifiedObject()
+                                                            .getUuid()))
+                    .map(classDO -> DLObjectFetcher.fetchDOPsForDO(layout, classDO.getMRID()))
+                    .map(points -> points.getFirst().getPosition())
+                    .findFirst()
+                    .orElseThrow();
+        }
     }
 }

@@ -293,6 +293,49 @@ class UpdateClassLayoutServiceTest extends DiagramLayoutServicesTestBase {
     }
 
     @Test
+    void updateClassPositions_classMovedToTheOrigin_storesItBesideTheOrigin() {
+        addGraphFromFile("full_graph.ttl");
+        initialiseDiagramLayout();
+        var position = new ClassPositionDTO();
+        position.setClassUUID(CLASS_A_UUID);
+
+        service.updateClassPositions(graphIdentifier, PACKAGE_A_UUID, List.of(position));
+
+        assertDiagramObjectCoordinates(CLASS_A_UUID, 1.0F, 0.0F);
+    }
+
+    @Test
+    void updateClassPositions_classWithoutLayoutDataPlacedAtTheOrigin_storesItBesideTheOrigin() {
+        addGraphFromFile("package_and_class.ttl");
+        var position = new ClassPositionDTO();
+        position.setClassUUID(CLASS_A_UUID);
+
+        service.updateClassPositions(graphIdentifier, PACKAGE_A_UUID, List.of(position));
+
+        assertDiagramObjectCoordinates(CLASS_A_UUID, 1.0F, 0.0F);
+    }
+
+    @Test
+    void createClassLayoutData_requestedAtTheOrigin_storesItBesideTheOrigin() {
+        addGraphFromFile("package.ttl");
+        var packageDTO =
+                PackageDTO.builder()
+                        .uuid(PACKAGE_A_UUID)
+                        .label(PACKAGE_A_LABEL)
+                        .prefix("http://example.org#")
+                        .build();
+
+        service.createClassLayoutData(
+                graphIdentifier,
+                packageDTO,
+                CLASS_A_LABEL,
+                CLASS_A_UUID,
+                new ClassLayoutPositionDTO());
+
+        assertDiagramObjectCoordinates(CLASS_A_UUID, 1.0F, 0.0F);
+    }
+
+    @Test
     void updateDiagramObjectName_classExists_updatesDiagramObjectName() {
         // Arrange
         addGraphFromFile("package_and_class.ttl");

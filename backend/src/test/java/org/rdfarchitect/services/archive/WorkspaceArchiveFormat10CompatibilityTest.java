@@ -36,14 +36,17 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
 import org.rdfarchitect.services.update.graph.ImportProgressListener;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -113,7 +116,20 @@ class WorkspaceArchiveFormat10CompatibilityTest {
         original.replaceAll(
                 (path, content) ->
                         path.endsWith("/" + WorkspaceArchiveFormat.SHACL) ? "" : content);
-        assertContainsEverythingOf(original, unzip(reexported));
+        var actual = unzip(reexported);
+        var layouts =
+                original.keySet().stream().filter(path -> path.endsWith("layout.ttl")).toList();
+        var withoutLayouts = new HashMap<>(original);
+        layouts.forEach(withoutLayouts::remove);
+        assertContainsEverythingOf(withoutLayouts, actual);
+        // The archive is older than the diagram objects of edges, which the import adds.
+        for (var path : layouts) {
+            var expected = turtle(original.get(path));
+            var layout = turtle(actual.get(path));
+            assertThat(expected.find().toList())
+                    .as("%s keeps every triple", path)
+                    .allMatch(layout::contains);
+        }
     }
 
     @Test
@@ -140,6 +156,29 @@ class WorkspaceArchiveFormat10CompatibilityTest {
                                     .hasSizeLessThanOrEqualTo(SchemaNames.MAX_LENGTH);
                             assertThat(SchemaNames.isValid(file.getName())).isTrue();
                         });
+    }
+
+    @Test
+    void addsTheMissingEdgeDiagramObjectsWithoutRoutingThem() {
+        importArchive();
+
+        try (var transaction = databasePort.beginTransaction("imported", ReadWrite.READ)) {
+            var model =
+                    transaction
+                            .graph("61970-600-2_Topology-AP-Voc-RDFS2020")
+                            .getDiagramLayout()
+                            .getDiagramLayoutModel();
+            var edgeDOs =
+                    DLObjectFetcher.fetchDiagramMRIDs(model).stream()
+                            .flatMap(
+                                    diagram ->
+                                            DLObjectFetcher.fetchDiagramEdgeDOs(model, diagram)
+                                                    .stream())
+                            .toList();
+            assertThat(edgeDOs)
+                    .isNotEmpty()
+                    .noneMatch(edgeDO -> EdgeLayoutSync.needsLayout(model, edgeDO.getMRID()));
+        }
     }
 
     @Test

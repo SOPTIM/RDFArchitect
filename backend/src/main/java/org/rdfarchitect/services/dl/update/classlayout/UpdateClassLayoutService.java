@@ -127,7 +127,11 @@ public class UpdateClassLayoutService
                     packageUUID,
                     className,
                     classUUID,
-                    classLayoutPosition != null ? classLayoutPosition.getXPosition() : 0,
+                    classLayoutPosition != null
+                            ? xBesideOrigin(
+                                    classLayoutPosition.getXPosition(),
+                                    classLayoutPosition.getYPosition())
+                            : 0,
                     classLayoutPosition != null ? classLayoutPosition.getYPosition() : 0);
             EdgeLayoutSync.syncEdges(
                     diagramLayoutModel,
@@ -229,7 +233,8 @@ public class UpdateClassLayoutService
                         diagramUUID,
                         "",
                         classPositionDTO.getClassUUID(),
-                        classPositionDTO.getXPosition(),
+                        xBesideOrigin(
+                                classPositionDTO.getXPosition(), classPositionDTO.getYPosition()),
                         classPositionDTO.getYPosition());
                 createdClassLayoutData = true;
                 continue;
@@ -338,6 +343,15 @@ public class UpdateClassLayoutService
     }
 
     /**
+     * The x position to store for a class that is placed at the given position. A point at (0, 0)
+     * marks a class without a layout, so a class placed exactly there is stored one pixel beside
+     * it.
+     */
+    private static double xBesideOrigin(double xPosition, double yPosition) {
+        return xPosition == 0 && yPosition == 0 ? 1 : xPosition;
+    }
+
+    /**
      * Moves the diagram object point of an existing class diagram object. If the diagram object has
      * no point yet, a new one is created. The glue point invariant is upheld: the (re)created point
      * always references the class' glue point, reusing an existing one or creating it if missing.
@@ -349,9 +363,10 @@ public class UpdateClassLayoutService
             Model diagramLayoutModel,
             DiagramObject diagramObject,
             UUID diagramUUID,
-            double xPosition,
+            double requestedXPosition,
             double yPosition,
             Integer zPosition) {
+        var xPosition = xBesideOrigin(requestedXPosition, yPosition);
         var diagramObjectPoint =
                 DiagramLayoutServiceUtils.classPointOf(diagramLayoutModel, diagramObject.getMRID());
 
@@ -702,17 +717,25 @@ public class UpdateClassLayoutService
 
     @Override
     public void migrateLayoutToNewClassUri(
-            String workspaceName, UUID oldMergedUuid, UUID newMergedUuid, String newClassUri) {
+            String workspaceName,
+            UUID oldMergedUuid,
+            UUID newMergedUuid,
+            String newClassUri,
+            Map<UUID, UUID> renamedProperties,
+            Set<UUID> diagramsShowingOldClass) {
+        var renamed = new HashMap<>(renamedProperties);
+        renamed.put(oldMergedUuid, newMergedUuid);
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             var model = transaction.layout().getDiagramLayoutModel();
 
             var diagramUUIDs = new LinkedHashSet<UUID>();
             diagramUUIDs.add(transaction.crossProfileDiagramId());
             diagramUUIDs.addAll(transaction.diagrams().keySet());
+            diagramUUIDs.removeAll(diagramsShowingOldClass);
 
             for (var diagramUUID : diagramUUIDs) {
                 migrateLayoutToNewClassUri(
-                        model, diagramUUID, oldMergedUuid, newMergedUuid, newClassUri);
+                        model, diagramUUID, oldMergedUuid, newMergedUuid, newClassUri, renamed);
             }
             transaction.commit(
                     ChangeDescriptions.actionOn(
@@ -727,7 +750,8 @@ public class UpdateClassLayoutService
             UUID diagramUUID,
             UUID oldMergedUuid,
             UUID newMergedUuid,
-            String newClassUri) {
+            String newClassUri,
+            Map<UUID, UUID> renamed) {
         if (DLObjectFetcher.fetchDiagram(model, diagramUUID) == null) {
             return;
         }
@@ -749,7 +773,16 @@ public class UpdateClassLayoutService
         var oldDOP = DiagramLayoutServiceUtils.classPointOf(model, oldDO.getMRID());
         var position = oldDOP.getPosition();
 
-        var gluePointMRID = DiagramLayoutServiceUtils.insertDiagramObjectGluePoint(model);
+        var gluePointMRID = oldDOP.getBelongsToGluePoint();
+        if (gluePointMRID == null) {
+            gluePointMRID = DiagramLayoutServiceUtils.insertDiagramObjectGluePoint(model);
+        } else {
+            // The old class layout is deleted later; without its reference the glue point survives
+            // that, so the docking points glued to it follow the class to its new layout.
+            model.removeAll(
+                    model.getResource(oldDOP.getMRID().getFullMRID()), DL.belongsToGluePoint, null);
+        }
+        rekeyEdgesAndLabels(model, diagramUUID, renamed);
         var newDoMRID =
                 DiagramLayoutServiceUtils.insertDiagramObject(
                         model, diagramUUID, newClassUri, newMergedUuid, DiagramObjectStyle.CLASS);
@@ -764,5 +797,36 @@ public class UpdateClassLayoutService
                         .belongsToGluePoint(gluePointMRID)
                         .build();
         DLUpdates.insertDiagramObjectPoint(model, newDiagramObjectPoint);
+    }
+
+    /**
+     * Points the edges and labels of a renamed class to the new merged UUIDs of the class and of
+     * its properties, so they keep their points and positions. In workspace diagrams they are
+     * identified by these UUIDs, which are derived from the IRIs: inheritance edges by their
+     * classes, association edges and their labels by the association ends.
+     */
+    private static void rekeyEdgesAndLabels(
+            Model model, UUID diagramUUID, Map<UUID, UUID> renamed) {
+        var renamedResources = new HashMap<Resource, Resource>();
+        renamed.forEach(
+                (oldUuid, newUuid) ->
+                        renamedResources.put(
+                                ResourceFactory.createResource(new MRID(oldUuid).getFullMRID()),
+                                ResourceFactory.createResource(new MRID(newUuid).getFullMRID())));
+        var diagramObjects =
+                new ArrayList<>(DLObjectFetcher.fetchDiagramEdgeDOs(model, new MRID(diagramUUID)));
+        diagramObjects.addAll(DLObjectFetcher.fetchDiagramLabelDOs(model, diagramUUID));
+        for (var diagramObject : diagramObjects) {
+            var resource = model.getResource(diagramObject.getMRID().getFullMRID());
+            for (var property : List.of(DL.belongsToIdentifiedObject, DL.otherClass)) {
+                var statement = resource.getProperty(property);
+                var newObject =
+                        statement == null ? null : renamedResources.get(statement.getObject());
+                if (newObject != null) {
+                    model.remove(statement);
+                    model.add(resource, property, newObject);
+                }
+            }
+        }
     }
 }

@@ -24,10 +24,18 @@ import org.apache.jena.rdf.model.Model;
 import org.rdfarchitect.api.dto.dl.RenderingLayoutData;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.DiagramLayout;
+import org.rdfarchitect.dl.data.dto.relations.EdgeKey;
+import org.rdfarchitect.dl.data.dto.relations.MRID;
 import org.rdfarchitect.dl.queries.select.DLObjectFetcher;
+import org.rdfarchitect.dl.queries.select.DLObjectFetcher.EdgePoints;
+import org.rdfarchitect.services.dl.update.edgelayout.EdgeLayoutSync;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -60,14 +68,32 @@ public class QueryDiagramLayoutService implements FetchRenderingLayoutDataUseCas
 
         var resolvedDiagramId = diagramId != null ? diagramId : defaultPackageUUID;
 
+        var edgePoints = DLObjectFetcher.fetchEdgePoints(diagramLayoutModel, resolvedDiagramId);
         return RenderingLayoutData.builder()
                 .classLayoutingData(
                         DLObjectFetcher.fetchDiagramDOPPerClass(
                                 diagramLayoutModel, resolvedDiagramId))
                 .labelLayoutingData(
                         DLObjectFetcher.fetchLabelPositions(diagramLayoutModel, resolvedDiagramId))
-                .edgeLayoutingData(
-                        DLObjectFetcher.fetchEdgePoints(diagramLayoutModel, resolvedDiagramId))
+                .edgeLayoutingData(edgePoints)
+                .edgesNeedingLayout(
+                        edgesNeedingLayout(diagramLayoutModel, resolvedDiagramId, edgePoints))
                 .build();
+    }
+
+    /**
+     * The edges of a diagram that were created by a sync, have no points and were never laid out.
+     */
+    private Set<EdgeKey> edgesNeedingLayout(
+            Model diagramLayoutModel, UUID diagramId, Map<EdgeKey, EdgePoints> edgePoints) {
+        if (!EdgeLayoutSync.anyNeedsLayout(diagramLayoutModel)) {
+            return Set.of();
+        }
+        return DLObjectFetcher.fetchDiagramEdgeDOs(diagramLayoutModel, new MRID(diagramId)).stream()
+                .filter(edgeDO -> EdgeLayoutSync.needsLayout(diagramLayoutModel, edgeDO.getMRID()))
+                .map(EdgeKey::of)
+                .filter(Objects::nonNull)
+                .filter(edge -> !edgePoints.containsKey(edge))
+                .collect(Collectors.toSet());
     }
 }

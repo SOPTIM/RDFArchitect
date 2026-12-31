@@ -21,9 +21,16 @@ import {
     decorateEdges,
     EDGE_Z_INDEX,
     ELEVATED_EDGE_Z_INDEX,
+    classesNeedingLayout,
+    edgesNeedingLayout,
     elevateEdges,
+    hiddenUntilLaidOut,
     isRaisedBySelection,
+    laidOut,
+    needsFullLayout,
     onlySelectedEdgeId,
+    PENDING_LAYOUT_CLASS,
+    shown,
 } from "$lib/rendering/svelteflow/diagram/diagramElements.js";
 import { toEdgeLayoutDTO } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
 import {
@@ -160,5 +167,89 @@ describe("onlySelectedEdgeId", () => {
                 { id: "b", selected: true },
             ]),
         ).toBeNull();
+    });
+});
+
+describe("needsFullLayout", () => {
+    const classAt = (id, x, needsLayout) => ({
+        id,
+        type: "class",
+        position: { x, y: 0 },
+        data: { needsLayout },
+    });
+
+    test("needsFullLayout_noClassLaidOut_returnsTrue", () => {
+        expect(
+            needsFullLayout([classAt("a", 100, true), classAt("b", 0, true)]),
+        ).toBe(true);
+    });
+
+    test("needsFullLayout_oneClassLaidOutAtTheOrigin_returnsFalse", () => {
+        expect(
+            needsFullLayout([classAt("a", 0, false), classAt("b", 0, true)]),
+        ).toBe(false);
+    });
+
+    test("needsFullLayout_onlyLabels_returnsFalse", () => {
+        expect(
+            needsFullLayout([
+                { id: "l", type: "label", position: { x: 0, y: 0 } },
+            ]),
+        ).toBe(false);
+    });
+});
+
+describe("classesNeedingLayout", () => {
+    test("classesNeedingLayout_mixedNodes_returnsOnlyTheClassesThatNeedOne", () => {
+        expect(
+            classesNeedingLayout([
+                { id: "placed", type: "class", data: { needsLayout: false } },
+                { id: "new", type: "class", data: { needsLayout: true } },
+                { id: "l", type: "label", data: { needsLayout: true } },
+                { id: "noFlag", type: "class", data: {} },
+            ]),
+        ).toEqual(["new"]);
+    });
+});
+
+describe("hiddenUntilLaidOut", () => {
+    test("hiddenUntilLaidOut_elementNeedingLayout_isHiddenUntilLaidOut", () => {
+        const hidden = hiddenUntilLaidOut({
+            id: "a",
+            data: { needsLayout: true },
+        });
+
+        expect(hidden.class).toBe(PENDING_LAYOUT_CLASS);
+        expect(laidOut(hidden)).toEqual({
+            id: "a",
+            data: { needsLayout: false },
+        });
+    });
+
+    test("shown_elementThatCouldNotBeLaidOut_isShownAgain", () => {
+        const hidden = hiddenUntilLaidOut({
+            id: "a",
+            data: { needsLayout: true },
+        });
+
+        expect(shown(hidden)).toEqual({ id: "a", data: { needsLayout: true } });
+    });
+
+    test("hiddenUntilLaidOut_laidOutElement_staysVisible", () => {
+        const element = { id: "a", data: { needsLayout: false } };
+
+        expect(hiddenUntilLaidOut(element)).toBe(element);
+    });
+});
+
+describe("edgesNeedingLayout", () => {
+    test("edgesNeedingLayout_mixedEdges_returnsOnlyTheEdgesThatNeedOne", () => {
+        expect(
+            edgesNeedingLayout([
+                { id: "routed", data: { needsLayout: false } },
+                { id: "new", data: { needsLayout: true } },
+                { id: "noData" },
+            ]),
+        ).toEqual(["new"]);
     });
 });

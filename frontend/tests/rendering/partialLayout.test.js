@@ -532,6 +532,24 @@ describe("computePartialLayout with web workers", () => {
         expect(workers[0].terminate).toHaveBeenCalled();
     });
 
+    test("computePartialLayout_routingTimesOutAfterPlacing_keepsThePlacementWithStraightEdges", async () => {
+        vi.useFakeTimers();
+        stubWorker({ hangs: true });
+        elkPlaces({ new: { x: 0, y: 200 } });
+
+        const layout = computePartialLayout({
+            classNodes: [...nodes, classNode("new", 0, 0)],
+            edges: [...edges, association("n", "new", "a")],
+            classIds: new Set(["new"]),
+        });
+        await vi.runAllTimersAsync();
+        const { positions, routes, routingFailed } = await layout;
+
+        expect(routingFailed).toBe(true);
+        expect(positions.has("new")).toBe(true);
+        expect(routes.get("n")).toHaveLength(2);
+    });
+
     test("computePartialLayout_onlySelfAssociationToRoute_startsNoWorker", async () => {
         const workers = stubWorker();
 

@@ -29,6 +29,7 @@ import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.services.ChangeDescriptions;
 import org.rdfarchitect.services.dl.update.SyncDiagramLayoutUseCase;
+import org.rdfarchitect.services.update.classes.RetargetedAssociations;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -65,13 +66,16 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
         try (var transaction =
                 databasePort.beginTransaction(graphIdentifier.workspaceName(), ReadWrite.WRITE)) {
             var graph = transaction.graph(graphIdentifier.schemaName()).getRdfGraph();
+            var classUri = CIMResourceUtils.findClassToSave(graph, classUUID).getURI();
+            var oldRanges = RetargetedAssociations.rangesOf(graph, classUri);
             CIMUpdates.replaceAssociation(
                     graph,
                     databasePort.getPrefixMapping(graphIdentifier.workspaceName()),
                     classUUID,
                     cimAssociationPair);
+            RetargetedAssociations.forgetCourseOfRetargeted(
+                    transaction, graphIdentifier.schemaName(), oldRanges, classUri, classUri);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
-            var classUri = CIMResourceUtils.findResourceForUuid(graph, classUUID).getURI();
             transaction.commit(buildAssociationMessage(action, graph, classUri, associationPair));
         }
         return new AssociationUUIDs(
@@ -89,6 +93,8 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
             var ctx = transaction.graph(graphIdentifier.schemaName());
             var classResource = CIMResourceUtils.findClassToSave(ctx.getRdfGraph(), classUUID);
             var classLabel = CIMResourceUtils.findLabelForResource(classResource);
+            var oldRanges =
+                    RetargetedAssociations.rangesOf(ctx.getRdfGraph(), classResource.getURI());
 
             CIMUpdates.replaceAssociations(
                     ctx.getRdfGraph(),
@@ -96,6 +102,12 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
                     classUUID,
                     cimAssociationPairs);
 
+            RetargetedAssociations.forgetCourseOfRetargeted(
+                    transaction,
+                    graphIdentifier.schemaName(),
+                    oldRanges,
+                    classResource.getURI(),
+                    classResource.getURI());
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(
                     ChangeDescriptions.actionOn(

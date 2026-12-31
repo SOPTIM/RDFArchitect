@@ -466,4 +466,48 @@ describe("EdgeLayoutPersistence", () => {
             body: classes,
         });
     });
+
+    test("saveDiagramLayout_automaticClassesWithoutEdges_sendsTheLayoutAsAutomatic", async () => {
+        const { persistence } = persistenceFor([edge("e")]);
+        const classes = [{ classUUID: "c", xPosition: 1, yPosition: 2 }];
+
+        persistence.saveDiagramLayout({ classes, labels: [], automatic: true });
+        await settle();
+
+        expect(updateClassPositions).not.toHaveBeenCalled();
+        expect(updateDiagramLayout.mock.calls[0][0].body).toMatchObject({
+            classes,
+            automatic: true,
+        });
+    });
+
+    test("saveDiagramLayout_edgeIdsGiven_savesOnlyThoseEdgesAndKeepsTheOthersForTheirOwnSave", async () => {
+        const routed = edge("routed");
+        const other = edge("other");
+        const { persistence, show } = persistenceFor([routed, other]);
+        const classes = [{ classUUID: "c", xPosition: 1, yPosition: 2 }];
+
+        persistence.beginNodeDrag();
+        show([
+            withPoints(routed, [createDockingPoint(5, 5, "source")]),
+            withPoints(other, [createDockingPoint(9, 9, "source")]),
+        ]);
+        persistence.saveDiagramLayout({
+            classes,
+            labels: [],
+            automatic: true,
+            edgeIds: new Set(["routed"]),
+        });
+        await settle();
+
+        const automaticSave = updateDiagramLayout.mock.calls[0][0].body;
+        expect(automaticSave.automatic).toBe(true);
+        expect(automaticSave.edges).toHaveLength(1);
+        expect(automaticSave.edges[0].points[0].x).toBe(5);
+
+        persistence.saveAll();
+        await settle();
+
+        expect(sentEdges(updateEdgeLayouts, 0)[0].points[0].x).toBe(9);
+    });
 });

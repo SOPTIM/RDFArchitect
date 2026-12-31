@@ -21,6 +21,7 @@ import {
     updateDatasetLabelPositions,
     updateLabelPositions,
 } from "$lib/api/generated/index.ts";
+import { hiddenUntilLaidOut } from "$lib/rendering/svelteflow/diagram/diagramElements.js";
 import { LABEL_NODE_TYPE } from "$lib/rendering/svelteflow/diagram/labelNodes.js";
 import { LabelLayoutController } from "$lib/rendering/svelteflow/interaction/labelLayout.js";
 
@@ -99,6 +100,32 @@ describe("LabelLayoutController", () => {
         ]);
     });
 
+    test("sync_edgeOrClassHiddenUntilLaidOut_buildsNoLabelsForIt", () => {
+        const pending = edge => ({
+            ...edge,
+            data: { ...edge.data, needsLayout: true },
+        });
+        const { state } = controllerFor(
+            [
+                classNode("a", 0, 0),
+                classNode("b", 300, 0),
+                hiddenUntilLaidOut({
+                    ...classNode("c", 0, 300),
+                    data: { needsLayout: true },
+                }),
+            ],
+            [
+                associationEdge("shown", "a", "b"),
+                hiddenUntilLaidOut(pending(associationEdge("new", "a", "b"))),
+                associationEdge("toNewClass", "a", "c"),
+            ],
+        );
+
+        expect(labelNodesOf(state.nodes).map(node => node.id)).toEqual([
+            "shown-end:multiplicity",
+        ]);
+    });
+
     test("saves a dropped label over the graph route and keeps it there", () => {
         const { state, labelLayout } = controllerFor(
             [classNode("a", 0, 0), classNode("b", 300, 0)],
@@ -158,6 +185,52 @@ describe("LabelLayoutController", () => {
             },
         ]);
         expect(labelLayout.resetPositions()).toEqual([]);
+    });
+
+    test("resetPositionsOfEdges_twoEdgesWithPlacedLabels_resetsOnlyTheLabelsOfTheGivenEdge", () => {
+        const placedEdge = associationEdge("placed", "a", "b", {
+            x: 50,
+            y: 50,
+        });
+        const otherEdge = associationEdge("other", "b", "a", { x: 60, y: 60 });
+        const { labelLayout } = controllerFor(
+            [classNode("a", 0, 0), classNode("b", 300, 0)],
+            [placedEdge, otherEdge],
+        );
+
+        const reset = labelLayout.resetPositionsOfEdges(new Set(["placed"]));
+
+        expect(reset.map(label => label.identifiedObjectUUID)).toEqual([
+            "placed-end",
+        ]);
+        expect(
+            labelLayout
+                .manuallyPlacedLabelsOfEdges([otherEdge])
+                .map(label => label.identifiedObjectUUID),
+        ).toEqual(["other-end"]);
+    });
+
+    test("clampDragged_positionAppliedAfterTheDragEvent_endsWithinTheLimit", async () => {
+        const { state, labelLayout } = controllerFor(
+            [classNode("a", 0, 0), classNode("b", 300, 0)],
+            [associationEdge("ab", "a", "b")],
+        );
+        const label = labelNodesOf(state.nodes)[0];
+        const farAway = dropped(label, 5000, 0);
+        // SvelteFlow applies the dragged position in a microtask after the drag event.
+        queueMicrotask(() => {
+            state.nodes = state.nodes.map(node =>
+                node.id === label.id ? farAway : node,
+            );
+        });
+
+        labelLayout.clampDragged([farAway]);
+        await Promise.resolve();
+
+        const position = state.nodes.find(
+            node => node.id === label.id,
+        ).position;
+        expect(position.x).toBeLessThan(farAway.position.x);
     });
 
     test("collects the manually placed labels of the given edges only", () => {

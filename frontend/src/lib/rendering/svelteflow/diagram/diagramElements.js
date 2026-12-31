@@ -27,14 +27,115 @@ export const EDGE_Z_INDEX = -1;
  */
 export const ELEVATED_EDGE_Z_INDEX = 1_500_000;
 
-export function hasDefaultNodeLayout(diagramNodes) {
+/** CSS class that hides a class or an edge until it is laid out, so it never shows at (0, 0). */
+export const PENDING_LAYOUT_CLASS = "pending-layout";
+
+/**
+ * Returns whether the editor still has to lay out a class or an edge, as the backend reports with
+ * `needsLayout`: a class without a position of its own, which is shown at (0, 0), or a new edge
+ * that was never routed.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {boolean} whether the element needs a layout
+ */
+export function needsLayout(element) {
+    return element?.data?.needsLayout === true;
+}
+
+/**
+ * Hides a class or an edge that needs a layout until it is laid out, see {@link laidOut}.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {object} the element, hidden if it needs a layout
+ */
+export function hiddenUntilLaidOut(element) {
+    return needsLayout(element)
+        ? { ...element, class: PENDING_LAYOUT_CLASS }
+        : element;
+}
+
+/**
+ * Returns the edges that are shown: neither the edge nor one of its classes is hidden until it is
+ * laid out.
+ *
+ * @param {Array<object>} nodes the nodes of the diagram
+ * @param {Array<object>} edges the edges of the diagram
+ * @returns {Array<object>} the shown edges
+ */
+export function shownEdges(nodes, edges) {
+    const hiddenClassIds = new Set(
+        nodes
+            .filter(node => node.class === PENDING_LAYOUT_CLASS)
+            .map(node => node.id),
+    );
+    return edges.filter(
+        edge =>
+            edge.class !== PENDING_LAYOUT_CLASS &&
+            !hiddenClassIds.has(edge.source) &&
+            !hiddenClassIds.has(edge.target),
+    );
+}
+
+/**
+ * Returns a class or an edge as laid out: it no longer needs a layout and is shown.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {object} the laid out element
+ */
+export function laidOut(element) {
+    return shown({ ...element, data: { ...element.data, needsLayout: false } });
+}
+
+/**
+ * Shows a class or an edge that was hidden until it is laid out, also when it could not be laid
+ * out, so it is never lost.
+ *
+ * @param {object} element a class node or an edge
+ * @returns {object} the element without the hiding class
+ */
+export function shown(element) {
+    if (element.class !== PENDING_LAYOUT_CLASS) {
+        return element;
+    }
+    const visible = { ...element };
+    delete visible.class;
+    return visible;
+}
+
+/**
+ * Returns the ids of the classes of the diagram that need a layout.
+ *
+ * @param {Array} diagramNodes the diagram nodes
+ * @returns {Array<string>} the ids of the classes that need a layout
+ */
+export function classesNeedingLayout(diagramNodes) {
+    return diagramNodes
+        .filter(node => node.type !== LABEL_NODE_TYPE && needsLayout(node))
+        .map(node => node.id);
+}
+
+/**
+ * Returns the ids of the edges of the diagram that need a layout.
+ *
+ * @param {Array} diagramEdges the diagram edges
+ * @returns {Array<string>} the ids of the edges that need a layout
+ */
+export function edgesNeedingLayout(diagramEdges) {
+    return diagramEdges.filter(needsLayout).map(edge => edge.id);
+}
+
+/**
+ * Returns whether every class of the diagram needs a layout, so that the whole diagram has to be
+ * laid out.
+ *
+ * @param {Array} diagramNodes the diagram nodes
+ * @returns {boolean} whether the diagram has classes and none of them is laid out
+ */
+export function needsFullLayout(diagramNodes) {
     const classNodes = diagramNodes.filter(
         node => node.type !== LABEL_NODE_TYPE,
     );
-    return (
-        classNodes.length > 0 &&
-        classNodes.every(node => node.position.x === 0 && node.position.y === 0)
-    );
+    return classNodes.length > 0 && classNodes.every(needsLayout);
 }
 
 /**

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.dl.ClassPositionDTO;
+import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.api.dto.rendering.svelteflow.SvelteFlowDTO;
 import org.rdfarchitect.api.dto.rendering.svelteflow.sub.NodeDTO;
@@ -122,6 +123,7 @@ class LazyDiagramLayoutTest {
                         node -> {
                             assertThat(node.getPosition().getX()).isZero();
                             assertThat(node.getPosition().getY()).isZero();
+                            assertThat(node.getData().isNeedsLayout()).isTrue();
                         });
     }
 
@@ -146,6 +148,49 @@ class LazyDiagramLayoutTest {
                         .orElseThrow();
         assertThat(gadget.getPosition().getX()).isEqualTo(120.0F);
         assertThat(gadget.getPosition().getY()).isEqualTo(340.0F);
+        assertThat(gadget.getData().isNeedsLayout()).isFalse();
+        assertThat(nodes)
+                .filteredOn(node -> !node.getId().equals(gadgetUUID))
+                .allSatisfy(node -> assertThat(node.getData().isNeedsLayout()).isTrue());
+    }
+
+    @Test
+    void getRenderingData_classAddedWithoutAPosition_marksItAsNotLaidOut() {
+        var packageUUID = onlyPackageUUID();
+        var gadgetUUID = nodeUUID("Gadget", renderPackage(packageUUID));
+        classLayoutService.createClassLayoutData(
+                graphIdentifier,
+                PackageDTO.builder()
+                        .uuid(packageUUID)
+                        .label("gadgets")
+                        .prefix("http://example.org#")
+                        .build(),
+                "Gadget",
+                gadgetUUID,
+                null);
+
+        assertThat(diagramExists(packageUUID)).isTrue();
+        assertThat(needsLayout(packageUUID, gadgetUUID)).isTrue();
+    }
+
+    @Test
+    void getRenderingData_classMovedToTheOrigin_marksItAsLaidOut() {
+        var packageUUID = onlyPackageUUID();
+        var gadgetUUID = nodeUUID("Gadget", renderPackage(packageUUID));
+        sendPosition(packageUUID, gadgetUUID, 120.0F, 80.0F);
+
+        sendPosition(packageUUID, gadgetUUID, 0.0F, 0.0F);
+
+        assertThat(needsLayout(packageUUID, gadgetUUID)).isFalse();
+    }
+
+    private boolean needsLayout(UUID packageUUID, UUID classUUID) {
+        return renderPackage(packageUUID).stream()
+                .filter(node -> node.getId().equals(classUUID))
+                .findFirst()
+                .orElseThrow()
+                .getData()
+                .isNeedsLayout();
     }
 
     private UUID onlyPackageUUID() {

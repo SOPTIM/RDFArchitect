@@ -19,8 +19,10 @@ package org.rdfarchitect.services.update.classes;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
+import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
+import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedDTO;
 import org.rdfarchitect.api.dto.ClassUMLAdaptedMapper;
 import org.rdfarchitect.api.dto.dl.ClassLayoutPositionDTO;
@@ -28,6 +30,8 @@ import org.rdfarchitect.api.dto.packages.PackageDTO;
 import org.rdfarchitect.api.dto.packages.PackageMapper;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.database.inmemory.diagrams.ClassInDiagram;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMClass;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
@@ -37,6 +41,7 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSSubClassOf;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.update.CIMUpdates;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.services.ChangeDescriptions;
@@ -51,7 +56,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -106,6 +115,8 @@ public class UpdateClassService
             var graph = ctx.getRdfGraph();
             var oldClass = CIMResourceUtils.findClassToSave(graph, newClass.getUuid());
             var oldClassUri = oldClass.getURI();
+            var oldPropertyUris = propertyUrisByUuid(graph, oldClassUri);
+            var oldRanges = RetargetedAssociations.rangesOf(graph, oldClassUri);
 
             var cimClass = classMapper.toCIMObject(newClass);
             if (newClass.getFurtherSuperClasses() == null) {
@@ -134,9 +145,13 @@ public class UpdateClassService
                         graphIdentifier.workspaceName(),
                         CrossProfileUtils.mergedUuid(oldClassUri),
                         CrossProfileUtils.mergedUuid(newClassUri),
-                        newClassUri);
+                        newClassUri,
+                        renamedProperties(oldPropertyUris, propertyUrisByUuid(graph, newClassUri)),
+                        diagramsShowing(transaction, oldClassUri));
             }
 
+            RetargetedAssociations.forgetCourseOfRetargeted(
+                    transaction, graphIdentifier.schemaName(), oldRanges, oldClassUri, newClassUri);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(describeClassUpdate(oldClassUri, cimClass.getUri().getSuffix()));
         }
@@ -163,6 +178,85 @@ public class UpdateClassService
                 .map(uri -> new RDFSSubClassOf(uri, new RDFSLabel(uri.getSuffix(), "en")))
                 .forEach(result::add);
         return result;
+    }
+
+    /**
+     * The workspace diagrams that still show a class with the given IRI after a rename, e.g. one of
+     * a profile it was not renamed in. They keep the layout for it, and the renamed class is placed
+     * there as a new one.
+     */
+    private static Set<UUID> diagramsShowing(WorkspaceTransaction transaction, String classUri) {
+        var diagrams = new HashSet<UUID>();
+        if (definedInAnySchema(transaction, classUri)) {
+            diagrams.add(transaction.crossProfileDiagramId());
+        }
+        transaction
+                .diagrams()
+                .forEach(
+                        (diagramUUID, diagram) -> {
+                            if (diagram.getClasses().stream()
+                                    .anyMatch(shown -> hasUri(transaction, shown, classUri))) {
+                                diagrams.add(diagramUUID);
+                            }
+                        });
+        return diagrams;
+    }
+
+    /**
+     * A diagram may still name a class or a schema that no longer exists; it then shows neither.
+     */
+    private static boolean hasUri(
+            WorkspaceTransaction transaction, ClassInDiagram shown, String classUri) {
+        if (!transaction.schemaNames().contains(shown.getSchemaName())) {
+            return false;
+        }
+        var model =
+                ModelFactory.createModelForGraph(
+                        transaction.graph(shown.getSchemaName()).getRdfGraph());
+        return model.contains(model.getResource(classUri), RDFA.uuid, shown.getUuid().toString());
+    }
+
+    private static boolean definedInAnySchema(WorkspaceTransaction transaction, String classUri) {
+        var uri = new URI(classUri);
+        return transaction.schemaNames().stream()
+                .anyMatch(
+                        schemaName ->
+                                CIMResourceUtils.containsClass(
+                                        transaction.graph(schemaName).getRdfGraph(), uri));
+    }
+
+    /** The IRIs of the properties of a class, such as its association ends, by their UUID. */
+    private static Map<String, String> propertyUrisByUuid(Graph graph, String classUri) {
+        var model = ModelFactory.createModelForGraph(graph);
+        var uris = new HashMap<String, String>();
+        model.listSubjectsWithProperty(RDFS.domain, model.getResource(classUri))
+                .forEachRemaining(
+                        property -> {
+                            var uuid = property.getProperty(RDFA.uuid);
+                            if (uuid != null && property.isURIResource()) {
+                                uris.put(uuid.getString(), property.getURI());
+                            }
+                        });
+        return uris;
+    }
+
+    /**
+     * The merged UUIDs of the properties whose IRI changed with their class, e.g. association ends
+     * named after it, mapped to the merged UUIDs of their new IRIs.
+     */
+    private static Map<UUID, UUID> renamedProperties(
+            Map<String, String> oldUris, Map<String, String> newUris) {
+        var renamed = new HashMap<UUID, UUID>();
+        oldUris.forEach(
+                (uuid, oldUri) -> {
+                    var newUri = newUris.get(uuid);
+                    if (newUri != null && !newUri.equals(oldUri)) {
+                        renamed.put(
+                                CrossProfileUtils.mergedUuid(oldUri),
+                                CrossProfileUtils.mergedUuid(newUri));
+                    }
+                });
+        return renamed;
     }
 
     /** Names a rename by both names, since that is the change the reader will be looking for. */

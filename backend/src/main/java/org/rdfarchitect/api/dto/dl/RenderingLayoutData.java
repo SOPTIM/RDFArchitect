@@ -26,6 +26,7 @@ import org.rdfarchitect.dl.queries.select.DLObjectFetcher.EdgePoints;
 import org.rdfarchitect.dl.queries.select.DLObjectFetcher.LabelKey;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -41,4 +42,7 @@ public class RenderingLayoutData {
     Map<LabelKey, DiagramObjectPoint> labelLayoutingData;
 
     Map<EdgeKey, EdgePoints> edgeLayoutingData;
+
+    /** The edges of the diagram that were never laid out and have no points. */
+    Set<EdgeKey> edgesNeedingLayout;
 }
