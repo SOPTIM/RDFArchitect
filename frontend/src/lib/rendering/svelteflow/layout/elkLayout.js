@@ -15,8 +15,10 @@
  *
  */
 
-import ElkWorkerURL from "elkjs/lib/elk-worker.js?url";
-import ELK from "elkjs/lib/elk.bundled.js"; //keep this import! the 'elkjs' import has a bug
+import ELK from "elkjs/lib/elk-api.js";
+import ElkWorkerURL from "elkjs/lib/elk-worker.min.js?url";
+
+import { LAYOUT_SPACING } from "./layoutConfig.js";
 
 const LAYOUT_OPTIONS = {
     //BASE
@@ -43,12 +45,16 @@ const LAYOUT_OPTIONS = {
     "elk.layered.highDegreeNodes.threshold": "10",
 
     //SPACING
-    "elk.layered.spacing.edgeEdgeBetweenLayers": "20",
-    "elk.spacing.edgeNode": "40",
-    "elk.spacing.edgeEdge": "20",
-    "elk.layered.spacing.nodeNodeBetweenLayers": "80",
-    "elk.spacing.nodeNode": "60",
-    "elk.spacing.nodeSelfLoop": "50",
+    "elk.layered.spacing.edgeEdgeBetweenLayers": String(
+        LAYOUT_SPACING.edgeToEdgeBetweenLayers,
+    ),
+    "elk.spacing.edgeNode": String(LAYOUT_SPACING.edgeToClass),
+    "elk.spacing.edgeEdge": String(LAYOUT_SPACING.edgeToEdge),
+    "elk.layered.spacing.nodeNodeBetweenLayers": String(
+        LAYOUT_SPACING.betweenLayers,
+    ),
+    "elk.spacing.nodeNode": String(LAYOUT_SPACING.classToClass),
+    "elk.spacing.nodeSelfLoop": String(LAYOUT_SPACING.selfLoop),
 };
 
 /**
@@ -72,6 +78,16 @@ function initializeELK() {
         });
     }
     return elk;
+}
+
+/**
+ * Starts the layout worker, so that the first layout does not have to wait for it to load. A
+ * failure is ignored here, since the next layout reports it.
+ */
+export function prewarmLayout() {
+    initializeELK()
+        ?.knownLayoutAlgorithms()
+        .catch(() => {});
 }
 
 /**
