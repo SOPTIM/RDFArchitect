@@ -481,6 +481,48 @@ describe("EdgeLayoutPersistence", () => {
         });
     });
 
+    test("saveDiagramLayout_requestFails_resolvesToFalse", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const { persistence } = persistenceFor([edge("e")]);
+        updateDiagramLayout.mockResolvedValueOnce({ error: { status: 500 } });
+
+        const failed = await persistence.saveDiagramLayout({ allEdges: true });
+        const saved = await persistence.saveDiagramLayout({ allEdges: true });
+
+        expect([failed, saved]).toEqual([false, true]);
+    });
+
+    test("saveDiagramLayout_keepalive_isSentAtOnceAlthoughAnEarlierRequestIsRunning", async () => {
+        const { state, persistence } = persistenceFor([edge("e")]);
+        updateDiagramLayout.mockReturnValueOnce(new Promise(() => {}));
+        persistence.saveDiagramLayout({ allEdges: true });
+        await settle();
+
+        state.edges = [withPoints(state.edges[0], [createBendPoint(5, 5)])];
+        persistence.saveDiagramLayout({ classes: [], keepalive: true });
+
+        expect(updateDiagramLayout).toHaveBeenCalledTimes(2);
+        expect(updateDiagramLayout.mock.calls[1][0].keepalive).toBe(true);
+    });
+
+    test("saveDiagramLayout_editedEdgeSavedBeforeItIsRerouted_sendsBothInOrder", async () => {
+        const { state, persistence } = persistenceFor([edge("e")]);
+        state.edges = [withPoints(state.edges[0], [createBendPoint(5, 5)])];
+        persistence.saveAll();
+        state.edges = [withPoints(state.edges[0], [createBendPoint(9, 9)])];
+
+        await persistence.saveDiagramLayout({
+            edgeIds: new Set(["e"]),
+            action: "REROUTE_EDGE",
+        });
+
+        expect(sentEdges(updateEdgeLayouts)[0].points[0].x).toBe(5);
+        expect(sentEdges(updateDiagramLayout).edges[0].points[0].x).toBe(9);
+        expect(updateEdgeLayouts.mock.invocationCallOrder[0]).toBeLessThan(
+            updateDiagramLayout.mock.invocationCallOrder[0],
+        );
+    });
+
     test("saveDiagramLayout_edgeIdsGiven_savesOnlyThoseEdgesAndKeepsTheOthersForTheirOwnSave", async () => {
         const routed = edge("routed");
         const other = edge("other");

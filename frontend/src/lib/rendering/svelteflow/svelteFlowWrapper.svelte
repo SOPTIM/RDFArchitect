@@ -107,6 +107,7 @@
     import {
         edgesNotReroutedToast,
         FULL_LAYOUT_FAILED_TOAST,
+        LAYOUT_NOT_SAVED_TOAST,
         layoutClassesToast,
         PARTIAL_LAYOUT_FAILED_TOAST,
         RESET_LAYOUT_TOAST,
@@ -210,6 +211,7 @@
     let lastDragPositions = new Map();
     /** The moved classes whose edges are being rerouted, saved once the routes are there. */
     let movedClassesBeingRerouted = null;
+    let destroyed = false;
     let classBounds = new Map();
     let classBoundsDiagramId = null;
     let dockingPointsCheckPending = false;
@@ -398,6 +400,7 @@
     });
 
     onDestroy(() => {
+        destroyed = true;
         saveMoveBeingRerouted();
         edgeLayouts.dispose();
         eventStack.removeEvent(selection.escapeClearSelection);
@@ -415,6 +418,7 @@
     }
 
     function saveEdgeLayoutsOnPageHide() {
+        saveMoveBeingRerouted({ keepalive: true });
         edgeLayouts.saveAll({ keepalive: true });
     }
 
@@ -692,6 +696,9 @@
     }
 
     function handleNodeDragStart({ nodes: draggedNodes }) {
+        if (userSettings.get("rerouteEdgesOfMovedClasses", false)) {
+            edgeLayouts.saveAll();
+        }
         edgeLayouts.beginNodeDrag();
         lastDragPositions.clear();
         for (const node of draggedNodes) {
@@ -741,10 +748,11 @@
         saveMovedClasses(movedClasses);
     }
 
-    function saveMovedClasses(movedClasses) {
+    function saveMovedClasses(movedClasses, { keepalive = false } = {}) {
         edgeLayouts.saveDiagramLayout({
             classes: toClassPositionDTOs(movedClasses),
             labels: labelLayout.manuallyPlacedLabelsOf(movedClasses),
+            keepalive,
         });
     }
 
@@ -772,11 +780,11 @@
 
     /**
      * Saves a move whose edges are still being rerouted without the routes, e.g. before another
-     * diagram is shown, so the move is not lost.
+     * diagram is shown or the page is left, so the move is not lost.
      */
-    function saveMoveBeingRerouted() {
+    function saveMoveBeingRerouted({ keepalive = false } = {}) {
         if (movedClassesBeingRerouted) {
-            saveMovedClasses(movedClassesBeingRerouted);
+            saveMovedClasses(movedClassesBeingRerouted, { keepalive });
             movedClassesBeingRerouted = null;
         }
     }
@@ -833,17 +841,21 @@
      *
      * @param {object} [options]
      * @param {boolean} [options.reset] whether the user asked for it with **Reset Layout**, which
-     *     names the step in the history and shows a toast
+     *     names the step in the history and shows a toast. Otherwise the layout is automatic and no
+     *     step of its own. Edge points not saved yet are saved first, so an undo brings them back.
      */
     export async function applyELKLayout({ reset = false } = {}) {
         if (!isLoading) isLoading = true;
         layouted = true;
+        if (reset) {
+            edgeLayouts.saveAll();
+        }
         const laidOutInput = inputNodes;
         try {
             const [{ nodes: layoutedNodes, layoutedEdges }] = await Promise.all(
                 [layoutDiagram(classNodes, edges), refreshReadOnlyState()],
             );
-            if (inputNodes !== laidOutInput) {
+            if (isOutdated(laidOutInput)) {
                 return;
             }
             nodes = layoutedNodes.map(laidOut);
@@ -852,26 +864,24 @@
                 layoutedEdges,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
             ).map(laidOut);
-            edgeLayouts.saveDiagramLayout({
+            const saved = edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
                 allEdges: true,
+                automatic: !reset,
                 action: reset ? "RESET_LAYOUT" : null,
             });
             labelLayout.sync(nodes, edges);
             await tick();
             await fitViewIncludingEdgePoints();
             if (reset) {
-                toastStore.success(
-                    RESET_LAYOUT_TOAST.title,
-                    RESET_LAYOUT_TOAST.description,
-                );
+                showLayoutResult(saved, RESET_LAYOUT_TOAST);
             }
         } catch (error) {
             // The diagram keeps the positions it has; leaving the spinner up would only look
             // like a layout that never finishes.
             console.error("Laying out the diagram failed:", error);
-            if (inputNodes !== laidOutInput) {
+            if (isOutdated(laidOutInput)) {
                 return;
             }
             toastStore.error(
@@ -887,12 +897,18 @@
         }
     }
 
+    /** Whether another diagram was loaded or this one was closed since a layout was started. */
+    function isOutdated(laidOutInput) {
+        return destroyed || inputNodes !== laidOutInput;
+    }
+
     /**
      * Places the given classes into the current layout and routes their edges and the given edges,
      * while every other class keeps its position, see {@link computePartialLayout}. The diagram is
      * blocked with the loading overlay meanwhile, like during {@link applyELKLayout}; a call while a
      * layout is running is ignored. The result is saved in one request, so it is one step in the
-     * history. A result that finishes after another diagram was loaded is dropped.
+     * history. Edge points not saved yet are saved first, so an undo brings them back. A result that
+     * finishes after another diagram was loaded is dropped.
      *
      * @param {object} options what to lay out
      * @param {Iterable<string>} [options.classIds] the ids of the classes to place; they have to be
@@ -901,8 +917,8 @@
      * @param {string} [options.action] the layout action the user started, which names the step
      *     in the history
      * @param {Array<string>} [options.actionClasses] the classes the action was started on
-     * @returns {Promise<{positions: Map, routes: Map} | null>} the result, or null if nothing was
-     *     laid out
+     * @returns {Promise<{positions: Map, routes: Map, saved: Promise<boolean>} | null>} the result
+     *     and whether it could be saved, or null if nothing was laid out
      */
     export async function applyPartialLayout({
         classIds = [],
@@ -913,7 +929,20 @@
         if (isLoading) {
             return null;
         }
+        edgeLayouts.saveAll();
         return runPartialLayout({ classIds, edgeIds, action, actionClasses });
+    }
+
+    /** Shows the toast of a layout action once its result is saved, or that saving it failed. */
+    async function showLayoutResult(saved, successToast) {
+        if (await saved) {
+            toastStore.success(successToast.title, successToast.description);
+        } else {
+            toastStore.error(
+                LAYOUT_NOT_SAVED_TOAST.title,
+                LAYOUT_NOT_SAVED_TOAST.description,
+            );
+        }
     }
 
     function classLabel(classId) {
@@ -932,8 +961,7 @@
             actionClasses: [edge.source, edge.target],
         });
         if (result) {
-            const toast = rerouteEdgeToast(edge, classLabel);
-            toastStore.success(toast.title, toast.description);
+            showLayoutResult(result.saved, rerouteEdgeToast(edge, classLabel));
         }
     }
 
@@ -973,11 +1001,10 @@
             actionClasses: classIds,
         });
         if (result) {
-            const toast = rerouteAllEdgesToast(
-                classIds.map(classLabel),
-                edgeIds.length,
+            showLayoutResult(
+                result.saved,
+                rerouteAllEdgesToast(classIds.map(classLabel), edgeIds.length),
             );
-            toastStore.success(toast.title, toast.description);
         }
     }
 
@@ -994,11 +1021,13 @@
             actionClasses: classIds,
         });
         if (result) {
-            const toast = layoutClassesToast(
-                classIds.map(classLabel),
-                result.routes.size,
+            showLayoutResult(
+                result.saved,
+                layoutClassesToast(
+                    classIds.map(classLabel),
+                    result.routes.size,
+                ),
             );
-            toastStore.success(toast.title, toast.description);
         }
     }
 
@@ -1086,7 +1115,9 @@
                         : false,
                     refreshReadOnlyState(),
                 ]);
-            if (inputNodes !== laidOutInput) {
+            const moveAlreadySaved =
+                movedClasses.length > 0 && !movedClassesBeingRerouted;
+            if (isOutdated(laidOutInput) || moveAlreadySaved) {
                 return null;
             }
             movedClassesBeingRerouted = null;
@@ -1104,10 +1135,11 @@
                 routes,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
             ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
+            let saved = null;
             if (redoPossible) {
                 edgeLayouts.acceptWithoutSaving(previousEdges, edges);
             } else {
-                savePartialLayout({
+                saved = savePartialLayout({
                     movedClasses,
                     positions,
                     routes,
@@ -1123,9 +1155,9 @@
                     "Routing the edges took too long, so the new classes are placed and their edges drawn straight. Reset Layout lays out the whole diagram anew.",
                 );
             }
-            return { positions, routes };
+            return { positions, routes, saved };
         } catch (error) {
-            if (inputNodes !== laidOutInput) {
+            if (isOutdated(laidOutInput)) {
                 console.error(
                     "Placing classes or routing edges failed:",
                     error,
@@ -1173,7 +1205,7 @@
         const resetLabels = labelLayout.resetPositionsOfEdges(
             new Set(routes.keys()),
         );
-        edgeLayouts.saveDiagramLayout({
+        return edgeLayouts.saveDiagramLayout({
             classes: toClassPositionDTOs(classesToSave),
             labels: [
                 ...resetLabels,

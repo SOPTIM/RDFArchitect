@@ -21,6 +21,13 @@ export const RESET_LAYOUT_TOAST = {
     description: "The diagram was laid out anew.",
 };
 
+/** Shown when the result of a layout action could not be saved. */
+export const LAYOUT_NOT_SAVED_TOAST = {
+    title: "Layout not saved",
+    description:
+        "The new layout is shown, but could not be saved. It is lost when the diagram is reloaded.",
+};
+
 /** Shown when the full layout fails. */
 export const FULL_LAYOUT_FAILED_TOAST = {
     title: "Layout failed",
