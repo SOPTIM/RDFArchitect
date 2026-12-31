@@ -35,10 +35,10 @@
 
     let classes = $derived(classEditorContext.classes);
     let readonly = $derived(classEditorContext.readOnly);
-    let selectedIri = $derived.by(() => {
-        const cls = classEditorContext.getClassByUuid(superClass.value);
-        return cls ? cls.prefix + cls.label : superClass.value;
-    });
+    let selectedIri = $derived(
+        classEditorContext.getClassByUuid(superClass.value)?.iri ??
+            superClass.value,
+    );
     let furtherNames = $derived(
         furtherSuperClasses
             .map(({ prefix, label }) => prefix + label)
@@ -80,7 +80,7 @@
             resources={classes}
             namespaces={classEditorContext.namespaces}
             getValue={cls => cls.uuid}
-            getIri={cls => cls.prefix + cls.label}
+            getIri={cls => cls.iri}
             findByValue={classEditorContext.getClassByUuid}
             callOnChange={newSuperClass => (superClass.value = newSuperClass)}
             {readonly}

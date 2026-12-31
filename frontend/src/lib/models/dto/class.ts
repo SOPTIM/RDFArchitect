@@ -24,6 +24,7 @@ import { SuperClass } from "./super-class";
 export class Class {
     constructor({
         uuid = null,
+        iri = null,
         prefix = null,
         label = null,
         superClass = null,
@@ -35,6 +36,7 @@ export class Class {
         enumEntries = [],
     }: {
         uuid?: string | null;
+        iri?: string | null;
         prefix?: string | null;
         label?: string | null;
         superClass?;
@@ -46,6 +48,7 @@ export class Class {
         enumEntries?: [];
     } = {}) {
         this.uuid = uuid;
+        this.iri = iri;
         this.prefix = prefix;
         this.label = label;
         this.superClass =
@@ -68,6 +71,9 @@ export class Class {
     }
 
     uuid: string | null;
+
+    /** The IRI as the backend names it. The label can differ from its last part. */
+    iri: string | null;
 
     prefix: string | null;
 

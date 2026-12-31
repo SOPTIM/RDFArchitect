@@ -734,6 +734,9 @@
             },
             "type" : "array"
           },
+          "iri" : {
+            "type" : "string"
+          },
           "label" : {
             "type" : "string"
           },

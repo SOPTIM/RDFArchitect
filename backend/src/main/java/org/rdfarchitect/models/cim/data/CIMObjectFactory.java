@@ -74,7 +74,7 @@ public class CIMObjectFactory {
 
     /**
      * Returns every object once. An object with several values for a property spans several rows.
-     * Which row is used depends only on the values, so the editor and a save see the same one.
+     * Which row is used depends only on the values, not on the order of the rows.
      */
     private static <T> List<T> firstPerKey(
             List<T> rows, Function<T, Object> key, Comparator<T> order) {
@@ -92,13 +92,24 @@ public class CIMObjectFactory {
      * @return the class, or {@code null} if there are no results
      */
     public static CIMClass createSingleCIMClass(ResultSet classResultSet) {
-        var rows = createObjectList(classResultSet, CIMObjectFactory::createCIMClass);
-        var classes =
-                firstPerKey(
-                        rows,
-                        CIMClass::getUri,
-                        Comparator.comparing(CIMClass::getLabel, SHOWN_LABEL_FIRST));
+        var classes = createCIMClassList(classResultSet);
         return classes.isEmpty() ? null : classes.getFirst();
+    }
+
+    /**
+     * Creates a List of {@link CIMClass CIMClasses} with one entry per class. Of several labels,
+     * the English one is used, otherwise one without a language, otherwise the first in
+     * alphabetical order.
+     *
+     * @param classResultSet {@link ResultSet} with results bound to variables from {@link
+     *     CIMQueryVars CIMQueryVars}.
+     * @return a list containing {@link CIMClass CIMClasses}, in the order of the rows.
+     */
+    public static List<CIMClass> createCIMClassList(ResultSet classResultSet) {
+        return firstPerKey(
+                createObjectList(classResultSet, CIMObjectFactory::createCIMClass),
+                CIMClass::getUri,
+                Comparator.comparing(CIMClass::getLabel, SHOWN_LABEL_FIRST));
     }
 
     /**

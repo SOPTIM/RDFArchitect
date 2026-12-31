@@ -58,7 +58,7 @@ type Variant = "all" | "internalOnly";
 
 type VariantState = AsyncSlot<ClassUmlAdaptedDto[]>;
 
-type ClassDtoWithMetadata = ClassUmlAdaptedDto & { _detailsLoaded?: boolean };
+type ClassDtoWithMetadata = ClassUmlAdaptedDto & { _detailsLoaded?: true };
 
 type GraphClassState = {
     all: VariantState;
@@ -180,6 +180,19 @@ function createClassStore() {
         return setGraphState(state, key, { ...current, [variant]: next });
     }
 
+    // Whether a class is saved under an IRI other than the one in the store.
+    function changesIri(
+        key: GraphKey,
+        classUUID: string,
+        cls: ClassUmlAdaptedDto,
+    ): boolean {
+        const { all, internalOnly } = getGraphState(get(store), key);
+        const stored =
+            findInVariant(all.data, classUUID) ??
+            findInVariant(internalOnly.data, classUUID);
+        return !!stored?.iri && stored.iri !== `${cls.prefix}${cls.label}`;
+    }
+
     // Apply a transformation to a single class (if it exists) in both variants.
     function mutateClassInPlace(
         key: GraphKey,
@@ -201,48 +214,6 @@ function createClassStore() {
                     data: nextList,
                     fetchedAt: Date.now(),
                     error: null,
-                };
-            };
-
-            return setGraphState(s, key, {
-                all: apply(current.all),
-                internalOnly: apply(current.internalOnly),
-            });
-        });
-    }
-
-    // Other classes name a class by its IRI, for example as superclass. After a rename their
-    // details are loaded again, so that saving one of them does not write the old IRI back.
-    function dropDetailsOnRename(
-        key: GraphKey,
-        classUUID: string,
-        renamed: ClassUmlAdaptedDto,
-    ) {
-        update(s => {
-            const current = s.byGraph.get(key);
-            if (!current) return s;
-
-            const apply = (variant: VariantState): VariantState => {
-                const previous =
-                    variant.data && findInVariant(variant.data, classUUID);
-                if (
-                    !variant.data ||
-                    !previous ||
-                    (previous.prefix === renamed.prefix &&
-                        previous.label === renamed.label)
-                ) {
-                    return variant;
-                }
-                return {
-                    ...variant,
-                    data: variant.data.map(c =>
-                        getId(c) === classUUID
-                            ? c
-                            : ({
-                                  ...c,
-                                  _detailsLoaded: false,
-                              } as ClassDtoWithMetadata),
-                    ),
                 };
             };
 
@@ -497,12 +468,16 @@ function createClassStore() {
         }
 
         const key = makeGraphKey(workspaceName, schemaName);
-        dropDetailsOnRename(key, classUUID, cls);
-        mutateClassInPlace(key, classUUID, prev => ({
-            ...prev,
-            ...cls,
-            uuid: classUUID,
-        }));
+        if (changesIri(key, classUUID, cls)) {
+            // Other classes in the store name this class by its IRI, for example as superclass.
+            invalidateGraph(workspaceName, schemaName);
+        } else {
+            mutateClassInPlace(key, classUUID, prev => ({
+                ...prev,
+                ...cls,
+                uuid: classUUID,
+            }));
+        }
         // A CGMES 2.4.15 profile names itself on a class, and the navigation reads that name.
         graphStore.invalidateWorkspace(workspaceName);
         console.log(`${LOG_PREFIX} Replaced class classUUID="${classUUID}"`);

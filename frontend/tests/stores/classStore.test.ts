@@ -430,8 +430,35 @@ describe("ClassStore", () => {
             expect(all?.find(c => c.uuid === "uuid-1")?.label).toBe("Updated");
         });
 
+        test("replaceClass_savedUnderOtherIri_loadsClassesAgain", async () => {
+            const original = {
+                ...makeClass("uuid-1", "Bereich"),
+                iri: "http://example.org#DemoZone",
+            };
+            const saved = { ...original, iri: "http://example.org#Bereich" };
+            vi.mocked(api.getClassList)
+                .mockResolvedValueOnce(ok([original]))
+                .mockResolvedValueOnce(ok([saved]));
+            vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));
+            await store.getClasses(WORKSPACE, GRAPH);
+
+            await store.replaceClass(
+                WORKSPACE,
+                GRAPH,
+                "uuid-1",
+                makeClass("uuid-1", "Bereich"),
+            );
+
+            const classes = await store.getClasses(WORKSPACE, GRAPH);
+            expect(classes).toEqual([saved]);
+        });
+
         test("replaceClass_renamedClass_loadsDetailsOfOtherClassesAgain", async () => {
-            const parent = makeClass("uuid-1", "Parent");
+            const parent = {
+                ...makeClass("uuid-1", "Parent"),
+                prefix: "http://example.org#",
+                iri: "http://example.org#Parent",
+            };
             const child = makeClass("uuid-2", "Child");
             const renamed = { ...parent, label: "Renamed" };
             vi.mocked(api.getClassList).mockResolvedValue(ok([parent, child]));

@@ -23,19 +23,24 @@ export enum DataTypeTypes {
 
 export class DataType {
     constructor({
+        iri = null,
         prefix = null,
         label = null,
         type = DataTypeTypes.UNKNOWN,
     }: {
+        iri?: string | null;
         prefix?: string | null;
         label?: string | null;
         type?: string | DataTypeTypes;
     } = {}) {
+        this.iri = iri;
         this.prefix = prefix;
         this.label = label;
         this.type = type as DataTypeTypes;
     }
 
+    /** The IRI as the backend names it. The label can differ from its last part. */
+    iri: string | null;
     prefix: string;
     label: string;
     type: DataTypeTypes;

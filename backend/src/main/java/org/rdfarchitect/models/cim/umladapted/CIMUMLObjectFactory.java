@@ -82,7 +82,7 @@ public class CIMUMLObjectFactory {
     }
 
     /**
-     * Creates a List of {@link CIMClassUMLAdapted CIMClasses} .
+     * Creates a List of {@link CIMClassUMLAdapted CIMClasses} with one entry per class.
      *
      * @param classQueryResultSet {@link ResultSet} with results bound to variables from {@link
      *     CIMQueryVars CIMQueryVars}.
@@ -91,11 +91,8 @@ public class CIMUMLObjectFactory {
     public static List<CIMClassUMLAdapted> createCIMClassUMLAdaptedList(
             ResultSet classQueryResultSet) {
         var classObjectList = new ArrayList<CIMClassUMLAdapted>();
-        while (classQueryResultSet.hasNext()) {
-            classObjectList.add(
-                    new CIMClassUMLAdapted(
-                            CIMObjectFactory.createCIMClass(classQueryResultSet.next())));
-        }
+        CIMObjectFactory.createCIMClassList(classQueryResultSet)
+                .forEach(cimClass -> classObjectList.add(new CIMClassUMLAdapted(cimClass)));
         return classObjectList;
     }
 }

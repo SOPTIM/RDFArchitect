@@ -1,0 +1,50 @@
+PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX uml:  <http://iec.ch/TC57/NonStandard/UML#>
+PREFIX ex:   <http://example.org#>
+
+ex:Child
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "Child"@en ;
+    rdfs:subClassOf           ex:DemoZone ;
+    <http://example.org#uuid> "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e41" .
+
+ex:Child.size
+    rdf:type          rdf:Property ;
+    rdfs:label        "size"@en ;
+    rdfs:domain       ex:Child ;
+    cims:stereotype   uml:attribute ;
+    cims:multiplicity cims:M:0..1 ;
+    cims:dataType     ex:Two .
+
+ex:Child.two
+    rdf:type             rdf:Property ;
+    rdfs:label           "two"@en ;
+    rdfs:domain          ex:Child ;
+    rdfs:range           ex:Two ;
+    cims:multiplicity    cims:M:0..1 ;
+    cims:AssociationUsed "Yes" ;
+    cims:inverseRoleName ex:Two.child .
+
+ex:DemoZone
+    rdf:type   rdfs:Class ;
+    rdfs:label "Zone"@fr , "Bereich"@de .
+
+ex:Neutral
+    rdf:type   rdfs:Class ;
+    rdfs:label "Anders"@de , "Neutral" .
+
+ex:Two
+    rdf:type                  rdfs:Class ;
+    rdfs:label                "Zwei"@de , "Two"@en , "Deux"@fr ;
+    <http://example.org#uuid> "6f3c2d1e-5b4a-4c3d-9e8f-7a6b5c4d3e42" .
+
+ex:Two.child
+    rdf:type             rdf:Property ;
+    rdfs:label           "child"@en ;
+    rdfs:domain          ex:Two ;
+    rdfs:range           ex:Child ;
+    cims:multiplicity    cims:M:0..n ;
+    cims:AssociationUsed "No" ;
+    cims:inverseRoleName ex:Child.two .

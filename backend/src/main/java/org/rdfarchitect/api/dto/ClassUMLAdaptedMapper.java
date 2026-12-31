@@ -46,6 +46,7 @@ public interface ClassUMLAdaptedMapper {
 
     ClassUMLAdaptedMapper INSTANCE = Mappers.getMapper(ClassUMLAdaptedMapper.class);
 
+    @Mapping(target = "iri", source = "uri")
     @Mapping(target = "prefix", source = "uri.prefix")
     @Mapping(target = "label", source = "label.value")
     @Mapping(target = "comment", source = "comment.value")
@@ -74,6 +75,7 @@ public interface ClassUMLAdaptedMapper {
         }
         var superClass = superClasses.getFirst();
         return ClassUMLAdaptedDTO.builder()
+                .iri(superClass.getUri().toString())
                 .prefix(superClass.getUri().getPrefix())
                 .label(superClass.getUri().getSuffix())
                 .build();

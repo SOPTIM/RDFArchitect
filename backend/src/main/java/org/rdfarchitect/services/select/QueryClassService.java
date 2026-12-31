@@ -102,6 +102,7 @@ public class QueryClassService
         return ClassUMLAdaptedDTO.builder()
                 .uuid(UUID.fromString(classUUID))
                 .external(true)
+                .iri(uri.toString())
                 .prefix(uri.getPrefix())
                 .label(uri.getSuffix())
                 .stereotypes(List.of())

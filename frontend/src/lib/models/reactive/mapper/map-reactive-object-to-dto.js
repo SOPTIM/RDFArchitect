@@ -77,6 +77,11 @@ export function mapReactiveClassToClassDto(
     };
 }
 
+/** Names a class the way the backend reads it: prefix and label form the IRI. */
+function mapClassReference(cls) {
+    return { prefix: cls.prefix, label: cls.iri.slice(cls.prefix.length) };
+}
+
 /** Lists the superclasses by IRI, like the backend, which returns the first one as superClass. */
 function mapSuperClasses(cls, getClassByUuid) {
     const further = cls.furtherSuperClasses ?? [];
@@ -95,7 +100,7 @@ function mapSuperClasses(cls, getClassByUuid) {
 function mapSelectedSuperClass(uuidOrIri, getClassByUuid) {
     const known = getClassByUuid(uuidOrIri);
     if (known) {
-        return { prefix: known.prefix, label: known.label };
+        return mapClassReference(known);
     }
     const label = uriSuffix(uuidOrIri);
     const prefix = uuidOrIri.slice(0, uuidOrIri.length - label.length);
@@ -145,13 +150,11 @@ export function mapReactiveAttributeToAttributeDto(
     const datatype = getDatatypeByUri(attribute.datatype);
     const uri = new URI(attribute.datatype);
 
-    const dtoDatatype = datatype
-        ? {
-              prefix: datatype.prefix,
-              label: datatype.label,
-              type: datatype.type,
-          }
-        : { prefix: uri.prefix, label: uri.suffix, type: "UNKNOWN" };
+    const dtoDatatype = {
+        prefix: uri.prefix,
+        label: uri.suffix,
+        type: datatype?.type ?? "UNKNOWN",
+    };
     return {
         uuid: attribute.uuid,
         label: attribute.label,
@@ -240,11 +243,7 @@ export function mapReactiveAssociationToAssociationDto(
         prefix: cls.namespace,
         type: "RANGE",
     };
-    const targetClassDTO = {
-        label: targetClass.label,
-        prefix: targetClass.prefix,
-        type: "RANGE",
-    };
+    const targetClassDTO = { ...mapClassReference(targetClass), type: "RANGE" };
     return {
         from: {
             uuid: association.uuid,
