@@ -471,8 +471,11 @@
             </Pane>
             <ShaclPropertySpecificDialog
                 bind:showDialog={propertyShaclRulesDialog.showDialog}
+                {workspaceName}
+                {schemaName}
+                classUuid={propertyShaclRulesDialog.classUuidOverride ??
+                    classUuid}
                 property={propertyShaclRulesDialog.property}
-                classUuidOverride={propertyShaclRulesDialog.classUuidOverride}
             />
         {/if}
     </Splitpanes>

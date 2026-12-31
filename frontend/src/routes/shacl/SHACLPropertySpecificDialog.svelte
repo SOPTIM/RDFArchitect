@@ -26,7 +26,6 @@
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { ReactiveAttribute } from "$lib/models/reactive/models/reactive-attribute.svelte.js";
     import TurtleEditor from "$lib/monaco/TurtleEditor.svelte";
-    import { editorState } from "$lib/sharedState.svelte.js";
 
     import { followFileLink } from "./constraintsFiles.js";
     import ConstraintsLoadStatus from "./ConstraintsLoadStatus.svelte";
@@ -34,8 +33,10 @@
 
     let {
         showDialog = $bindable(),
+        workspaceName,
+        schemaName,
+        classUuid,
         property,
-        classUuidOverride = null,
     } = $props();
 
     /** The SHACL shapes of the property, loaded each time the dialog opens. */
@@ -48,31 +49,14 @@
     /** Whose namespaces are shown: a file id, or "generated". */
     let shownNamespaces = $state(null);
 
-    let classWorkspaceName = $derived(
-        editorState.selectedClassWorkspace.getValue() ??
-            editorState.selectedWorkspace.getValue(),
-    );
-    let classSchemaName = $derived(
-        editorState.selectedClassGraph.getValue() ??
-            editorState.selectedGraph.getValue(),
-    );
-
     function onClose() {
         showGeneratedShacl = false;
         shownNamespaces = null;
     }
 
     async function fetchShacl(propertyUUID) {
-        const schemaPath = {
-            workspaceName: classWorkspaceName,
-            schemaName: classSchemaName,
-        };
-        const path = {
-            ...schemaPath,
-            classUUID:
-                classUuidOverride ??
-                editorState.selectedClass.getProperty("id"),
-        };
+        const schemaPath = { workspaceName, schemaName };
+        const path = { ...schemaPath, classUUID: classUuid };
         const [{ data, error }, namespaces] = await Promise.all([
             property instanceof ReactiveAttribute
                 ? getAttributeShacl({
@@ -150,7 +134,7 @@
                 onclick={event =>
                     followFileLink(
                         event,
-                        classWorkspaceName,
+                        workspaceName,
                         () => (showDialog = false),
                     )}
             >
