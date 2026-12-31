@@ -28,8 +28,11 @@
     import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
 
     import ClassEntry from "./ClassEntry.svelte";
+    import { compareByLabel } from "./packageNavigationUtils.svelte.js";
 
     let { workspaceNavEntry, crossProfileID, readonly = false } = $props();
+
+    const NO_SCHEMA = { id: null };
 
     let isOpen = $state(false);
     let classes = $state([]);
@@ -42,13 +45,46 @@
                 DiagramType.CROSS_PROFILE,
     );
 
-    $effect(() => async () => {
+    const classNavEntries = $derived(
+        classes
+            .map(cls => ({
+                id: cls.uuid,
+                label: cls.label,
+                tooltip: cls.label,
+                parent: {
+                    id: crossProfileID,
+                    open: () => selectMergedView(),
+                },
+            }))
+            .sort(compareByLabel),
+    );
+    const rangeSiblings = $derived(
+        classNavEntries.map(classNavEntry => ({
+            classNavEntry,
+            graphNavEntry: NO_SCHEMA,
+        })),
+    );
+
+    $effect(() => {
         forceReloadTrigger.subscribe();
-        const diagram = await crossProfileStore.getDiagram(
-            workspaceNavEntry.label,
-        );
-        classes = diagram?.classes ?? [];
+        if (!isOpen) {
+            classes = [];
+            return;
+        }
+
+        const cancellation = { cancelled: false };
+        loadClasses(workspaceNavEntry.label, cancellation);
+
+        return () => {
+            cancellation.cancelled = true;
+        };
     });
+
+    async function loadClasses(workspaceName, cancellation) {
+        const diagram = await crossProfileStore.getDiagram(workspaceName);
+        if (cancellation.cancelled) return;
+        classes = diagram?.classes ?? [];
+    }
 
     function selectMergedView() {
         // Always overwritten, so that a schema the user left long ago does not
@@ -76,7 +112,7 @@
         level={1}
         label="Merged View"
         icon={faObjectGroup}
-        hasChildren={classes.length > 0}
+        hasChildren
         expanded={isOpen}
         isSelected={isMergedViewSelected}
         onclick={() => {
@@ -86,22 +122,15 @@
     />
 </div>
 
-{#if isOpen && classes.length > 0}
+{#if isOpen && classNavEntries.length > 0}
     <div class="flex w-full flex-col items-stretch gap-[0.1rem]">
-        {#each classes as cls (cls.uuid)}
+        {#each classNavEntries as classNavEntry (classNavEntry.id)}
             <ClassEntry
                 {workspaceNavEntry}
                 diagramId={editorState.selectedDiagram.getProperty("id")}
-                graphNavEntry={{ id: null }}
-                classNavEntry={{
-                    id: cls.uuid,
-                    label: cls.label,
-                    tooltip: cls.label,
-                    parent: {
-                        id: crossProfileID,
-                        open: () => selectMergedView(),
-                    },
-                }}
+                graphNavEntry={NO_SCHEMA}
+                {classNavEntry}
+                {rangeSiblings}
                 classType={ClassType.MERGED_CLASS}
                 diagramType={DiagramType.CROSS_PROFILE}
                 {readonly}

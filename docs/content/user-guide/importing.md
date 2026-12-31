@@ -8,7 +8,7 @@ Bring schemas into a workspace: from RDFS files, from a Git repository, or from 
 
 Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). The RDFS and XMI imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
-Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
+Other imports have their own pages: constraints files in [SHACL](/user-guide/shacl#import), workspace files (`.rdfa`) in [Saving Workspaces](/user-guide/saving-workspaces).
 
 ## Import a schema (RDFS) {#rdfs-import}
 
@@ -24,44 +24,85 @@ Other imports have their own pages: custom SHACL in [SHACL](/user-guide/shacl), 
 
 - Without a workspace chosen, the import goes into the workspace `default`.
 - A schema is named after its file without the extension. Characters not allowed in a schema name become `_` ([Schema names](/user-guide/structuring-schemas#manage-schemas)). A name already taken gets a number appended.
+- Importing a schema or opening a `.rdfa` workspace removes language tags from `rdfs:comment` values and stores those comments as `xsd:string`. Other comment datatypes stay unchanged.
+- A schema with an IRI or a blank node as `rdfs:comment` is not imported.
 - **Cancel** stops after the current file. The files read up to then are still imported.
 - Closing the dialog while the import runs works like **Cancel**.
 - If the files declare a prefix differently from the workspace, the dialog asks how to resolve it: [Prefix conflicts](/user-guide/namespaces#prefix-conflicts).
 - At the end the dialog lists files that could not be read, and properties that were imported but are not shown in the editor (properties without the CIM attribute stereotype or association data).
+- Properties that name their class only through `schema:domainIncludes`: [below](#domain-includes).
 - A read-only workspace takes no imports ([Read-only workspaces](/user-guide/structuring-schemas#read-only)).
+
+### Properties with schema:domainIncludes {#domain-includes}
+
+Some vocabularies, such as DatasetMetadata, name the class of a property through `schema:domainIncludes` instead of `rdfs:domain`. The namespaces `https://schema.org/` and `http://schema.org/` are both read.
+
+- The editor shows such a property in the class it names.
+- With several classes, the property is shown in only one of them: the first by IRI that the schema defines. The import lists these properties as warnings.
+- If the schema defines none of the classes, or the property has neither `cims:dataType` nor `rdfs:range`, the property is kept but not shown. The import lists it as a warning. `schema:rangeIncludes` is kept but not used as a type.
+- If a property has both predicates, `rdfs:domain` decides.
+- Deleting the class moves the property to the next class it names. It is deleted if there is none. An association moves if **Keep** is selected for it in the [delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages), which is the default.
+- Exports contain `schema:domainIncludes` as imported and no added `rdfs:domain`, also after the property was edited. Renaming a class, or choosing another target for the inverse association, changes it there too.
 
 ## Import a workspace from Git {#git-import}
 
-Creates a new workspace from the RDFS files in a folder of a Git repository. Open it with:
+Create a new workspace from a saved workspace file or the schemas in a Git folder. Open the wizard from any of these locations.
 
 - **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs)
 - **File > Import > Workspace from Git...**
 - **Create Workspace from Git** in the empty editor
 
-**Fields:**
+1. **Repository** — Paste the HTTP(S) clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Use a URL without credentials, query or fragment. For a private repository enter a read-only access token in **Token**. Choose **Next** to list the branches.
+2. **Branch** — The repository's default branch is selected when available. Start typing to replace the preselection and filter the list without matching case. Click the field or press the down arrow to open the list. It shows at most 100 branches at a time; keep typing to find the others. Select the branch with its exact spelling. Choose **Next** to download the selected branch without its history.
+3. **Folder** — Select a folder or enter its path, for example `CGMES/RDFS`. An empty path selects the repository root. Choose **Next**.
+4. **Workspace name** — Check the suggested name or enter your own. Choose **Create Workspace**.
 
-- **Name:** the name of the new workspace. Suggested from the last folder of **Path**, or from the repository name if **Path** is empty, until you edit it.
-- **Repository URL:** the `https://` or `http://` clone URL, for example `https://github.com/entsoe/CGMES-AP.git`. Works with every Git host that serves Git over HTTP(S), unless the administrator allows only some hosts. A URL with a user name, token, query (`?...`) or fragment (`#...`) is refused; enter the token in **Token**.
-- **Branch:** empty for the default branch of the repository.
-- **Path:** the folder in the repository, for example `CGMES/RDFS`. Empty for the repository root.
-- **Token:** a personal or project access token, only for private repositories. Works with GitHub and GitLab, not with Bitbucket Cloud. Use a token that can only read this one repository.
+Press **Enter** in a text field to continue or on a focused button to activate it. Use **Back** to return one step or **Edit** to jump to a completed step. A name you entered stays in place when you change folders. Continuing with a different repository URL clears the branch and the folder.
 
-**Behavior:**
+A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape**.
 
-- Only the newest commit of the branch is fetched, without history.
-- Imported are the schema files (same formats as the [RDFS import](#rdfs-import)) and `.zip` archives directly in **Path**. Subfolders and other files are ignored.
-- The token is sent to the RDFArchitect server with this import only. RDFArchitect does not store it: not in the browser, not in the workspace, not in workspace files. If the browser offers to save it as a password, decline. With an `http://` URL, the dialog warns that the token is sent unencrypted to the Git host.
-- While the repository is read, the dialog shows **Reading the repository...**. **Cancel** stops reading.
-- After the files are read, the import works like the [RDFS import](#rdfs-import): progress, [prefix conflicts](/user-guide/namespaces#prefix-conflicts) and **Cancel**.
-- A cancelled or failed import, or one that imports no schema, leaves no workspace behind.
+**Finding a folder**
 
-**Errors** are shown in the dialog next to the fields, and no workspace is created:
+- Type in **Folder** to filter the tree or paste a full path. Outer slashes are optional. Upper and lower case only matter if several folders differ in nothing else. Clear the field or select the repository root to remove the filter.
+- Click a folder to select its exact path, including any leading or trailing spaces. A single click keeps it open or closed. Double-click the folder or click its arrow to expand or collapse it.
+- While filtering, the tree hides files in folders shown only as parents. Select a parent to include its files in the tree until the next search.
+- Grey folders contain no matching files of their own. You can expand them to reach subfolders, but cannot select them for import.
+- Each count covers only files directly in that folder. Each ZIP counts once. The preview checks extensions only. The import checks file contents after you choose **Create Workspace**.
+- When you change branches, the wizard keeps the selected folder if it still has candidates. Otherwise it selects the only folder with candidates, if there is just one. The workspace name defaults to the last path segment or the repository name for the root.
+- When you return to the folder step, the tree is filtered by the selected folder.
+- A very large branch (more than 100,000 files and folders) is not listed. Enter the folder path yourself. An empty path selects the repository root. The import then reads the newest commit of the branch.
+- The import reads the displayed commit, even if the branch moves. The preview expires after ten minutes or when another branch preview replaces it in the same session. Reload the branch with **Next** in the branch step.
 
-- the URL is refused (see **Repository URL**)
+**What gets imported**
+
+- If the folder contains one [workspace file](/user-guide/saving-workspaces#workspace-files) (`.rdfa`), the wizard shows its name. RDFArchitect opens that file with its schemas, diagrams, layouts and custom SHACL. The new workspace links to the selected Git revision.
+- For each saved schema, the import checks the RDFS file with the same name before the extension. For example, `Equipment` matches `Equipment.rdf`. Names are case-sensitive. The comparison skips additional schemas, ZIP archives and dataset formats such as TriG and N-Quads.
+- Matching graphs need no message. An `rdf:XMLLiteral` comment matches an `xsd:string` comment if their text, including any XML markup, is identical. Differences in whitespace and language tags still count.
+- If only the `Package_` prefix differs in package names or labels, the summary shows an information note. Other differences and missing, unreadable, ambiguous or not comparable files produce warnings. The saved schema is kept in every case.
+- If the folder contains several workspace files, choose another folder or move each workspace into its own folder in Git.
+- If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
+
+**Access and import**
+
+- Editing or clearing the repository URL keeps the token. Clear or replace it before choosing **Next** if the new repository uses different credentials. Closing the dialog clears the token.
+- Tokens work with GitHub and GitLab. Bitbucket Cloud requires a different user name. The browser sends the token to the RDFArchitect server to list branches and fetch the selected branch. RDFArchitect does not persist the token. Decline any browser prompt to save it. With an `http://` URL the token travels unencrypted to the Git host.
+- Subfolders are excluded. Closing the dialog, creating an empty workspace or continuing to XMI releases the preview.
+- Closing the dialog requests cancellation, even while the import is starting. The dialog stays open until the result is available. Shortcuts cannot open a second dialog during this time.
+- When **Checking RDFS files** appears, the workspace is already imported. You can no longer cancel. Review the results and choose **Close** to open the workspace.
+- You can rename or delete a workspace imported from a `.rdfa` file once the comparison finishes.
+- A saved workspace can be empty. An import of individual schemas must complete with at least one schema.
+- All supported files in the selected folder count toward the [Git import size limit](/admin-guide/configuration#git-import), including files skipped during comparison.
+
+**Errors** that prevent workspace creation appear in the dialog.
+
+- the URL is refused (see **Repository**)
 - the repository does not exist or cannot be accessed: a private repository without a token, or a token that is invalid or lacks access
 - the branch or the folder does not exist
-- the folder holds no schema files
+- two folder paths or two importable files in one folder have the same decoded name. Rename one of them in Git and reload the branch
+- the folder contains no supported files
+- the workspace file is invalid or incompatible. The dialog lists the problems and stops the import, even if the folder contains valid RDFS files
 - the Git host cannot be reached, or the server does not allow it
+- the server has no space for another preview. Try again later
 - the repository is too large, or fetching it takes too long. The limits are set by the server administrator ([Git import](/admin-guide/configuration#git-import)).
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
@@ -110,4 +151,4 @@ Such an attribute keeps its type as a dangling reference. Importing the package 
 ## Limitations
 
 - Uploads are limited to 256 MB by default; a server administrator can raise the limit ([Upload size](/admin-guide/configuration#upload-size)). A CGMES profile has a few MB.
-- XMI import: multiple inheritance is not supported. A class with several superclasses keeps all of them on import, but editing the class can lose all superclasses except one.
+- A class with several superclasses keeps all of them on import. The class editor changes one of them at a time ([Class](/user-guide/editing-classes#class)).

@@ -31,7 +31,6 @@
         isInvalidNamespace,
     } from "$lib/models/reactive/validity-rules/validityFunctions.js";
     import { classStore } from "$lib/stores/classStore.ts";
-    import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
     import { packageStore } from "$lib/stores/packageStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
@@ -259,7 +258,6 @@
             className: form.className,
         });
         updateEditorSelection(form, classUUID);
-        crossProfileStore.invalidateWorkspace(form.workspaceName);
     }
 
     async function newClass() {

@@ -29,6 +29,7 @@ import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.sparql.graph.PrefixMappingReadOnly;
+import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabaseConnection;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.SchemaIri;
@@ -40,6 +41,8 @@ import org.rdfarchitect.models.changelog.HistoryPosition;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphSourceBuilderImpl;
 
@@ -69,6 +72,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
     public boolean createDatasetIfAbsent(String workspaceName) {
         lock.lock();
         try {
+            SessionContext.requireWorkspaceAvailable(workspaceName);
             return workspaces.putIfAbsent(workspaceName, new Workspace(workspaceName)) == null;
         } finally {
             lock.unlock();
@@ -79,6 +83,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
     public void deleteDataset(String workspaceName) {
         lock.lock();
         try {
+            SessionContext.requireWorkspaceAvailable(workspaceName);
             workspaces.remove(workspaceName);
         } finally {
             lock.unlock();
@@ -92,6 +97,8 @@ public class SessionDataStoreImpl implements SessionDataStore {
             if (oldWorkspaceName.equals(newWorkspaceName)) {
                 return;
             }
+            SessionContext.requireWorkspaceAvailable(oldWorkspaceName);
+            SessionContext.requireWorkspaceAvailable(newWorkspaceName);
             assertThatDatasetExists(oldWorkspaceName);
             if (workspaces.containsKey(newWorkspaceName)) {
                 throw new ResourceConflictException(
@@ -172,6 +179,11 @@ public class SessionDataStoreImpl implements SessionDataStore {
         return workspace(workspaceName).currentChangeId();
     }
 
+    @Override
+    public boolean isWorkspaceEmpty(String workspaceName) {
+        return workspace(workspaceName).isEmpty();
+    }
+
     private Workspace workspace(String workspaceName) {
         var workspace = findWorkspace(workspaceName);
         if (workspace == null) {
@@ -223,9 +235,12 @@ public class SessionDataStoreImpl implements SessionDataStore {
         final String schemaName = graphIdentifier.schemaName();
         assertThatGraphExists(graphIdentifier);
         try (var transaction = beginTransaction(workspaceName, ReadWrite.READ)) {
+            var graph =
+                    CIMModifyingUtils.copyWithoutInternalStatements(
+                            transaction.graph(schemaName).getRdfGraph());
             var graphSource =
                     new GraphSourceBuilderImpl()
-                            .setGraph(transaction.graph(schemaName).getRdfGraph())
+                            .setGraph(graph)
                             .setGraphName(SchemaIri.of(schemaName))
                             .build();
             databaseConnection.insertGraph(graphSource, workspaceName);
@@ -235,6 +250,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
     private void clearGraphCollections() {
         lock.lock();
         try {
+            workspaces.keySet().forEach(SessionContext::requireWorkspaceAvailable);
             workspaces.clear();
         } finally {
             lock.unlock();
@@ -264,6 +280,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
         try {
             var matchingDataset = findSnapshotName(databaseConnection.listDatasets(), base64Token);
             if (matchingDataset != null) {
+                SessionContext.requireWorkspaceAvailable(matchingDataset);
                 var dataset = fetchDataset(databaseConnection, matchingDataset);
                 workspaces.put(matchingDataset, new Workspace(matchingDataset, dataset));
             }
@@ -301,7 +318,9 @@ public class SessionDataStoreImpl implements SessionDataStore {
         while (queryResultSet.hasNext()) {
             var graphIri = queryResultSet.next().get(graphVar).asNode().getURI();
             var graph = fetchGraph(databaseConnection, workspaceName, graphIri);
-            dataset.addNamedModel(graphIri, ModelFactory.createModelForGraph(graph));
+            var model = ModelFactory.createModelForGraph(graph);
+            DerivedDomainUtils.deriveDomains(model);
+            dataset.addNamedModel(graphIri, model);
         }
         return dataset;
     }

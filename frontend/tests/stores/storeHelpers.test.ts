@@ -209,6 +209,22 @@ describe("loadSlot", () => {
             expect(r1).toEqual(["shared"]);
             expect(r2).toEqual(["shared"]);
         });
+
+        test("loadSlot_invalidatedWhileLoading_keepsTheLateResultOutOfTheCache", async () => {
+            const store = makeStore();
+            let resolveLate!: (v: { data: string[] }) => void;
+            const late = runLoadSlot(
+                store,
+                () => new Promise(resolve => (resolveLate = resolve)),
+            );
+            store.set(createEmptySlot());
+
+            await runLoadSlot(store, async () => ({ data: ["fresh"] }));
+            resolveLate({ data: ["stale"] });
+            await late;
+
+            expect(get(store).data).toEqual(["fresh"]);
+        });
     });
 
     // -------------------------------------------------------------------------

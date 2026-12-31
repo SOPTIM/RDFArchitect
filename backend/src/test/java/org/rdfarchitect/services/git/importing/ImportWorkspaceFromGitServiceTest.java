@@ -20,28 +20,52 @@ package org.rdfarchitect.services.git.importing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
+import org.apache.jena.query.ReadWrite;
+import org.apache.jena.riot.RDFFormat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.rdfarchitect.api.dto.git.GitImportRequestDTO;
 import org.rdfarchitect.api.dto.git.GitImportRequestMapper;
+import org.rdfarchitect.api.dto.git.GitPreviewRequestDTO;
+import org.rdfarchitect.config.AppVersionResolver;
+import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.exception.database.ResourceConflictException;
+import org.rdfarchitect.exception.git.GitImportException;
+import org.rdfarchitect.git.GitBrowsePort;
+import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
 import org.rdfarchitect.git.GitFile;
 import org.rdfarchitect.git.GitFolder;
 import org.rdfarchitect.git.GitRepositoryPort;
+import org.rdfarchitect.git.GitSource;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
+import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.git.GitLink;
+import org.rdfarchitect.rdf.graph.GraphUtils;
+import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
+import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
+import org.rdfarchitect.services.select.QueryGraphService;
 import org.rdfarchitect.services.update.graph.ImportGraphsService;
 import org.rdfarchitect.services.update.graph.ImportJobService;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.ImportJobStatus;
 import org.rdfarchitect.services.update.graph.ImportJobUseCase.JobState;
+import org.rdfarchitect.services.update.graph.ImportOutcome.WorkspaceImported;
+import org.springframework.core.io.ClassPathResource;
 
+import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -55,7 +79,7 @@ class ImportWorkspaceFromGitServiceTest {
     private static final String WORKSPACE = "ws";
 
     private static final GitImportRequestDTO REQUEST =
-            new GitImportRequestDTO("https://example.com/profiles.git", "main", "RDFS", null);
+            new GitImportRequestDTO("https://example.com/profiles.git", "main", "RDFS", null, null);
 
     private static final String CIM16_SCHEMA =
             """
@@ -66,8 +90,15 @@ class ImportWorkspaceFromGitServiceTest {
             """;
 
     private static final Set<JobState> RUNNING_STATES =
-            EnumSet.of(JobState.READING_SOURCE, JobState.RUNNING, JobState.SCANNING_PREFIXES);
+            EnumSet.of(
+                    JobState.READING_SOURCE,
+                    JobState.RUNNING,
+                    JobState.SCANNING_PREFIXES,
+                    JobState.CHECKING_SCHEMAS);
 
+    private final GitBrowsePort git = mock(GitBrowsePort.class);
+    private final GitPreviewStore previews = new GitPreviewStore(new GitImportProperties());
+    private final GitBrowseService browse = new GitBrowseService(git, previews);
     private DatabasePort database;
     private ImportJobService jobService;
 
@@ -77,12 +108,171 @@ class ImportWorkspaceFromGitServiceTest {
         var schemaConfig = new SchemaConfig();
         schemaConfig.setNamespaces(Map.of("cim", "http://iec.ch/TC57/CIM100#"));
         database = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(schemaConfig));
-        jobService = new ImportJobService(new ImportGraphsService(database), null, null, database);
+        jobService =
+                new ImportJobService(
+                        new ImportGraphsService(database),
+                        null,
+                        new ImportWorkspaceService(database),
+                        database);
     }
 
     @AfterEach
     void tearDown() {
+        previews.shutdown();
         SessionContext.clear();
+    }
+
+    @Test
+    void importWorkspaceFromGit_previewBelongsToSession_importsOnlyOnceFromThatSession() {
+        var id = UUID.randomUUID();
+        var source = new GitSource(URI.create(REQUEST.repositoryUrl()), "main", "RDFS");
+        var snapshot = mock(GitSnapshot.class);
+        when(git.preview(any(), any(), any())).thenReturn(snapshot);
+        var file = new GitFile("Profile.ttl", CIM16_SCHEMA.getBytes(StandardCharsets.UTF_8));
+        when(snapshot.readFolder("RDFS"))
+                .thenReturn(new GitFolder("main", "RDFS", "1".repeat(40), List.of(file)));
+        browse.previewGitBranch(
+                id, new GitPreviewRequestDTO(REQUEST.repositoryUrl(), " main ", null));
+
+        SessionContext.setSessionId("session-b");
+        browse.discardGitPreview(id);
+        assertThatThrownBy(() -> previews.consume(id, source))
+                .isInstanceOf(GitImportException.class);
+        SessionContext.setSessionId("session-a");
+        var request = new GitImportRequestDTO(REQUEST.repositoryUrl(), " main ", "RDFS", null, id);
+        var jobId =
+                service(folderWith("Unused.ttl", "invalid"))
+                        .importWorkspaceFromGit(WORKSPACE, request);
+        assertThat(awaitFinished(jobId).state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.getGitLink(WORKSPACE).commitId()).isEqualTo("1".repeat(40));
+        assertThatThrownBy(() -> previews.consume(id, source))
+                .isInstanceOf(GitImportException.class);
+    }
+
+    @Test
+    void importWorkspaceFromGit_workspaceOnly_restoresSavedDiagramAndLinksRevision()
+            throws IOException {
+        var resource =
+                new ClassPathResource(
+                        "org/rdfarchitect/services/archive/workspace-format-1.0.rdfa");
+        var status = importFolder(new GitFile("Saved.RDFA", resource.getContentAsByteArray()));
+
+        assertThat(status.state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.getGitLink(WORKSPACE).workspaceFileName()).isEqualTo("Saved.RDFA");
+        try (var tx = database.beginTransaction(WORKSPACE, ReadWrite.READ)) {
+            assertThat(tx.diagrams()).hasSize(1);
+        }
+    }
+
+    @Test
+    void importWorkspaceFromGit_mixedExports_warnsOnlyForAffectedSchemas() {
+        var names =
+                List.of(
+                        "Original",
+                        "Export",
+                        "Comment",
+                        "Language",
+                        "Unprefixed",
+                        "Changed",
+                        "Moved",
+                        "Missing",
+                        "Ambiguous",
+                        "Broken");
+        var schema =
+                CIM16_SCHEMA
+                        + """
+                @prefix cims: <%s> .
+                @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+                @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+                cim:Package_Grid a cims:ClassCategory ; rdfs:label "Grid"@en .
+                cim:Package_Grid rdfs:comment "<b>Grid</b>"^^xsd:string .
+                cim:Gadget rdfs:comment "See &lt;md:Model.created&gt;"^^xsd:string .
+                cim:Gadget rdfs:comment "Zero"^^xsd:string .
+                cim:Gadget.size a rdf:Property ; <https://schema.org/domainIncludes> cim:Gadget .
+                cim:Gadget cims:belongsToCategory cim:Package_Grid ; cim:property [ rdfs:label "Length" ] .
+                """
+                                .formatted(CIMS.namespace);
+        var twoLoadPackages =
+                schema
+                        + """
+                cim:Package_Load a cims:ClassCategory ; rdfs:label "Load"@en .
+                cim:Load a cims:ClassCategory ; rdfs:label "Load"@en .
+                """;
+        database.createDataset("original");
+        try (var tx = database.beginTransaction("original", ReadWrite.WRITE)) {
+            names.stream()
+                    .filter(name -> !name.equals("Moved"))
+                    .forEach(name -> tx.createGraph(name, turtle(schema)));
+            tx.createGraph("Moved", turtle(twoLoadPackages + "cim:Load rdfs:comment \"Peak\" ."));
+            tx.commitWithoutHistory();
+        }
+        database.setGitLink(
+                "original", new GitLink("https://example.com/old.git", "old", "", "abc"));
+        var archive =
+                new ExportWorkspaceService(database, new AppVersionResolver("test"))
+                        .exportWorkspace("original");
+        var rdf =
+                new QueryGraphService(database, null, null, null)
+                        .getSchema(new GraphIdentifier("original", "Export"), RDFFormat.RDFXML);
+        var status =
+                importFolder(
+                        new GitFile("Saved.rdfa", archive),
+                        file("Original.ttl", schema),
+                        file("Original.trig", schema),
+                        file("Comment.ttl", schema.replace("^^xsd:string", "^^rdf:XMLLiteral")),
+                        file("Language.ttl", schema.replace("^^xsd:string", "@en")),
+                        new GitFile("Export.rdf", rdf.toByteArray()),
+                        file("Unprefixed.ttl", schema.replace("Package_", "")),
+                        file(
+                                "Changed.ttl",
+                                schema.replace("Package_", "").replace("Length", "Width")),
+                        file(
+                                "Moved.ttl",
+                                twoLoadPackages + "cim:Package_Load rdfs:comment \"Peak\" ."),
+                        file("Missing.nq", "<urn:s> <urn:p> <urn:o> <urn:g> ."),
+                        file("Ambiguous.ttl", CIM16_SCHEMA),
+                        file("Ambiguous.rdf", ""),
+                        file("Broken.ttl", "invalid turtle"),
+                        file("Extra.ttl", CIM16_SCHEMA));
+
+        assertThat(status.state()).isEqualTo(JobState.COMPLETED);
+        assertThat(database.getGitLink(WORKSPACE).repositoryUrl())
+                .isEqualTo(REQUEST.repositoryUrl());
+        assertThat(database.listSchemaNames(WORKSPACE)).containsExactlyInAnyOrderElementsOf(names);
+        var outcome = (WorkspaceImported) status.outcome();
+        assertThat(outcome.info())
+                .containsExactlyInAnyOrder(
+                        "\"Export.rdf\" differs only in the use of the Package_ prefix.",
+                        "\"Unprefixed.ttl\" differs only in the use of the Package_ prefix.");
+        assertThat(outcome.notices())
+                .containsExactlyInAnyOrder(
+                        "\"Changed.ttl\" differs from the saved workspace.",
+                        "\"Language.ttl\" differs from the saved workspace.",
+                        "\"Moved.ttl\" differs from the saved workspace.",
+                        "No RDFS file was found for schema \"Missing\".",
+                        "Multiple RDFS files match schema \"Ambiguous\".",
+                        "Could not read \"Broken.ttl\".");
+        try (var tx = database.beginTransaction(WORKSPACE, ReadWrite.READ)) {
+            var saved = GraphUtils.deepCopy(tx.graph("Changed").getRdfGraph());
+            GraphUtils.removeUUIDs(saved);
+            CIMModifyingUtils.removeInternalStatements(saved);
+            assertThat(saved.isIsomorphicWith(turtle(schema))).isTrue();
+        }
+    }
+
+    @Test
+    void importWorkspaceFromGit_multipleWorkspaceFiles_rejectsFolder() {
+        var status = importFolder(file("First.rdfa", ""), file("Second.RDFA", ""));
+        assertThat(status.errorMessage()).contains("multiple .rdfa");
+        assertThat(database.listDatasets()).doesNotContain(WORKSPACE);
+    }
+
+    @Test
+    void importWorkspaceFromGit_invalidArchive_doesNotFallBackToSchemas() {
+        var status =
+                importFolder(file("Broken.rdfa", "invalid"), file("Profile.ttl", CIM16_SCHEMA));
+        assertThat(status.problems()).isNotEmpty();
+        assertThat(database.listDatasets()).doesNotContain(WORKSPACE);
     }
 
     @Test
@@ -149,16 +339,28 @@ class ImportWorkspaceFromGitServiceTest {
 
     private ImportWorkspaceFromGitService service(GitRepositoryPort gitRepositoryPort) {
         return new ImportWorkspaceFromGitService(
+                previews,
                 gitRepositoryPort,
                 database,
                 jobService,
                 Mappers.getMapper(GitImportRequestMapper.class));
     }
 
+    private ImportJobStatus importFolder(GitFile... files) {
+        return awaitFinished(service(folderWith(files)).importWorkspaceFromGit(WORKSPACE, REQUEST));
+    }
+
+    private static GitFile file(String name, String content) {
+        return new GitFile(name, content.getBytes(StandardCharsets.UTF_8));
+    }
+
     private static GitRepositoryPort folderWith(String fileName, String content) {
-        var file = new GitFile(fileName, content.getBytes(StandardCharsets.UTF_8));
+        return folderWith(file(fileName, content));
+    }
+
+    private static GitRepositoryPort folderWith(GitFile... files) {
         return (source, credentials, fileNameFilter, cancelled) ->
-                new GitFolder(source.branch(), source.path(), "0".repeat(40), List.of(file));
+                new GitFolder(source.branch(), source.path(), "0".repeat(40), List.of(files));
     }
 
     /** Waits until the job ends or asks about prefixes, which it does instead of ending. */

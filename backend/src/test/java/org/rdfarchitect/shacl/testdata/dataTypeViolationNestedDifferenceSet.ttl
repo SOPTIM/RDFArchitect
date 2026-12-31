@@ -1,0 +1,13 @@
+PREFIX ex:      <http://example.org/instances#>
+PREFIX cim:     <http://iec.ch/TC57/CIM100#>
+PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+ex:differenceSet a cim:DifferenceSet ;
+                 cim:DifferenceSet.forwardDifference [
+                     a cim:Difference ;
+                     cim:Difference.statement [ rdf:value "no type" ] ,
+                                              [ a cim:DifferenceSet ] ,
+                                              ex:statements ,
+                                              "a string" ] .
+
+ex:statements a cim:Statements .

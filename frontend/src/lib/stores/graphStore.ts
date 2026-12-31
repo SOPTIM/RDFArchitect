@@ -33,6 +33,7 @@ import {
 } from "../api/generated";
 import { PUBLIC_BACKEND_URL } from "../config/runtime";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
+import { crossProfileStore } from "./crossProfileStore";
 import { loadSlot } from "./storeHelpers";
 import { describeError } from "./storeLogging";
 import {
@@ -138,6 +139,8 @@ function createGraphStore() {
         }
 
         invalidateWorkspace(workspaceName);
+        // The classes of the merged diagram carry the names of their schemas.
+        crossProfileStore.invalidateWorkspace(workspaceName);
         console.log(
             `${LOG_PREFIX} Renamed graph "${oldSchemaName}" to "${newSchemaName}"`,
         );

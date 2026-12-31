@@ -28,6 +28,9 @@ If the class editor shows the same class, both editors work on the same unsaved 
 
 - **Label** and **Namespace** form the IRI of the class. The combination must be unique.
 - **Package** empty means the default package.
+- **Derived from** is the superclass. If a class has several, the field shows the first one by IRI and **Also derived from** lists the others.
+  - Changing or clearing the field replaces or removes only the superclass it shows. Saving keeps the others.
+  - After clearing the field and saving, it shows the next superclass.
 - **Abstract** marks the class as abstract. Use it instead of a stereotype.
 - **Stereotypes** suggests the stereotypes used in the schema and those the administrator configured ([Configuration](/admin-guide/configuration)).
 - A class with the `enumeration` stereotype has enum entries instead of attributes and associations.
@@ -46,7 +49,7 @@ If the class editor shows the same class, both editors work on the same unsaved 
 
 ## Constraints and comments
 
-- **Constraints** at the top of the editor, and the SHACL button in each property row, show the SHACL shapes of the class or property ([SHACL](/user-guide/shacl)).
+- **Constraints** at the top of the editor, and the SHACL button in each property row, show the generated SHACL shapes of the class or property and the shapes that the workspace's constraints files hold for it, read-only ([SHACL](/user-guide/shacl#class-and-property)).
 - The **Comment** field is AsciiDoc. **Preview** renders it.
 
 ## Validation and saving
@@ -58,4 +61,10 @@ Fields are checked while you type. **Save** stays disabled until all problems ar
 - a lower bound greater than the upper bound, or a bound that is not a whole number of 0 or more
 - a missing type or target
 
-Each save is one undoable step in the [history](/user-guide/history). Opening another class with unsaved changes asks whether to save or discard them. Deleting a class: [Delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages).
+A save is refused with a message, and the edits stay in the editor, if:
+
+- a new name is already taken by something the editor does not show
+- the class was deleted in the meantime, for example in another browser tab
+- an association was deleted together with its target class in the meantime
+
+Each save is one undoable step in the [history](/user-guide/history). Opening another class with unsaved changes asks whether to save or discard them; leaving for another page, such as the changelog or the [constraints page](/user-guide/shacl#page), asks whether to discard them. Deleting a class: [Delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages).

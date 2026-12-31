@@ -94,16 +94,18 @@ public sealed interface ImportOutcome {
      * What importing a workspace file wrote. The import keeps everything or nothing.
      *
      * @param schemaNames the names of the schemas that were imported, empty if nothing was kept
-     * @param notices what to know about the imported workspace file
+     * @param notices warnings about the workspace file or its source
+     * @param info additional information that needs no action
      * @param cancelled whether the import was stopped before anything was kept. A cancellation that
      *     comes after the workspace was stored leaves it stored, and this {@code false}
      */
-    record WorkspaceImported(List<String> schemaNames, List<String> notices, boolean cancelled)
+    record WorkspaceImported(
+            List<String> schemaNames, List<String> notices, List<String> info, boolean cancelled)
             implements ImportOutcome {
 
         /** What a workspace import that never ran produced. */
         static WorkspaceImported nothing() {
-            return new WorkspaceImported(List.of(), List.of(), false);
+            return new WorkspaceImported(List.of(), List.of(), List.of(), false);
         }
     }
 }

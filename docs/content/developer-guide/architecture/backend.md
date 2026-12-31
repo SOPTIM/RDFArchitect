@@ -20,7 +20,7 @@ flowchart TD
     svc["services/: service implementations"]
     dbp["database/DatabasePort"]
     snp["database/SnapshotPort"]
-    gitp["git/GitRepositoryPort"]
+    gitp["git/GitRepositoryPort and git/GitBrowsePort"]
     mem["database/inmemory/: InMemoryDatabaseAdapter"]
     fb["database/snapshots/: FallbackSnapshotAdapter"]
     http["database/implementations/http/: HttpConnectionImpl"]
@@ -64,9 +64,11 @@ Services live in `services/<feature>/`. One service implements several use cases
 - With `fuseki.enabled`, each new session loads all non-snapshot Fuseki datasets as workspaces (`DatasetSessionListener`). Configuration keys: [Configuration](/admin-guide/configuration#backend-settings).
 - Snapshots go through `SnapshotPort`: Fuseki first, in memory as fallback. Details: [Snapshots](/developer-guide/internals/snapshots).
 
-## The Git port {#git-port}
+## Git ports {#git-port}
 
-`git/GitRepositoryPort` is the only way to Git repositories. Its adapter is `git/jgit/JGitRepositoryAdapter`; JGit is used only in `git/jgit/`. Services use the domain types next to the port (`GitSource`, `GitCredentials`, `GitFolder`, `GitFile`). Where a workspace came from is stored as `models/git/GitLink` through `DatabasePort`, so that the database side does not depend on the Git port. Details: [Git Import](/developer-guide/internals/git-import).
+`git/GitRepositoryPort` reads a folder directly. `git/GitBrowsePort` lists branches and opens temporary snapshots for previews. `git/jgit/JGitRepositoryAdapter` implements both ports. Only code in `git/jgit/` uses JGit.
+
+`GitBrowseService` and `ImportWorkspaceFromGitService` share a `GitPreviewStore` in `services/git/importing/`. It manages one pending fetch or snapshot per session. The import job reads the selected folder from that snapshot and stores the workspace source as `models/git/GitLink` through `DatabasePort`. See [Git Import](/developer-guide/internals/git-import).
 
 ## REST controllers
 
@@ -90,6 +92,7 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 - Domain exceptions live in `exception/<area>/`.
 - An exception that needs a status other than 500 extends `ResponseStatusException` and sets its status.
 - `exception/handlers/GenericExceptionHandler` turns unexpected exceptions into a 500.
+- Servlet filters run outside of it: a filter that rejects a request calls `sendError` with the status instead of throwing.
 
 ## SPARQL templates
 
@@ -111,13 +114,13 @@ Controllers are thin. `WorkspaceRESTController` shows the skeleton.
 
 ## Import jobs {#import-jobs}
 
-Schema files (`GraphBulkContentRESTController`, and `GitImportRESTController` for files read from Git), Enterprise Architect XMI (`XmiImportRESTController`) and workspace files (`WorkspaceFileRESTController`) are imported as jobs (`ImportJobUseCase`, `ImportJob`):
+Schema files (`GraphBulkContentRESTController`), Enterprise Architect XMI (`XmiImportRESTController`), workspace files (`WorkspaceFileRESTController`) and Git folders (`GitImportRESTController`) use background jobs (`ImportJobUseCase`, `ImportJob`).
 
 - The upload returns a job id at once; the work runs in the background.
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
-- An import into a new workspace (`ImportIntoNewWorkspaceUseCase`, used by the Git import) deletes the workspace again if it is cancelled, fails or imports no schema.
+- Git import (`ImportIntoNewWorkspaceUseCase`) selects the import type after reading the folder. A workspace file is imported atomically and can hold zero schemas. A schema import keeps the new workspace only if it completes and stores at least one schema.
 
 ```mermaid
 stateDiagram-v2
@@ -126,6 +129,8 @@ stateDiagram-v2
     SCANNING_PREFIXES --> AWAITING_PREFIX_RESOLUTION: contested prefixes
     SCANNING_PREFIXES --> RUNNING: first file starts
     AWAITING_PREFIX_RESOLUTION --> RUNNING: PUT prefix-resolutions, or cancel
+    RUNNING --> CHECKING_SCHEMAS: Git workspace committed
+    CHECKING_SCHEMAS --> COMPLETED: comparison reported
     RUNNING --> COMPLETED: work done
     RUNNING --> CANCELLED: work done after a cancel
     RUNNING --> FAILED: exception or rejected workspace file

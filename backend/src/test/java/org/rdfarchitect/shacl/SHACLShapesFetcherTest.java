@@ -20,12 +20,15 @@ package org.rdfarchitect.shacl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.apache.jena.rdf.model.ModelFactory;
+import org.apache.jena.rdf.model.ResourceFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.Set;
 
 class SHACLShapesFetcherTest {
 
@@ -60,15 +63,53 @@ class SHACLShapesFetcherTest {
                                         Lang.TURTLE)
                                 .toGraph());
 
-        var shape = new SHACLShapesFetcher(shapes).getPropertyShape("urn:Shape");
+        var shape =
+                new SHACLShapesFetcher(shapes).getPropertyShape(shapes.getResource("urn:Shape"));
 
         assertThat(shape.getTriples()).contains("rdf:rest").contains("\"a\"");
     }
 
     @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "ex:A.b                                                            | true",
+                "[ sh:inversePath ex:B.a ]                                         | true",
+                "( ex:A.b rdf:type )                                               | true",
+                "[ sh:alternativePath ( ex:A.c ex:A.b ) ]                          | true",
+                "[ sh:alternativePath ( [ sh:inversePath ex:B.c ] [ sh:inversePath ex:B.a ] ) ]"
+                        + " | true",
+                "[ sh:alternativePath ( ex:A.c [ sh:inversePath ex:B.c ] ) ]       | false",
+                "[ sh:inversePath ex:A.b ]                                         | false",
+            })
+    void getPropertyShapesOfProperty_pathForm_findsTheShapeIfThePathReachesTheProperty(
+            String path, boolean found) {
+        var shapes =
+                RDFParser.fromString(
+                                """
+                                PREFIX sh:  <http://www.w3.org/ns/shacl#>
+                                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                                PREFIX ex:  <http://ex.org/cim#>
+                                <urn:Shape> sh:path %s ; sh:minCount 1 .
+                                """
+                                        .formatted(path),
+                                Lang.TURTLE)
+                        .toModel();
+
+        var propertyShapes =
+                new SHACLShapesFetcher(shapes)
+                        .getPropertyShapesOfProperty(
+                                "http://ex.org/cim#A.b", Set.of("http://ex.org/cim#B.a"));
+
+        assertThat(propertyShapes).hasSize(found ? 1 : 0);
+    }
+
+    @ParameterizedTest
     @CsvSource({"0.1, 0.1", "3, 3.0"})
     void getPropertyShape_numericOrder_returnsItsValue(String order, double expected) {
-        var propertyShape = fetcherForShapeWithOrder(order).getPropertyShape(SHAPE_URI);
+        var propertyShape =
+                fetcherForShapeWithOrder(order)
+                        .getPropertyShape(ResourceFactory.createResource(SHAPE_URI));
 
         assertThat(propertyShape.getOrder()).isEqualTo(expected);
     }
@@ -76,7 +117,9 @@ class SHACLShapesFetcherTest {
     @ParameterizedTest
     @ValueSource(strings = {"\"first\"", "\"abc\"^^xsd:decimal", "<http://ex.org/order>"})
     void getPropertyShape_invalidOrder_returnsZero(String order) {
-        var propertyShape = fetcherForShapeWithOrder(order).getPropertyShape(SHAPE_URI);
+        var propertyShape =
+                fetcherForShapeWithOrder(order)
+                        .getPropertyShape(ResourceFactory.createResource(SHAPE_URI));
 
         assertThat(propertyShape.getOrder()).isZero();
     }

@@ -30,6 +30,7 @@ import java.net.URI;
 import java.net.URL;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * The hosts JGit may connect to, from {@code git.import.allowed-hosts}. An empty list allows every
@@ -62,11 +63,27 @@ final class HostAllowlist {
     /** Returns the callback that makes JGit's HTTP connections check their host. */
     TransportConfigCallback transportConfig() {
         return transport -> {
-            if (!hosts.isEmpty() && transport instanceof TransportHttp http) {
-                http.setHttpConnectionFactory(
-                        new CheckingConnectionFactory(http.getHttpConnectionFactory()));
+            if (transport instanceof TransportHttp http) {
+                http.setHttpConnectionFactory(checking(http.getHttpConnectionFactory()));
             }
         };
+    }
+
+    /**
+     * Returns the callback that also limits how much JGit's HTTP connections read together and ends
+     * them once they are stopped.
+     */
+    TransportConfigCallback transportConfig(long maxBytes, BooleanSupplier stopped) {
+        return transport -> {
+            if (transport instanceof TransportHttp http) {
+                http.setHttpConnectionFactory(
+                        checking(new LimitingConnectionFactory(maxBytes, stopped)));
+            }
+        };
+    }
+
+    private HttpConnectionFactory checking(HttpConnectionFactory factory) {
+        return hosts.isEmpty() ? factory : new CheckingConnectionFactory(factory);
     }
 
     private boolean isAllowed(String host) {

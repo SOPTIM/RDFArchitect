@@ -19,14 +19,17 @@ package org.rdfarchitect.services.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.rdfarchitect.services.archive.ArchiveFiles.assertContainsEverythingOf;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 import static org.rdfarchitect.services.archive.ArchiveFiles.unzip;
 
+import org.apache.jena.query.ReadWrite;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
@@ -39,12 +42,20 @@ import org.rdfarchitect.services.update.graph.ImportProgressListener;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.UUID;
 
 /** Every release has to import this archive: never regenerate it. Deleting this test drops 1.1. */
 class WorkspaceArchiveFormat11CompatibilityTest {
 
     private static final String ARCHIVE = "workspace-format-1.1.rdfa";
+    private static final String HEADER = "61970-600-2_Header-AP-Voc-RDFS2020";
+    private static final GitLink GIT_LINK =
+            new GitLink(
+                    "https://git.example.com/profiles.git",
+                    "main",
+                    "rdfs",
+                    "0123456789abcdef0123456789abcdef01234567");
 
     private DatabasePort databasePort;
     private byte[] archive;
@@ -70,26 +81,46 @@ class WorkspaceArchiveFormat11CompatibilityTest {
         var result = importArchive();
 
         assertThat(result.notices()).isEmpty();
-        assertThat(result.importedSchemaNames())
-                .containsExactly("61970-600-2_Header-AP-Voc-RDFS2020");
-        assertThat(databasePort.getGitLink("imported"))
-                .isEqualTo(
-                        new GitLink(
-                                "https://git.example.com/profiles.git",
-                                "main",
-                                "rdfs",
-                                "0123456789abcdef0123456789abcdef01234567"));
+        assertThat(result.importedSchemaNames()).containsExactly(HEADER);
+        assertThat(databasePort.getGitLink("imported")).isEqualTo(GIT_LINK);
     }
 
     @Test
-    void keepsEverythingTheArchiveHolds() {
+    void
+            importWorkspace_formatOneOneArchive_keepsTheGitLinkAndTurnsCustomShaclIntoAConstraintsFile() {
         importArchive();
-
         var reexported =
                 new ExportWorkspaceService(databasePort, new AppVersionResolver("test"))
                         .exportWorkspace("imported");
+        new ImportWorkspaceService(databasePort)
+                .importWorkspace(
+                        "reimported",
+                        new ByteArrayInputStream(reexported),
+                        ImportProgressListener.NOOP);
 
-        assertContainsEverythingOf(unzip(archive), unzip(reexported));
+        var original = unzip(archive);
+        var customShacl = original.get("schemas/" + HEADER + "/shacl.ttl");
+        assertThat(constraintsFiles("imported"))
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.getName()).isEqualTo(HEADER + "-shacl.ttl");
+                            assertThat(turtle(file.text()).isIsomorphicWith(turtle(customShacl)))
+                                    .isTrue();
+                        });
+        assertThat(constraintsFiles("reimported")).isEqualTo(constraintsFiles("imported"));
+        assertThat(databasePort.getGitLink("reimported")).isEqualTo(GIT_LINK);
+        // A reader of format 1.1 requires every file of the archive, also an empty shacl.ttl.
+        original.replaceAll(
+                (path, content) ->
+                        path.endsWith("/" + WorkspaceArchiveFormat.SHACL) ? "" : content);
+        assertContainsEverythingOf(original, unzip(reexported));
+    }
+
+    private List<ConstraintsFile> constraintsFiles(String workspaceName) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            return List.copyOf(transaction.constraintsFiles().values());
+        }
     }
 
     private ImportWorkspaceUseCase.WorkspaceImportResult importArchive() {

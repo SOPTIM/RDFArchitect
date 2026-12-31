@@ -45,9 +45,10 @@ import {
     type CopyClassResponseDto,
 } from "../api/generated";
 import { toastStore } from "../eventhandling/toastStore.svelte.js";
+import { crossProfileStore } from "./crossProfileStore";
 import { graphStore } from "./graphStore";
 import { type GraphKey, loadSlot, makeGraphKey } from "./storeHelpers";
-import { describeError } from "./storeLogging";
+import { describeError, refusalMessage } from "./storeLogging";
 import { type AsyncSlot, createEmptySlot, type Result } from "./storeTypes";
 
 // Two cache slots per graph: the list endpoint may be called with or without
@@ -57,7 +58,7 @@ type Variant = "all" | "internalOnly";
 
 type VariantState = AsyncSlot<ClassUmlAdaptedDto[]>;
 
-type ClassDtoWithMetadata = ClassUmlAdaptedDto & { _detailsLoaded?: true };
+type ClassDtoWithMetadata = ClassUmlAdaptedDto & { _detailsLoaded?: boolean };
 
 type GraphClassState = {
     all: VariantState;
@@ -200,6 +201,48 @@ function createClassStore() {
                     data: nextList,
                     fetchedAt: Date.now(),
                     error: null,
+                };
+            };
+
+            return setGraphState(s, key, {
+                all: apply(current.all),
+                internalOnly: apply(current.internalOnly),
+            });
+        });
+    }
+
+    // Other classes name a class by its IRI, for example as superclass. After a rename their
+    // details are loaded again, so that saving one of them does not write the old IRI back.
+    function dropDetailsOnRename(
+        key: GraphKey,
+        classUUID: string,
+        renamed: ClassUmlAdaptedDto,
+    ) {
+        update(s => {
+            const current = s.byGraph.get(key);
+            if (!current) return s;
+
+            const apply = (variant: VariantState): VariantState => {
+                const previous =
+                    variant.data && findInVariant(variant.data, classUUID);
+                if (
+                    !variant.data ||
+                    !previous ||
+                    (previous.prefix === renamed.prefix &&
+                        previous.label === renamed.label)
+                ) {
+                    return variant;
+                }
+                return {
+                    ...variant,
+                    data: variant.data.map(c =>
+                        getId(c) === classUUID
+                            ? c
+                            : ({
+                                  ...c,
+                                  _detailsLoaded: false,
+                              } as ClassDtoWithMetadata),
+                    ),
                 };
             };
 
@@ -357,6 +400,7 @@ function createClassStore() {
         }
 
         invalidateGraph(workspaceName, schemaName);
+        crossProfileStore.invalidateWorkspace(workspaceName);
         console.log(`${LOG_PREFIX} Created class with uuid="${data ?? ""}"`);
         toastStore.success("Class created", "Class successfully created.");
         return { error: null, data: data ?? undefined };
@@ -445,11 +489,15 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace class classUUID="${classUUID}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Class could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Class could not be saved."),
+            );
             return { error };
         }
 
         const key = makeGraphKey(workspaceName, schemaName);
+        dropDetailsOnRename(key, classUUID, cls);
         mutateClassInPlace(key, classUUID, prev => ({
             ...prev,
             ...cls,
@@ -487,7 +535,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add attribute failed",
-                "Attribute could not be added.",
+                refusalMessage(error, "Attribute could not be added."),
             );
             return { error };
         }
@@ -546,7 +594,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace attribute uuid="${attribute.uuid}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Attribute could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Attribute could not be saved."),
+            );
             return { error };
         }
 
@@ -591,7 +642,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add enum entry failed.",
-                "Enum entry could not be created.",
+                refusalMessage(error, "Enum entry could not be created."),
             );
             return { error };
         }
@@ -647,7 +698,10 @@ function createClassStore() {
                 `${LOG_PREFIX} Could not replace enum entry uuid="${enumEntry.uuid}"`,
                 await describeError(error),
             );
-            toastStore.error("Save failed", "Enum entry could not be saved.");
+            toastStore.error(
+                "Save failed",
+                refusalMessage(error, "Enum entry could not be saved."),
+            );
             return { error };
         }
 
@@ -688,7 +742,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Add association failed",
-                "Association could not be created.",
+                refusalMessage(error, "Association could not be created."),
             );
             return { error };
         }
@@ -752,7 +806,7 @@ function createClassStore() {
             );
             toastStore.error(
                 "Save failed",
-                "Association could not be replaced.",
+                refusalMessage(error, "Association could not be replaced."),
             );
             return { error };
         }

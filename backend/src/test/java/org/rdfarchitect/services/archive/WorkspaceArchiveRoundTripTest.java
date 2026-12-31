@@ -19,24 +19,39 @@ package org.rdfarchitect.services.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.rdfarchitect.services.archive.ArchiveFiles.assertContainsEverythingOf;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 import static org.rdfarchitect.services.archive.ArchiveFiles.unzip;
 
+import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
+import org.apache.jena.graph.NodeFactory;
+import org.apache.jena.query.ReadWrite;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.config.AppVersionResolver;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.rdfarchitect.models.git.GitLink;
+import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
 import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
+import org.rdfarchitect.services.update.graph.GraphImportListener;
+import org.rdfarchitect.services.update.graph.ImportGraphsService;
 import org.rdfarchitect.services.update.graph.ImportProgressListener;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
@@ -69,6 +84,15 @@ class WorkspaceArchiveRoundTripTest {
                         CgmesWorkspace.HEADER,
                         CgmesWorkspace.TOPOLOGY,
                         CgmesWorkspace.DIAGRAM_LAYOUT));
+        try (var transaction = databasePort.beginTransaction("original", ReadWrite.WRITE)) {
+            var broken =
+                    new ConstraintsFile(
+                            UUID.randomUUID(),
+                            "broken.ttl",
+                            "\uFEFF@prefix ex: <http://example.org/> .\r\nex:a ex:b .\r\n");
+            transaction.constraintsFiles().put(broken.getId(), broken);
+            transaction.commit("added a file that does not parse");
+        }
         var exported = exportService.exportWorkspace("original");
 
         importService.importWorkspace(
@@ -78,6 +102,60 @@ class WorkspaceArchiveRoundTripTest {
         var original = unzip(exported);
         assertThat(reexported.keySet()).isEqualTo(original.keySet());
         assertContainsEverythingOf(original, reexported);
+    }
+
+    @Test
+    void importWorkspace_customShaclNamedLikeAListedFile_keepsEveryNameUnique() {
+        var schemaName = cgmes.build("original", List.of(CgmesWorkspace.HEADER)).getFirst();
+        var taken = schemaName + "-shacl.ttl";
+        try (var transaction = databasePort.beginTransaction("original", ReadWrite.WRITE)) {
+            var file = new ConstraintsFile(UUID.randomUUID(), taken, "# listed");
+            transaction.constraintsFiles().put(file.getId(), file);
+            transaction.commit("added a file");
+        }
+        var files = unzip(exportService.exportWorkspace("original"));
+        files.put(
+                WorkspaceArchiveFormat.schemaEntry(schemaName, WorkspaceArchiveFormat.SHACL),
+                "<urn:shape> a <http://www.w3.org/ns/shacl#NodeShape> .\n");
+
+        importService.importWorkspace(
+                "imported",
+                new ByteArrayInputStream(ArchiveFiles.zip(files)),
+                ImportProgressListener.NOOP);
+
+        try (var transaction = databasePort.beginTransaction("imported", ReadWrite.READ)) {
+            assertThat(transaction.constraintsFiles().values())
+                    .extracting(ConstraintsFile::getName)
+                    .contains(taken, schemaName + "-shacl-2.ttl")
+                    .doesNotHaveDuplicates();
+        }
+    }
+
+    @Test
+    void exportImport_domainIncludes_leavesDerivedDomainsOutAndDerivesThemAgain()
+            throws IOException {
+        var path = Path.of("../external/entsoe/NC-AP/NCP/RDFS/DatasetMetadata-AP-Voc-RDFS2020.rdf");
+        var file =
+                new MockMultipartFile(
+                        "files", "metadata.rdf", "application/rdf+xml", Files.readAllBytes(path));
+        new ImportGraphsService(databasePort)
+                .importGraphs("original", List.of(file), null, GraphImportListener.NOOP);
+
+        var exported = exportService.exportWorkspace("original");
+        importService.importWorkspace(
+                "imported", new ByteArrayInputStream(exported), ImportProgressListener.NOOP);
+
+        var schema = unzip(exported).get("schemas/metadata/schema.ttl");
+        var title = NodeFactory.createURI("http://purl.org/dc/terms/title");
+        assertThat(schema).doesNotContain(RDFA.URI);
+        assertThat(turtle(schema).contains(title, RDFS.domain.asNode(), Node.ANY)).isFalse();
+        assertThat(storedSchema("imported").isIsomorphicWith(storedSchema("original"))).isTrue();
+    }
+
+    private Graph storedSchema(String workspaceName) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            return GraphUtils.deepCopy(transaction.graph("metadata").getRdfGraph());
+        }
     }
 
     @Test
