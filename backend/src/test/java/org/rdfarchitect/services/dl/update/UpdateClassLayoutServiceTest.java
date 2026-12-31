@@ -142,6 +142,7 @@ class UpdateClassLayoutServiceTest extends DiagramLayoutServicesTestBase {
     void createClassLayoutData_diagramExists_createsClassLayoutData() {
         // Arrange
         addGraphFromFile("package.ttl");
+        initialiseDiagramLayout();
 
         // Act
         var packageDTO =
@@ -207,6 +208,23 @@ class UpdateClassLayoutServiceTest extends DiagramLayoutServicesTestBase {
                                 layoutModelOf(graphIdentifier), PACKAGE_A_UUID, CLASS_A_UUID))
                 .isNotNull();
         assertDiagramObjectCoordinates(CLASS_A_UUID, 123.0F, 456.0F);
+    }
+
+    @Test
+    void createClassLayoutData_packageNeverOpenedAndNoPosition_leavesTheLayoutToTheEditor() {
+        addGraphFromFile("package.ttl");
+        var packageDTO =
+                PackageDTO.builder()
+                        .uuid(PACKAGE_A_UUID)
+                        .label(PACKAGE_A_LABEL)
+                        .prefix("http://example.org#")
+                        .build();
+
+        service.createClassLayoutData(
+                graphIdentifier, packageDTO, CLASS_A_LABEL, CLASS_A_UUID, null);
+
+        assertThat(DLObjectFetcher.fetchDiagram(layoutModelOf(graphIdentifier), PACKAGE_A_UUID))
+                .isNull();
     }
 
     @Test

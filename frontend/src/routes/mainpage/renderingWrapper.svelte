@@ -270,7 +270,7 @@
                 diagramType={editorState.selectedDiagram.getProperty("type")}
                 onResetView={() => handleResetView()}
                 onResetLayout={async () =>
-                    await svelteFlowWrapper.applyELKLayout()}
+                    await svelteFlowWrapper.applyELKLayout({ reset: true })}
                 showResetLayout={!isWorkspaceReadOnly &&
                     renderingFormat === SVELTEFLOW_FORMAT}
             />

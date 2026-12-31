@@ -736,8 +736,12 @@
     /**
      * Lays out the classes and saves the result. A layout that finishes after another diagram was
      * loaded is dropped, otherwise it would be saved into that diagram.
+     *
+     * @param {object} [options]
+     * @param {boolean} [options.reset] whether the user asked for it with **Reset Layout**, which is
+     *     a step in the history
      */
-    export async function applyELKLayout() {
+    export async function applyELKLayout({ reset = false } = {}) {
         if (!isLoading) isLoading = true;
         layouted = true;
         const laidOutInput = inputNodes;
@@ -758,6 +762,7 @@
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
                 allEdges: true,
+                automatic: !reset,
             });
             labelLayout.sync(nodes, edges);
             await tick();

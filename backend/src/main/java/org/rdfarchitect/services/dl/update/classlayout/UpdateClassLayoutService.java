@@ -98,6 +98,12 @@ public class UpdateClassLayoutService
             // Layout data is only created once a package is opened, so the diagram this object
             // belongs to may still be missing. Without it both fetch queries skip the object.
             if (DLObjectFetcher.fetchDiagram(diagramLayoutModel, packageUUID) == null) {
+                if (classLayoutPosition == null) {
+                    // The editor lays out the whole package when it is opened. Layout data created
+                    // here would make that layout part of this change, and undoing the change would
+                    // take it back.
+                    return;
+                }
                 DiagramLayoutServiceUtils.insertDiagram(diagramLayoutModel, packageUUID, "");
             }
 
