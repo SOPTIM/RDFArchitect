@@ -117,6 +117,12 @@ final class LimitingConnectionFactory extends JDKHttpConnectionFactory {
                     : super.getHeaderField(name);
         }
 
+        /** Hides the length of a compressed answer, because more is read after unpacking it. */
+        @Override
+        public int getContentLength() {
+            return isGzip() ? -1 : super.getContentLength();
+        }
+
         private boolean isGzip() {
             var encoding = super.getHeaderField(CONTENT_ENCODING);
             return encoding != null && GZIP.contains(encoding);

@@ -46,6 +46,9 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -183,16 +186,18 @@ public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort {
             var branch = GitBranchResolver.resolve(refs, source.branch());
             monitor.stopIfCancelled();
             var ref = Constants.R_HEADS + branch;
-            git.fetch()
-                    .setRemote(remote)
-                    .setRefSpecs(new RefSpec("+" + ref + ":" + ref))
-                    .setDepth(1)
-                    .setTagOpt(TagOpt.NO_TAGS)
-                    .setCredentialsProvider(credentialsProvider)
-                    .setTransportConfigCallback(allowlist.transportConfig())
-                    .setTimeout(timeoutSeconds(properties))
-                    .setProgressMonitor(monitor)
-                    .call();
+            var stopped = new AtomicBoolean();
+            var fetch =
+                    git.fetch()
+                            .setRemote(remote)
+                            .setRefSpecs(new RefSpec("+" + ref + ":" + ref))
+                            .setDepth(1)
+                            .setTagOpt(TagOpt.NO_TAGS)
+                            .setCredentialsProvider(credentialsProvider)
+                            .setTransportConfigCallback(allowlist.transportConfig(stopped::get))
+                            .setTimeout(timeoutSeconds(properties))
+                            .setProgressMonitor(monitor);
+            InterruptibleLookup.runToEnd(fetch::call, monitor.remainingTime(), cancelled, stopped);
             monitor.checkAfterFetch();
             var commitId = repository.resolve(ref);
             if (commitId == null) {
@@ -208,7 +213,12 @@ public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort {
                             monitor,
                             properties);
             return snapshot;
-        } catch (GitAPIException | JGitInternalException | IOException e) {
+        } catch (TimeoutException _) {
+            throw GitImportProblems.timeLimitExceeded(properties);
+        } catch (ExecutionException | GitAPIException | JGitInternalException | IOException e) {
+            if (e instanceof ExecutionException && e.getCause() instanceof Error error) {
+                throw error;
+            }
             monitor.stopIfCancelled();
             throw monitor.exceededLimit() != null
                     ? monitor.exceededLimit()

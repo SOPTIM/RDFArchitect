@@ -60,13 +60,12 @@ final class HostAllowlist {
         }
     }
 
-    /** Returns the callback that makes JGit's HTTP connections check their host. */
-    TransportConfigCallback transportConfig() {
-        return transport -> {
-            if (transport instanceof TransportHttp http) {
-                http.setHttpConnectionFactory(checking(http.getHttpConnectionFactory()));
-            }
-        };
+    /**
+     * Returns the callback that makes JGit's HTTP connections check their host and ends them once
+     * they are stopped.
+     */
+    TransportConfigCallback transportConfig(BooleanSupplier stopped) {
+        return transportConfig(Long.MAX_VALUE, stopped);
     }
 
     /**

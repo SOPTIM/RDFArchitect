@@ -55,9 +55,61 @@ class InterruptibleLookup {
     <T> T run(
             Callable<T> request, Duration timeout, BooleanSupplier cancelled, AtomicBoolean stopped)
             throws TimeoutException, ExecutionException {
-        var end = System.nanoTime() + timeout.toNanos();
         var task = new FutureTask<>(request);
         var thread = Thread.ofVirtual().name("git-lookup").unstarted(task);
+        return waitForResult(task, thread, timeout, cancelled, stopped);
+    }
+
+    /**
+     * Runs the request like {@link #run}, but returns or throws only after its thread has ended.
+     * The caller can then delete the files that the request writes. The lookup of a host address
+     * cannot be interrupted, so the end can be delayed until it returns.
+     *
+     * @param request the request to the Git host
+     * @param timeout how long the request may take in total
+     * @param cancelled tells whether the caller no longer needs the result
+     * @param stopped set before the thread is interrupted, see {@link #run}
+     * @return the result of the request
+     * @throws TimeoutException if the request took too long; its connection is closed
+     * @throws CancellationException if the caller cancelled; the connection is closed
+     * @throws ExecutionException if the request failed
+     */
+    <T> T runToEnd(
+            Callable<T> request, Duration timeout, BooleanSupplier cancelled, AtomicBoolean stopped)
+            throws TimeoutException, ExecutionException {
+        var task = new FutureTask<>(request);
+        var thread = Thread.ofVirtual().name("git-fetch").unstarted(task);
+        try {
+            return waitForResult(task, thread, timeout, cancelled, stopped);
+        } finally {
+            waitForEnd(thread);
+        }
+    }
+
+    /** Interrupts the thread repeatedly, because JGit can clear an interrupt. */
+    private void waitForEnd(Thread thread) {
+        var interrupted = false;
+        while (thread.isAlive()) {
+            thread.interrupt();
+            try {
+                thread.join(Duration.ofNanos(CANCEL_CHECK_NANOS));
+            } catch (InterruptedException _) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private <T> T waitForResult(
+            FutureTask<T> task,
+            Thread thread,
+            Duration timeout,
+            BooleanSupplier cancelled,
+            AtomicBoolean stopped)
+            throws TimeoutException, ExecutionException {
+        var end = System.nanoTime() + timeout.toNanos();
         try {
             while (true) {
                 if (cancelled.getAsBoolean()) {

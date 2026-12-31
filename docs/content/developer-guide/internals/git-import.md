@@ -73,7 +73,7 @@ After the workspace import commits, the job enters `CHECKING_SCHEMAS`. The Git c
 
 With no workspace file the job returns `GraphsImported`. It creates the workspace when it stores the first schema, and compares the prefixes of the files against an empty workspace. Once the import stored a schema, the job sets the `GitLink` of the workspace (`models/git/GitLink`: URL, resolved branch, path, commit id). It deletes the workspace on its own thread if the import is cancelled, fails or imports no schema, before it reports its end. A workspace that already existed when the job started is kept.
 
-The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows both kinds of job (`GET /imports/{jobId}`). If the dialog receives a close request before the job ID arrives, it waits for the ID, requests cancellation and keeps polling for the final result. During `CHECKING_SCHEMAS` it shows a spinner and hides **Cancel**. For a direct import, **Cancel** also stops the fetch through `LimitingProgressMonitor`. If the job fails while reading the repository, the dialog shows the form again with the error. Workspace validation problems appear in the import panel.
+The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows both kinds of job (`GET /imports/{jobId}`). If the dialog receives a close request before the job ID arrives, it waits for the ID, requests cancellation and keeps polling for the final result. During `CHECKING_SCHEMAS` it shows a spinner and hides **Cancel**. For a direct import, **Cancel** also stops the fetch. If the job fails while reading the repository, the dialog shows the form again with the error. Workspace validation problems appear in the import panel.
 
 ## Errors
 
@@ -88,8 +88,9 @@ The frontend (`frontend/src/lib/utils/gitWorkspaceImport.svelte.js`) follows bot
 
 The adapter reads `git.import.timeout` and `git.import.max-size` from `GitImportProperties`; the port has no limit parameters.
 
-- `LimitingProgressMonitor` cancels the fetch when the job is cancelled, the read takes too long or the temporary repository grows too large. Its deadline starts before `ls-remote`. JGit asks it only between objects, so one large object can exceed both limits.
+- `LimitingProgressMonitor` cancels the fetch when the job is cancelled, the read takes too long or the temporary repository grows too large. Its deadline starts before `ls-remote`. JGit asks it only between objects, so one large object can exceed the size limit.
 - `ls-remote` runs on a virtual thread (`InterruptibleLookup`), for the branch listing and for the import. When the time is up or the caller cancels, the thread is interrupted, which closes its socket. JGit can lose an interrupt between two reads, so `LimitingConnectionFactory` also refuses every further read. This also stops a host that keeps sending slowly.
+- The fetch of a preview or a direct import runs and stops the same way, without the 32 MB limit. `JGitRepositoryAdapter` waits until its thread has ended before it deletes the temporary repository.
 - `LimitingConnectionFactory` stops `ls-remote` after 32 MB of unpacked data, or after `git.import.max-size` if that is less, because the refs are held in memory.
 - `ls-remote` and the fetch also get the timeout as JGit's I/O timeout, which limits each single read.
 - A preview allows up to 100,000 tree entries and 4 MiB of raw path names in total. Both limits include directories and files skipped by the import.
@@ -106,7 +107,7 @@ Backend tests under `backend/src/test/java/org/rdfarchitect/` cover the followin
 
 - `git/jgit/JGitRepositoryAdapterTest` fetches from a repository on disk and checks the preview index and its limits.
 - `git/jgit/GitTempDirectoriesTest` checks which directories are deleted at startup.
-- `git/jgit/GitBranchLookupLimitsTest` lists branches of a slow and of an oversized HTTP answer.
+- `git/jgit/GitBranchLookupLimitsTest` lists branches and fetches from a host that answers slowly, and lists branches of an oversized HTTP answer.
 - `services/git/importing/GitBrowseServiceTest` checks the limits on parallel lookups.
 - `services/git/importing/GitRepositoryUrlsTest` checks repository URLs.
 - `services/git/importing/GitPreviewStoreTest` covers cancellation, replacement, expiry and the storage limit.

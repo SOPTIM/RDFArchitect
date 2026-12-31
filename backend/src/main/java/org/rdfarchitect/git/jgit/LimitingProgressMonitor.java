@@ -65,6 +65,11 @@ final class LimitingProgressMonitor extends EmptyProgressMonitor {
         return exceededLimit;
     }
 
+    /** Returns how much of the time limit is left, zero or less if it is exceeded. */
+    Duration remainingTime() {
+        return Duration.between(Instant.now(), end);
+    }
+
     /**
      * Throws if the caller cancelled the read.
      *
@@ -90,6 +95,17 @@ final class LimitingProgressMonitor extends EmptyProgressMonitor {
             throw new GitImportException(
                     GitImportException.Problem.PREVIEW_TOO_LARGE,
                     "The branch contains too many paths to preview. Enter the folder path instead.");
+        }
+    }
+
+    /**
+     * Stops JGit if the read is cancelled or exceeds a limit. While JGit resolves deltas, it
+     * reports progress but does not ask {@link #isCancelled()}.
+     */
+    @Override
+    public void update(int completed) {
+        if (isCancelled()) {
+            throw new CancellationException("The read from Git was stopped.");
         }
     }
 
