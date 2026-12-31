@@ -32,6 +32,7 @@
     } from "./changeKinds.js";
     import { restoreRequestFor, showsChange } from "./changelogFilter.js";
     import ChangesRow from "./ChangesRow.svelte";
+    import FileDiffDialog from "./FileDiffDialog.svelte";
     import RestoreConfirmDialog from "./RestoreConfirmDialog.svelte";
 
     const { getExpanded, setExpanded, cleanExpandedStateMap, schemaName } =
@@ -50,6 +51,9 @@
 
     /** The change a restore has been asked for, with what restoring it would take back. */
     let restoreRequest = $state(null);
+
+    /** The change of a constraints file whose texts are shown. */
+    let shownFileChange = $state.raw(null);
 
     let selectedWorkspaceName = $derived(
         editorState.selectedWorkspace.getValue(),
@@ -190,6 +194,8 @@
                                     currentChange?.changeId}
                                 readonly={readonlyWorkspace}
                                 onRestore={askToRestore}
+                                onShowFileChanges={file =>
+                                    (shownFileChange = file)}
                             />
                         {/each}
                     </tbody>
@@ -215,3 +221,13 @@
     onConfirm={restore}
     onCancel={() => (restoreRequest = null)}
 />
+
+{#if shownFileChange}
+    <FileDiffDialog
+        file={shownFileChange}
+        workspaceName={selectedWorkspaceName}
+        onClose={() => {
+            shownFileChange = null;
+        }}
+    />
+{/if}

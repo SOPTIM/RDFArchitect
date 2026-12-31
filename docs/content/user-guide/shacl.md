@@ -30,6 +30,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - **New** creates an empty file, **Import** adds a file ([Import](#import)).
 - The buttons next to the file name rename, download and delete the open file.
 - Undo and redo in the **Edit** menu cover creating, changing, renaming and deleting files. Ctrl+Z inside the editor undoes typing only.
+- The [changelog](/user-guide/history#line-diff) shows each change to a file as a line diff.
 - In a [read-only workspace](/user-guide/structuring-schemas#read-only) the files can be read and downloaded, not changed.
 
 ![The constraints page with the official Equipment SHACL file opened at the shape ACLineSegment.r-datatype](/img/screenshots/constraints-files.png)

@@ -71,6 +71,16 @@ public interface WorkspaceTransaction extends AutoCloseable {
     Map<UUID, ConstraintsFile> constraintsFiles();
 
     /**
+     * Returns a constraints file as a version in the history holds it, also one that was undone or
+     * whose file is deleted.
+     *
+     * @param fileId the file's id
+     * @param revision the revision of the text
+     * @return the file, {@code null} if the history does not hold this revision
+     */
+    ConstraintsFile retainedConstraintsFile(UUID fileId, String revision);
+
+    /**
      * Returns the graph the text of a constraints file parses to. It is parsed once per revision
      * and shared between transactions, so it must not be changed.
      *

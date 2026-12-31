@@ -28,15 +28,19 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.rdfarchitect.config.GraphCompressionConfig;
 import org.rdfarchitect.database.ConstraintsFile;
+import org.rdfarchitect.models.changelog.FileChange;
 import org.rdfarchitect.models.changelog.RevertScope;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 class ConstraintsFileCollectionTest {
 
@@ -107,12 +111,93 @@ class ConstraintsFileCollectionTest {
 
         var a = "b2e77fbb";
         var b = "aaddfeb1";
-        assertThat(created).containsExactly(new ValueChange("a.ttl", null, "a.ttl @ " + a));
+        var ofA = new ConstraintsFile(ID, "a.ttl", "# a").getRevision();
+        var ofB = new ConstraintsFile(ID, "a.ttl", "# b").getRevision();
+        assertThat(created)
+                .containsExactly(
+                        new ValueChange(
+                                "a.ttl",
+                                null,
+                                "a.ttl @ " + a,
+                                new FileChange(ID, null, null, "a.ttl", ofA)));
         assertThat(changed)
-                .containsExactly(new ValueChange("a.ttl", "a.ttl @ " + a, "a.ttl @ " + b));
+                .containsExactly(
+                        new ValueChange(
+                                "a.ttl",
+                                "a.ttl @ " + a,
+                                "a.ttl @ " + b,
+                                new FileChange(ID, "a.ttl", ofA, "a.ttl", ofB)));
         assertThat(renamed)
-                .containsExactly(new ValueChange("b.ttl", "a.ttl @ " + b, "b.ttl @ " + b));
-        assertThat(deleted).containsExactly(new ValueChange("b.ttl", "b.ttl @ " + b, null));
+                .containsExactly(
+                        new ValueChange(
+                                "b.ttl",
+                                "a.ttl @ " + b,
+                                "b.ttl @ " + b,
+                                new FileChange(ID, "a.ttl", ofB, "b.ttl", ofB)));
+        assertThat(deleted)
+                .containsExactly(
+                        new ValueChange(
+                                "b.ttl",
+                                "b.ttl @ " + b,
+                                null,
+                                new FileChange(ID, "b.ttl", ofB, null, null)));
+    }
+
+    @Test
+    void retainedConstraintsFile_undoneChange_isHeldUntilANewChange() {
+        put("a.ttl", "# old");
+        put("a.ttl", "# undone");
+        workspace.undo();
+        var undone = retained("# undone");
+        put("a.ttl", "# new");
+
+        assertThat(undone.text()).isEqualTo("# undone");
+        assertThat(retained("# undone")).isNull();
+        assertThat(retained("# old").text()).isEqualTo("# old");
+    }
+
+    @Test
+    void retainedConstraintsFile_historyAtItsLimit_holdsEveryRevisionTheChangelogNames() {
+        var config = new GraphCompressionConfig();
+        var original = GraphCompressionConfig.getMaxVersions();
+        try {
+            config.setMaxVersions(4);
+            workspace = new Workspace(WORKSPACE);
+            for (int i = 0; i < 10; i++) {
+                put("a.ttl", "# " + i);
+            }
+            commit(files -> files.remove(ID));
+            workspace.undo();
+            workspace.undo();
+
+            var named =
+                    workspace.getChangeHistory().stream()
+                            .flatMap(entry -> entry.deltas().stream())
+                            .flatMap(delta -> delta.values().stream())
+                            .map(ValueChange::file)
+                            .flatMap(
+                                    file ->
+                                            Stream.of(file.revisionBefore(), file.revisionAfter())
+                                                    .filter(Objects::nonNull))
+                            .toList();
+
+            assertThat(named)
+                    .hasSizeGreaterThan(4)
+                    .allSatisfy(revision -> assertThat(retainedRevision(revision)).isNotNull());
+            assertThat(retained("# 0")).isNull();
+        } finally {
+            config.setMaxVersions(original);
+        }
+    }
+
+    private ConstraintsFile retained(String text) {
+        return retainedRevision(new ConstraintsFile(ID, "a.ttl", text).getRevision());
+    }
+
+    private ConstraintsFile retainedRevision(String revision) {
+        try (var transaction = workspace.begin(ReadWrite.READ)) {
+            return transaction.retainedConstraintsFile(ID, revision);
+        }
     }
 
     private void commit(Consumer<Map<UUID, ConstraintsFile>> change) {

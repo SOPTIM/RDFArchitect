@@ -26,6 +26,7 @@ import org.rdfarchitect.models.changelog.ValueChange;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A transaction participant that keeps whole copies of its state instead of deltas.
@@ -215,6 +216,11 @@ public abstract class SnapshotParticipant<S>
      */
     protected S stateAt(int versionsBack) {
         return RetainedVersions.at(pastStates, versionsBack);
+    }
+
+    /** Returns every state the history holds, including those {@link #undo()} moved aside. */
+    protected Stream<S> retainedStates() {
+        return Stream.concat(pastStates.stream(), futureStates.stream());
     }
 
     @Override

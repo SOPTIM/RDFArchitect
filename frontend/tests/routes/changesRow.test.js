@@ -113,6 +113,60 @@ describe("ChangesRow", () => {
         expect(table.textContent).toContain("Additions");
     });
 
+    test.each([
+        {
+            name: "fileChange_newText_offersToShowTheChanges",
+            file: { revisionBefore: "1", revisionAfter: "2" },
+            shown: "a.ttl → b.ttl",
+            offered: true,
+        },
+        {
+            name: "fileChange_renamedOnly_saysTheTextIsUnchanged",
+            file: { revisionBefore: "1", revisionAfter: "1" },
+            shown: "Renamed, text unchanged",
+            offered: false,
+        },
+        {
+            name: "fileChange_createdFile_offersToShowTheChanges",
+            file: {
+                nameBefore: null,
+                revisionBefore: null,
+                revisionAfter: "1",
+            },
+            shown: "Created",
+            offered: true,
+        },
+        {
+            name: "fileChange_deletedFile_offersToShowTheChanges",
+            file: { nameAfter: null, revisionBefore: "1", revisionAfter: null },
+            shown: "Deleted",
+            offered: true,
+        },
+    ])("$name", ({ file, shown, offered }) => {
+        const change = {
+            id: "f1",
+            nameBefore: "a.ttl",
+            nameAfter: "b.ttl",
+            ...file,
+        };
+        const props = render({
+            change: {
+                ...CHANGE,
+                contextDeltas: [
+                    { contextName: "shacl", values: [{ file: change }] },
+                ],
+            },
+            expanded: { "c1::row": true },
+            onShowFileChanges: vi.fn(),
+        });
+
+        expect(table.textContent).toContain(shown);
+        button("Show changes")?.click();
+        expect(props.onShowFileChanges.mock.calls).toEqual(
+            offered ? [[change]] : [],
+        );
+    });
+
     test("draws no empty details once every kind of an expanded row is hidden", () => {
         // Its caret goes with its kinds, so an empty detail row could not be
         // closed again.

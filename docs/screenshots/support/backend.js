@@ -54,6 +54,25 @@ export async function importConstraintsFile(request, workspace, file) {
 }
 
 /**
+ * Replaces the text of a constraints file.
+ * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the change
+ *   lands in the session of the page
+ * @param {string} workspace name of the workspace
+ * @param {{id: string}} file the stored file
+ * @param {string} text the new text
+ * @returns {Promise<void>}
+ */
+export async function replaceConstraintsFileText(request, workspace, file, text) {
+  await ensureOk(
+    request.put(`${workspaceUrl(workspace)}/shacl/files/${file.id}`, {
+      headers: { 'If-Match': '*', 'Content-Type': 'text/turtle' },
+      data: text,
+    }),
+    'Constraints file not replaced',
+  );
+}
+
+/**
  * Creates an empty schema in a workspace, as **Edit > New > Schema** does.
  * @param {import('@playwright/test').APIRequestContext} request `page.request`, so the schema
  *   lands in the session of the page

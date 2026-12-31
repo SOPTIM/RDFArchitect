@@ -52,6 +52,7 @@ public class ConstraintsFileService
                 CreateConstraintsFileUseCase,
                 ImportConstraintsFileUseCase,
                 GetConstraintsFileTextUseCase,
+                GetConstraintsFileRevisionUseCase,
                 ReplaceConstraintsFileTextUseCase,
                 RenameConstraintsFileUseCase,
                 DeleteConstraintsFileUseCase {
@@ -135,6 +136,20 @@ public class ConstraintsFileService
     public ConstraintsFile getConstraintsFile(String workspaceName, UUID fileId) {
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             return find(transaction, fileId);
+        }
+    }
+
+    @Override
+    public ConstraintsFile getConstraintsFileRevision(
+            String workspaceName, UUID fileId, String revision) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            var file = transaction.retainedConstraintsFile(fileId, revision);
+            if (file == null) {
+                throw new ResourceNotFoundException(
+                        "The history does not hold revision %s of the constraints file %s."
+                                .formatted(revision, fileId));
+            }
+            return file;
         }
     }
 

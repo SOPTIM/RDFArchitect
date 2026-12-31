@@ -23,6 +23,7 @@ import org.apache.jena.sparql.graph.GraphFactory;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.rdfarchitect.models.changelog.ContextDelta;
+import org.rdfarchitect.models.changelog.FileChange;
 import org.rdfarchitect.models.changelog.ValueChange;
 import org.rdfarchitect.models.changelog.WorkspaceChangeLogEntry;
 import org.rdfarchitect.models.changelog.WorkspaceHistoryStep;
@@ -140,14 +141,10 @@ public interface ChangeLogEntryMapper {
 
     /** Every value as the first delta found it and the last one left it, unless it is unchanged. */
     private static List<ValueChange> netValues(List<ContextDelta> deltas) {
-        var netValues = new LinkedHashMap<String, ValueChange>();
+        var netValues = new LinkedHashMap<Object, ValueChange>();
         for (var delta : deltas) {
             for (var value : delta.values()) {
-                var before =
-                        netValues.containsKey(value.key())
-                                ? netValues.get(value.key()).before()
-                                : value.before();
-                netValues.put(value.key(), new ValueChange(value.key(), before, value.after()));
+                netValues.merge(value.identity(), value, ValueChange::followedBy);
             }
         }
         return netValues.values().stream()
@@ -168,9 +165,27 @@ public interface ChangeLogEntryMapper {
         return dto;
     }
 
+    /**
+     * Maps a changed value together with its optional file details.
+     *
+     * @param valueChange the changed value, with file details only if it stands for a file
+     * @return the mapped value, whose file details are {@code null} if the value has none
+     */
     default ValueChangeDTO mapValueChange(ValueChange valueChange) {
-        return new ValueChangeDTO(valueChange.key(), valueChange.before(), valueChange.after());
+        return new ValueChangeDTO(
+                valueChange.key(),
+                valueChange.before(),
+                valueChange.after(),
+                mapFileChange(valueChange.file()));
     }
+
+    /**
+     * Maps the file details of a changed value.
+     *
+     * @param fileChange the file details, or {@code null} if the value does not stand for a file
+     * @return the mapped file details, or {@code null} if there are none
+     */
+    FileChangeDTO mapFileChange(FileChange fileChange);
 
     default List<TripleDTO> mapTriples(WeakReference<Graph> graphReference) {
         if (graphReference == null) {

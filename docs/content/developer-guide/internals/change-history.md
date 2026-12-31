@@ -20,6 +20,7 @@ How a change to a workspace becomes one changelog entry and one undo step. User 
 Endpoints under `api/workspaces/{workspaceName}`:
 
 - `GET /changes`: the changelog
+- `GET /shacl/files/{fileId}/revisions/{revision}`: the text of a constraints file at a revision the changelog names
 - `GET /undo/preview`: the entry the next undo takes back
 - `POST /undo`, optional `expectedChangeId`: `409` if that change is no longer the last one
 - `POST /redo`, `POST /canUndo`, `POST /canRedo`
@@ -87,6 +88,12 @@ Used for:
 - loading a snapshot
 
 A workspace built from a Fuseki dataset drops its load history, so the first entry is `Loaded the workspace`.
+
+## Changes of constraints files
+
+- A changed constraints file is a named value (`ValueChange`) with a `FileChange`: the file's id, and its name and revision before and after. Several changes of one file in one entry are joined by id.
+- An entry holds no text. The versions of `ConstraintsFileCollection` keep the text of every revision the changelog names, for undone changes too, and drop it together with the entry.
+- The changelog page reads both texts by revision and compares them in the browser (`FileDiffDialog`, `TurtleDiffEditor`).
 
 ## Undo, redo and restore
 

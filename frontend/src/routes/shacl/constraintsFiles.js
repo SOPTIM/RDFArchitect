@@ -20,6 +20,7 @@ import { tick } from "svelte";
 import {
     createConstraintsFile,
     deleteConstraintsFile,
+    getConstraintsFileRevision,
     getConstraintsFileText,
     importConstraintsFile,
     listConstraintsFiles,
@@ -152,6 +153,31 @@ export async function readFile(workspaceName, fileId) {
         // Not the ETag, which a proxy that compresses responses changes.
         revision: response.headers.get(REVISION_HEADER) ?? "",
     };
+}
+
+/**
+ * Reads the text a constraints file had at a revision that the changelog names.
+ *
+ * @param {string} workspaceName the workspace
+ * @param {string} fileId the file's id
+ * @param {string} revision the revision of the text
+ * @returns {Promise<string>} the text
+ * @throws {Error} with a message for the user, if the text could not be read
+ */
+export async function readFileRevision(workspaceName, fileId, revision) {
+    const { data, error, response } = await getConstraintsFileRevision({
+        path: { workspaceName, fileId, revision },
+        parseAs: "text",
+    });
+    if (response?.ok) {
+        return data;
+    }
+    console.warn("Failed to read a revision of a constraints file:", error);
+    throw new Error(
+        response?.status === 404
+            ? "This version is no longer in the history. Reload the changelog."
+            : "The texts could not be loaded.",
+    );
 }
 
 /**

@@ -94,6 +94,11 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     }
 
     @Override
+    public ConstraintsFile retainedConstraintsFile(UUID fileId, String revision) {
+        return constraintsFiles.retained(fileId, revision);
+    }
+
+    @Override
     public Graph constraintsGraph(ConstraintsFile file) {
         return constraintsFiles.graph(file);
     }
