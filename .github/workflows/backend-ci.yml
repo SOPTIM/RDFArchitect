@@ -3,7 +3,7 @@ name: Backend CI
 on:
   push:
     branches:
-      - "**"
+      - main
     tags:
       - "v*.*.*"
   pull_request:
@@ -33,6 +33,11 @@ jobs:
           java-version: '25'
 
           cache: maven
+      - name: Configure Maven
+        run: |
+          # The Renovate checkout can predate the settings file.
+          cp ../.github/maven-settings.xml "$RUNNER_TEMP/maven-settings.xml"
+          echo "MAVEN_ARGS=-gs $RUNNER_TEMP/maven-settings.xml -Daether.connector.http.retryHandler.count=6 -Daether.transport.http.retryHandler.count=6" >> "$GITHUB_ENV"
       - name: Resolve build metadata
         run: |
           bash ../.github/scripts/resolve_version.sh >> "$GITHUB_ENV"

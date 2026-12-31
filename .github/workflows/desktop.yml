@@ -112,6 +112,11 @@ jobs:
         shell: pwsh
         run: if ($env:WIX) { Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:WIX "bin") }
       - name: Build app
+        env:
+          MAVEN_ARGS: >-
+            -gs ../.github/maven-settings.xml
+            -Daether.connector.http.retryHandler.count=6
+            -Daether.transport.http.retryHandler.count=6
         # A release builds its .msi later, from the signed RDFArchitect.exe
         # (desktop-windows-installer.yml).
         run: |

@@ -10,7 +10,7 @@ The GitHub Actions workflows in `.github/workflows/` and what they check. Releas
 
 | Workflow | File | Runs on |
 | --- | --- | --- |
-| Backend CI | `backend-ci.yml` | every push, tags `vX.Y.Z`, every PR |
+| Backend CI | `backend-ci.yml` | pushes to `main`, tags `vX.Y.Z`, every PR |
 | Frontend CI | `frontend-ci.yml` | every push, tags `vX.Y.Z`, every PR |
 | Desktop App | `desktop.yml` | tags `vX.Y.Z`; pushes to `main` and PRs that change the desktop packaging, `backend/pom.xml` or the desktop-only backend code; manual |
 | Deploy Docs | `deploy-docs.yml` | pushes and PRs to `main` that change `docs/`; manual |
@@ -19,6 +19,8 @@ The GitHub Actions workflows in `.github/workflows/` and what they check. Releas
 | Desktop Windows Installer | `desktop-windows-installer.yml` | manual, during a release |
 
 All Java jobs use Temurin 25, all Node.js jobs Node.js 26. `.github/scripts/resolve_version.sh` sets the version of every build: [Version numbers](/developer-guide/workflow/releases#version-numbers).
+
+Maven Central rate-limits the IP addresses shared by GitHub-hosted runners. Maven on the runners uses `.github/maven-settings.xml` as global settings to download dependencies and plugins from Google's mirror of Maven Central, with six retries on Maven 3.9 and 4.
 
 **Backend CI** runs lint, unit and integration tests, the [OpenAPI drift check](#openapi-drift-check) and the third-party license check. On `main` and tags it pushes the backend image to GHCR.
 
