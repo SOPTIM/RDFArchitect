@@ -18,7 +18,6 @@
 package org.rdfarchitect.shacl;
 
 import org.apache.jena.rdf.model.Model;
-import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
@@ -50,14 +49,9 @@ public record ClassShapeTargets(Target target, List<Target> superClasses) {
      * @param uri the IRI of the class
      * @param attributes the IRIs of its attributes
      * @param associations its associations
-     * @param superClassLabels the labels of its superclasses
      */
     public record Target(
-            UUID uuid,
-            String uri,
-            List<String> attributes,
-            List<Association> associations,
-            Set<String> superClassLabels) {}
+            UUID uuid, String uri, List<String> attributes, List<Association> associations) {}
 
     /**
      * An association with the properties whose {@code sh:inversePath} reaches it.
@@ -137,22 +131,10 @@ public record ClassShapeTargets(Target target, List<Target> superClasses) {
                                                 property.getURI(),
                                                 inversePropertiesOf(ontology, property.getURI())))
                         .toList();
-        var superClassLabels = new LinkedHashSet<String>();
-        CIMClassUtils.listSuperClasses(classResource)
-                .forEach(superClass -> superClassLabels.addAll(labelsOf(superClass)));
         return new Target(
                 UUID.fromString(classResource.getProperty(RDFA.uuid).getString()),
                 classResource.getURI(),
                 attributes,
-                associations,
-                superClassLabels);
-    }
-
-    private static List<String> labelsOf(Resource classResource) {
-        return classResource.listProperties(RDFS.label).toList().stream()
-                .map(statement -> statement.getObject())
-                .filter(RDFNode::isLiteral)
-                .map(label -> label.asLiteral().getLexicalForm())
-                .toList();
+                associations);
     }
 }

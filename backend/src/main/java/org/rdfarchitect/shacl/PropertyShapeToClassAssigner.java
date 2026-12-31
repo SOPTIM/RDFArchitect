@@ -23,7 +23,6 @@ import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.shacl.vocabulary.SHACLM;
 import org.apache.jena.vocabulary.RDF;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
-import org.rdfarchitect.shacl.dto.PropertyShape;
 import org.rdfarchitect.shacl.dto.PropertyShapesWrapper;
 
 import java.util.ArrayList;
@@ -33,7 +32,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Assigns the property shapes of one SHACL graph to a class and its superclasses. Reads only the
@@ -45,7 +43,8 @@ public class PropertyShapeToClassAssigner {
 
     private final Model shaclModel;
 
-    private final ClassShapeTargets targets;
+    /** The groups of the class, then those of each superclass, the nearest first. */
+    private final List<List<PropertyShapesWrapper>> groupsByClass;
 
     private final SHACLShapesFetcher fetcher;
 
@@ -56,12 +55,15 @@ public class PropertyShapeToClassAssigner {
 
     public PropertyShapeToClassAssigner(Model shaclModel, ClassShapeTargets targets) {
         this.shaclModel = shaclModel;
-        this.targets = targets;
         this.fetcher = new SHACLShapesFetcher(shaclModel);
         collectUris(shaclModel.listObjectsOfProperty(SHACLM.path).toList(), pathTerms);
         collectUris(shaclModel.listObjectsOfProperty(RDF.first).toList(), pathTerms);
         collectUris(
                 shaclModel.listObjectsOfProperty(SHACLM.inversePath).toList(), inversePathTerms);
+        var classes = new ArrayList<ClassShapeTargets.Target>();
+        classes.add(targets.target());
+        classes.addAll(targets.superClasses());
+        this.groupsByClass = groupsOf(classes);
     }
 
     /**
@@ -70,7 +72,7 @@ public class PropertyShapeToClassAssigner {
      * @return the groups, sorted by the lowest order of their shapes, then by label
      */
     public List<PropertyShapesWrapper> getPropertyShapes() {
-        return getPropertyShapes(targets.target());
+        return groupsByClass.getFirst();
     }
 
     /**
@@ -79,17 +81,34 @@ public class PropertyShapeToClassAssigner {
      * @return the groups of each superclass, the nearest superclass first
      */
     public List<PropertyShapesWrapper> getDerivedPropertyShapes() {
-        var propertyShapes = new ArrayList<PropertyShapesWrapper>();
-        for (var superClass : targets.superClasses()) {
-            propertyShapes.addAll(getPropertyShapes(superClass));
-        }
-        return propertyShapes;
+        return groupsByClass.stream().skip(1).flatMap(List::stream).toList();
     }
 
-    private List<PropertyShapesWrapper> getPropertyShapes(ClassShapeTargets.Target target) {
-        var resultList = new ArrayList<PropertyShapesWrapper>();
+    /**
+     * Returns the sorted groups of each class. A property shape that belongs to no property of the
+     * classes is listed once, with the last class that has it.
+     */
+    private List<List<PropertyShapesWrapper>> groupsOf(List<ClassShapeTargets.Target> classes) {
+        var result = classes.stream().map(this::propertyGroupsOf).toList();
+        var listed = new HashSet<String>();
+        result.stream()
+                .flatMap(List::stream)
+                .flatMap(group -> group.getPropertyShapes().stream())
+                .forEach(shape -> listed.add(shape.getId()));
+        for (var i = classes.size() - 1; i >= 0; i--) {
+            var ofClass = result.get(i);
+            addRemainingPropertyShapes(classes.get(i), ofClass, listed);
+            ofClass.sort(Comparator.comparing(PropertyShapesWrapper::getLabel));
+            ofClass.sort(
+                    Comparator.comparing(group -> group.getPropertyShapes().getFirst().getOrder()));
+        }
+        return result;
+    }
+
+    private List<PropertyShapesWrapper> propertyGroupsOf(ClassShapeTargets.Target target) {
+        var propertyGroups = new ArrayList<PropertyShapesWrapper>();
         for (var attribute : target.attributes()) {
-            addPropertyGroup(target, "attribute", attribute, Set.of(), resultList);
+            addPropertyGroup(target, "attribute", attribute, Set.of(), propertyGroups);
         }
         for (var association : target.associations()) {
             addPropertyGroup(
@@ -97,21 +116,9 @@ public class PropertyShapeToClassAssigner {
                     "association",
                     association.uri(),
                     association.inverseProperties(),
-                    resultList);
+                    propertyGroups);
         }
-        resultList.addAll(getSparqlConstraints(target));
-        addRemainingPropertyShapes(target, resultList);
-
-        resultList.sort(Comparator.comparing(PropertyShapesWrapper::getLabel));
-        resultList.sort(
-                Comparator.comparing(
-                        propertyShapesWrapper -> {
-                            if (propertyShapesWrapper.getPropertyShapes().isEmpty()) {
-                                return 0.0;
-                            }
-                            return propertyShapesWrapper.getPropertyShapes().getFirst().getOrder();
-                        }));
-        return resultList;
+        return propertyGroups;
     }
 
     /** Adds the group of a property if the graph has shapes for it, as its property view does. */
@@ -138,35 +145,15 @@ public class PropertyShapeToClassAssigner {
                         .build());
     }
 
-    private List<PropertyShapesWrapper> getSparqlConstraints(ClassShapeTargets.Target target) {
-        return propertyShapesOf(target, true).stream()
-                .filter(
-                        shape ->
-                                shape.hasProperty(RDF.type, SHACLM.PropertyShape)
-                                        && shape.hasProperty(SHACLM.sparql))
-                .map(
-                        shape ->
-                                PropertyShapesWrapper.builder()
-                                        .domain(target.uuid())
-                                        .propertyType("sparql")
-                                        .label(labelOf(shape))
-                                        .propertyShapes(
-                                                new ArrayList<>(
-                                                        List.of(fetcher.getPropertyShape(shape))))
-                                        .build())
-                .toList();
-    }
-
     /**
      * Returns the {@code sh:property} shapes with a constraint of the node shapes with {@code
-     * sh:targetClass} of the class, of those typed {@code sh:NodeShape} only if {@code typedOnly}.
+     * sh:targetClass} of the class.
      */
-    private Set<Resource> propertyShapesOf(ClassShapeTargets.Target target, boolean typedOnly) {
+    private Set<Resource> propertyShapesOf(ClassShapeTargets.Target target) {
         var shapes = new LinkedHashSet<Resource>();
         shaclModel
                 .listSubjectsWithProperty(
                         SHACLM.targetClass, shaclModel.createResource(target.uri()))
-                .filterKeep(node -> !typedOnly || node.hasProperty(RDF.type, SHACLM.NodeShape))
                 .forEach(
                         node ->
                                 node.listProperties(SHACLM.property)
@@ -178,36 +165,28 @@ public class PropertyShapeToClassAssigner {
     }
 
     /**
-     * Adds the property shapes of the node shapes targeting the class that no group holds yet,
-     * except those named after a superclass.
+     * Adds a group for each property shape of the node shapes targeting the class that is not
+     * listed yet.
      *
      * @param target the class
-     * @param propertyShapesWrapperList the list of known property shapes
+     * @param groups the groups of the class
+     * @param listed the ids of the shapes listed so far, for any class
      */
     private void addRemainingPropertyShapes(
             ClassShapeTargets.Target target,
-            List<PropertyShapesWrapper> propertyShapesWrapperList) {
-        var knownShapes =
-                propertyShapesWrapperList.stream()
-                        .flatMap(wrapper -> wrapper.getPropertyShapes().stream())
-                        .map(PropertyShape::getId)
-                        .collect(Collectors.toSet());
-        for (var propertyShape : propertyShapesOf(target, false)) {
-            if (knownShapes.contains(propertyShape.toString())) {
+            List<PropertyShapesWrapper> groups,
+            Set<String> listed) {
+        for (var shape : propertyShapesOf(target)) {
+            if (!listed.add(shape.toString())) {
                 continue;
             }
-            var label = labelOf(propertyShape);
-            if (target.superClassLabels().stream().anyMatch(label::startsWith)) {
-                continue;
-            }
-            propertyShapesWrapperList.add(
+            groups.add(
                     PropertyShapesWrapper.builder()
                             .domain(target.uuid())
-                            .propertyType("other")
-                            .label(label)
+                            .propertyType(shape.hasProperty(SHACLM.sparql) ? "sparql" : "other")
+                            .label(labelOf(shape))
                             .propertyShapes(
-                                    new ArrayList<>(
-                                            List.of(fetcher.getPropertyShape(propertyShape))))
+                                    new ArrayList<>(List.of(fetcher.getPropertyShape(shape))))
                             .build());
         }
     }

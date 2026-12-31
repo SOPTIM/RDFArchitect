@@ -311,6 +311,45 @@ class SHACLRelationsServiceTest {
     }
 
     @Test
+    void getSHACLToClassRelations_shapesNamedAfterASuperclass_listsEachOnce() {
+        addFile(
+                "named.ttl",
+                """
+                @prefix sh: <http://www.w3.org/ns/shacl#> .
+                @prefix cim: <http://iec.ch/TC57/CIM100#> .
+                <urn:Node> a sh:NodeShape ; sh:targetClass cim:TopologicalNode ;
+                    sh:property <urn:x#IdentifiedObject.own>, <urn:x#IdentifiedObject.both>,
+                                <urn:x#IdentifiedObject.name-sparql> .
+                <urn:Object> a sh:NodeShape ; sh:targetClass cim:IdentifiedObject ;
+                    sh:property <urn:x#IdentifiedObject.both> .
+                <urn:x#IdentifiedObject.own> sh:path cim:IdentifiedObject.unknown ; sh:minCount 1 .
+                <urn:x#IdentifiedObject.both> sh:path cim:IdentifiedObject.unknown ; sh:maxCount 1 .
+                <urn:x#IdentifiedObject.name-sparql> a sh:PropertyShape ;
+                    sh:path cim:IdentifiedObject.name ;
+                    sh:sparql [ sh:select "SELECT $this WHERE { $this $PATH ?value }" ] .
+                """);
+
+        var result = service.getSHACLToClassRelations(schema, uuidOf("TopologicalNode"));
+
+        assertThat(result.files())
+                .filteredOn(file -> file.fileName().equals("named.ttl"))
+                .singleElement()
+                .satisfies(
+                        file -> {
+                            assertThat(file.propertyShapes())
+                                    .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
+                                    .extracting(PropertyShape::getId)
+                                    .containsExactly("urn:x#IdentifiedObject.own");
+                            assertThat(file.derivedPropertyShapes())
+                                    .flatExtracting(PropertyShapesWrapper::getPropertyShapes)
+                                    .extracting(PropertyShape::getId)
+                                    .containsExactlyInAnyOrder(
+                                            "urn:x#IdentifiedObject.both",
+                                            "urn:x#IdentifiedObject.name-sparql");
+                        });
+    }
+
+    @Test
     void getSHACLToClassRelations_moreFiles_readsTheSchemaNoMoreOften() {
         var schemaReads = new AtomicInteger();
         var counted = new SHACLRelationsService(countingSchemaReads(databasePort, schemaReads));
