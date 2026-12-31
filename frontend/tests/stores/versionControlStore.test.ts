@@ -15,6 +15,7 @@
  *
  */
 
+import { get } from "svelte/store";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as api from "../../src/lib/api/generated";
@@ -166,13 +167,16 @@ describe("versionControlStore", () => {
     });
 
     // -------------------------------------------------------------------------
-    describe("knownSteppable", () => {
-        test("knownSteppable_beforeAnyAnswer_returnsFalseWithoutAsking", () => {
-            expect(store.knownSteppable("undo", WORKSPACE)).toBe(false);
+    describe("knownHistoryEnds", () => {
+        test("knownHistoryEnds_beforeAnyAnswer_returnsFalseWithoutAsking", () => {
+            expect(store.knownHistoryEnds(get(store), WORKSPACE)).toEqual({
+                canUndo: false,
+                canRedo: false,
+            });
             expect(api.canUndo).not.toHaveBeenCalled();
         });
 
-        test("knownSteppable_afterRefresh_returnsTheAnswerOfTheBackend", async () => {
+        test("knownHistoryEnds_afterRefresh_returnsTheAnswerOfTheBackend", async () => {
             vi.mocked(api.canUndo).mockResolvedValue({
                 data: true,
                 error: undefined,
@@ -184,8 +188,10 @@ describe("versionControlStore", () => {
 
             await store.refresh(WORKSPACE);
 
-            expect(store.knownSteppable("undo", WORKSPACE)).toBe(true);
-            expect(store.knownSteppable("redo", WORKSPACE)).toBe(false);
+            expect(store.knownHistoryEnds(get(store), WORKSPACE)).toEqual({
+                canUndo: true,
+                canRedo: false,
+            });
         });
     });
 
@@ -210,7 +216,9 @@ describe("versionControlStore", () => {
 
             expect(store.refreshAfterSave(result)).toBe(result);
             await vi.waitFor(() =>
-                expect(store.knownSteppable("undo", WORKSPACE)).toBe(true),
+                expect(
+                    store.knownHistoryEnds(get(store), WORKSPACE).canUndo,
+                ).toBe(true),
             );
         });
 
@@ -259,6 +267,29 @@ describe("versionControlStore", () => {
             await store.refresh();
 
             expect(await store.canUndo(WORKSPACE)).toBe(true);
+            expect(await store.canRedo(WORKSPACE)).toBe(true);
+        });
+
+        test("refresh_answeredAfterALaterUndo_keepsTheRedoOfTheUndo", async () => {
+            let answerCanRedo: (answer: unknown) => void = () => {};
+            vi.mocked(api.canUndo).mockResolvedValue({
+                data: true,
+                error: undefined,
+            });
+            vi.mocked(api.canRedo).mockReturnValue(
+                new Promise(resolve => (answerCanRedo = resolve)) as never,
+            );
+            vi.mocked(api.undo).mockResolvedValue({
+                data: { canUndo: false, canRedo: true },
+                error: undefined,
+            } as never);
+
+            const refreshed = store.refresh(WORKSPACE);
+            await store.undo(WORKSPACE);
+            answerCanRedo({ data: false, error: undefined });
+            await refreshed;
+
+            expect(await store.canUndo(WORKSPACE)).toBe(false);
             expect(await store.canRedo(WORKSPACE)).toBe(true);
         });
 

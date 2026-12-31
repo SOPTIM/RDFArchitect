@@ -90,8 +90,6 @@
         "/shacl": "Constraints Files",
     };
 
-    let canUndo = $state(false);
-    let canRedo = $state(false);
     let menubarValue = $state("");
 
     let isWorkspaceReadOnly = $state(false);
@@ -99,6 +97,12 @@
     let isLeftAltPressed = false;
 
     let selectedWorkspace = $derived(editorState.selectedWorkspace.getValue());
+    let { canUndo, canRedo } = $derived(
+        versionControlStore.knownHistoryEnds(
+            $versionControlStore,
+            selectedWorkspace,
+        ),
+    );
 
     let pageTitle = $derived(PAGE_TITLES[page.url.pathname] ?? "");
 
@@ -115,7 +119,9 @@
 
     $effect(async () => {
         forceReloadTrigger.subscribe();
-        await fetchUndoRedo();
+        await versionControlStore.refreshAfterReload(
+            editorState.selectedWorkspace.getValue(),
+        );
     });
 
     // Imports upload with XMLHttpRequest, which the fetch interceptor does not see, and end in a
@@ -124,13 +130,6 @@
         forceReloadTrigger.subscribe();
         void refreshDesktopStatus();
     });
-
-    $effect(() =>
-        versionControlStore.subscribe(() => {
-            canUndo = versionControlStore.knownSteppable("undo");
-            canRedo = versionControlStore.knownSteppable("redo");
-        }),
-    );
 
     onMount(() => {
         installBackendFetchInterceptor();
@@ -238,14 +237,6 @@
                     name.endsWith(`_${base64Token}`),
             ) ?? null
         );
-    }
-
-    async function fetchUndoRedo() {
-        await versionControlStore.refreshAfterReload(
-            editorState.selectedWorkspace.getValue(),
-        );
-        canUndo = versionControlStore.knownSteppable("undo");
-        canRedo = versionControlStore.knownSteppable("redo");
     }
 
     async function reload() {

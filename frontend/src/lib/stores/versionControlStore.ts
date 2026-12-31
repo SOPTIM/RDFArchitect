@@ -15,7 +15,7 @@
  *
  */
 
-import { get, writable } from "svelte/store";
+import { writable } from "svelte/store";
 
 import {
     undo as sdkUndo,
@@ -176,19 +176,18 @@ function createVersionControlStore() {
     }
 
     /**
-     * Whether the workspace has a change to step over in this direction, as
-     * far as the store knows, without asking the backend.
+     * Whether the workspace can be undone and redone, as far as the store
+     * knows, without asking the backend.
      *
-     * @param direction "undo" or "redo"
-     * @param workspace the workspace, by default the selected one
-     * @returns whether a step is known to be possible
+     * @param state the state of this store
+     * @param workspace the workspace
+     * @returns whether an undo and a redo are known to be possible
      */
-    function knownSteppable(direction: Direction, workspace?: string) {
-        const target = resolveWorkspace(workspace);
-        if (!target) return false;
-        return (
-            get(store).steppable.get(stepKey(target, direction))?.data ?? false
-        );
+    function knownHistoryEnds(state: State, workspace: string | null) {
+        const isKnown = (direction: Direction) =>
+            !!workspace &&
+            (state.steppable.get(stepKey(workspace, direction))?.data ?? false);
+        return { canUndo: isKnown("undo"), canRedo: isKnown("redo") };
     }
 
     /**
@@ -531,7 +530,7 @@ function createVersionControlStore() {
         refresh,
         refreshAfterReload,
         refreshAfterSave,
-        knownSteppable,
+        knownHistoryEnds,
         canUndo,
         canRedo,
         invalidateWorkspace,

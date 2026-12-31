@@ -596,8 +596,9 @@ export class EdgeLayoutPersistence {
     /**
      * Sends a request once the earlier requests of the given edges are answered. If the request
      * fails, its edges no longer count as saved, so their next save sends them in any case.
+     *
+     * @returns {Promise<boolean>} whether the request succeeded
      */
-    /** Sends a request after the earlier ones of the same edges; resolves to whether it succeeded. */
     #enqueue(edgeIds, send, { waitForEarlier = true } = {}) {
         const earlierRequests = edgeIds
             .map(edgeId => this.#pendingRequests.get(edgeId))
