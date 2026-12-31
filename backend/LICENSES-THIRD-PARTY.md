@@ -110,7 +110,7 @@
 
 ### JGit - Core
 - **Package:** org.eclipse.jgit
-- **Version:** 7.8.1.202611041320-r
+- **Version:** 8.0.0.202612020050-r
 - **License:** BSD 3-Clause License
 - **URL:** [https://www.eclipse.org/jgit//org.eclipse.jgit](https://www.eclipse.org/jgit//org.eclipse.jgit)
 
