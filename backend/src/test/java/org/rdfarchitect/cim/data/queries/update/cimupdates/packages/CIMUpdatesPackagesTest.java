@@ -17,6 +17,7 @@
 
 package org.rdfarchitect.cim.data.queries.update.cimupdates.packages;
 
+import static org.apache.jena.graph.GraphUtil.listObjects;
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,6 +68,33 @@ public class CIMUpdatesPackagesTest extends CIMUpdatesTestBase {
 
     @Nested
     class replacePackage {
+
+        @Test
+        void replacePackage_unchangedCommentOnRename_keepsDatatypes() {
+            addGraphFromFile(PACKAGE_FILE_PATH);
+            var predicate = RDFS.comment.asNode();
+            var xml = NodeFactory.createLiteralDT(COMMENT, RDF.dtXMLLiteral);
+            var further = NodeFactory.createLiteralString("Description");
+            addTriple(NodeFactory.createURI(PACKAGE_URI), predicate, xml);
+            addTriple(NodeFactory.createURI(PACKAGE_URI), predicate, further);
+            var renamed = packageOptional.toBuilder().uri(new URI(OTHER_PACKAGE_URI)).build();
+
+            executeWriteTransaction(
+                    graph ->
+                            CIMUpdates.replacePackage(
+                                    graph, databasePort.getPrefixMapping(DATASET_NAME), renamed));
+
+            try (var transaction = beginTestTransaction(ReadWrite.READ)) {
+                var graph = transaction.graph(GRAPH_URI).getRdfGraph();
+                assertThat(
+                                listObjects(
+                                                graph,
+                                                NodeFactory.createURI(OTHER_PACKAGE_URI),
+                                                predicate)
+                                        .toList())
+                        .containsExactlyInAnyOrder(xml, further);
+            }
+        }
 
         @Test
         @DisplayName("Replaces package with new package and updates belongsToCategory information")

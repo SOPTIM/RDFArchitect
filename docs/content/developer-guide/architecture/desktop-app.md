@@ -102,7 +102,7 @@ stateDiagram-v2
 
 The backend holds workspaces in memory only and stops with its last window, so the desktop side tracks what is saved and keeps copies of the rest. What users see: [Saving Workspaces](/user-guide/saving-workspaces). File format: [Workspace File](/developer-guide/internals/workspace-file).
 
-- `SavedWorkspaces`: the `WorkspaceRevision` last written to a file, per session and workspace. The heartbeat answer lists unsaved workspaces, so the frontend can warn before closing.
+- `SavedWorkspaces`: the `WorkspaceRevision` last written to a file, per session and workspace. The heartbeat answer lists unsaved workspaces, so the frontend can warn before closing. A workspace with neither a schema nor a constraints file is never unsaved (`DatabasePort.isWorkspaceEmpty`, which does not wait for a running write).
 - Saving a file chosen in the browser: File System Access API, handles kept in `lib/desktop/workspaceFiles.js`. Without that API, Save is a download.
 - Saving a file passed by the operating system: the backend knows the path (`WorkspaceFileLocations`, by workspace id, so it survives renames) and writes it (`DesktopSaveService`).
 - `WorkspaceRecovery`: writes unsaved workspaces to `<data dir>/recovery/` periodically and on shutdown. At the next start the frontend offers them for restoring (`lib/desktop/RecoveryDialog.svelte`).

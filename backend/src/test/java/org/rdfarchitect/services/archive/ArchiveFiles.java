@@ -32,6 +32,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -58,11 +59,18 @@ public final class ArchiveFiles {
     }
 
     public static byte[] zip(Map<String, String> files) {
+        var bytes = new LinkedHashMap<String, byte[]>();
+        files.forEach((name, text) -> bytes.put(name, text.getBytes(StandardCharsets.UTF_8)));
+        return zipBytes(bytes);
+    }
+
+    /** As {@link #zip}, for content that need not be UTF-8 text. */
+    public static byte[] zipBytes(Map<String, byte[]> files) {
         var out = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(out)) {
             for (var file : files.entrySet()) {
                 zip.putNextEntry(new ZipEntry(file.getKey()));
-                zip.write(file.getValue().getBytes(StandardCharsets.UTF_8));
+                zip.write(file.getValue());
                 zip.closeEntry();
             }
         } catch (IOException e) {
@@ -99,7 +107,12 @@ public final class ArchiveFiles {
             Map<String, String> expected, Map<String, String> actual) {
         assertThat(actual).containsKeys(expected.keySet().toArray(String[]::new));
         for (var path : expected.keySet()) {
-            if (path.endsWith(".ttl")) {
+            if (path.startsWith(WorkspaceArchiveFormat.CONSTRAINTS_FILES)
+                    && path.endsWith(".ttl")) {
+                assertThat(actual.get(path))
+                        .as("%s keeps its text", path)
+                        .isEqualTo(expected.get(path));
+            } else if (path.endsWith(".ttl")) {
                 assertThat(turtle(actual.get(path)).isIsomorphicWith(turtle(expected.get(path))))
                         .as("%s is the same graph", path)
                         .isTrue();

@@ -17,10 +17,27 @@
 
 package org.rdfarchitect.git;
 
+import org.rdfarchitect.rdf.RDFFileLanguages;
+import org.rdfarchitect.services.archive.WorkspaceArchiveFormat;
+
+import java.util.Locale;
+
 /**
  * A file read from a Git repository.
  *
  * @param name the file name, without the folder
  * @param content the content of the file
  */
-public record GitFile(String name, byte[] content) {}
+public record GitFile(String name, byte[] content) {
+    public static boolean isArchive(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(".zip");
+    }
+
+    public static boolean isWorkspace(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(WorkspaceArchiveFormat.FILE_EXTENSION);
+    }
+
+    public static boolean isImportable(String name) {
+        return isWorkspace(name) || isArchive(name) || RDFFileLanguages.of(name) != null;
+    }
+}

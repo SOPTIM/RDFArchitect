@@ -26,6 +26,13 @@ test('shacl', async ({ page }) => {
   await dialog.getByText('ACLineSegment.bch:', { exact: true }).click();
   await dialog.locator('.monaco-editor .view-lines').nth(1).waitFor();
   await hidePageContent(page);
+  // Monaco shows its scrollbars while the mouse is over an editor and for a moment after a layout
+  // change.
+  await page.mouse.move(0, 0);
+  await dialog
+    .locator('.monaco-scrollable-element > .scrollbar.visible')
+    .first()
+    .waitFor({ state: 'detached' });
 
   await saveElementScreenshot(page, dialog, 'shacl');
 });

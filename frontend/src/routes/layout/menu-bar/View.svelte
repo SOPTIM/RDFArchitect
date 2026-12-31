@@ -35,20 +35,17 @@
     } from "$lib/sharedState.svelte.js";
 
     import CompareDialog from "../../compare/CompareDialog.svelte";
-    import SHACLFullViewDialog from "../../shacl/SHACLFullViewDialog.svelte";
     import ValidationDialog from "../../validate/ValidationDialog.svelte";
 
     import { goto } from "$app/navigation";
+    import { page } from "$app/state";
 
     const shortcutsUnregister = [];
 
-    let showSHACLFullViewDialog = $state(false);
     let showCompareDialog = $state(false);
     let showValidationDialog = $state(false);
 
     let selectedWorkspace = $derived(editorState.selectedWorkspace.getValue());
-    let selectedGraph = $derived(editorState.selectedGraph.getValue());
-    let hasGraphSelected = $derived(!!selectedWorkspace && selectedGraph);
 
     $effect(async () => {
         editorState.selectedDiagram.subscribe();
@@ -60,8 +57,10 @@
 
     onMount(() => {
         shortcutsUnregister.push(
-            shortcutStore.register("changelog", ["ctrl", "shift", "h"], () =>
-                goto("/changelog"),
+            shortcutStore.register(
+                "changelog",
+                ["ctrl", "shift", "h"],
+                openChangelog,
             ),
             shortcutStore.register(
                 "compare",
@@ -72,13 +71,8 @@
             shortcutStore.register("migrate", ["ctrl", "shift", "m"], () =>
                 goto("/migrate"),
             ),
-            shortcutStore.register(
-                "shaclFullView",
-                ["ctrl", "shift", "l"],
-                () => {
-                    if (hasGraphSelected) showSHACLFullViewDialog = true;
-                },
-                { closeDialogs: hasGraphSelected },
+            shortcutStore.register("shacl", ["ctrl", "shift", "l"], () =>
+                goto("/shacl"),
             ),
             shortcutStore.register(
                 "validation",
@@ -92,13 +86,22 @@
     onDestroy(() => {
         shortcutsUnregister.forEach(unregister => unregister());
     });
+
+    // Constraints files belong to the workspace, so a schema's log never lists their changes.
+    function openChangelog() {
+        goto(
+            page.url.pathname === "/shacl"
+                ? "/changelog?scope=workspace"
+                : "/changelog",
+        );
+    }
 </script>
 
 <Menubar.Menu value="view">
     <Menubar.Trigger>View</Menubar.Trigger>
     <Menubar.Content side="bottom" sideOffset={8}>
         <Menubar.Item.Button
-            onSelect={() => goto("/changelog")}
+            onSelect={openChangelog}
             faIcon={faClockRotateLeft}
             altText="Ctrl+Shift+H"
         >
@@ -133,15 +136,14 @@
             Validate Workspace
         </Menubar.Item.Button>
         <Menubar.Item.Button
-            onSelect={() => (showSHACLFullViewDialog = true)}
-            disabled={!hasGraphSelected}
+            onSelect={() => goto("/shacl")}
+            disabled={!selectedWorkspace}
             faIcon={faEye}
             altText="Ctrl+Shift+L"
         >
-            View Constraints (SHACL)
+            Constraints Files
         </Menubar.Item.Button>
     </Menubar.Content>
 </Menubar.Menu>
-<SHACLFullViewDialog bind:showDialog={showSHACLFullViewDialog} />
 <CompareDialog bind:showDialog={showCompareDialog} />
 <ValidationDialog bind:showDialog={showValidationDialog} />

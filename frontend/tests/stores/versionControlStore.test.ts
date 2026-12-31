@@ -413,6 +413,18 @@ describe("versionControlStore", () => {
             expect(api.undo).not.toHaveBeenCalled();
         });
 
+        test("undo_unsavedChangesFailToSave_skipsTheStep", async () => {
+            store.registerUnsavedChanges({
+                isBusy: () => false,
+                save: async () => false,
+            });
+
+            const result = await store.undo(WORKSPACE);
+
+            expect(result).toEqual({ error: null, skipped: true });
+            expect(api.undo).not.toHaveBeenCalled();
+        });
+
         test("no longer asks an editor that is gone", async () => {
             const save = vi.fn();
             const unregister = store.registerUnsavedChanges({

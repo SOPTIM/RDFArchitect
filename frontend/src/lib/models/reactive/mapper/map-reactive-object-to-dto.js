@@ -21,6 +21,7 @@ import { ReactiveClass } from "$lib/models/reactive/models/reactive-class.svelte
 import { ReactiveEnumEntry } from "$lib/models/reactive/models/reactive-enum-entry.svelte.js";
 import { ReactiveNamespace } from "$lib/models/reactive/models/reactive-namespace.svelte.js";
 import { ReactivePackage } from "$lib/models/reactive/models/reactive-package.svelte.js";
+import { uriSuffix } from "$lib/utils/iri.js";
 import { withoutColon } from "$lib/utils/namespace.js";
 
 /**
@@ -29,7 +30,7 @@ import { withoutColon } from "$lib/utils/namespace.js";
  * @param {function(string)} getClassByUuid - A function that returns the class object of a given uuid or undefined if none is found
  * @param {function(string)} getDatatypeByUri - A function that returns the datatype object for a given URI
  * @param {function(string)} getPackageByUuid - A function that returns the package object for a given uuid or undefined if none is found
- * @returns {{uuid, prefix, label, package: {uuid: string, prefix: string, label: string}, superClass: {prefix: null, label: null}, comment, stereotypes: (ReactiveObjectsArrayWrapper<ReactiveValueWrapper<string>>|[]|string[]|*), attributes: Array<Object>, associationPairs: Array<Object>, enumEntries: Array<Object>}}
+ * @returns {{uuid, prefix, label, package: {uuid: string, prefix: string, label: string}, superClass: {prefix: string, label: string}|null, furtherSuperClasses: Array<{prefix: string, label: string}>, comment, stereotypes: (ReactiveObjectsArrayWrapper<ReactiveValueWrapper<string>>|[]|string[]|*), attributes: Array<Object>, associationPairs: Array<Object>, enumEntries: Array<Object>}}
  */
 export function mapReactiveClassToClassDto(
     cls,
@@ -42,7 +43,7 @@ export function mapReactiveClassToClassDto(
     }
 
     const pack = getPackageByUuid(cls.package);
-    const superClass = getClassByUuid(cls.superClass);
+    const superClasses = mapSuperClasses(cls, getClassByUuid);
     return {
         uuid: cls.uuid,
         prefix: cls.namespace,
@@ -55,12 +56,8 @@ export function mapReactiveClassToClassDto(
                       label: pack.label,
                   }
                 : null,
-        superClass: superClass
-            ? {
-                  prefix: superClass.prefix,
-                  label: superClass.label,
-              }
-            : null,
+        superClass: superClasses[0] ?? null,
+        furtherSuperClasses: superClasses.slice(1),
         comment: cls.comment,
         stereotypes: cls.stereotypes,
         attributes: mapReactiveAttributeListToAttributeDtoList(
@@ -78,6 +75,31 @@ export function mapReactiveClassToClassDto(
             cls.namespace + cls.label,
         ),
     };
+}
+
+/** Lists the superclasses by IRI, like the backend, which returns the first one as superClass. */
+function mapSuperClasses(cls, getClassByUuid) {
+    const further = cls.furtherSuperClasses ?? [];
+    if (!cls.superClass) {
+        return further;
+    }
+    const selected = mapSelectedSuperClass(cls.superClass, getClassByUuid);
+    const iriOf = ({ prefix, label }) => prefix + label;
+    return [
+        selected,
+        ...further.filter(other => iriOf(other) !== iriOf(selected)),
+    ].sort((one, other) => (iriOf(one) < iriOf(other) ? -1 : 1));
+}
+
+/** A superclass the schema does not contain is identified by its IRI instead of a uuid. */
+function mapSelectedSuperClass(uuidOrIri, getClassByUuid) {
+    const known = getClassByUuid(uuidOrIri);
+    if (known) {
+        return { prefix: known.prefix, label: known.label };
+    }
+    const label = uriSuffix(uuidOrIri);
+    const prefix = uuidOrIri.slice(0, uuidOrIri.length - label.length);
+    return { prefix, label };
 }
 
 /**

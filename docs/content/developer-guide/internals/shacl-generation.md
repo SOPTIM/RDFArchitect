@@ -10,25 +10,25 @@ Which shapes are generated from a schema, by which builder, and where to start w
 
 - `shacl/SHACLFromCIMGenerator`: the generator. `generate()` for a schema, `generateForClassOnly(classUUID)` for the shapes in the class editor.
 - `services/shacl/SHACLGenerateService`: `GET .../shacl/generate/string`.
-- `services/shacl/SHACLStoringService`: generated (`GET .../shacl/generate/file`), custom and combined export, and the shapes of one class.
+- `services/shacl/SHACLExportService`: `GET .../shacl/generate/file` and the generated prefixes.
+- `services/shacl/SHACLRelationsService`: the shapes in the class and property dialogs, generated ones and those of the constraints files ([Constraints files](#constraints-files)).
 
 All callers pass `closed = true` and the prefix `rdfash:` (`http://example.com/shacl#`, `RDFA.NS_PREFIX_SHACL`, `RDFA.NS_URI_SHACL`).
 
-The combined export merges custom and generated SHACL with `ModelResourceExclusiveMerge`: a generated subject whose IRI occurs anywhere in the custom SHACL (subject or object) is left out. Blank nodes are copied with the statement that references them.
-
 ## What is generated
 
-- One `sh:NodeShape` per instantiable class, property shapes per the table below.
+- One `sh:NodeShape` per instantiable or compound class, property shapes per the table below.
 - Packages and enum entries get no shapes. Enum entries appear in `sh:in` of the attributes that use the enumeration.
 - No ontology header (`owl:Ontology`) is written.
 
 ### Node shapes
 
 - Instantiable: stereotype `concrete`, and neither `enumeration` nor `CIMDatatype` (`CIMClassUtils.isInstantiableClass`).
+- Compound: stereotype `Compound` (`CIMClassUtils.isCompoundClass`), but not `rdf`. Compound values are nested blank nodes with an `rdf:type`, so `sh:targetClass` selects them. A compound class with stereotype `rdf`, e.g. `Statements`, gets no node shape.
 - IRI: `rdfash:` + local name of the class; `sh:targetClass` the class.
 - `sh:closed true` with `sh:ignoredProperties (rdf:type)`.
 - `sh:property` lists the shapes of all properties of the class, inherited ones included. Each property gets its shapes once; inheriting classes share them.
-- `generate()` creates a node shape for every instantiable class, also without properties. `generateForClassOnly()` creates it only if there are property shapes, and returns the property shapes of an abstract class if it has instantiable subclasses.
+- `generate()` creates a node shape for every instantiable or compound class, also without properties. `generateForClassOnly()` creates it only if there are property shapes, and returns the property shapes of an abstract class if it has subclasses with a node shape.
 
 ### Property shapes
 
@@ -37,7 +37,7 @@ One generator per shape type in `shacl/property/shapegenerator/`, each with a bu
 | Generator | Builder | IRI suffix | Applies to | Content |
 | --- | --- | --- | --- | --- |
 | `CardinalityPropertyShapeFromCIMPropertyGenerator` | `CardinalityPropertyShapeBuilder` | `-cardinality` | attributes, used associations | `sh:minCount` if lower bound is above 0, `sh:maxCount` if bounded. No shape for `0..*`. |
-| `DatatypePropertyShapeFromCIMAttributeGenerator` | `DatatypePropertyShapeBuilder` | `-datatype` | attributes | primitive: `sh:datatype` + `sh:nodeKind sh:Literal`; enumeration: `sh:in` (enum entries) + `sh:nodeKind sh:IRI` |
+| `DatatypePropertyShapeFromCIMAttributeGenerator` | `DatatypePropertyShapeBuilder` | `-datatype` | attributes | primitive: `sh:datatype` + `sh:nodeKind sh:Literal`, for `xsd:anyURI` in `sh:or` with `sh:nodeKind sh:IRI`; enumeration: `sh:in` (enum entries) + `sh:nodeKind sh:IRI`; compound: `sh:class` + `sh:nodeKind sh:BlankNode`; compound with stereotype `rdf`: `sh:or` of literal and blank node; other types: only `sh:path`, see [Datatype mapping](#datatype-mapping) |
 | `ValueTypePropertyShapeFromCIMAssociationGenerator` | `ValueTypePropertyShapeBuilder` | `-valueType` | used associations | `sh:path (association rdf:type)`, `sh:in` the target class and its instantiable subclasses, `sh:nodeKind sh:IRI` |
 | `CIMAssociationToHasTypePropertyShapeConverter` | `HasTypePropertyShapeBuilder` | `-hasType` | used associations | nested node shape: the target needs an `rdf:type`. Severity `sh:Warning`. |
 | `InverseCardinalityPropertyShapeFromCIMAssociationGenerator` | `InverseCardinalityPropertyShapeBuilder` | `-InverseCardinality` | associations whose inverse end is used and whose target is instantiable or has subclasses | `sh:path [ sh:inversePath <inverse role> ]`, bounds from this end's multiplicity |
@@ -69,7 +69,15 @@ Each generator puts its shapes in one group: `rdfash:CardinalityGroup`, `Datatyp
 - `CIMDatatype`, e.g. `ActivePower`: the datatype of its `value` attribute.
 - An XSD IRI: used as is.
 
-Anything else that is no enumeration gets `rdf:XMLLiteral` (`DatatypePropertyShapeFromCIMAttributeGenerator`).
+`DatatypePropertyShapeFromCIMAttributeGenerator` checks the other types as follows:
+
+- Enumeration (`rdfs:range`): `sh:in` with its entries.
+- Class with stereotype `Compound`, e.g. `StreetAddress`: `sh:class` the compound class and `sh:nodeKind sh:BlankNode`, on the path of the attribute. The value is a nested blank node with an `rdf:type`.
+  - The node shape of the compound class checks the attributes inside the blank node, nested compounds included. No shapes use sequence paths such as `(Location.mainAddress StreetAddress.postalCode)`.
+  - `sh:class` accepts a value of a subclass only if the validated data contains the `rdfs:subClassOf` statement. The shape does not list the subclasses. With that statement, `sh:targetClass` of the compound class selects the value too, and its closed node shape reports attributes that only the subclass defines. Closed node shapes of instantiable classes do the same.
+- Class with stereotype `rdf`: `sh:datatype rdf:XMLLiteral`. RDF/XML parsers read `rdf:parseType="Statements"` as an XML literal.
+- Class with both stereotypes, e.g. `Statements` of the difference model header or `rdf:Statement` in NC Dataset Metadata: `sh:or` of the two forms above. A wrong value is reported once, with a message that names both forms. The attributes inside a blank node of such a class are not checked, because the class has no node shape.
+- Any other type, e.g. a class that the schema does not define: a `-datatype` shape with `sh:path` but no constraint. Closed node shapes accept the attribute through its path, also when its multiplicity is `0..*` and it has no `-cardinality` shape.
 
 ## Errors
 
@@ -80,3 +88,13 @@ A generator that throws is logged as a warning and skipped. Its message goes int
 1. Reproduce it in `SHACLFromCIMGeneratorTest` (`backend/src/test/java/org/rdfarchitect/shacl/`). It generates shapes from `testdata/ontology.ttl` and validates the instance files in `testdata/` against them, with `closed` on and off. Add an instance file that should pass or fail, and a test case.
 2. Fix the generator or builder. A new shape type is a new `PropertyShapeFromCIMPropertyGenerator` plus builder, added to the `propertyConverters` list in `SHACLFromCIMGenerator`.
 3. Order: `CIMPropertySHACLUtilsTest`.
+
+## Constraints files {#constraints-files}
+
+Hand-written SHACL lives in the workspace's constraints files, not in a schema.
+
+- `database/ConstraintsFile`: immutable; id, name, revision (SHA-256 of the UTF-8 text), parse error, and the deflated text. IRIs resolve only against a base the text declares (`ConstraintsFile.iriResolver`).
+- `database/inmemory/ConstraintsFileCollection`: the workspace's files as one history participant (`ParticipantId.Kind.SHACL`, workspace-scoped). It caches parsed graphs by revision (`WorkspaceTransaction.constraintsGraph`) and drops the graphs of revisions it no longer holds.
+- `services/shacl/files/ConstraintsFileService`: the REST use cases under `/api/workspaces/{workspaceName}/shacl/files`.
+- `services/shacl/SHACLRelationsService`: runs `SHACLShapesFetcher` and `PropertyShapeToClassAssigner` on each file that parses, never on a merged graph, and adds each shape's line from `TurtleSubjectLines`.
+  - It reads the schema once per request: `ClassShapeTargets` holds the class, its superclasses and their attributes and associations, and the inverse properties of a property. The work per file reads only the file's graph.

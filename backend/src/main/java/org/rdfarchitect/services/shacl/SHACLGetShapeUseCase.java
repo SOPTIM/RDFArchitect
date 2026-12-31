@@ -17,45 +17,20 @@
 
 package org.rdfarchitect.services.shacl;
 
+import org.rdfarchitect.api.dto.shacl.PropertySHACLDTO;
 import org.rdfarchitect.database.GraphIdentifier;
-import org.rdfarchitect.shacl.dto.CustomAndGeneratedTuple;
-import org.rdfarchitect.shacl.dto.NodeShape;
-import org.rdfarchitect.shacl.dto.PropertyShape;
 
-import java.util.List;
 import java.util.UUID;
 
 public interface SHACLGetShapeUseCase {
-    /**
-     * Get SHACL shapes related to an attribute.
-     *
-     * @param graphIdentifier Identifier to specify, which graph the attribute is in.
-     * @param attributeUUID The uuid of the attribute to get SHACL shapes for.
-     * @return A List of {@link PropertyShape} objects containing the string representation of the
-     *     SHACL shapes related to the attribute.
-     */
-    CustomAndGeneratedTuple<List<PropertyShape>> getPropertyShapesForAttribute(
-            GraphIdentifier graphIdentifier, UUID attributeUUID);
 
     /**
-     * Get SHACL shapes related to an association.
+     * Returns the SHACL property shapes that mention an attribute or association: those of each
+     * constraints file that parses and mentions it, and those generated from the schema.
      *
-     * @param graphIdentifier Identifier to specify, which graph the association is in.
-     * @param associationUUID The UUID of the attribute to get SHACL shapes for.
-     * @return A List of {@link PropertyShape} objects containing the string representation of the
-     *     SHACL shapes related to the association.
+     * @param graphIdentifier the schema of the property
+     * @param propertyUUID the uuid of the attribute or association
+     * @return the shapes
      */
-    CustomAndGeneratedTuple<List<PropertyShape>> getPropertyShapesForAssociation(
-            GraphIdentifier graphIdentifier, UUID associationUUID);
-
-    /**
-     * Get SHACL node shapes related to a class.
-     *
-     * @param graphIdentifier Identifier to specify, which graph the class is in.
-     * @param classUUID The uuid of the class to get SHACL node shapes for.
-     * @return A List of {@link NodeShape} objects containing the string representation of the SHACL
-     *     node shapes related to the class.
-     */
-    CustomAndGeneratedTuple<List<NodeShape>> getNodeShapesForClass(
-            GraphIdentifier graphIdentifier, UUID classUUID);
+    PropertySHACLDTO getPropertySHACL(GraphIdentifier graphIdentifier, UUID propertyUUID);
 }
