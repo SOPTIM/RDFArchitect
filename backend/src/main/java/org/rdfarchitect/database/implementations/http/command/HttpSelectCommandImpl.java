@@ -22,7 +22,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.jena.atlas.web.HttpException;
 import org.apache.jena.query.Query;
-import org.apache.jena.query.ResultSetFormatter;
 import org.apache.jena.shared.JenaException;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.engine.http.QueryExceptionHTTP;
@@ -103,15 +102,13 @@ public class HttpSelectCommandImpl implements DatabaseSelectCommand {
                         .query(this.query)
                         .build()) {
             var result = qExec.execSelect().rewindable();
-
-            if (logger.isDebugEnabled()) {
-                logger.debug(
-                        "Received result for query@{} from \"{}\":\n{}",
-                        hex,
-                        this.endpoint,
-                        ResultSetFormatter.asText(result));
-            }
-            result.reset();
+            // Logs the row count only: a row can hold a whole constraints file, and the text form
+            // of a result pads every row to its longest value.
+            logger.debug(
+                    "Received {} rows for query@{} from \"{}\".",
+                    result.size(),
+                    hex,
+                    this.endpoint);
             return new ResultSetFormatterImpl(result);
         } catch (QueryExceptionHTTP e) {
             throw new DataAccessException(

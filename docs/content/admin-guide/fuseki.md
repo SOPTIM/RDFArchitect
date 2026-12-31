@@ -10,6 +10,7 @@ Set up Apache Jena Fuseki as the snapshot store of a server.
 
 - **Snapshots:** each snapshot is a Fuseki dataset named `SNAPSHOT_<workspace>_<token>`, where `<token>` is the value of `?snapshot=` in the link.
 - **Workspaces at session start**, with `fuseki.enabled=true`: every dataset whose name does not start with `SNAPSHOT_` is loaded as a workspace into each new session ([Configuration](/admin-guide/configuration#backend-settings)).
+- **Reserved graph:** the named graph `urn:rdfarchitect:shacl-files` of a snapshot or of a dataset loaded at session start becomes the workspace's constraints files, not a schema ([Constraints files in a dataset](/developer-guide/internals/snapshots#constraints-files)).
 
 Fuseki is optional. Without it, set `FUSEKI_ENABLED=false`; snapshots are then kept in the backend's memory and lost on restart, or switched off ([Configuration](/admin-guide/configuration#switching-off-share-snapshot)).
 
