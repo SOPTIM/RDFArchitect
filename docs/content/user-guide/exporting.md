@@ -13,7 +13,7 @@ Every export covers one schema and is in **File > Export** and in the schema's c
 - Formats: RDF/XML (default, the format of the CGMES and ENTSO-E profiles), Turtle, N-Triples. The default can be changed in [**File > Settings**](/user-guide/editor#settings).
 - **Generate ontology entries** fills in [profile header](/user-guide/profile-header) entries from the schema. The selected entries are also written into the header in the workspace. Clear them to export the header unchanged.
 - The file uses the namespaces of the workspace as prefixes.
-- **CGMES Version** (3.0 or 2.4.15) decides which checks the schema is validated against. It is preselected from the schema's profile header and can be changed.
+- **Validate against CGMES Version** (3.0 or 2.4.15) decides which checks the schema is validated against. It is preselected from the schema's profile header and can be changed.
 - Package labels and IRIs are written without the prefix `Package_`, unless **Use 'Package_' prefix** is checked in **File > Settings**.
 - By default, RDFS exports use `xsd:string` for all comments. To keep the workspace's comment datatypes, clear **Normalize comments to xsd:string on RDFS export** under [File > Settings > Normalization](/user-guide/editor#settings). This setting applies only to the exported copy. In RDF/XML, `rdf:XMLLiteral` comments that are not well-formed XML are always written as `xsd:string`.
 

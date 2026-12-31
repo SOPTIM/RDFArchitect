@@ -26,7 +26,7 @@ import { CGMESVersion } from "$lib/models/cgmes-constants.js";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
-import { reactiveProps } from "../reactiveProps.svelte.js";
+import { reactiveProps } from "../monaco/reactiveProps.svelte.js";
 import SchemaValidationHintHost from "./SchemaValidationHintHost.svelte";
 
 const EXT = "http://example.org/ext#";

@@ -60,7 +60,7 @@
             : null,
     );
 
-    $effect(() => {
+    $effect.pre(() => {
         preselectCgmesVersion(showDialog, workspaceName, schemaName);
     });
 
