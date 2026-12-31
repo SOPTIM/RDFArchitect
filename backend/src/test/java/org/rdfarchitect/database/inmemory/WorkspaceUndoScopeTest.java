@@ -19,6 +19,7 @@ package org.rdfarchitect.database.inmemory;
 
 import static org.assertj.core.api.Assertions.*;
 
+import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.rdf.model.ResourceFactory;
@@ -38,6 +39,7 @@ import org.rdfarchitect.rdf.TestRDFUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Covers what the workspace changelog reaches: everything a user can change inside a workspace, not
@@ -496,6 +498,40 @@ class WorkspaceUndoScopeTest {
         }
 
         @Test
+        void holdingWhatARedoneChangeAdds_staysWhenThatChangeIsUndoneAgain() {
+            createGraph(GRAPH_A);
+            commitLayout(GRAPH_A, laidOutLater);
+            commitLayout(GRAPH_A, moved);
+            commitLayout(GRAPH_A, laidOut);
+            workspace.undo();
+            workspace.undo();
+            commitFirstLayout(GRAPH_A, laidOut);
+            workspace.redo();
+            workspace.redo();
+
+            workspace.undo();
+
+            assertThat(layoutOf(GRAPH_A)).containsExactlyInAnyOrder(laidOutLater, moved, laidOut);
+        }
+
+        @Test
+        void missingWhatARedoneChangeDeletes_staysWhenThatChangeIsUndoneAgain() {
+            createGraph(GRAPH_A);
+            commitLayout(GRAPH_A, laidOut);
+            commitLayout(GRAPH_A, moved);
+            commitLayout(GRAPH_A, layout -> layout.delete(laidOut));
+            workspace.undo();
+            workspace.undo();
+            commitFirstLayout(GRAPH_A, layout -> layout.delete(laidOut));
+            workspace.redo();
+            workspace.redo();
+
+            workspace.undo();
+
+            assertThat(layoutOf(GRAPH_A)).containsExactly(moved);
+        }
+
+        @Test
         void afterAnUndoOfAVersionThatWasFoldedInto_dropsTheRedoRatherThanEmptyingIt() {
             createGraph(GRAPH_A);
             commitLayout(GRAPH_A, moved);
@@ -511,25 +547,33 @@ class WorkspaceUndoScopeTest {
         }
 
         private void commitLayout(String schemaName, Triple value) {
+            commitLayout(schemaName, layout -> layout.add(value));
+        }
+
+        private void commitLayout(String schemaName, Consumer<Graph> change) {
             try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-                transaction
-                        .graph(schemaName)
-                        .getDiagramLayout()
-                        .getDiagramLayoutModel()
-                        .getGraph()
-                        .add(value);
+                change.accept(
+                        transaction
+                                .graph(schemaName)
+                                .getDiagramLayout()
+                                .getDiagramLayoutModel()
+                                .getGraph());
                 transaction.commit("moved a class");
             }
         }
 
         private void commitFirstLayout(String schemaName, Triple value) {
+            commitFirstLayout(schemaName, layout -> layout.add(value));
+        }
+
+        private void commitFirstLayout(String schemaName, Consumer<Graph> change) {
             try (var transaction = workspace.begin(ReadWrite.WRITE)) {
-                transaction
-                        .graph(schemaName)
-                        .getDiagramLayout()
-                        .getDiagramLayoutModel()
-                        .getGraph()
-                        .add(value);
+                change.accept(
+                        transaction
+                                .graph(schemaName)
+                                .getDiagramLayout()
+                                .getDiagramLayoutModel()
+                                .getGraph());
                 transaction.commitWithoutHistory();
             }
         }

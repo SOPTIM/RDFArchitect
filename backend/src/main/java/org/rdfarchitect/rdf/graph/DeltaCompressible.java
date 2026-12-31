@@ -18,6 +18,7 @@
 package org.rdfarchitect.rdf.graph;
 
 import lombok.Getter;
+import lombok.Setter;
 
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.GraphMemFactory;
@@ -66,6 +67,13 @@ public class DeltaCompressible extends CompositionBase {
     @Getter private boolean compressed;
 
     /**
+     * -- SETTER -- Takes a plain graph with the same triples as this delta, or {@code null} for
+     * none. Reads use it instead of passing through every delta below. Nothing depends on it, so it
+     * can be taken away at any time.
+     */
+    @Setter private Graph plainCopy;
+
+    /**
      * Takes over the identity of the version this delta replaces.
      *
      * <p>Only for folding two versions into one: the result is still the version the changelog
@@ -75,6 +83,18 @@ public class DeltaCompressible extends CompositionBase {
      */
     public void adoptVersionId(UUID replaced) {
         this.versionId = replaced;
+    }
+
+    /**
+     * Gives the plain copy away, to be changed for another version. This delta is read through its
+     * base from then on.
+     *
+     * @return the plain copy, or {@code null} if there is none
+     */
+    public Graph releasePlainCopy() {
+        var released = plainCopy;
+        plainCopy = null;
+        return released;
     }
 
     public DeltaCompressible(@NotNull Graph base) {
@@ -156,7 +176,9 @@ public class DeltaCompressible extends CompositionBase {
     @Override
     protected ExtendedIterator<Triple> graphBaseFind(Triple t) {
         ExtendedIterator<Triple> iterator =
-                base.find(t).filterDrop(deletions::contains).andThen(additions.find(t));
+                plainCopy != null
+                        ? plainCopy.find(t)
+                        : base.find(t).filterDrop(deletions::contains).andThen(additions.find(t));
         return SimpleEventManager.notifyingRemove(this, iterator);
     }
 
@@ -188,6 +210,8 @@ public class DeltaCompressible extends CompositionBase {
 
     @Override
     protected int graphBaseSize() {
-        return base.size() + additions.size() - deletions.size();
+        return plainCopy != null
+                ? plainCopy.size()
+                : base.size() + additions.size() - deletions.size();
     }
 }

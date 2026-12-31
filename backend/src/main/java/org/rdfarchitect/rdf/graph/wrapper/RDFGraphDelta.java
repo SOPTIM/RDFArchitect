@@ -26,6 +26,7 @@ import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shared.AddDeniedException;
 import org.apache.jena.shared.DeleteDeniedException;
 import org.apache.jena.shared.PrefixMapping;
+import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.util.iterator.ExtendedIterator;
 import org.jetbrains.annotations.NotNull;
 import org.rdfarchitect.exception.graph.GraphNotInATransactionException;
@@ -54,6 +55,9 @@ public class RDFGraphDelta
         implements Graph, TransactionParticipant, DeltaSource, ChangeLogParticipant {
 
     private static final Logger logger = LoggerFactory.getLogger(RDFGraphDelta.class);
+
+    /** With at most one version on top of the oldest, reads are quick enough without a copy. */
+    private static final int VERSIONS_READ_WITHOUT_COPY = 2;
 
     private final WorkspaceTransactionContext txnContext;
 
@@ -207,8 +211,10 @@ public class RDFGraphDelta
 
     @Override
     public void commit() {
+        var previous = head();
         pastDeltas.push(currentDelta);
         currentDelta = new DeltaCompressible(head());
+        movePlainCopy(previous, head());
         logger.debug("Committed transaction.");
     }
 
@@ -268,8 +274,10 @@ public class RDFGraphDelta
         if (currentVersion() == 0) {
             throw new GraphVersionControlException("Cannot undo: already at the oldest version.");
         }
-        futureDeltas.push(pastDeltas.pop());
+        var undone = pastDeltas.pop();
+        futureDeltas.push(undone);
         currentDelta = new DeltaCompressible(head());
+        movePlainCopy(undone, undone);
     }
 
     @Override
@@ -277,8 +285,10 @@ public class RDFGraphDelta
         if (futureDeltas.isEmpty()) {
             throw new GraphVersionControlException("Cannot redo: already at the newest version.");
         }
+        var previous = head();
         pastDeltas.push(futureDeltas.pop());
         currentDelta = new DeltaCompressible(head());
+        movePlainCopy(previous, head());
     }
 
     @Override
@@ -322,6 +332,47 @@ public class RDFGraphDelta
             throw new IllegalStateException("Delta stack is empty.");
         }
         return head;
+    }
+
+    /**
+     * Keeps a plain copy of the newest version, so that reads do not pass through every retained
+     * version. The versions do not depend on it: if there is no memory for it, reads take the
+     * longer way until a later step makes a new one.
+     *
+     * @param previous the version this graph stood on before the step
+     * @param step the version the step put on top or took away
+     */
+    private void movePlainCopy(DeltaCompressible previous, DeltaCompressible step) {
+        try {
+            head().setPlainCopy(plainCopyAfter(step, previous.releasePlainCopy()));
+        } catch (OutOfMemoryError _) {
+            // The step itself has worked. Not logged, because that needs memory too, and an error
+            // from here would make a step look failed that the versions already took.
+        }
+    }
+
+    private Graph plainCopyAfter(DeltaCompressible step, Graph plainCopy) {
+        if (pastDeltas.size() <= VERSIONS_READ_WITHOUT_COPY) {
+            return null;
+        }
+        if (plainCopy == null || step.isCompressed()) {
+            var newCopy = GraphFactory.createDefaultGraph();
+            // The store lists the triples of a resource with the last added first. Copied from the
+            // end, a resource with few triples keeps its order. Later steps can change it.
+            head().find().toList().reversed().forEach(newCopy::add);
+            return newCopy;
+        }
+        step.getAdditions().find().forEachRemaining(triple -> copyFromHead(triple, plainCopy));
+        step.getDeletions().find().forEachRemaining(triple -> copyFromHead(triple, plainCopy));
+        return plainCopy;
+    }
+
+    private void copyFromHead(Triple triple, Graph plainCopy) {
+        if (head().contains(triple)) {
+            plainCopy.add(triple);
+        } else {
+            plainCopy.delete(triple);
+        }
     }
 
     private int currentVersion() {
