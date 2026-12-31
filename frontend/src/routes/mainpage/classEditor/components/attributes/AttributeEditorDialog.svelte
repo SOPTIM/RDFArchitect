@@ -103,6 +103,7 @@
             isNewAttribute = false;
         }
         forceReloadTrigger.trigger();
+        return true;
     }
 </script>
 

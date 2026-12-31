@@ -114,7 +114,7 @@
             forceReloadTrigger.trigger();
         }
 
-        return res;
+        return !res.error;
     }
 
     function toPackageDto() {

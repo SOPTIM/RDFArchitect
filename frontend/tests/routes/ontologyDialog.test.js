@@ -135,4 +135,21 @@ describe("OntologyDialog", () => {
         await vi.waitFor(() => expect(triggered).toHaveBeenCalled());
         expect(onSubmit).toHaveBeenCalled();
     });
+
+    test("save_refusedByTheBackend_keepsTheInput", async () => {
+        ontologyStore.replaceOntology.mockResolvedValue({
+            error: { status: 409 },
+        });
+        await open();
+        await rename("Renamed Vocabulary");
+
+        button("Save").click();
+
+        await vi.waitFor(() =>
+            expect(ontologyStore.replaceOntology).toHaveBeenCalled(),
+        );
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(valueInput().value).toBe("Renamed Vocabulary");
+        expect(button("Save")).toBeDefined();
+    });
 });

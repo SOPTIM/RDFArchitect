@@ -123,6 +123,7 @@
             classEditorContext.workspaceName,
             classEditorContext.schemaName,
         );
+        return true;
     }
 
     function onClose() {

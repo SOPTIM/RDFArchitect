@@ -106,6 +106,7 @@
         }
         enumEntry.save();
         forceReloadTrigger.trigger();
+        return true;
     }
 </script>
 
