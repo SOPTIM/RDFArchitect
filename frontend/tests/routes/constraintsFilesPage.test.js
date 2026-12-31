@@ -187,6 +187,18 @@ function pressCtrlS() {
     return shortcutStore.handleEvent(event, { typing: true });
 }
 
+/** Changes P.ttl outside the page, so that its profile names B.ttl instead of A.ttl. */
+function changeProfElsewhere() {
+    files.listFiles.mockResolvedValue([A, B, { ...PROF, revision: "rp2" }]);
+    files.readFile.mockResolvedValue({ text: "theirs\n", revision: "rp2" });
+    readProfiles.mockResolvedValue([
+        {
+            ...PROFILE,
+            files: [{ name: "B.ttl", roles: ["constraints"], fileId: "b" }],
+        },
+    ]);
+}
+
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
 vi.mock("../../src/routes/shacl/profiles.js", async importOriginal => ({
     ...(await importOriginal()),
@@ -880,6 +892,67 @@ test("schemaFilter_schemaChosen_listsItsFilesAndSaysWhatIsLeftOut", async () => 
         "B.ttl no profile",
         "Lost.ttl missing",
     ]);
+});
+
+test.each([
+    {
+        name: "open_profFileChangedElsewhere_listsTheFilesItNamesNow",
+        act: async () => {
+            changeProfElsewhere();
+            await click("P.ttl");
+        },
+    },
+    {
+        name: "staleDialog_reloadOfProfFile_listsTheFilesItNamesNow",
+        act: async () => {
+            files.saveText.mockResolvedValue({ stale: true });
+            await click("P.ttl");
+            await type("mine\n");
+            await click("Save");
+            changeProfElsewhere();
+            await click("Reload");
+        },
+    },
+    {
+        name: "open_profilesUnreadable_keepsTheOnesReadLast",
+        act: async () => {
+            changeProfElsewhere();
+            await click("P.ttl");
+            readProfiles.mockResolvedValue(null);
+            files.readFile.mockResolvedValue({ text: "a\n", revision: "ra2" });
+            await click("A.ttl");
+        },
+    },
+])("$name", async ({ act }) => {
+    files.listFiles.mockResolvedValue([A, B, PROF]);
+    readProfiles.mockResolvedValue([PROFILE]);
+    forceReloadTrigger.trigger();
+    await settle();
+
+    await act();
+
+    await chooseSchema("Equipment");
+    expect(listed()).toEqual(["B.ttl constraints"]);
+});
+
+test("open_loadFinishesFirst_keepsTheListAndProfilesOfTheLoad", async () => {
+    const changed = { ...A, revision: "ra2" };
+    let finishList;
+    files.readFile.mockResolvedValue({ text: "new\n", revision: "ra2" });
+    files.listFiles.mockReturnValueOnce(
+        new Promise(resolve => (finishList = resolve)),
+    );
+    await click("A.ttl");
+
+    files.listFiles.mockResolvedValue([changed, B, PROF]);
+    readProfiles.mockResolvedValue([PROFILE]);
+    forceReloadTrigger.trigger();
+    await settle();
+    finishList([changed, B]);
+    await settle();
+
+    expect(editor().value).toBe("new\n");
+    expect(listed()).toEqual(["A.ttl", "B.ttl", "P.ttl PROF"]);
 });
 
 test("schemaFilter_namedFileRenamed_showsItAsMissingAndNotNamed", async () => {

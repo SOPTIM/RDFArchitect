@@ -198,6 +198,27 @@ class ProfileServiceTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "https://example.org/eq.ttl?download=1",
+                "https://example.org/eq.ttl?path=/files/other.ttl",
+                "https://example.org/eq.ttl#shapes/1",
+                "https://[broken/eq.ttl?download=1",
+            })
+    void listProfiles_artifactWithQueryOrFragment_dropsItFromIrisOnly(String iri) {
+        addFile(
+                "nc.ttl",
+                NC_STYLE.replace(
+                        "<https://example.org/ae/1/eq.ttl>", "<" + iri + ">, \"eq#1?.ttl\""));
+        var shapes = addFile("eq.ttl", "");
+
+        assertThat(service.listProfiles("ws").getFirst().files())
+                .containsExactly(
+                        new NamedFileDTO("eq#1?.ttl", List.of("constraints"), null),
+                        new NamedFileDTO("eq.ttl", List.of("constraints"), shapes));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
                 "<urn:p> a prof:Profile",
                 "<urn:p> a prof:Profile .",
                 "<urn:p> a prof:Profile ; owl:versionIRI <urn:eq/1> .",

@@ -122,10 +122,8 @@ public class ProfileReader {
                 });
         var artifactNames = new TreeSet<String>();
         objects(graph, node, PROF.hasArtifact)
-                .map(ProfileReader::text)
-                .filter(Objects::nonNull)
-                .map(artifact -> artifact.substring(artifact.lastIndexOf('/') + 1))
-                .filter(name -> !name.isBlank())
+                .map(ProfileReader::fileName)
+                .filter(name -> name != null && !name.isBlank())
                 .forEach(artifactNames::add);
         return new ProfileResource(
                 graph.contains(node, PROF.hasRole.asNode(), PROF.vocabulary.asNode()),
@@ -154,6 +152,20 @@ public class ProfileReader {
                 .mapWith(Triple::getObject)
                 .toList()
                 .stream();
+    }
+
+    /**
+     * Returns the last path segment of an artifact, {@code null} for a blank node. Only an IRI has
+     * a query and a fragment to leave out; in a literal, {@code ?} and {@code #} belong to the
+     * name.
+     */
+    private String fileName(Node artifact) {
+        var text = text(artifact);
+        if (text == null) {
+            return null;
+        }
+        var path = artifact.isURI() ? text.split("[?#]", 2)[0] : text;
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     /** Returns the IRI or the literal text of a node, {@code null} for a blank node. */

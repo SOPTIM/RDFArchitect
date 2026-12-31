@@ -100,6 +100,8 @@
 
     /** Counts the loads, so that only the latest one changes what is shown. */
     let latestLoad = 0;
+    /** The load whose list and profiles are shown, which older answers must not overwrite. */
+    let shownLoad = 0;
     /** Counts the opens, so that only the latest one changes the editor. */
     let latestOpen = 0;
     /** Set while a file is being opened, which a load then leaves alone. */
@@ -299,6 +301,7 @@
         if (!described) {
             toastStore.error("Could not read the profiles");
         }
+        shownLoad = run;
         files = list;
         profiles = described ?? [];
         readOnly = !!isReadOnly;
@@ -351,11 +354,16 @@
         try {
             const read = await readFile(workspace, fileId);
             const listed = files.find(file => file.id === fileId);
-            // A file changed elsewhere has another parse error than the list says.
-            const list =
+            const loadBefore = latestLoad;
+            // A file changed elsewhere has another parse error than the list says, and a PROF file
+            // may name other files.
+            const [list, described] =
                 read && read.revision !== listed?.revision
-                    ? await listFiles(workspace)
-                    : null;
+                    ? await Promise.all([
+                          listFiles(workspace),
+                          readProfiles(workspace),
+                      ])
+                    : [null, null];
             // Another open, a workspace switch or an edit made meanwhile wins over this open.
             if (
                 request !== latestOpen ||
@@ -368,7 +376,11 @@
                 toastStore.error("Could not open the file");
                 return;
             }
-            files = list ?? files;
+            // A load that started after these reads and is already shown has the newer answers.
+            if (shownLoad <= loadBefore) {
+                files = list ?? files;
+                profiles = described ?? profiles;
+            }
             openFile = files.find(file => file.id === fileId) ?? null;
             loaded = read;
             text = read.text;
