@@ -26,8 +26,8 @@
      * prefixed name as tooltip. Typed prefixed names, IRIs and unique labels resolve to the
      * resource, other text is passed on with a known prefix expanded.
      *
-     * The value changes when an option is picked, on Enter and when the field loses focus, not on
-     * every key press.
+     * The value changes when an option is picked, on Enter, on Ctrl+S and when the field loses
+     * focus, not on every key press.
      */
     let {
         label,
@@ -125,8 +125,14 @@
         show(resolved);
     }
 
+    // Ctrl+S reaches the save shortcut after this handler, so the typed text is saved with it.
     function handleKeyDown(event) {
-        if (event.key === "Enter" && !event.defaultPrevented) {
+        const isSave =
+            (event.ctrlKey || event.metaKey) &&
+            !event.altKey &&
+            !event.shiftKey &&
+            event.code === "KeyS";
+        if ((event.key === "Enter" || isSave) && !event.defaultPrevented) {
             commit(text);
         }
     }

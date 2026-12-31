@@ -51,9 +51,9 @@ function render(value) {
     flushSync();
 }
 
-function pressEnter() {
+function press(keys) {
     input().dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        new KeyboardEvent("keydown", { ...keys, bubbles: true }),
     );
     flushSync();
 }
@@ -78,7 +78,8 @@ test("render_knownValue_showsLabelAndPrefixedNameAsTooltip", () => {
 
 test.each([
     ["focusout", blur],
-    ["enter", pressEnter],
+    ["enter", () => press({ key: "Enter" })],
+    ["ctrlS", () => press({ key: "s", code: "KeyS", ctrlKey: true })],
 ])("%s_typedPrefixedName_passesValueOfResourceAndShowsLabel", (_, commit) => {
     render(null);
     type("eu:Terminal");
@@ -87,6 +88,16 @@ test.each([
 
     expect(callOnChange).toHaveBeenLastCalledWith("uuid-eu-terminal");
     expect(input().value).toBe("Terminal");
+});
+
+test("ctrlAltS_unfinishedText_keepsText", () => {
+    render(null);
+    type("eu:Term");
+
+    press({ key: "ś", code: "KeyS", ctrlKey: true, altKey: true });
+
+    expect(callOnChange).not.toHaveBeenCalled();
+    expect(input().value).toBe("eu:Term");
 });
 
 test("focusout_emptyText_passesNull", () => {
