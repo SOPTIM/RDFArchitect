@@ -49,7 +49,7 @@ If the class editor shows the same class, both editors work on the same unsaved 
 
 ## Constraints and comments
 
-- **Constraints** at the top of the editor, and the SHACL button in each property row, show the SHACL shapes of the class or property ([SHACL](/user-guide/shacl)).
+- **Constraints** at the top of the editor, and the SHACL button in each property row, show the generated SHACL shapes of the class or property and the shapes that the workspace's constraints files hold for it, read-only ([SHACL](/user-guide/shacl#class-and-property)).
 - The **Comment** field is AsciiDoc. **Preview** renders it.
 
 ## Validation and saving
@@ -67,4 +67,4 @@ A save is refused with a message, and the edits stay in the editor, if:
 - the class was deleted in the meantime, for example in another browser tab
 - an association was deleted together with its target class in the meantime
 
-Each save is one undoable step in the [history](/user-guide/history). Opening another class with unsaved changes asks whether to save or discard them. Deleting a class: [Delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages).
+Each save is one undoable step in the [history](/user-guide/history). Opening another class with unsaved changes asks whether to save or discard them; leaving for another page, such as the changelog or the [constraints page](/user-guide/shacl#page), asks whether to discard them. Deleting a class: [Delete dialog](/user-guide/structuring-schemas#delete-classes-and-packages).

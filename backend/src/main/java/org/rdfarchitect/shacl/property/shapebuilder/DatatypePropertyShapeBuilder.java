@@ -45,6 +45,8 @@ public class DatatypePropertyShapeBuilder {
             "This shape declares the property (attribute). Its datatype is unknown and not validated.";
     private static final String MESSAGE_TEXT_PRIMITIVE =
             "The datatype is not literal or it violates the xsd datatype.";
+    private static final String MESSAGE_TEXT_URI =
+            "The value is neither an IRI (Internationalized Resource Identifier) nor a literal of the datatype xsd:anyURI.";
     private static final String MESSAGE_TEXT_ENUMERATION =
             "The datatype is not an IRI (Internationalized Resource Identifier) or its enumerated value is not part of the profile.";
     private static final String MESSAGE_TEXT_COMPOUND =
@@ -57,6 +59,7 @@ public class DatatypePropertyShapeBuilder {
             ResourceFactory.createPlainLiteral(DESCRIPTION_TEXT_UNCHECKED);
     private static final Literal MESSAGE_PRIMITIVE =
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_PRIMITIVE);
+    private static final Literal MESSAGE_URI = ResourceFactory.createPlainLiteral(MESSAGE_TEXT_URI);
     private static final Literal MESSAGE_ENUMERATION =
             ResourceFactory.createPlainLiteral(MESSAGE_TEXT_ENUMERATION);
     private static final Literal MESSAGE_COMPOUND =
@@ -103,7 +106,18 @@ public class DatatypePropertyShapeBuilder {
         propertyShape.addProperty(
                 asProperty(SHACL.severity), shaclModel.asRDFNode(SHACL.Violation));
 
-        if (primitiveDatatype != null && compoundClassUri != null) {
+        if (XSDDatatype.XSDanyURI.equals(primitiveDatatype)) {
+            // ENTSO-E profiles use both forms, and the schema does not tell which one applies.
+            var iriShape =
+                    shaclModel
+                            .createResource()
+                            .addProperty(
+                                    asProperty(SHACL.nodeKind), shaclModel.asRDFNode(SHACL.IRI));
+            var literalShape = addLiteralConstraints(shaclModel.createResource());
+            propertyShape.addProperty(
+                    asProperty(SHACL.or), shaclModel.createList(iriShape, literalShape));
+            propertyShape.addProperty(asProperty(SHACL.message), MESSAGE_URI);
+        } else if (primitiveDatatype != null && compoundClassUri != null) {
             propertyShape.addProperty(
                     asProperty(SHACL.or),
                     shaclModel.createList(

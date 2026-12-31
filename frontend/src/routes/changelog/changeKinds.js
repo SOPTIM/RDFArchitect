@@ -28,7 +28,7 @@ const KINDS = {
     shacl: {
         label: "Constraints (SHACL)",
         description:
-            "Hand-written constraints on top of the ones generated from the schema",
+            "Constraints files of the workspace: created, changed, renamed or deleted",
     },
     dl: {
         label: "Layout",

@@ -104,7 +104,9 @@
             shortcutStore.register(
                 "shaclImport",
                 ["ctrl", "shift", "i"],
-                () => (showSHACLUploadDialog = true),
+                () =>
+                    (showSHACLUploadDialog =
+                        hasWorkspaceSelected && !isWorkspaceReadOnly),
                 { closeDialogs: true },
             ),
             shortcutStore.register(
@@ -259,10 +261,11 @@
                 </Menubar.Item.Button>
                 <Menubar.Item.Button
                     onSelect={() => (showSHACLUploadDialog = true)}
+                    disabled={!hasWorkspaceSelected || isWorkspaceReadOnly}
                     faIcon={faUpload}
                     altText="Ctrl+Shift+I"
                 >
-                    Constraints (SHACL)
+                    Constraints File (SHACL)
                 </Menubar.Item.Button>
                 {#if !PUBLIC_DESKTOP}
                     <Menubar.Item.Button
@@ -299,7 +302,7 @@
                     faIcon={faDownload}
                     altText="Ctrl+Shift+E"
                 >
-                    Constraints (SHACL)
+                    Generated Constraints (SHACL)
                 </Menubar.Item.Button>
                 <Menubar.Item.Button
                     onSelect={() => (showDocumentationExportDialog = true)}

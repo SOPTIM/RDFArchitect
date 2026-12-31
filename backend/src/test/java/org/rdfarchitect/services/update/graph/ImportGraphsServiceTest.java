@@ -169,6 +169,35 @@ class ImportGraphsServiceTest {
     }
 
     @Test
+    void importGraphs_iriAsComment_failsOnlyThatFile() {
+        var schema =
+                """
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                <http://example.org/Grid> a rdfs:Class ; rdfs:comment %s .
+                """;
+        var iriComment =
+                new MockMultipartFile(
+                        "graph",
+                        "iri.ttl",
+                        "text/turtle",
+                        schema.formatted("<http://example.org/doc>")
+                                .getBytes(StandardCharsets.UTF_8));
+        var textComment =
+                new MockMultipartFile(
+                        "graph",
+                        "text.ttl",
+                        "text/turtle",
+                        schema.formatted("'Grid'@en").getBytes(StandardCharsets.UTF_8));
+
+        var result =
+                importGraphsUseCase.importGraphs(
+                        "ds", List.of(iriComment, textComment), null, GraphImportListener.NOOP);
+
+        assertThat(result.failedFileNames()).containsExactly("iri.ttl");
+        assertThat(result.importedSchemaNames()).containsExactly("text");
+    }
+
+    @Test
     void importGraphs_hashInTheFileName_readsTheSyntaxTheExtensionNames() {
         var file =
                 new MockMultipartFile(

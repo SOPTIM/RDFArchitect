@@ -49,11 +49,11 @@
                 { description: "Import Schema (RDFS)", keys: ["Ctrl", "I"] },
                 { description: "Export Schema (RDFS)", keys: ["Ctrl", "E"] },
                 {
-                    description: "Import Constraints (SHACL)",
+                    description: "Import Constraints File",
                     keys: ["Ctrl", "Shift", "I"],
                 },
                 {
-                    description: "Export Constraints (SHACL)",
+                    description: "Export Generated Constraints (SHACL)",
                     keys: ["Ctrl", "Shift", "E"],
                 },
                 {
@@ -76,6 +76,14 @@
                 { description: "Undo", keys: ["Ctrl", "Z"] },
                 { description: "Redo", keys: ["Ctrl", "Y"] },
                 { description: "Save Class", keys: ["Ctrl", "S"] },
+                ...(PUBLIC_DESKTOP
+                    ? []
+                    : [
+                          {
+                              description: "Save Constraints File",
+                              keys: ["Ctrl", "S"],
+                          },
+                      ]),
                 { description: "New Class", keys: ["Shift", "N"] },
                 { description: "New Package", keys: ["Alt", "N"] },
                 { description: "Edit Package", keys: ["Ctrl", "Shift", "K"] },
@@ -130,7 +138,7 @@
                     keys: ["Ctrl", "Shift", "D"],
                 },
                 {
-                    description: "View Constraints (SHACL)",
+                    description: "Constraints Files",
                     keys: ["Ctrl", "Shift", "L"],
                 },
             ],

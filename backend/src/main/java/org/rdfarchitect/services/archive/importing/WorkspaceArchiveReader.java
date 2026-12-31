@@ -23,7 +23,6 @@ import org.apache.commons.io.FileUtils;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.git.GitImportException;
-import org.rdfarchitect.exception.graph.InvalidSchemaNameException;
 import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.archive.ArchivedGitLink;
 import org.rdfarchitect.services.archive.FormatVersion;
@@ -202,21 +201,13 @@ public final class WorkspaceArchiveReader {
         var schemaNames = new LinkedHashSet<String>();
         for (var schemaName : listed) {
             var where = WorkspaceArchiveFormat.MANIFEST + ": schema \"" + schemaName + "\"";
-            if (!isValidSchemaName(schemaName)) {
+            if (!SchemaNames.isValid(schemaName)) {
                 problems.add(where + ": not a valid schema name.");
             } else if (!schemaNames.add(schemaName)) {
                 problems.add(where + ": listed twice.");
             }
         }
         return schemaNames;
-    }
-
-    private static boolean isValidSchemaName(String name) {
-        try {
-            return SchemaNames.validate(name).equals(name);
-        } catch (InvalidSchemaNameException _) {
-            return false;
-        }
     }
 
     private static InvalidWorkspaceArchiveException invalid(String problem) {

@@ -28,6 +28,7 @@
         forceReloadTrigger,
     } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
+    import { crossProfileStore } from "$lib/stores/crossProfileStore.ts";
     import { datatypesStore } from "$lib/stores/datatypesStore.ts";
     import { customDiagramStore } from "$lib/stores/diagramStore.ts";
     import { graphStore } from "$lib/stores/graphStore.ts";
@@ -38,7 +39,7 @@
     let { showDialog = $bindable(), workspaceName } = $props();
 
     const baseDeletionDescription =
-        "All schemas and packages inside this workspace will be permanently removed.";
+        "All schemas, packages and constraints files inside this workspace will be permanently removed.";
     let graphs = $state(null);
 
     async function onOpen() {
@@ -65,6 +66,7 @@
             datatypesStore.invalidateWorkspace(workspaceName);
             ontologyStore.invalidateWorkspace(workspaceName);
             customDiagramStore.invalidateWorkspace(workspaceName);
+            crossProfileStore.invalidateWorkspace(workspaceName);
 
             if (editorState.selectedWorkspace.getValue() === workspaceName) {
                 editorState.reset();

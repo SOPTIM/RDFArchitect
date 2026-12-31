@@ -24,7 +24,7 @@ import org.apache.jena.arq.querybuilder.UpdateBuilder;
 import org.apache.jena.graph.Graph;
 import org.apache.jena.graph.Node;
 import org.apache.jena.graph.NodeFactory;
-import org.apache.jena.rdf.model.Literal;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Property;
 import org.apache.jena.rdf.model.ResourceFactory;
@@ -34,7 +34,6 @@ import org.apache.jena.update.UpdateExecutionFactory;
 import org.apache.jena.update.UpdateRequest;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
-import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.database.inmemory.SessionDataStore;
 import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.CIMAssociation;
@@ -45,7 +44,6 @@ import org.rdfarchitect.models.cim.data.dto.CIMEnumEntry;
 import org.rdfarchitect.models.cim.data.dto.CIMPackage;
 import org.rdfarchitect.models.cim.data.dto.relations.AttributeValueNode;
 import org.rdfarchitect.models.cim.data.dto.relations.CIMSStereotype;
-import org.rdfarchitect.models.cim.data.dto.relations.RDFSComment;
 import org.rdfarchitect.models.cim.data.dto.relations.datatype.CIMSDataType;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.queries.CIMQueryVars;
@@ -115,9 +113,7 @@ public class CIMUpdates {
         }
         if (newClass.getComment() != null) {
             classBaseUpdate.addInsert(
-                    newClassURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newClass.getComment()));
+                    newClassURI, RDFS.comment, newClass.getComment().asTypedLiteral());
         }
         if (newClass.getBelongsToCategory() != null) {
             classBaseUpdate.addInsert(
@@ -279,10 +275,7 @@ public class CIMUpdates {
         }
         // comment
         if (attribute.getComment() != null) {
-            baseUpdate.addInsert(
-                    newURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(attribute.getComment()));
+            baseUpdate.addInsert(newURI, RDFS.comment, attribute.getComment().asTypedLiteral());
         }
         // isFixed
         appendValueNode(baseUpdate, newURI, CIMS.isFixed, attribute.getFixedValue());
@@ -464,7 +457,7 @@ public class CIMUpdates {
             baseUpdate.addInsert(
                     association.getUri().toNode(),
                     RDFS.comment,
-                    asLiteralWithOptionalNormalization(association.getComment()));
+                    association.getComment().asTypedLiteral());
         }
         for (CIMSStereotype stereotype : association.getStereotypes()) {
             baseUpdate.addInsert(
@@ -517,9 +510,7 @@ public class CIMUpdates {
         }
         if (newEnumEntry.getComment() != null) {
             baseUpdate.addInsert(
-                    newEnumEntryURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newEnumEntry.getComment()));
+                    newEnumEntryURI, RDFS.comment, newEnumEntry.getComment().asTypedLiteral());
         }
         if (newEnumEntry.getStereotype() != null) {
             baseUpdate.addInsert(newEnumEntryURI, CIMS.stereotype, CIMStereotypes.enumLiteral);
@@ -561,20 +552,18 @@ public class CIMUpdates {
     }
 
     public void replacePackage(Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
-        assertNoClassWithSameIri(graph, newPackage.getUri());
-        // update belongsToCategory references from classes
+        var insert = packageInsert(graph, prefixMapping, newPackage);
         updateReferences(graph, prefixMapping, newPackage.getUuid(), newPackage.getUri());
-
-        // delete old package
         deletePackage(graph, prefixMapping, newPackage.getUuid());
-
-        // insert new package
-        insertPackage(graph, prefixMapping, newPackage);
+        executeInsert(graph, insert);
     }
 
     public void insertPackage(Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
-        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
+        executeInsert(graph, packageInsert(graph, prefixMapping, newPackage));
+    }
 
+    private UpdateBuilder packageInsert(
+            Graph graph, PrefixMapping prefixMapping, CIMPackage newPackage) {
         var newPackageURI = newPackage.getUri().toNode();
         assertNoClassWithSameIri(graph, newPackage.getUri());
         var packageUpdateBuilder =
@@ -586,14 +575,13 @@ public class CIMUpdates {
             packageUpdateBuilder.addInsert(
                     newPackageURI, RDFA.uuid, newPackage.getUuid().toString());
         }
-        if (newPackage.getComment() != null) {
-            packageUpdateBuilder.addInsert(
-                    newPackageURI,
-                    RDFS.comment,
-                    asLiteralWithOptionalNormalization(newPackage.getComment()));
-        }
+        appendPackageComment(graph, packageUpdateBuilder, newPackage);
+        return packageUpdateBuilder;
+    }
 
-        UpdateExecutionFactory.create(packageUpdateBuilder.build(), dataset).execute();
+    private void executeInsert(Graph graph, UpdateBuilder insert) {
+        var dataset = SessionDataStore.wrapGraphInDataset(graph, null);
+        UpdateExecutionFactory.create(insert.build(), dataset).execute();
     }
 
     public void deletePackage(Graph graph, PrefixMapping prefixMapping, UUID packageUUID) {
@@ -639,14 +627,18 @@ public class CIMUpdates {
     }
 
     /**
-     * Prepares the target URI of a rename for its new owner. A URI that is only referenced by other
-     * resources carries a {@code rdfa:uuid} of its own; that identity is dropped so the renamed
-     * resource becomes the single owner of the URI. A URI with any other statement of its own
-     * cannot be taken over.
+     * Prepares a URI for its new owner. A URI that is only referenced by other resources, or is
+     * left over from a deleted resource, carries a {@code rdfa:uuid} of its own; that identity is
+     * dropped so the new owner becomes the single owner of the URI. A URI with any other statement
+     * of its own cannot be taken over.
      *
+     * @param graph The graph that contains the URI.
+     * @param uri The URI to take over.
+     * @param newOwnerUuid The uuid of the resource that takes over the URI.
      * @return the dropped uuid, or {@code null} if the uri carried no foreign identity.
+     * @throws ResourceConflictException if the URI has any other statement of its own.
      */
-    UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
+    public UUID releaseUriFromExternalResource(Graph graph, URI uri, UUID newOwnerUuid) {
         var model = ModelFactory.createModelForGraph(graph);
         var resource = model.getResource(uri.toString());
         if (!CIMResourceUtils.isExternalResource(resource)) {
@@ -687,12 +679,35 @@ public class CIMUpdates {
         }
     }
 
-    Literal asLiteralWithOptionalNormalization(RDFSComment comment) {
+    /**
+     * Adds the comment of a package. The editor sends only text, so unchanged text keeps the stored
+     * literals with their datatypes.
+     */
+    private void appendPackageComment(Graph graph, UpdateBuilder update, CIMPackage newPackage) {
+        var comment = newPackage.getComment();
         if (comment == null) {
-            return null;
+            return;
         }
-        return UserSettingsContext.get().normalizeComments()
-                ? comment.asTypedLiteral()
-                : comment.asLiteral();
+        var subject = newPackage.getUri().toNode();
+        var stored = findStoredComments(graph, newPackage.getUuid());
+        if (stored.stream()
+                .anyMatch(node -> node.getLiteralLexicalForm().equals(comment.getValue()))) {
+            stored.forEach(node -> update.addInsert(subject, RDFS.comment, node));
+        } else {
+            update.addInsert(subject, RDFS.comment, comment.asTypedLiteral());
+        }
+    }
+
+    private List<Node> findStoredComments(Graph graph, UUID uuid) {
+        if (uuid == null) {
+            return List.of();
+        }
+        var id = NodeFactory.createLiteralString(uuid.toString());
+        return graph.stream(Node.ANY, RDFA.uuid.asNode(), id)
+                .map(Triple::getSubject)
+                .flatMap(subject -> graph.stream(subject, RDFS.comment.asNode(), Node.ANY))
+                .map(Triple::getObject)
+                .filter(Node::isLiteral)
+                .toList();
     }
 }

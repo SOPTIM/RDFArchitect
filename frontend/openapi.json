@@ -626,6 +626,20 @@
         },
         "type" : "object"
       },
+      "ClassSHACLDTO" : {
+        "properties" : {
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FileClassRelationsDTO"
+            },
+            "type" : "array"
+          },
+          "generated" : {
+            "$ref" : "#/components/schemas/SHACLToClassRelations"
+          }
+        },
+        "type" : "object"
+      },
       "ClassSchemaOccurrenceDTO" : {
         "properties" : {
           "classUUID" : {
@@ -745,6 +759,24 @@
         },
         "type" : "object"
       },
+      "ConstraintsFileDTO" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parseError" : {
+            "$ref" : "#/components/schemas/ParseErrorDTO"
+          },
+          "revision" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ContextDeltaDTO" : {
         "properties" : {
           "additions" : {
@@ -785,6 +817,17 @@
         },
         "type" : "object"
       },
+      "CreateConstraintsFileRequestDTO" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CrossProfileDiagramDTO" : {
         "properties" : {
           "classes" : {
@@ -796,34 +839,6 @@
           "diagramId" : {
             "format" : "uuid",
             "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
-      "CustomAndGeneratedTupleListPropertyShape" : {
-        "properties" : {
-          "custom" : {
-            "items" : {
-              "$ref" : "#/components/schemas/PropertyShape"
-            },
-            "type" : "array"
-          },
-          "generated" : {
-            "items" : {
-              "$ref" : "#/components/schemas/PropertyShape"
-            },
-            "type" : "array"
-          }
-        },
-        "type" : "object"
-      },
-      "CustomAndGeneratedTupleSHACLToClassRelations" : {
-        "properties" : {
-          "custom" : {
-            "$ref" : "#/components/schemas/SHACLToClassRelations"
-          },
-          "generated" : {
-            "$ref" : "#/components/schemas/SHACLToClassRelations"
           }
         },
         "type" : "object"
@@ -1038,6 +1053,20 @@
         },
         "type" : "object"
       },
+      "ExtendToSchemaPreviewRequest" : {
+        "properties" : {
+          "classUUIDs" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "schemaName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ExtendToSchemaRequest" : {
         "properties" : {
           "classUUIDs" : {
@@ -1049,8 +1078,65 @@
           "schemaName" : {
             "type" : "string"
           },
+          "superClassPackage" : {
+            "type" : "string"
+          },
           "withInheritance" : {
             "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "FileClassRelationsDTO" : {
+        "properties" : {
+          "derivedPropertyShapes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PropertyShapesWrapper"
+            },
+            "type" : "array"
+          },
+          "fileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "namespaces" : {
+            "type" : "string"
+          },
+          "nodeShapes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NodeShape"
+            },
+            "type" : "array"
+          },
+          "propertyShapes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PropertyShapesWrapper"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "FilePropertyShapesDTO" : {
+        "properties" : {
+          "fileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "namespaces" : {
+            "type" : "string"
+          },
+          "propertyShapes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PropertyShape"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -1450,6 +1536,7 @@
             "enum" : [
               "RUNNING",
               "READING_SOURCE",
+              "CHECKING_SCHEMAS",
               "SCANNING_PREFIXES",
               "AWAITING_PREFIX_RESOLUTION",
               "COMPLETED",
@@ -1642,6 +1729,10 @@
           "id" : {
             "type" : "string"
           },
+          "line" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "triples" : {
             "type" : "string"
           }
@@ -1761,6 +1852,22 @@
             "type" : "object"
           }
         ]
+      },
+      "ParseErrorDTO" : {
+        "properties" : {
+          "column" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "line" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
       },
       "PasteClassesRequestDTO" : {
         "properties" : {
@@ -2097,10 +2204,31 @@
         },
         "type" : "object"
       },
+      "PropertySHACLDTO" : {
+        "properties" : {
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FilePropertyShapesDTO"
+            },
+            "type" : "array"
+          },
+          "generated" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PropertyShape"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "PropertyShape" : {
         "properties" : {
           "id" : {
             "type" : "string"
+          },
+          "line" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "order" : {
             "format" : "double",
@@ -2187,6 +2315,14 @@
             "type" : "string"
           },
           "workspaceName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RenameConstraintsFileRequestDTO" : {
+        "properties" : {
+          "name" : {
             "type" : "string"
           }
         },
@@ -3220,6 +3356,12 @@
             "properties" : {
               "cancelled" : {
                 "type" : "boolean"
+              },
+              "info" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
               },
               "notices" : {
                 "items" : {
@@ -5179,7 +5321,7 @@
     },
     "/api/workspaces/{workspaceName}/classes/extendToSchema" : {
       "post" : {
-        "description" : "Creates a stub of every given class in another graph of the same dataset, optionally stubbing their superclasses as well. The classes may come from different graphs and are addressed either by the uuid they carry there or by the uuid of their merged class. Classes that are already defined in the target graph are left untouched.",
+        "description" : "Creates a stub of every given class in another graph of the same dataset, optionally stubbing their superclasses as well. The classes may come from different graphs and are addressed either by the uuid they carry there or by the uuid of their merged class. Classes that are already defined in the target graph are left untouched. Each stub is placed in the package with the IRI of its source package, which is created where needed. New superclass stubs are all placed in the package that superClassPackage names, created where needed, or in the default package if it is empty.",
         "operationId" : "extendToSchema",
         "parameters" : [
           {
@@ -5228,6 +5370,62 @@
           }
         },
         "summary" : "Extend classes into another schema",
+        "tags" : [
+          "class"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/classes/extendToSchema/preview" : {
+      "post" : {
+        "description" : "Lists the superclasses that extending the given classes with their inheritance would create in another graph, as IRIs sorted by local name. Nothing is changed.",
+        "operationId" : "previewExtendToSchema",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The literal name of the dataset.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExtendToSchemaPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "type" : "string"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Preview extending classes with their superclasses",
         "tags" : [
           "class"
         ]
@@ -5869,7 +6067,7 @@
     },
     "/api/workspaces/{workspaceName}/export" : {
       "get" : {
-        "description" : "Exports the whole workspace as a workspace file: every graph with its custom SHACL, layout and custom diagrams, and the workspace's prefixes, diagrams, layout and schema colours.",
+        "description" : "Exports the whole workspace as a workspace file: every graph with its layout and custom diagrams, and the workspace's constraints files, prefixes, diagrams, layout and schema colours.",
         "operationId" : "exportWorkspace",
         "parameters" : [
           {
@@ -5908,7 +6106,7 @@
     },
     "/api/workspaces/{workspaceName}/git-imports" : {
       "post" : {
-        "description" : "Starts a job that reads the RDFS files and zip archives directly in a folder of a branch of a Git repository and imports them into a new workspace, and returns at once with the id of the job to poll at /api/workspaces/{workspaceName}/imports/{jobId}. While the repository is read, the job is in the state READING_SOURCE and can be cancelled. Problems with the repository, the branch, the folder, the host or the limits end the job as FAILED, with a message for the user in errorMessage. The workspace is created when the first schema is stored and deleted again if the import is cancelled, fails or imports no schema. Pass previewId to read the selected revision from a session preview without fetching again. Otherwise the optional token is used for this import only and is not stored.",
+        "description" : "Starts a job to import a Git folder into a new workspace. A single .rdfa file takes precedence. WorkspaceImported lists missing, ambiguous, unreadable or different RDFS exports in notices and differences limited to the Package_ prefix in info. Multiple or invalid workspace files fail the job. Without a workspace file the job imports RDFS files and ZIP archives directly in the folder and returns GraphsImported. Poll /api/workspaces/{workspaceName}/imports/{jobId} for progress and errors. The job can be cancelled while reading the repository (READING_SOURCE). During CHECKING_SCHEMAS the workspace is already stored and cancellation has no effect. Pass previewId to reuse the previewed revision. Otherwise the optional token is used for this import only and is not stored.",
         "operationId" : "importWorkspaceFromGit",
         "parameters" : [
           {
@@ -7951,7 +8149,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CustomAndGeneratedTupleListPropertyShape"
+                  "$ref" : "#/components/schemas/PropertySHACLDTO"
                 }
               }
             },
@@ -7959,85 +8157,6 @@
           }
         },
         "summary" : "Get SHACL related to an association",
-        "tags" : [
-          "shacl"
-        ]
-      },
-      "put" : {
-        "description" : "Replace the SHACL rules of an association.",
-        "operationId" : "replaceAssociationSHACL",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The uuid of the class.",
-            "in" : "path",
-            "name" : "classUUID",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The uuid of the association.",
-            "in" : "path",
-            "name" : "associationUUID",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "The SHACL shapes to be inserted.",
-                "type" : "string"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "replace SHACL of an association",
         "tags" : [
           "shacl"
         ]
@@ -8328,7 +8447,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CustomAndGeneratedTupleListPropertyShape"
+                  "$ref" : "#/components/schemas/PropertySHACLDTO"
                 }
               }
             },
@@ -8336,85 +8455,6 @@
           }
         },
         "summary" : "Get SHACL related to an attribute",
-        "tags" : [
-          "shacl"
-        ]
-      },
-      "put" : {
-        "description" : "Replace the SHACL rules of an attribute.",
-        "operationId" : "replaceAttributeSHACL",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The uuid of the class.",
-            "in" : "path",
-            "name" : "classUUID",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The uuid of the association.",
-            "in" : "path",
-            "name" : "attributeUUID",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "The SHACL shapes to be inserted.",
-                "type" : "string"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "replace SHACL of an attribute",
         "tags" : [
           "shacl"
         ]
@@ -8684,143 +8724,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CustomAndGeneratedTupleSHACLToClassRelations"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Get SHACL related to a class",
-        "tags" : [
-          "shacl"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/classes/{classUUID}/shacl/custom" : {
-      "put" : {
-        "description" : "Replace or insert SHACL rules related to a class.",
-        "operationId" : "putSHACL",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The uuid of the class.",
-            "in" : "path",
-            "name" : "classUUID",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "The SHACL shapes to be inserted.",
-                "type" : "string"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Replace or insert SHACL",
-        "tags" : [
-          "shacl"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/classes/{classUUID}/shacl/propertyShapes" : {
-      "get" : {
-        "description" : "Get the shacl rules that can be related to a specified class.",
-        "operationId" : "getPropertyShapes",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The uuid of the class.",
-            "in" : "path",
-            "name" : "classUUID",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "items" : {
-                    "$ref" : "#/components/schemas/PropertyShapesWrapper"
-                  },
-                  "type" : "array"
+                  "$ref" : "#/components/schemas/ClassSHACLDTO"
                 }
               }
             },
@@ -10939,465 +10843,6 @@
         ]
       }
     },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/shacl/combined/file" : {
-      "get" : {
-        "description" : "Export the combined rdf-shacl graph of the generated and custom shapes for a graph.",
-        "operationId" : "getCombinedSHACLAsFile",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/n-triples" : { },
-              "application/rdf+json" : { },
-              "application/rdf+xml" : { },
-              "text/turtle" : { }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "export shacl",
-        "tags" : [
-          "shacl"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/shacl/custom/file" : {
-      "get" : {
-        "description" : "Export the rdf-shacl graph",
-        "operationId" : "getCustomSHACLAsFile",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/n-triples" : { },
-              "application/rdf+json" : { },
-              "application/rdf+xml" : { },
-              "text/turtle" : { }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "export shacl",
-        "tags" : [
-          "shacl"
-        ]
-      },
-      "put" : {
-        "description" : "Replace or insert a shacl graph stored in a file",
-        "operationId" : "replaceGraphWithFile",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "properties" : {
-                  "file" : {
-                    "description" : "The file containing the shacl graph to be inserted",
-                    "format" : "binary",
-                    "type" : "string"
-                  }
-                },
-                "required" : [
-                  "file"
-                ],
-                "type" : "object"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Replace/Insert shacl",
-        "tags" : [
-          "graph"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/shacl/custom/namespaces/ttl" : {
-      "get" : {
-        "description" : "Export the namespaces of the custom SHACL graph for a given graph identifier.",
-        "operationId" : "getCustomSHACLNamespacesAsString",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "text/turtle" : { }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "export custom SHACL namespaces",
-        "tags" : [
-          "shacl"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/shacl/custom/string" : {
-      "get" : {
-        "description" : "Export the rdf-shacl graph as String",
-        "operationId" : "getCustomSHACLAsString",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "text/turtle" : { }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "export shacl",
-        "tags" : [
-          "shacl"
-        ]
-      },
-      "put" : {
-        "description" : "Replace or insert a shacl graph stored in a Turtle String",
-        "operationId" : "replaceGraphWithGraphString",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "The entire SHACL graph as a string",
-                "type" : "string"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Replace/Insert shacl",
-        "tags" : [
-          "graph"
-        ]
-      }
-    },
-    "/api/workspaces/{workspaceName}/schemas/{schemaName}/shacl/custom/{shaclShapeURI}" : {
-      "delete" : {
-        "description" : "Delete a shacl shape form a shacl graph",
-        "operationId" : "deleteShape",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The property shape to delete.",
-            "in" : "path",
-            "name" : "shaclShapeURI",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "delete a shacl shape",
-        "tags" : [
-          "shacl"
-        ]
-      },
-      "put" : {
-        "description" : "Replace or insert a shacl shape from a shacl graph with the given triples in a valid turtle syntax.",
-        "operationId" : "replaceShape",
-        "parameters" : [
-          {
-            "description" : "The name/url of the inquirer.",
-            "in" : "header",
-            "name" : "Origin",
-            "required" : false,
-            "schema" : {
-              "default" : "unknown",
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the workspace.",
-            "in" : "path",
-            "name" : "workspaceName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The name of the schema.",
-            "in" : "path",
-            "name" : "schemaName",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          },
-          {
-            "description" : "The property shape to replace.",
-            "in" : "path",
-            "name" : "shaclShapeURI",
-            "required" : true,
-            "schema" : {
-              "type" : "string"
-            }
-          }
-        ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "description" : "the triples to replace, requires valid turtle syntax.",
-                "type" : "string"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "type" : "string"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Replace/Insert shacl shape",
-        "tags" : [
-          "shacl"
-        ]
-      }
-    },
     "/api/workspaces/{workspaceName}/schemas/{schemaName}/shacl/generate/file" : {
       "get" : {
         "description" : "Export the rdf-shacl graph as a file",
@@ -11769,6 +11214,619 @@
         "summary" : "Write to database",
         "tags" : [
           "graph"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/files" : {
+      "get" : {
+        "description" : "Lists the constraints files of the workspace, ordered by name.",
+        "operationId" : "listConstraintsFiles",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "List constraints files",
+        "tags" : [
+          "shacl"
+        ]
+      },
+      "post" : {
+        "description" : "Creates a constraints file. Text that does not parse is stored; its parse error is part of the response.",
+        "operationId" : "createConstraintsFile",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateConstraintsFileRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "Created",
+            "headers" : {
+              "ETag" : {
+                "description" : "The file's revision as a strong entity tag.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The name is invalid."
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "Another file holds the name; the body describes it."
+          }
+        },
+        "summary" : "Create a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/files/import" : {
+      "post" : {
+        "description" : "Imports a Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) or N-Triples (.nt) file. Turtle is stored as written without a byte order mark; the other formats are stored as Turtle under the base name with .ttl. In a name that is not allowed, invalid characters become _ and a reserved name gets a trailing _. With replaceFileId and replaceRevision, the upload replaces the text of that file, which needs the same name. Turtle that does not parse is stored; its parse error is part of the response.",
+        "operationId" : "importConstraintsFile",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "description" : "The file to import.",
+                    "format" : "binary",
+                    "type" : "string"
+                  },
+                  "replaceFileId" : {
+                    "description" : "The id of the file whose text the upload replaces.",
+                    "type" : "string"
+                  },
+                  "replaceRevision" : {
+                    "description" : "The revision the file to replace has to have.",
+                    "type" : "string"
+                  }
+                },
+                "required" : [
+                  "file"
+                ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "Replaced the text of a file.",
+            "headers" : {
+              "ETag" : {
+                "description" : "The file's revision as a strong entity tag.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "Created a file.",
+            "headers" : {
+              "ETag" : {
+                "description" : "The file's revision as a strong entity tag.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The upload is RDF/XML or N-Triples that does not parse, is Turtle or N-Triples but not UTF-8, or only one of replaceFileId and replaceRevision is given."
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The file to replace is unknown."
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "Another file holds the name, or the file to replace has another name; the body describes that file."
+          },
+          "412" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The file to replace has another revision."
+          },
+          "415" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The extension is not supported."
+          }
+        },
+        "summary" : "Import a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      }
+    },
+    "/api/workspaces/{workspaceName}/shacl/files/{fileId}" : {
+      "delete" : {
+        "operationId" : "deleteConstraintsFile",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The id of the file.",
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "404" : {
+            "description" : "The file is unknown."
+          }
+        },
+        "summary" : "Delete a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      },
+      "get" : {
+        "description" : "Returns the stored text, named after the file.",
+        "operationId" : "getConstraintsFileText",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The id of the file.",
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/turtle" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Content-Disposition" : {
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              },
+              "ETag" : {
+                "description" : "The file's revision as a strong entity tag.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              },
+              "X-Constraints-File-Revision" : {
+                "description" : "The file's revision, as If-Match takes it in quotes.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "text/turtle" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The file is unknown."
+          }
+        },
+        "summary" : "Get the text of a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      },
+      "patch" : {
+        "operationId" : "renameConstraintsFile",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The id of the file.",
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenameConstraintsFileRequestDTO"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The name is invalid."
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The file is unknown."
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "Another file holds the name; the body describes it."
+          }
+        },
+        "summary" : "Rename a constraints file",
+        "tags" : [
+          "shacl"
+        ]
+      },
+      "put" : {
+        "description" : "Stores the body exactly as received, provided the file still has the revision If-Match names; * matches any revision. Text that does not parse is stored; its parse error is part of the response.",
+        "operationId" : "replaceConstraintsFileText",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The id of the file.",
+            "in" : "path",
+            "name" : "fileId",
+            "required" : true,
+            "schema" : {
+              "format" : "uuid",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The revision the file has to have, quoted, or *.",
+            "in" : "header",
+            "name" : "If-Match",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "text/turtle" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "ETag" : {
+                "description" : "The file's revision as a strong entity tag.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "If-Match is missing or the body is not UTF-8."
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The file is unknown."
+          },
+          "412" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The file has another revision."
+          },
+          "415" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConstraintsFileDTO"
+                }
+              }
+            },
+            "description" : "The body is not text/turtle in UTF-8."
+          }
+        },
+        "summary" : "Replace the text of a constraints file",
+        "tags" : [
+          "shacl"
         ]
       }
     },
