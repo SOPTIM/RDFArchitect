@@ -39,6 +39,7 @@ import org.rdfarchitect.git.GitBrowsePort;
 import org.rdfarchitect.git.GitBrowsePort.GitBranches;
 import org.rdfarchitect.git.GitBrowsePort.GitPreview;
 import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
+import org.rdfarchitect.git.GitCommit;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitExportPort;
 import org.rdfarchitect.git.GitFile;
@@ -137,20 +138,18 @@ public class JGitRepositoryAdapter implements GitRepositoryPort, GitBrowsePort, 
         }
 
         @Override
-        public String commitAndPush(List<GitFile> files, String message, GitAuthor author) {
+        public String commitAndPush(List<GitCommit> commits, GitAuthor author) {
             try (var git = Git.open(snapshot.directory().toFile())) {
-                var commitId =
-                        GitFileCommitter.commit(
-                                git.getRepository(),
-                                snapshot.commitId(),
-                                folder,
-                                files,
-                                message,
-                                author);
+                ObjectId commitId = snapshot.commitId();
+                for (var commit : commits) {
+                    commitId =
+                            GitFileCommitter.commit(
+                                    git.getRepository(), commitId, folder, commit, author);
+                }
                 push(git, snapshot, commitId, credentials);
                 log.info(
-                        "Wrote {} file(s) to {}, branch {}, folder {}, commit {}.",
-                        files.size(),
+                        "Wrote {} commit(s) to {}, branch {}, folder {}, commit {}.",
+                        commits.size(),
                         snapshot.url(),
                         snapshot.branch(),
                         folder,

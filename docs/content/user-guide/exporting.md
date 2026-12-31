@@ -41,7 +41,7 @@ For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
 
 ## Export a workspace to Git {#git-export}
 
-**File > Export > Workspace to Git...** writes the active workspace to a folder in a Git repository: the `.rdfa` file and the RDFS files of its schemas. Both go into one commit, which is pushed to the branch.
+**File > Export > Workspace to Git...** writes the active workspace to a folder in a Git repository: the `.rdfa` file and the RDFS files of its schemas. They go into one commit, which is pushed to the branch. If RDFS files have to be reformatted, a separate commit comes first.
 
 - For a workspace imported from or exported to Git, the dialog is filled in with the last repository, branch, folder and file name.
 - **Token:** an access token that may push to the repository. It is used for this export only and not stored.
@@ -53,8 +53,8 @@ For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
 
 **RDFS files**
 
-- Each schema is compared with the RDFS file of the same name, as in the [import from Git](/user-guide/importing#git-import). Only files whose content differs are written. Language tags and datatypes of comments do not count as a difference.
-- A changed file keeps its name and format (RDF/XML, Turtle or N-Triples). It is written anew: statements are sorted, and comments of the file format, for example a license header in `<!-- -->`, are lost. Comments are written as in the [export of a schema](#schema), without language tags, because a workspace does not keep them. The first commit of a file from another tool therefore changes most of its lines.
+- Each schema is compared with the RDFS file of the same name, as in the [import from Git](/user-guide/importing#git-import). Files whose content is the same are only written if they have to be reformatted. Language tags and datatypes of comments do not count as a difference.
+- A changed file keeps its name and format (RDF/XML, Turtle or N-Triples). It is written anew: statements are sorted, IRIs are written in full in RDF/XML, and comments of the file format, for example `<!-- -->`, are lost, except for the license text at the top. The `rdfs:comment` texts are written as in the [export of a schema](#schema), without language tags, because a workspace does not keep them.
 - A changed file keeps its own prefixes. Prefixes of the workspace are only added for properties whose namespace the file does not declare. A new file gets the prefixes of the workspace.
 - Package names are written as they are in the workspace. The setting **Use 'Package_' prefix** has no effect here. A file that differs only in this prefix is not written.
 - A schema without a file gets a new RDF/XML file named after the schema.
@@ -63,6 +63,14 @@ For documentation toolchains such as Asciidoctor, Antora or PDF conversion:
 - A file with more than a dozen blank nodes is not written if all values match. The dialog lists it.
 - RDFS files that belong to no schema, for example after a schema was renamed or deleted, stay in the folder.
 - After the export, the dialog lists schemas in ZIP archives and in files of such formats, and files without a schema.
+
+**Reformatted RDFS files**
+
+RDFS files of the workspace that are not in the format of RDFArchitect, for example because another tool wrote them, are reformatted. This happens in a separate first commit `Reformat RDFS files`, which does not change their content. The second commit with your commit message contains the changes and the `.rdfa` file. Both are pushed together.
+
+- **First export to a folder without a `.rdfa` file:** a dialog lists the files that are reformatted. **Reformat and Push** continues, **Cancel** writes nothing.
+- **Keep license text:** keeps the comments at the top of the files. Checked by default, and only shown if a listed file has such comments.
+- **Later exports:** files that another tool wrote again are reformatted without a dialog. The license text is kept.
 
 **Existing files** are only replaced if the workspace comes from the newest commit of the folder. This also holds for a new branch that starts at this commit.
 

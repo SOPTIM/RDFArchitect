@@ -27,6 +27,7 @@ import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitAuthor;
+import org.rdfarchitect.git.GitCommit;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitExportPort;
 import org.rdfarchitect.git.GitExportPort.GitCheckout;
@@ -64,6 +65,8 @@ public class ExportWorkspaceToGitService implements ExportWorkspaceToGitUseCase 
 
     private static final Pattern AUTHOR_EMAIL =
             Pattern.compile("[^<>@\\s\\p{Cntrl}]+@[^<>@\\s\\p{Cntrl}]+");
+
+    private static final String REFORMAT_MESSAGE = "Reformat RDFS files";
 
     private final Semaphore slots = new Semaphore(MAX_EXPORTS);
 
@@ -107,10 +110,7 @@ public class ExportWorkspaceToGitService implements ExportWorkspaceToGitUseCase 
                 new GitFile(fileName, exportWorkspace.exportWorkspaceWithoutGitLink(workspaceName));
         var schemas =
                 new GitSchemaExport(
-                        folder.files(),
-                        baseSchemas(folder, fileName),
-                        upToDate,
-                        Boolean.TRUE.equals(request.replaceDivergedFiles()));
+                        folder.files(), baseSchemas(folder, fileName), upToDate, request);
         // Read from the workspace file, so that both show the same state of the workspace.
         schemas.collect(
                 WorkspaceArchiveReader.readSchemas(
@@ -118,7 +118,12 @@ public class ExportWorkspaceToGitService implements ExportWorkspaceToGitUseCase 
                 databasePort.getPrefixMapping(workspaceName));
         var files = new ArrayList<>(schemas.files());
         files.add(workspaceFile);
-        var commitId = checkout.commitAndPush(files, message, author);
+        var commits = new ArrayList<GitCommit>();
+        if (!schemas.reformattedFiles().isEmpty()) {
+            commits.add(new GitCommit(REFORMAT_MESSAGE, schemas.reformattedFiles()));
+        }
+        commits.add(new GitCommit(message, files));
+        var commitId = checkout.commitAndPush(commits, author);
         var link =
                 new GitLink(
                         request.repositoryUrl().strip(),

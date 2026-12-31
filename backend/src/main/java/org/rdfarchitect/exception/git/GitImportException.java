@@ -49,7 +49,7 @@ public class GitImportException extends ResponseStatusException {
         TOO_MANY_PREVIEWS(HttpStatus.TOO_MANY_REQUESTS),
         FILE_EXISTS(HttpStatus.CONFLICT),
         OTHER_WORKSPACE_FILE(HttpStatus.CONFLICT),
-        DIVERGED_FILES(HttpStatus.CONFLICT),
+        CONFIRMATION_REQUIRED(HttpStatus.CONFLICT),
         AMBIGUOUS_SCHEMA_FILE(HttpStatus.CONFLICT),
         TOO_MANY_EXPORTS(HttpStatus.TOO_MANY_REQUESTS),
         BRANCH_CHANGED(HttpStatus.CONFLICT),

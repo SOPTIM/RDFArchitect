@@ -33,6 +33,7 @@ import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectInserter;
 import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.TreeFormatter;
+import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.transport.PacketLineOut;
 import org.eclipse.jgit.transport.ReceivePack;
 import org.eclipse.jgit.transport.RefAdvertiser.PacketLineOutRefAdvertiser;
@@ -48,6 +49,7 @@ import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitAuthor;
+import org.rdfarchitect.git.GitCommit;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitExportPort.GitCheckout;
 import org.rdfarchitect.git.GitFile;
@@ -105,8 +107,12 @@ class JGitExportTest {
                     .satisfies(file -> assertThat(file.content()).asString().isEqualTo("schema"));
             var commitId =
                     checkout.commitAndPush(
-                            List.of(file("Grid.rdfa", "saved"), file("Equipment.rdf", "changed")),
-                            "Export Grid",
+                            List.of(
+                                    new GitCommit(
+                                            "Export Grid",
+                                            List.of(
+                                                    file("Grid.rdfa", "saved"),
+                                                    file("Equipment.rdf", "changed")))),
                             new GitAuthor("Jane Doe", "jane@example.com"));
 
             assertThat(remoteHead().name()).isEqualTo(commitId);
@@ -127,11 +133,31 @@ class JGitExportTest {
     }
 
     @Test
+    void commitAndPush_twoCommits_pushesBothInOrder() throws Exception {
+        try (var checkout = checkOut("rdfs")) {
+            checkout.commitAndPush(
+                    List.of(
+                            new GitCommit("Reformat", List.of(file("Equipment.rdf", "sorted"))),
+                            new GitCommit("Export", List.of(file("Grid.rdfa", "saved")))),
+                    GitAuthor.RDF_ARCHITECT);
+        }
+
+        assertThat(remoteContent("rdfs/Equipment.rdf")).isEqualTo("sorted");
+        assertThat(remoteContent("rdfs/Grid.rdfa")).isEqualTo("saved");
+        try (var git = Git.open(remoteDirectory.toFile())) {
+            assertThat(git.log().setMaxCount(2).call())
+                    .extracting(RevCommit::getFullMessage)
+                    .containsExactly("Export", "Reformat");
+        }
+    }
+
+    @Test
     void commitAndPush_missingFolder_createsIt() throws Exception {
         try (var checkout = checkOut("new/folder")) {
             assertThat(checkout.folder().files()).isEmpty();
             checkout.commitAndPush(
-                    List.of(file("Grid.rdfa", "saved")), "Export Grid", GitAuthor.RDF_ARCHITECT);
+                    List.of(new GitCommit("Export Grid", List.of(file("Grid.rdfa", "saved")))),
+                    GitAuthor.RDF_ARCHITECT);
         }
 
         assertThat(remoteContent("new/folder/Grid.rdfa")).isEqualTo("saved");
@@ -202,7 +228,8 @@ class JGitExportTest {
         try (var checkout = checkOut("")) {
             Thread.sleep(properties.getTimeout());
             checkout.commitAndPush(
-                    List.of(file("Grid.rdfa", "saved")), "Export", GitAuthor.RDF_ARCHITECT);
+                    List.of(new GitCommit("Export", List.of(file("Grid.rdfa", "saved")))),
+                    GitAuthor.RDF_ARCHITECT);
         }
 
         assertThat(remoteContent("Grid.rdfa")).isEqualTo("saved");
@@ -214,7 +241,8 @@ class JGitExportTest {
                 var checkout = checkOut(host.url())) {
             var commitId =
                     checkout.commitAndPush(
-                            List.of(file("Grid.rdfa", "saved")), "Export", GitAuthor.RDF_ARCHITECT);
+                            List.of(new GitCommit("Export", List.of(file("Grid.rdfa", "saved")))),
+                            GitAuthor.RDF_ARCHITECT);
 
             assertThat(remoteHead().name()).isEqualTo(commitId);
         }
@@ -251,8 +279,9 @@ class JGitExportTest {
                 () -> {
                     try (var checkout = checkOut("a/b")) {
                         checkout.commitAndPush(
-                                List.of(file("Grid.rdfa", "saved")),
-                                "Export",
+                                List.of(
+                                        new GitCommit(
+                                                "Export", List.of(file("Grid.rdfa", "saved")))),
                                 GitAuthor.RDF_ARCHITECT);
                     }
                 });
@@ -377,8 +406,10 @@ class JGitExportTest {
         return assertThatThrownBy(
                         () ->
                                 checkout.commitAndPush(
-                                        List.of(file(fileName, "saved")),
-                                        "Export",
+                                        List.of(
+                                                new GitCommit(
+                                                        "Export",
+                                                        List.of(file(fileName, "saved")))),
                                         GitAuthor.RDF_ARCHITECT))
                 .isInstanceOfSatisfying(
                         GitImportException.class,

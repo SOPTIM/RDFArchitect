@@ -410,6 +410,12 @@ function createWorkspaceStore() {
         try {
             const { data, error, response } = await request;
             if (data && !error) return { data, error: null };
+            const details = error as {
+                problem?: string;
+                divergedFiles?: string[];
+                reformattedFiles?: string[];
+                licenseTextFound?: boolean;
+            };
             return {
                 error: Object.assign(
                     new Error(
@@ -420,8 +426,10 @@ function createWorkspaceStore() {
                         ),
                     ),
                     {
-                        problem: (error as { problem?: string })?.problem,
-                        files: (error as { files?: string[] })?.files,
+                        problem: details?.problem,
+                        divergedFiles: details?.divergedFiles,
+                        reformattedFiles: details?.reformattedFiles,
+                        licenseTextFound: details?.licenseTextFound,
                     },
                 ),
             };
