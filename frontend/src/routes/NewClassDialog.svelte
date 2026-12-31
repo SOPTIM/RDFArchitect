@@ -78,11 +78,14 @@
     let namespaces = $state([]);
 
     let compareClasses = $state([]);
+    let loading = $state(false);
+    let latestLoad = null;
     const classPackage = $derived(findPackage(packageValue));
 
     let disableSubmit = $derived(
         !workspaceName ||
             !schemaName ||
+            loading ||
             !classPackage ||
             !classURINamespace?.value ||
             !classURINamespace.isValid ||
@@ -93,32 +96,42 @@
     const normalizedLockedPackage = $derived(normalizePackage(lockedPackage));
     const packageSelectionLocked = $derived(!!normalizedLockedPackage);
 
+    // Loads on every opening, even if the workspace and schema are unchanged.
     $effect(async () => {
+        if (!showDialog) return;
         const ds = workspaceName;
         const graph = schemaName;
 
         await untrack(() => onWorkspaceOrGraphChanged(ds, graph));
     });
 
+    /** Loads what the dialog offers for a schema. A later call makes an unfinished one obsolete. */
     async function onWorkspaceOrGraphChanged(ds, graph) {
-        namespaces = await workspaceStore.getSelectableNamespaces(ds);
+        const load = {};
+        latestLoad = load;
+        loading = true;
         if (classURINamespace) classURINamespace.value = null;
         packageValue = null;
 
-        if (!ds || !graph) {
-            packages = [];
-            compareClasses = [];
-            return;
-        }
-
-        if (!packageSelectionLocked) {
-            await getPackages(ds, graph);
-        }
-
         // Only classes defined in this graph block a name; a name that is merely
         // referenced can be created and takes over that reference.
-        compareClasses = await getClasses(ds, graph, false);
+        const [loadedNamespaces, loadedPackages, loadedClasses] =
+            await Promise.all([
+                workspaceStore.getSelectableNamespaces(ds),
+                getPackages(ds, graph),
+                ds && graph ? getClasses(ds, graph, false) : [],
+            ]);
+        if (load !== latestLoad) {
+            return;
+        }
+        namespaces = loadedNamespaces;
+        packages = loadedPackages;
+        compareClasses = loadedClasses;
+        packageValue = packageSelectionLocked
+            ? normalizedLockedPackage.uuid
+            : findInitiallySelectedPackage();
         refreshClassNameValidation();
+        loading = false;
     }
 
     function refreshClassNameValidation() {
@@ -143,7 +156,7 @@
         return packages.find(pkg => pkg.uuid === packageUuid) ?? null;
     }
 
-    async function onOpen() {
+    function onOpen() {
         workspaceName =
             lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
         schemaName = lockedSchemaName ?? editorState.selectedGraph.getValue();
@@ -154,24 +167,6 @@
         className = new ReactiveValueWrapper("", label =>
             isInvalidClassLabel(label, classURINamespace, compareClasses),
         );
-
-        if (!workspaceName || !schemaName) {
-            return;
-        }
-        namespaces =
-            await workspaceStore.getSelectableNamespaces(workspaceName);
-
-        await getPackages(workspaceName, schemaName);
-        compareClasses = await getClasses(workspaceName, schemaName, false);
-
-        packageValue = packageSelectionLocked
-            ? applyLockedPackage()
-            : findInitiallySelectedPackage();
-    }
-
-    function applyLockedPackage() {
-        packages = [normalizedLockedPackage];
-        return normalizedLockedPackage.uuid;
     }
 
     function findInitiallySelectedPackage() {
@@ -197,16 +192,18 @@
     }
 
     async function getPackages(workspaceName, schemaName) {
+        if (packageSelectionLocked) {
+            return [normalizedLockedPackage];
+        }
         if (!workspaceName || !schemaName) {
-            packages = [];
-            return;
+            return [];
         }
 
         const result = (await packageStore.getPackages(
             workspaceName,
             schemaName,
         )) ?? { internal: [], external: [] };
-        packages = [...result.internal, ...result.external];
+        return [...result.internal, ...result.external];
     }
 
     function snapshotFormState() {
@@ -302,7 +299,10 @@
             {namespaces}
             callOnChange={packageUuid => (packageValue = packageUuid)}
             warn={!classPackage}
-            disabled={packageSelectionLocked || !workspaceName || !schemaName}
+            disabled={packageSelectionLocked ||
+                loading ||
+                !workspaceName ||
+                !schemaName}
             placeholder={workspaceName && schemaName
                 ? "default"
                 : "Select a schema first"}
@@ -319,7 +319,7 @@
                 callOnChange={namespace =>
                     (classURINamespace.value = namespace)}
                 warn={!classURINamespace.isValid}
-                disabled={!workspaceName}
+                disabled={!workspaceName || loading}
                 placeholder={workspaceName
                     ? "Select or enter a namespace"
                     : "Select a workspace first"}
