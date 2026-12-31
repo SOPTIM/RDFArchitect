@@ -142,7 +142,7 @@
             untrack(() => {
                 if (askingForWorkspaceSwitch) {
                     askingForWorkspaceSwitch = false;
-                    void selectShownWorkspace();
+                    void select(workspace);
                 }
             });
         }
@@ -168,6 +168,21 @@
             await load(workspace);
             whenSaved(() => open(fileId, line));
         });
+    });
+
+    // The address names the shown workspace, so that a reload opens it again.
+    $effect(() => {
+        const { searchParams } = page.url;
+        if (
+            workspace &&
+            workspace !== searchParams.get("workspace") &&
+            !searchParams.has("file")
+        ) {
+            goto(`/shacl?${new URLSearchParams({ workspace })}`, {
+                replace: true,
+                reset: false,
+            });
+        }
     });
 
     onMount(() => {
@@ -238,7 +253,9 @@
             close();
         }
         if (!target) {
-            // Opened by its address, the page activates a workspace as the editor does.
+            // Opened by its address, the page activates the workspace named there, or else one as
+            // the editor does.
+            await select(page.url.searchParams.get("workspace"));
             await workspaceState.load();
             return;
         }
@@ -283,11 +300,11 @@
         );
     }
 
-    /** Selects the page's workspace again, unless it was deleted meanwhile. */
-    async function selectShownWorkspace() {
+    /** Selects a workspace, unless the session has none of that name. */
+    async function select(name) {
         const workspaces = await workspaceStore.getWorkspaces(true);
-        if (workspaces?.some(({ label }) => label === workspace)) {
-            workspaceState.activate(workspace);
+        if (workspaces?.some(({ label }) => label === name)) {
+            workspaceState.activate(name);
         }
     }
 
@@ -685,7 +702,7 @@
         }
         pendingAction = null;
         if (switching) {
-            await selectShownWorkspace();
+            await select(workspace);
         }
     }}
 />

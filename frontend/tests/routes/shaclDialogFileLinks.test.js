@@ -188,10 +188,10 @@ test.each([
             generated: { nodeShapes: [], propertyShapes: [] },
         },
         hrefs: [
-            "/shacl?file=f1",
-            "/shacl?file=f1&line=3",
-            "/shacl?file=f1&line=5",
-            "/shacl?file=f1&line=12",
+            "/shacl?workspace=ws&file=f1",
+            "/shacl?workspace=ws&file=f1&line=3",
+            "/shacl?workspace=ws&file=f1&line=5",
+            "/shacl?workspace=ws&file=f1&line=12",
         ],
     },
     {
@@ -203,7 +203,10 @@ test.each([
             files: [{ ...FILE, propertyShapes: [SHAPE, ANONYMOUS] }],
             generated: [],
         },
-        hrefs: ["/shacl?file=f1", "/shacl?file=f1&line=12"],
+        hrefs: [
+            "/shacl?workspace=ws&file=f1",
+            "/shacl?workspace=ws&file=f1&line=12",
+        ],
     },
 ])("$name", async ({ component, props, sdk, data, hrefs }) => {
     editorState.selectedWorkspace.updateValue("ws");

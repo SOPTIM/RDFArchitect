@@ -69,12 +69,16 @@ function fileOutcomeOf(result) {
 /**
  * Returns the link to a constraints file on the constraints page.
  *
+ * @param {string} workspaceName the workspace the file belongs to
  * @param {string} fileId the file's id
  * @param {number | null | undefined} line the line to show, or nothing for the top of the file
  * @returns {string} the link
  */
-export function constraintsFileHref(fileId, line) {
-    const params = new URLSearchParams({ file: fileId });
+export function constraintsFileHref(workspaceName, fileId, line) {
+    const params = new URLSearchParams({
+        workspace: workspaceName,
+        file: fileId,
+    });
     if (line) {
         params.set("line", String(line));
     }
@@ -108,7 +112,10 @@ export async function followFileLink(event, workspaceName, closeDialog) {
  * @param {string} fileId the file's id
  */
 export async function showFileOnPage(workspaceName, fileId) {
-    await goToConstraintsPage(workspaceName, constraintsFileHref(fileId));
+    await goToConstraintsPage(
+        workspaceName,
+        constraintsFileHref(workspaceName, fileId),
+    );
 }
 
 async function goToConstraintsPage(workspaceName, href) {

@@ -785,7 +785,7 @@ test("address_changedWhileShown_opensItsFileAndForgetsIt", async () => {
 
     expect(heading()).toBe("B.ttl");
     expect(goto).toHaveBeenCalledWith("/shacl", { replace: true });
-    expect(pageState.url.search).toBe("");
+    expect(pageState.url.search).toBe("?workspace=ws1");
 });
 
 test("address_sameFileAgainAfterAnother_opensItAgain", async () => {
@@ -795,6 +795,19 @@ test("address_sameFileAgainAfterAnother_opensItAgain", async () => {
     await navigateTo("/shacl?file=b");
 
     expect(heading()).toBe("B.ttl");
+});
+
+test("reload_otherWorkspaceThanTheFirst_opensItAgain", async () => {
+    workspaceState.activate("ws2");
+    await settle();
+
+    unmount(mounted);
+    target.remove();
+    editorState.selectedWorkspace.updateValue(null);
+    files.listFiles.mockClear();
+    await mountAt(pageState.url.href);
+
+    expect(files.listFiles).toHaveBeenCalledWith("ws2");
 });
 
 test("leave_unsavedEdits_asksFirst", async () => {

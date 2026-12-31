@@ -16,6 +16,8 @@
   -->
 
 <script>
+    import { editorState } from "$lib/sharedState.svelte.js";
+
     import { constraintsFileHref } from "../constraintsFiles.js";
 
     let { fileId, line = null, label = null } = $props();
@@ -33,7 +35,11 @@
     <a
         data-constraints-file
         class="text-blue ml-2 text-sm underline"
-        href={constraintsFileHref(fileId, line)}
+        href={constraintsFileHref(
+            editorState.selectedWorkspace.getValue(),
+            fileId,
+            line,
+        )}
     >
         {text}
     </a>
