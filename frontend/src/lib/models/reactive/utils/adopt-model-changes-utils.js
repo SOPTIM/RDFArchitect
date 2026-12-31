@@ -56,16 +56,17 @@ export function adoptUnsavedClassChanges(newClass, oldClass) {
     return newClass;
 }
 
-function adoptIfModified(target, source) {
-    if (source.isModified) {
-        target.value = source.value;
-    }
-}
-
+/**
+ * Lets both objects share the modified values. An open dialog and a running save still work on the
+ * old object, and what they do has to reach the new one.
+ */
 function adoptModifiedProperties(target, source) {
     for (const key of Object.keys(source)) {
-        if (source[key] instanceof ReactiveValueWrapper) {
-            adoptIfModified(target[key], source[key]);
+        const property = source[key];
+        if (property instanceof ReactiveValueWrapper && property.isModified) {
+            property.backup = target[key].backup;
+            property.violationChecks = target[key].violationChecks;
+            target[key] = property;
         }
     }
 }
@@ -79,7 +80,10 @@ function adoptModifiedArrayEntries(newArray, oldArray, matchFn, adoptFn) {
         if (newEntry) {
             adoptFn(newEntry, oldEntry);
         } else {
-            newArray.append(oldEntry);
+            if (oldEntry instanceof ReactiveValueWrapper) {
+                oldEntry.violationChecks = [];
+            }
+            newArray.appendClass(oldEntry);
         }
     }
 

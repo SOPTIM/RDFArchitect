@@ -47,7 +47,7 @@ export class ReactiveValueWrapper {
      * Holds the functions to check for violations of the current value. Each function must return an array of violation strings.
      * @type {Array<function(*): string[]>}
      */
-    violationChecks = [];
+    violationChecks = $state.raw([]);
 
     /**
      * The validations of the current value
