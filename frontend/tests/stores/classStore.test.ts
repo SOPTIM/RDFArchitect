@@ -408,6 +408,32 @@ describe("ClassStore", () => {
             );
         });
 
+        test("replaceClass_cachedDetails_loadsTheInheritedAttributesAgain", async () => {
+            const superClass = { prefix: "http://example.org#", label: "Base" };
+            const details = {
+                ...makeClass("uuid-1"),
+                superClass: {
+                    ...superClass,
+                    attributes: [makeAttribute("inherited")],
+                },
+            };
+            vi.mocked(api.getClassList).mockResolvedValue(
+                ok([makeClass("uuid-1")]),
+            );
+            vi.mocked(api.getClassInformation).mockResolvedValue(ok(details));
+            vi.mocked(api.replaceClass).mockResolvedValue(ok(undefined));
+            await store.getClasses(WORKSPACE, GRAPH);
+            await store.getClassInfo(WORKSPACE, GRAPH, "uuid-1");
+
+            await store.replaceClass(WORKSPACE, GRAPH, "uuid-1", {
+                ...makeClass("uuid-1"),
+                superClass,
+            });
+
+            const saved = await store.getClassInfo(WORKSPACE, GRAPH, "uuid-1");
+            expect(saved?.superClass).toEqual(details.superClass);
+        });
+
         test("updates both the 'all' and 'internalOnly' variants", async () => {
             const original = makeClass("uuid-1", "Original");
             const updated = makeClass("uuid-1", "Updated");
