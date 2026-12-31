@@ -276,7 +276,7 @@ describe("EdgeLayoutPersistence", () => {
         const { state, persistence } = persistenceFor([first, second]);
 
         state.edges = [withPoints(first, [createBendPoint(1, 1)]), second];
-        persistence.saveDiagramLayout({ allEdges: true });
+        persistence.saveDiagramLayout({ edgesToSave: "all" });
         persistence.track(state.edges);
         await settle();
 
@@ -486,8 +486,12 @@ describe("EdgeLayoutPersistence", () => {
         const { persistence } = persistenceFor([edge("e")]);
         updateDiagramLayout.mockResolvedValueOnce({ error: { status: 500 } });
 
-        const failed = await persistence.saveDiagramLayout({ allEdges: true });
-        const saved = await persistence.saveDiagramLayout({ allEdges: true });
+        const failed = await persistence.saveDiagramLayout({
+            edgesToSave: "all",
+        });
+        const saved = await persistence.saveDiagramLayout({
+            edgesToSave: "all",
+        });
 
         expect([failed, saved]).toEqual([false, true]);
     });
@@ -495,7 +499,7 @@ describe("EdgeLayoutPersistence", () => {
     test("saveDiagramLayout_keepalive_isSentAtOnceAlthoughAnEarlierRequestIsRunning", async () => {
         const { state, persistence } = persistenceFor([edge("e")]);
         updateDiagramLayout.mockReturnValueOnce(new Promise(() => {}));
-        persistence.saveDiagramLayout({ allEdges: true });
+        persistence.saveDiagramLayout({ edgesToSave: "all" });
         await settle();
 
         state.edges = [withPoints(state.edges[0], [createBendPoint(5, 5)])];
@@ -512,8 +516,8 @@ describe("EdgeLayoutPersistence", () => {
         state.edges = [withPoints(state.edges[0], [createBendPoint(9, 9)])];
 
         await persistence.saveDiagramLayout({
-            edgeIds: new Set(["e"]),
-            action: "REROUTE_EDGE",
+            edgesToSave: new Set(["e"]),
+            action: { name: "REROUTE_EDGE" },
         });
 
         expect(sentEdges(updateEdgeLayouts)[0].points[0].x).toBe(5);
@@ -538,7 +542,7 @@ describe("EdgeLayoutPersistence", () => {
             classes,
             labels: [],
             automatic: true,
-            edgeIds: new Set(["routed"]),
+            edgesToSave: new Set(["routed"]),
         });
         await settle();
 

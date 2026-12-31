@@ -316,30 +316,36 @@ export class EdgeLayoutPersistence {
     }
 
     /**
-     * Saves the given classes and labels together with the unsaved edges of the shown diagram, or
-     * with all of its edges, e.g. after the diagram was laid out anew. The backend then drops the
-     * points of the edges hidden by a filter, which do not fit the new layout. Classes that moved
-     * without any edge or label are saved on their own. Given `edgeIds`, only these of the unsaved
-     * edges are saved, e.g. the edges a partial layout routed, and the others wait for their own
-     * save. An automatic layout, which the editor made without the user, e.g. placing classes just
-     * added to the diagram, becomes part of the latest step in the history instead of a step of its
-     * own. Given an `action`, e.g. `REROUTE_EDGE`, the step is named after it and the classes it was
-     * started on, see `DiagramLayoutDTO.action` in the backend. With `keepalive`, the request
-     * outlives the page and is sent without waiting for earlier requests of the same edges.
+     * Saves classes, labels and edges of the shown diagram in one request. Classes that moved
+     * without any edge or label are saved on their own.
      *
+     * @param {object} layout
+     * @param {Array} [layout.classes] the positions of the classes to save
+     * @param {Array} [layout.labels] the positions of the labels to save
+     * @param {"changed" | "all" | Set<string>} [layout.edgesToSave] which edges to save: the
+     *     unsaved ones, all edges, e.g. after the diagram was laid out anew, or only the unsaved
+     *     ones with the given ids, while the others wait for their own save. With `"all"`, the
+     *     backend drops the points of the edges hidden by a filter, which do not fit the new layout
+     * @param {boolean} [layout.automatic] whether the editor made the layout without the user, e.g.
+     *     placed classes just added to the diagram. It then becomes part of the latest step in the
+     *     history instead of a step of its own
+     * @param {{name: string, classes?: Array<string>} | null} [layout.action] the layout action the
+     *     user started, e.g. `REROUTE_EDGE`, and the classes it was started on, which name the step
+     *     in the history, see `DiagramLayoutDTO.action` in the backend
+     * @param {boolean} [layout.keepalive] whether the request has to outlive the page; it is then
+     *     sent without waiting for earlier requests of the same edges
      * @returns {Promise<boolean>} whether the layout is saved, also if there was nothing to save;
      *     resolved once the request is answered
      */
     saveDiagramLayout({
         classes = [],
         labels = [],
-        allEdges = false,
+        edgesToSave = "changed",
         automatic = false,
-        edgeIds = null,
         action = null,
-        actionClasses = null,
         keepalive = false,
     }) {
+        const allEdges = edgesToSave === "all";
         this.#nodeDragActive = false;
         const edges = this.#getEdges();
         let changedEdges;
@@ -361,7 +367,8 @@ export class EdgeLayoutPersistence {
                         .filter(
                             ([edgeId, unsaved]) =>
                                 unsaved.target === this.#target &&
-                                (!edgeIds || edgeIds.has(edgeId)),
+                                (edgesToSave === "changed" ||
+                                    edgesToSave.has(edgeId)),
                         )
                         .map(([edgeId]) => edgeId),
                 ).map(unsaved => unsaved.edge),
@@ -402,7 +409,10 @@ export class EdgeLayoutPersistence {
                         edges: changedEdges.map(toEdgeLayoutDTO),
                         allEdges,
                         automatic,
-                        ...(action && { action, actionClasses }),
+                        ...(action && {
+                            action: action.name,
+                            actionClasses: action.classes ?? null,
+                        }),
                     },
                     keepalive,
                 ),

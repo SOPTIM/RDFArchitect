@@ -363,7 +363,7 @@ describe("svelteFlowWrapper", () => {
             automatic: true,
             classes: [],
         });
-        expect([...save.mock.calls[0][0].edgeIds]).toEqual(["new"]);
+        expect([...save.mock.calls[0][0].edgesToSave]).toEqual(["new"]);
     });
 
     test("mount_noClassOrEdgeNeedingLayout_runsNoLayout", async () => {
@@ -606,7 +606,7 @@ describe("svelteFlowWrapper", () => {
             expect(save).toHaveBeenCalledWith(
                 expect.objectContaining({
                     classes: [expect.objectContaining({ classUUID: "a" })],
-                    edgeIds: null,
+                    edgesToSave: "changed",
                 }),
             );
             expect(loading.isLoading).toBe(false);

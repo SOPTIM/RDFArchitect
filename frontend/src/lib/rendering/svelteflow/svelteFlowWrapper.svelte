@@ -867,9 +867,9 @@
             const saved = edgeLayouts.saveDiagramLayout({
                 classes: toClassPositionDTOs(classNodes),
                 labels: labelLayout.resetPositions(),
-                allEdges: true,
+                edgesToSave: "all",
                 automatic: !reset,
-                action: reset ? "RESET_LAYOUT" : null,
+                action: reset ? { name: "RESET_LAYOUT" } : null,
             });
             labelLayout.sync(nodes, edges);
             await tick();
@@ -914,9 +914,8 @@
      * @param {Iterable<string>} [options.classIds] the ids of the classes to place; they have to be
      *     measured
      * @param {Iterable<string>} [options.edgeIds] the ids of further edges to route
-     * @param {string} [options.action] the layout action the user started, which names the step
-     *     in the history
-     * @param {Array<string>} [options.actionClasses] the classes the action was started on
+     * @param {{name: string, classes: Array<string>}} [options.action] the layout action the user
+     *     started and the classes it was started on, which name the step in the history
      * @returns {Promise<{positions: Map, routes: Map, saved: Promise<boolean>} | null>} the result
      *     and whether it could be saved, or null if nothing was laid out
      */
@@ -924,13 +923,12 @@
         classIds = [],
         edgeIds = [],
         action = null,
-        actionClasses = null,
     }) {
         if (isLoading) {
             return null;
         }
         edgeLayouts.saveAll();
-        return runPartialLayout({ classIds, edgeIds, action, actionClasses });
+        return runPartialLayout({ classIds, edgeIds, action });
     }
 
     /** Shows the toast of a layout action once its result is saved, or that saving it failed. */
@@ -957,8 +955,10 @@
         }
         const result = await applyPartialLayout({
             edgeIds: [edgeId],
-            action: "REROUTE_EDGE",
-            actionClasses: [edge.source, edge.target],
+            action: {
+                name: "REROUTE_EDGE",
+                classes: [edge.source, edge.target],
+            },
         });
         if (result) {
             showLayoutResult(result.saved, rerouteEdgeToast(edge, classLabel));
@@ -997,8 +997,7 @@
         }
         const result = await applyPartialLayout({
             edgeIds,
-            action: "REROUTE_ALL_EDGES",
-            actionClasses: classIds,
+            action: { name: "REROUTE_ALL_EDGES", classes: classIds },
         });
         if (result) {
             showLayoutResult(
@@ -1017,8 +1016,7 @@
     async function layoutClasses(classIds) {
         const result = await applyPartialLayout({
             classIds,
-            action: "LAYOUT_CLASSES",
-            actionClasses: classIds,
+            action: { name: "LAYOUT_CLASSES", classes: classIds },
         });
         if (result) {
             showLayoutResult(
@@ -1092,7 +1090,6 @@
         edgeIds = [],
         automatic = false,
         action = null,
-        actionClasses = null,
         movedClasses = [],
         routingTimeoutMs = undefined,
     }) {
@@ -1145,7 +1142,6 @@
                     routes,
                     automatic,
                     action,
-                    actionClasses,
                 });
             }
             labelLayout.sync(nodes, edges);
@@ -1196,7 +1192,6 @@
         routes,
         automatic,
         action,
-        actionClasses,
     }) {
         const classesToSave = [
             ...movedClasses,
@@ -1212,9 +1207,9 @@
                 ...labelLayout.manuallyPlacedLabelsOf(classesToSave),
             ],
             automatic,
-            edgeIds: movedClasses.length > 0 ? null : new Set(routes.keys()),
+            edgesToSave:
+                movedClasses.length > 0 ? "changed" : new Set(routes.keys()),
             action,
-            actionClasses,
         });
     }
 
