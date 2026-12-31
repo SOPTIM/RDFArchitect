@@ -15,7 +15,7 @@
  *
  */
 
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
@@ -31,6 +31,12 @@ const LINK = {
     commitId: "0123456789",
     workspaceFileName: "Model.rdfa",
 };
+
+const folders = [
+    { path: "", files: [], zipCount: 0 },
+    { path: "CGMES", files: ["Equipment.rdf", "Model.rdfa"], zipCount: 0 },
+    { path: "docs", files: [], zipCount: 0 },
+];
 
 let app;
 
@@ -58,6 +64,12 @@ function button(label) {
     );
 }
 
+function browse(label) {
+    flushSync(() =>
+        document.querySelector(`[aria-label="Browse... (${label})"]`).click(),
+    );
+}
+
 function type(label, value) {
     const input = field(label);
     input.value = value;
@@ -65,7 +77,13 @@ function type(label, value) {
 }
 
 vi.mock("$lib/stores/workspaceStore.ts", () => ({
-    workspaceStore: { getGitLink: vi.fn(), exportToGit: vi.fn() },
+    workspaceStore: {
+        getGitLink: vi.fn(),
+        exportToGit: vi.fn(),
+        getGitBranches: vi.fn(),
+        getGitPreview: vi.fn(),
+        releaseGitPreview: vi.fn(),
+    },
 }));
 
 beforeEach(() => vi.resetAllMocks());
@@ -265,3 +283,163 @@ test("exportToGit_refused_staysOpenWithErrorAndCannotCloseWhileRunning", async (
     );
     expect(field("Folder").value).toBe("CGMES");
 });
+
+test("browseFolders_noBranch_usesTheDefaultBranchAndOffersEveryFolder", async () => {
+    workspaceStore.getGitPreview.mockResolvedValue({ data: { folders } });
+    await render(null);
+    type("Repository URL", URL);
+    type("Token", "sample");
+
+    browse("Folder");
+    await vi.waitFor(() => expect(button("docs")).toBeDefined());
+
+    expect(field("Branch").value).toBe("");
+    const [previewId, request] = workspaceStore.getGitPreview.mock.lastCall;
+    expect(request).toEqual({
+        repositoryUrl: URL,
+        token: "sample",
+        branch: "",
+    });
+    expect(workspaceStore.releaseGitPreview).toHaveBeenCalledWith(previewId);
+    flushSync(() => button("docs").click());
+    expect(field("Folder").value).toBe("docs");
+});
+
+test("browseFolders_typedPath_marksANewFolderAndEnterDoesNotExport", async () => {
+    workspaceStore.getGitPreview.mockResolvedValue({ data: { folders } });
+    await render(LINK);
+    browse("Folder");
+    await vi.waitFor(() => expect(button("docs")).toBeDefined());
+    expect(document.body.textContent).not.toContain("New folder.");
+
+    type("Folder", "CGMS");
+    field("Folder").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    flushSync();
+
+    expect(document.body.textContent).toContain("New folder.");
+    expect(workspaceStore.exportToGit).not.toHaveBeenCalled();
+});
+
+test("browseFolders_pathDiffersOnlyInCase_isNotMarkedAsNew", async () => {
+    workspaceStore.getGitPreview.mockResolvedValue({ data: { folders } });
+    await render(LINK);
+    browse("Folder");
+    await vi.waitFor(() => expect(button("docs")).toBeDefined());
+
+    type("Folder", "cgmes");
+
+    expect(document.body.textContent).toMatch(
+        /Differs from the folder "CGMES" only in\s+upper and lower case\./,
+    );
+    expect(document.body.textContent).not.toContain("New folder.");
+});
+
+test("browseFolders_branchChangesAfterwards_dropsTheFolders", async () => {
+    workspaceStore.getGitPreview.mockResolvedValue({ data: { folders } });
+    await render(LINK);
+    browse("Folder");
+    await vi.waitFor(() => expect(button("docs")).toBeDefined());
+
+    type("Branch", "other");
+
+    expect(button("docs")).toBeUndefined();
+    expect(field("Folder").value).toBe("CGMES");
+});
+
+test("browseBranches_enterInTheOpenList_doesNotExport", async () => {
+    workspaceStore.getGitBranches.mockResolvedValue({
+        data: { branches: ["dev", "main"], defaultBranch: "main" },
+    });
+    await render({ ...LINK, branch: "" });
+    browse("Branch");
+    await vi.waitFor(() =>
+        expect(field("Branch").placeholder).toBe("Default branch (main)"),
+    );
+
+    field("Branch").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+    flushSync();
+
+    expect(workspaceStore.exportToGit).not.toHaveBeenCalled();
+});
+
+test("browseBranches_refused_showsTheReasonAndKeepsTheInput", async () => {
+    workspaceStore.getGitBranches.mockResolvedValue({
+        error: new Error("The repository cannot be read."),
+    });
+    await render(LINK);
+
+    browse("Branch");
+
+    await vi.waitFor(() =>
+        expect(
+            document.querySelector("[role='alert']")?.textContent.trim(),
+        ).toBe("The repository cannot be read."),
+    );
+    expect(field("Branch").value).toBe("main");
+
+    type("Repository URL", "https://github.com/entsoe/other.git");
+    expect(document.querySelector("[role='alert']")).toBeNull();
+});
+
+test("browseBranches_repositoryWithoutBranches_showsTheReason", async () => {
+    workspaceStore.getGitBranches.mockResolvedValue({
+        data: { branches: [], defaultBranch: null },
+    });
+    await render(LINK);
+
+    browse("Branch");
+
+    await vi.waitFor(() =>
+        expect(
+            document.querySelector("[role='alert']")?.textContent.trim(),
+        ).toBe("This repository has no branches."),
+    );
+});
+
+test("browseBranches_urlChangedWhileLoading_doesNotShowTheOldDefaultBranch", async () => {
+    const pending = Promise.withResolvers();
+    workspaceStore.getGitBranches.mockReturnValue(pending.promise);
+    await render(null);
+    type("Repository URL", URL);
+    browse("Branch");
+    type("Repository URL", "https://github.com/entsoe/other.git");
+
+    pending.resolve({ data: { branches: ["old"], defaultBranch: "old" } });
+    await pending.promise;
+    await vi.waitFor(() => {
+        flushSync();
+        expect(
+            document.querySelector('[aria-label="Browse... (Branch)"]')
+                .disabled,
+        ).toBe(false);
+    });
+
+    expect(field("Branch").placeholder).toBe("Default branch");
+});
+
+test.each(["Branch", "Folder"])(
+    "browse_typingInAnotherFieldMeanwhile_keepsTheFocus (%s)",
+    async list => {
+        const pending = Promise.withResolvers();
+        workspaceStore.getGitBranches.mockReturnValue(pending.promise);
+        workspaceStore.getGitPreview.mockReturnValue(pending.promise);
+        await render(LINK);
+        browse(list);
+        field("Commit message").focus();
+
+        pending.resolve({
+            data: { branches: ["main"], defaultBranch: "main", folders },
+        });
+        await vi.waitFor(() => {
+            flushSync();
+            expect(document.body.textContent).not.toContain("Loading...");
+        });
+        await tick();
+
+        expect(document.activeElement).toBe(field("Commit message"));
+    },
+);

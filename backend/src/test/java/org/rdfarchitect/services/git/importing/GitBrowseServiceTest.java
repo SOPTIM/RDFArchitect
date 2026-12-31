@@ -19,17 +19,21 @@ package org.rdfarchitect.services.git.importing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.rdfarchitect.api.dto.git.GitBrowseRequestDTO;
+import org.rdfarchitect.api.dto.git.GitPreviewRequestDTO;
 import org.rdfarchitect.config.GitImportProperties;
 import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.exception.git.GitImportException;
 import org.rdfarchitect.exception.git.GitImportException.Problem;
 import org.rdfarchitect.git.GitBrowsePort;
 import org.rdfarchitect.git.GitBrowsePort.GitBranches;
+import org.rdfarchitect.git.GitBrowsePort.GitPreview;
 import org.rdfarchitect.git.GitBrowsePort.GitSnapshot;
 import org.rdfarchitect.git.GitCredentials;
 import org.rdfarchitect.git.GitSource;
@@ -37,6 +41,7 @@ import org.rdfarchitect.git.GitSource;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -51,6 +56,7 @@ class GitBrowseServiceTest {
     private static final String SLOW = "https://git.example.com/slow.git";
     private static final String FAST = "https://git.example.com/fast.git";
     private static final GitBranches BRANCHES = new GitBranches(List.of("main"), "main");
+    private static final GitPreview PREVIEW = new GitPreview("1".repeat(40), List.of());
 
     private final Semaphore started = new Semaphore(0);
     private volatile boolean finishAll;
@@ -90,6 +96,18 @@ class GitBrowseServiceTest {
         assertThat(lookUp("other", FAST).get()).isEqualTo(BRANCHES);
     }
 
+    @Test
+    void previewGitBranch_noBranch_leavesTheChoiceToTheRepository() {
+        SessionContext.setSessionId("session");
+        try {
+            var request = new GitPreviewRequestDTO(FAST, "", null);
+
+            assertThat(service.previewGitBranch(UUID.randomUUID(), request)).isEqualTo(PREVIEW);
+        } finally {
+            SessionContext.clear();
+        }
+    }
+
     private CompletableFuture<GitBranches> lookUp(String sessionId, String url) {
         return CompletableFuture.supplyAsync(
                 () -> {
@@ -121,7 +139,9 @@ class GitBrowseServiceTest {
         @Override
         public GitSnapshot preview(
                 GitSource source, GitCredentials credentials, BooleanSupplier cancelled) {
-            throw new UnsupportedOperationException();
+            var snapshot = mock(GitSnapshot.class);
+            when(snapshot.index()).thenReturn(PREVIEW);
+            return snapshot;
         }
     }
 

@@ -60,6 +60,15 @@ export function gitBranchRef(branch) {
 }
 
 /**
+ * Removes surrounding spaces and slashes from a folder path as entered.
+ * @param {string} path - The path as entered
+ * @returns {string} The path as Git lists it, empty for the repository root
+ */
+export function normalizeGitPath(path) {
+    return path.trim().replace(/^\/+|\/+$/g, "");
+}
+
+/**
  * Lists branches, previews the selected revision and starts an import of one folder.
  * The folder and name steps share the same preview. A branch that is too large for a preview is
  * imported directly from a typed folder path.
@@ -131,7 +140,7 @@ export class GitWorkspaceImport {
     }
 
     get normalizedPath() {
-        return this.path.trim().replace(/^\/+|\/+$/g, "");
+        return normalizeGitPath(this.path);
     }
 
     selectedFolder = $derived.by(() => {
