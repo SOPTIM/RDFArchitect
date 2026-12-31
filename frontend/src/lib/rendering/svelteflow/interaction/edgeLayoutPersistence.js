@@ -23,6 +23,7 @@ import {
     updateDiagramLayout,
     updateEdgeLayouts,
 } from "$lib/api/generated/index.ts";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 import { EDGE_INTERACTION_CONFIG } from "./edgeInteractionConfig.js";
 import {
@@ -595,8 +596,9 @@ export class EdgeLayoutPersistence {
     /**
      * Sends a request once the earlier requests of the given edges are answered. If the request
      * fails, its edges no longer count as saved, so their next save sends them in any case.
+     *
+     * @returns {Promise<boolean>} whether the request succeeded
      */
-    /** Sends a request after the earlier ones of the same edges; resolves to whether it succeeded. */
     #enqueue(edgeIds, send, { waitForEarlier = true } = {}) {
         const earlierRequests = edgeIds
             .map(edgeId => this.#pendingRequests.get(edgeId))
@@ -605,6 +607,7 @@ export class EdgeLayoutPersistence {
             ? Promise.all(earlierRequests).then(send)
             : send();
         const request = sent
+            .then(versionControlStore.refreshAfterSave)
             .then(({ error }) => {
                 if (error) {
                     throw error;

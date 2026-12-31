@@ -90,8 +90,6 @@
         "/shacl": "Constraints Files",
     };
 
-    let canUndo = $state(false);
-    let canRedo = $state(false);
     let menubarValue = $state("");
 
     let isWorkspaceReadOnly = $state(false);
@@ -99,6 +97,12 @@
     let isLeftAltPressed = false;
 
     let selectedWorkspace = $derived(editorState.selectedWorkspace.getValue());
+    let { canUndo, canRedo } = $derived(
+        versionControlStore.knownHistoryEnds(
+            $versionControlStore,
+            selectedWorkspace,
+        ),
+    );
 
     let pageTitle = $derived(PAGE_TITLES[page.url.pathname] ?? "");
 
@@ -115,7 +119,9 @@
 
     $effect(async () => {
         forceReloadTrigger.subscribe();
-        await fetchUndoRedo();
+        await versionControlStore.refreshAfterReload(
+            editorState.selectedWorkspace.getValue(),
+        );
     });
 
     // Imports upload with XMLHttpRequest, which the fetch interceptor does not see, and end in a
@@ -233,13 +239,6 @@
         );
     }
 
-    async function fetchUndoRedo() {
-        const workspaceName = editorState.selectedWorkspace.getValue();
-        await versionControlStore.refreshAfterReload(workspaceName);
-        canUndo = await versionControlStore.canUndo(workspaceName);
-        canRedo = await versionControlStore.canRedo(workspaceName);
-    }
-
     async function reload() {
         editorState.selectedWorkspace.trigger();
         editorState.selectedGraph.trigger();
@@ -272,6 +271,10 @@
 
         if (event.key === "Escape" && !event.defaultPrevented) {
             eventStack.executeNewestEvent();
+            return;
+        }
+        // Chrome fires a keydown without a key when an entry of a datalist is picked.
+        if (typeof event.key !== "string") {
             return;
         }
 

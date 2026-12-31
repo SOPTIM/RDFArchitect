@@ -20,6 +20,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { saveWorkspace } from "$lib/desktop/saveWorkspace.js";
 import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
 import { editorState } from "$lib/sharedState.svelte.js";
+import { versionControlStore } from "$lib/stores/versionControlStore.ts";
 
 import Layout from "../../src/routes/+layout.svelte";
 
@@ -99,13 +100,24 @@ vi.mock("$lib/stores/workspaceStore.ts", async () => {
         },
     };
 });
-vi.mock("$lib/stores/versionControlStore.ts", () => ({
-    versionControlStore: {
-        canRedo: vi.fn(async () => false),
-        canUndo: vi.fn(async () => false),
-        refreshAfterReload: vi.fn(async () => {}),
-    },
-}));
+vi.mock("$lib/stores/versionControlStore.ts", async () => {
+    const { writable } = await import("svelte/store");
+    const undoableWorkspaces = writable([]);
+    return {
+        versionControlStore: {
+            canRedo: vi.fn(async () => false),
+            canUndo: vi.fn(async () => false),
+            refreshAfterReload: vi.fn(async () => {}),
+            knownHistoryEnds: (undoable, workspace) => ({
+                canUndo: undoable.includes(workspace),
+                canRedo: false,
+            }),
+            subscribe: undoableWorkspaces.subscribe,
+            setUndoable: undoableWorkspaces.set,
+            undo: vi.fn(async () => ({ error: null, skipped: true })),
+        },
+    };
+});
 
 beforeEach(async () => {
     vi.mocked(saveWorkspace).mockClear();
@@ -211,4 +223,31 @@ test.each([
 
     expect(goto).toHaveBeenLastCalledWith(expected);
     page.url = new URL("http://localhost/changelog");
+});
+
+test("keydown_ctrlZ_undoesOnlyWhatTheStoreKnowsForTheSelectedWorkspace", async () => {
+    const pressCtrlZ = async () => {
+        document.body.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "z",
+                code: "KeyZ",
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+        await settle();
+    };
+    field.blur();
+
+    await pressCtrlZ();
+    expect(versionControlStore.undo).not.toHaveBeenCalled();
+
+    versionControlStore.setUndoable(["Draft"]);
+    await pressCtrlZ();
+    expect(versionControlStore.undo).toHaveBeenCalledTimes(1);
+
+    editorState.selectedWorkspace.updateValue("Other");
+    await pressCtrlZ();
+    expect(versionControlStore.undo).toHaveBeenCalledTimes(1);
 });

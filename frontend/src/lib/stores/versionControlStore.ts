@@ -176,6 +176,36 @@ function createVersionControlStore() {
     }
 
     /**
+     * Whether the workspace can be undone and redone, as far as the store
+     * knows, without asking the backend.
+     *
+     * @param state the state of this store
+     * @param workspace the workspace
+     * @returns whether an undo and a redo are known to be possible
+     */
+    function knownHistoryEnds(state: State, workspace: string | null) {
+        const isKnown = (direction: Direction) =>
+            !!workspace &&
+            (state.steppable.get(stepKey(workspace, direction))?.data ?? false);
+        return { canUndo: isKnown("undo"), canRedo: isKnown("redo") };
+    }
+
+    /**
+     * Asks for the history ends again once a change was saved that does not
+     * reload the editor, such as a change of the diagram layout. A failed
+     * request changed nothing, so nothing is asked then.
+     *
+     * @param result the answer of the request that saved the change
+     * @returns the answer, unchanged
+     */
+    function refreshAfterSave<T extends { error?: unknown }>(result: T): T {
+        if (!result?.error) {
+            void refresh();
+        }
+        return result;
+    }
+
+    /**
      * Workspaces whose history ends came with the move that just changed them.
      * Every move that went through is followed by a reload of the editor; the
      * reload finds them here instead of asking again.
@@ -499,6 +529,8 @@ function createVersionControlStore() {
         subscribe,
         refresh,
         refreshAfterReload,
+        refreshAfterSave,
+        knownHistoryEnds,
         canUndo,
         canRedo,
         invalidateWorkspace,

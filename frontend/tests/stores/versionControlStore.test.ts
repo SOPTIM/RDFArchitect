@@ -15,6 +15,7 @@
  *
  */
 
+import { get } from "svelte/store";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import * as api from "../../src/lib/api/generated";
@@ -166,6 +167,69 @@ describe("versionControlStore", () => {
     });
 
     // -------------------------------------------------------------------------
+    describe("knownHistoryEnds", () => {
+        test("knownHistoryEnds_beforeAnyAnswer_returnsFalseWithoutAsking", () => {
+            expect(store.knownHistoryEnds(get(store), WORKSPACE)).toEqual({
+                canUndo: false,
+                canRedo: false,
+            });
+            expect(api.canUndo).not.toHaveBeenCalled();
+        });
+
+        test("knownHistoryEnds_afterRefresh_returnsTheAnswerOfTheBackend", async () => {
+            vi.mocked(api.canUndo).mockResolvedValue({
+                data: true,
+                error: undefined,
+            });
+            vi.mocked(api.canRedo).mockResolvedValue({
+                data: false,
+                error: undefined,
+            });
+
+            await store.refresh(WORKSPACE);
+
+            expect(store.knownHistoryEnds(get(store), WORKSPACE)).toEqual({
+                canUndo: true,
+                canRedo: false,
+            });
+        });
+    });
+
+    // -------------------------------------------------------------------------
+    describe("refreshAfterSave", () => {
+        beforeEach(() => {
+            vi.mocked(editorState.selectedWorkspace.getValue).mockReturnValue(
+                WORKSPACE,
+            );
+            vi.mocked(api.canUndo).mockResolvedValue({
+                data: true,
+                error: undefined,
+            });
+            vi.mocked(api.canRedo).mockResolvedValue({
+                data: false,
+                error: undefined,
+            });
+        });
+
+        test("refreshAfterSave_savedChange_asksForTheHistoryEnds", async () => {
+            const result = { data: [] };
+
+            expect(store.refreshAfterSave(result)).toBe(result);
+            await vi.waitFor(() =>
+                expect(
+                    store.knownHistoryEnds(get(store), WORKSPACE).canUndo,
+                ).toBe(true),
+            );
+        });
+
+        test("refreshAfterSave_failedRequest_asksNothing", () => {
+            store.refreshAfterSave({ error: new Error("failed") });
+
+            expect(api.canUndo).not.toHaveBeenCalled();
+        });
+    });
+
+    // -------------------------------------------------------------------------
     describe("refresh", () => {
         test("updates state based on the explicit workspace", async () => {
             vi.mocked(api.canUndo).mockResolvedValue({
@@ -203,6 +267,29 @@ describe("versionControlStore", () => {
             await store.refresh();
 
             expect(await store.canUndo(WORKSPACE)).toBe(true);
+            expect(await store.canRedo(WORKSPACE)).toBe(true);
+        });
+
+        test("refresh_answeredAfterALaterUndo_keepsTheRedoOfTheUndo", async () => {
+            let answerCanRedo: (answer: unknown) => void = () => {};
+            vi.mocked(api.canUndo).mockResolvedValue({
+                data: true,
+                error: undefined,
+            });
+            vi.mocked(api.canRedo).mockReturnValue(
+                new Promise(resolve => (answerCanRedo = resolve)) as never,
+            );
+            vi.mocked(api.undo).mockResolvedValue({
+                data: { canUndo: false, canRedo: true },
+                error: undefined,
+            } as never);
+
+            const refreshed = store.refresh(WORKSPACE);
+            await store.undo(WORKSPACE);
+            answerCanRedo({ data: false, error: undefined });
+            await refreshed;
+
+            expect(await store.canUndo(WORKSPACE)).toBe(false);
             expect(await store.canRedo(WORKSPACE)).toBe(true);
         });
 
