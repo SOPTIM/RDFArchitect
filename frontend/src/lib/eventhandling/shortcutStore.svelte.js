@@ -29,7 +29,7 @@ export const shortcutStore = {
      * @param {string[] | string[][]} keys - e.g. ["ctrl", "s"] or [["ctrl", "s"], ["ctrl", "shift", "s"]]
      * @param {(event: KeyboardEvent) => void} handler - receives the keydown event, e.g. to tell a held key by event.repeat
      * @param {object} [options]
-     * @param {boolean} [options.closeDialogs] closes all open dialogs before the handler runs
+     * @param {boolean} [options.closeDialogs] runs the handler only if open dialogs agree to close
      * @param {() => boolean} [options.isActive] whether the shortcut applies right now. An inactive
      *     shortcut leaves the keys to the next shortcut registered for them.
      * @param {boolean | (() => boolean)} [options.whileTyping] whether the shortcut also works
@@ -80,7 +80,7 @@ export const shortcutStore = {
      *
      * @param {KeyboardEvent} event
      * @param {{typing?: boolean}} [options] whether the focus is in a text field
-     * @returns {boolean} whether a shortcut ran
+     * @returns {boolean} whether an active shortcut claimed the event
      */
     handleEvent(event, { typing = false } = {}) {
         const normalized = normalizeEvent(event);
@@ -102,8 +102,11 @@ export const shortcutStore = {
         }
         const { handler, closeDialogs, keepsEdits } = shortcut;
         const run = () => {
-            if (closeDialogs) {
-                eventStack.closeAllExcept([EventType.CLASS_EDITOR]);
+            if (
+                closeDialogs &&
+                !eventStack.closeAllExcept([EventType.CLASS_EDITOR])
+            ) {
+                return;
             }
             handler(event);
         };
