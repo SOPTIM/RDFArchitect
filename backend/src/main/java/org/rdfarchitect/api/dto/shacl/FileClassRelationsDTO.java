@@ -27,6 +27,7 @@ import java.util.UUID;
  * The shapes of one constraints file that mention a class.
  *
  * @param namespaces the prefixes the file declares, as Turtle
+ * @param appliesVia the tokens of the schema's profiles that name the file, empty if none does
  */
 public record FileClassRelationsDTO(
         UUID fileId,
@@ -34,4 +35,5 @@ public record FileClassRelationsDTO(
         String namespaces,
         List<NodeShape> nodeShapes,
         List<PropertyShapesWrapper> propertyShapes,
-        List<PropertyShapesWrapper> derivedPropertyShapes) {}
+        List<PropertyShapesWrapper> derivedPropertyShapes,
+        List<String> appliesVia) {}

@@ -47,10 +47,23 @@ const files = vi.hoisted(() => ({
     importFile: vi.fn(),
     showFileOnPage: vi.fn(),
 }));
+const readProfiles = vi.hoisted(() => vi.fn());
 
 const A = { id: "a", name: "A.ttl", revision: "ra", parseError: null };
 const B = { id: "b", name: "B.ttl", revision: "rb", parseError: null };
 const C = { id: "c", name: "C.ttl", revision: "rc", parseError: null };
+const PROF = { id: "p", name: "P.ttl", revision: "rp", parseError: null };
+
+/** A profile that names A.ttl and a file the workspace lacks. */
+const PROFILE = {
+    token: "EQ",
+    profFileId: "p",
+    schemaNames: ["Equipment"],
+    files: [
+        { name: "A.ttl", roles: ["constraints"], fileId: "a" },
+        { name: "Lost.ttl", roles: ["validation"], fileId: null },
+    ],
+};
 
 let mounted;
 let target;
@@ -145,6 +158,20 @@ async function navigateTo(address) {
     await settle();
 }
 
+/** The rows of the file list, with their badges. */
+function listed() {
+    return [...document.querySelectorAll("ul[aria-label=Files] li")].map(row =>
+        row.textContent.trim().replace(/\s+/g, " "),
+    );
+}
+
+async function chooseSchema(value) {
+    const select = document.querySelector("select");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+}
+
 function heading() {
     return document.querySelector("h1")?.textContent.trim();
 }
@@ -160,7 +187,23 @@ function pressCtrlS() {
     return shortcutStore.handleEvent(event, { typing: true });
 }
 
+/** Changes P.ttl outside the page, so that its profile names B.ttl instead of A.ttl. */
+function changeProfElsewhere() {
+    files.listFiles.mockResolvedValue([A, B, { ...PROF, revision: "rp2" }]);
+    files.readFile.mockResolvedValue({ text: "theirs\n", revision: "rp2" });
+    readProfiles.mockResolvedValue([
+        {
+            ...PROFILE,
+            files: [{ name: "B.ttl", roles: ["constraints"], fileId: "b" }],
+        },
+    ]);
+}
+
 vi.mock("../../src/routes/shacl/constraintsFiles.js", () => files);
+vi.mock("../../src/routes/shacl/profiles.js", async importOriginal => ({
+    ...(await importOriginal()),
+    readProfiles,
+}));
 vi.mock(
     "$lib/monaco/TurtleEditor.svelte",
     () => import("./TurtleEditorStub.svelte"),
@@ -218,6 +261,7 @@ vi.mock("$lib/utils/fileUtils", async importOriginal => ({
 beforeEach(async () => {
     workspaceStore.set(["ws1", "ws2"]);
     files.listFiles.mockResolvedValue([A, B]);
+    readProfiles.mockResolvedValue([]);
     files.readFile.mockImplementation(async (_workspace, id) => ({
         text: `${id}\n`,
         revision: `r${id}`,
@@ -819,4 +863,114 @@ test("leave_unsavedEdits_asksFirst", async () => {
     expect(toOtherFile.cancel).not.toHaveBeenCalled();
     await click("Discard");
     expect(goto).toHaveBeenCalledWith(new URL("/mainpage", "http://localhost"));
+});
+
+test("schemaFilter_noProfFile_isNotShown", () => {
+    expect(document.querySelector("select")).toBeNull();
+    expect(listed()).toEqual(["A.ttl", "B.ttl"]);
+});
+
+test("schemaFilter_schemaChosen_listsItsFilesAndSaysWhatIsLeftOut", async () => {
+    files.listFiles.mockResolvedValue([A, B, PROF]);
+    readProfiles.mockResolvedValue([PROFILE]);
+    forceReloadTrigger.trigger();
+    await settle();
+    expect(listed()).toEqual(["A.ttl", "B.ttl", "P.ttl PROF"]);
+
+    await chooseSchema("Equipment");
+    expect(document.querySelector("option:checked").textContent.trim()).toBe(
+        "Equipment (EQ)",
+    );
+    expect(listed()).toEqual(["A.ttl constraints", "Lost.ttl missing"]);
+    expect(document.body.textContent).toContain(
+        "1 of 3 files apply, 1 missing.",
+    );
+
+    await click("Show 1 file that no profile names");
+    expect(listed()).toEqual([
+        "A.ttl constraints",
+        "B.ttl no profile",
+        "Lost.ttl missing",
+    ]);
+});
+
+test.each([
+    {
+        name: "open_profFileChangedElsewhere_listsTheFilesItNamesNow",
+        act: async () => {
+            changeProfElsewhere();
+            await click("P.ttl");
+        },
+    },
+    {
+        name: "staleDialog_reloadOfProfFile_listsTheFilesItNamesNow",
+        act: async () => {
+            files.saveText.mockResolvedValue({ stale: true });
+            await click("P.ttl");
+            await type("mine\n");
+            await click("Save");
+            changeProfElsewhere();
+            await click("Reload");
+        },
+    },
+    {
+        name: "open_profilesUnreadable_keepsTheOnesReadLast",
+        act: async () => {
+            changeProfElsewhere();
+            await click("P.ttl");
+            readProfiles.mockResolvedValue(null);
+            files.readFile.mockResolvedValue({ text: "a\n", revision: "ra2" });
+            await click("A.ttl");
+        },
+    },
+])("$name", async ({ act }) => {
+    files.listFiles.mockResolvedValue([A, B, PROF]);
+    readProfiles.mockResolvedValue([PROFILE]);
+    forceReloadTrigger.trigger();
+    await settle();
+
+    await act();
+
+    await chooseSchema("Equipment");
+    expect(listed()).toEqual(["B.ttl constraints"]);
+});
+
+test("open_loadFinishesFirst_keepsTheListAndProfilesOfTheLoad", async () => {
+    const changed = { ...A, revision: "ra2" };
+    let finishList;
+    files.readFile.mockResolvedValue({ text: "new\n", revision: "ra2" });
+    files.listFiles.mockReturnValueOnce(
+        new Promise(resolve => (finishList = resolve)),
+    );
+    await click("A.ttl");
+
+    files.listFiles.mockResolvedValue([changed, B, PROF]);
+    readProfiles.mockResolvedValue([PROFILE]);
+    forceReloadTrigger.trigger();
+    await settle();
+    finishList([changed, B]);
+    await settle();
+
+    expect(editor().value).toBe("new\n");
+    expect(listed()).toEqual(["A.ttl", "B.ttl", "P.ttl PROF"]);
+});
+
+test("schemaFilter_namedFileRenamed_showsItAsMissingAndNotNamed", async () => {
+    files.listFiles.mockResolvedValue([{ ...A, name: "Mine.ttl" }, B, PROF]);
+    const [named, lost] = PROFILE.files;
+    readProfiles.mockResolvedValue([
+        { ...PROFILE, files: [{ ...named, fileId: null }, lost] },
+    ]);
+    forceReloadTrigger.trigger();
+    await settle();
+
+    await chooseSchema("Equipment");
+    await click("Show 2 files that no profile names");
+
+    expect(listed()).toEqual([
+        "Mine.ttl no profile",
+        "B.ttl no profile",
+        "A.ttl missing",
+        "Lost.ttl missing",
+    ]);
 });

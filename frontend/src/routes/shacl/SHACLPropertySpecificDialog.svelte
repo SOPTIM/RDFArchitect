@@ -30,6 +30,7 @@
 
     import { followFileLink } from "./constraintsFiles.js";
     import ConstraintsLoadStatus from "./ConstraintsLoadStatus.svelte";
+    import AppliesToMark from "./shaclclassspecific/AppliesToMark.svelte";
     import FileLineLink from "./shaclclassspecific/FileLineLink.svelte";
 
     let {
@@ -175,6 +176,10 @@
                             <FileLineLink
                                 fileId={group.fileId}
                                 label={group.fileName}
+                            />
+                            <AppliesToMark
+                                schemaName={classSchemaName}
+                                tokens={group.appliesVia}
                             />
                         </div>
                         {@render shapes(

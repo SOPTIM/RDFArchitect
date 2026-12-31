@@ -23,6 +23,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Triple;
 import org.apache.jena.irix.IRIException;
 import org.apache.jena.irix.IRIxResolver;
 import org.apache.jena.riot.Lang;
@@ -31,8 +32,11 @@ import org.apache.jena.riot.RDFParserBuilder;
 import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.RiotParseException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
-import org.apache.jena.riot.system.StreamRDFLib;
+import org.apache.jena.riot.system.StreamRDF;
+import org.apache.jena.riot.system.StreamRDFBase;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.apache.jena.vocabulary.RDF;
+import org.rdfarchitect.models.cim.rdf.resources.PROF;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -69,6 +73,9 @@ public final class ConstraintsFile {
     /** Where the text stops being Turtle, or {@code null} if it parses. */
     private final ParseError parseError;
 
+    /** Whether the text parses and declares a {@code prof:Profile}. */
+    private final boolean profFile;
+
     @Getter(AccessLevel.NONE)
     private final byte[] deflatedText;
 
@@ -89,11 +96,14 @@ public final class ConstraintsFile {
 
         private final String revision;
         private final ParseError parseError;
+        private final boolean profFile;
         private final byte[] deflatedText;
 
-        private ParsedText(String revision, ParseError parseError, byte[] deflatedText) {
+        private ParsedText(
+                String revision, ParseError parseError, boolean profFile, byte[] deflatedText) {
             this.revision = revision;
             this.parseError = parseError;
+            this.profFile = profFile;
             this.deflatedText = deflatedText;
         }
 
@@ -105,7 +115,26 @@ public final class ConstraintsFile {
          */
         public static ParsedText of(String text) {
             var bytes = text.getBytes(StandardCharsets.UTF_8);
-            return new ParsedText(sha256Hex(bytes), parse(bytes), deflate(bytes));
+            var profiles = new ProfileDetector();
+            var parseError = parse(bytes, profiles);
+            return new ParsedText(
+                    sha256Hex(bytes),
+                    parseError,
+                    parseError == null && profiles.found,
+                    deflate(bytes));
+        }
+    }
+
+    /** Notes whether the triples of a text declare a profile. */
+    private static final class ProfileDetector extends StreamRDFBase {
+
+        private boolean found;
+
+        @Override
+        public void triple(Triple triple) {
+            found |=
+                    triple.getObject().equals(PROF.profile.asNode())
+                            && triple.getPredicate().equals(RDF.type.asNode());
         }
     }
 
@@ -130,7 +159,13 @@ public final class ConstraintsFile {
      * @throws org.rdfarchitect.exception.graph.InvalidSchemaNameException if the name is invalid
      */
     public ConstraintsFile(UUID id, String name, ParsedText text) {
-        this(id, SchemaNames.validate(name), text.revision, text.parseError, text.deflatedText);
+        this(
+                id,
+                SchemaNames.validate(name),
+                text.revision,
+                text.parseError,
+                text.profFile,
+                text.deflatedText);
     }
 
     /**
@@ -140,7 +175,7 @@ public final class ConstraintsFile {
      * @return the parsed text
      */
     public ParsedText parsedText() {
-        return new ParsedText(revision, parseError, deflatedText);
+        return new ParsedText(revision, parseError, profFile, deflatedText);
     }
 
     /**
@@ -152,7 +187,7 @@ public final class ConstraintsFile {
      */
     public ConstraintsFile withName(String newName) {
         return new ConstraintsFile(
-                id, SchemaNames.validate(newName), revision, parseError, deflatedText);
+                id, SchemaNames.validate(newName), revision, parseError, profFile, deflatedText);
     }
 
     /** Returns the stored text. */
@@ -196,9 +231,9 @@ public final class ConstraintsFile {
         }
     }
 
-    private static ParseError parse(byte[] text) {
+    private static ParseError parse(byte[] text, StreamRDF sink) {
         try {
-            parser(text).parse(StreamRDFLib.sinkNull());
+            parser(text).parse(sink);
             return null;
         } catch (RiotParseException e) {
             return new ParseError(e.getLine(), e.getCol(), e.getOriginalMessage());

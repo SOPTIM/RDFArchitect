@@ -24,6 +24,7 @@
 
     import { followFileLink } from "../constraintsFiles.js";
     import ConstraintsLoadStatus from "../ConstraintsLoadStatus.svelte";
+    import AppliesToMark from "./AppliesToMark.svelte";
     import ClassReferencedVia from "./ClassReferencedVia.svelte";
     import FileLineLink from "./FileLineLink.svelte";
     import SHACLShapeTtlRenderer from "./SHACLShapeTtlRenderer.svelte";
@@ -126,6 +127,10 @@
                                     <FileLineLink
                                         fileId={group.fileId}
                                         label={group.fileName}
+                                    />
+                                    <AppliesToMark
+                                        {schemaName}
+                                        tokens={group.appliesVia}
                                     />
                                     <SHACLShapeTtlRenderer
                                         namespaces={group.namespaces}
