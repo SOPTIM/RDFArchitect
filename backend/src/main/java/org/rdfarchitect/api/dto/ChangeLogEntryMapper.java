@@ -165,6 +165,12 @@ public interface ChangeLogEntryMapper {
         return dto;
     }
 
+    /**
+     * Maps a changed value together with its optional file details.
+     *
+     * @param valueChange the changed value, with file details only if it stands for a file
+     * @return the mapped value, whose file details are {@code null} if the value has none
+     */
     default ValueChangeDTO mapValueChange(ValueChange valueChange) {
         return new ValueChangeDTO(
                 valueChange.key(),
@@ -173,6 +179,12 @@ public interface ChangeLogEntryMapper {
                 mapFileChange(valueChange.file()));
     }
 
+    /**
+     * Maps the file details of a changed value.
+     *
+     * @param fileChange the file details, or {@code null} if the value does not stand for a file
+     * @return the mapped file details, or {@code null} if there are none
+     */
     FileChangeDTO mapFileChange(FileChange fileChange);
 
     default List<TripleDTO> mapTriples(WeakReference<Graph> graphReference) {
