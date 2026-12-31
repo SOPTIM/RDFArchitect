@@ -87,15 +87,18 @@
             resourceIriAlreadyExists,
     );
 
+    // Both load on every opening, even if the workspace and schema are unchanged.
     $effect(async () => {
+        if (!showDialog) return;
         await loadNamespaces(selectedWorkspaceName);
     });
 
     $effect(async () => {
+        if (!showDialog) return;
         await getResources(selectedWorkspaceName, selectedSchemaName);
     });
 
-    async function onOpen() {
+    function onOpen() {
         selectedWorkspaceName =
             lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
         selectedSchemaName =
@@ -103,16 +106,6 @@
 
         packageLabel = null;
         packageComment = null;
-
-        await loadNamespaces(selectedWorkspaceName);
-
-        if (selectedSchemaName) {
-            await getResources(selectedWorkspaceName, selectedSchemaName);
-        } else {
-            internalPackages = [];
-            externalPackages = [];
-            classes = [];
-        }
     }
 
     function onClose() {

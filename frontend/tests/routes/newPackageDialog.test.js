@@ -26,6 +26,7 @@ import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
 import NewPackageDialog from "../../src/routes/NewPackageDialog.svelte";
 import { comboBoxDriver } from "../components/comboBoxDriver.js";
+import { reactiveProps } from "../monaco/reactiveProps.svelte.js";
 
 const NAMESPACE = "http://iec.ch/TC57/CIM100#";
 const DUPLICATE_MESSAGE = "IRI already exists as a class or package";
@@ -180,5 +181,44 @@ describe("NewPackageDialog", () => {
         await selectNamespace();
 
         expect(namespaceInput().title).toBe(otherNamespace);
+    });
+
+    test("onOpen_lockedSchema_loadsOnce", async () => {
+        await open();
+        await selectNamespace();
+
+        expect(workspaceStore.getSelectableNamespaces).toHaveBeenCalledOnce();
+        expect(packageStore.getPackages).toHaveBeenCalledOnce();
+        expect(classStore.getClasses).toHaveBeenCalledOnce();
+    });
+
+    test("onOpen_sameSchemaAfterCreatingPackage_rejectsLabelOfThatPackage", async () => {
+        const props = reactiveProps({
+            showDialog: true,
+            lockedWorkspaceName: "cgmes",
+            lockedSchemaName: "Equipment",
+        });
+        await open(props);
+        await selectNamespace();
+        await typeLabel("Topology");
+        createButton().click();
+        await vi.waitFor(() => expect(createButton()).toBeUndefined());
+        packageStore.getPackages.mockResolvedValue({
+            internal: [
+                {
+                    uuid: "uuid-topology",
+                    prefix: NAMESPACE,
+                    label: "Package_Topology",
+                },
+            ],
+            external: [],
+        });
+        props.showDialog = true;
+        await vi.waitFor(() => expect(namespaceInput()?.disabled).toBe(false));
+        await selectNamespace();
+        await typeLabel("Topology");
+
+        expect(document.body.textContent).toContain(DUPLICATE_MESSAGE);
+        expect(createButton().disabled).toBe(true);
     });
 });

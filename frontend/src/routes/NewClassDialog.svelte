@@ -96,7 +96,9 @@
     const normalizedLockedPackage = $derived(normalizePackage(lockedPackage));
     const packageSelectionLocked = $derived(!!normalizedLockedPackage);
 
+    // Loads on every opening, even if the workspace and schema are unchanged.
     $effect(async () => {
+        if (!showDialog) return;
         const ds = workspaceName;
         const graph = schemaName;
 
@@ -154,7 +156,7 @@
         return packages.find(pkg => pkg.uuid === packageUuid) ?? null;
     }
 
-    async function onOpen() {
+    function onOpen() {
         workspaceName =
             lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
         schemaName = lockedSchemaName ?? editorState.selectedGraph.getValue();
@@ -165,8 +167,6 @@
         className = new ReactiveValueWrapper("", label =>
             isInvalidClassLabel(label, classURINamespace, compareClasses),
         );
-
-        await onWorkspaceOrGraphChanged(workspaceName, schemaName);
     }
 
     function findInitiallySelectedPackage() {

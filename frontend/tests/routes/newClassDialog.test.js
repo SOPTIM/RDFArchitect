@@ -89,6 +89,7 @@ beforeEach(() => {
         internal: [WIRES],
         external: [],
     });
+    classStore.getClasses.mockResolvedValue([]);
     classStore.addClass.mockResolvedValue({ error: "not relevant" });
     // Every request is answered on its own, after the dialog is open.
     workspaceStore.getSelectableNamespaces.mockImplementation(
@@ -176,4 +177,42 @@ test("onOpen_packagesOfPreviousSchemaAnswerLast_keepsPackageOfNewSchema", async 
         "Topology",
         expect.objectContaining({ packageDTO: TOPOLOGY }),
     );
+});
+
+test("onOpen_lockedSchema_loadsOnce", async () => {
+    mounted = mount(NewClassDialog, {
+        target,
+        props: {
+            showDialog: true,
+            lockedWorkspaceName: "cgmes",
+            lockedSchemaName: "Equipment",
+        },
+    });
+    await selectNamespace();
+
+    expect(workspaceStore.getSelectableNamespaces).toHaveBeenCalledOnce();
+    expect(packageStore.getPackages).toHaveBeenCalledOnce();
+    expect(classStore.getClasses).toHaveBeenCalledOnce();
+});
+
+test("onOpen_sameSchemaAfterCreatingClass_rejectsNameOfThatClass", async () => {
+    const props = reactiveProps({
+        showDialog: true,
+        lockedWorkspaceName: "cgmes",
+        lockedSchemaName: "Equipment",
+    });
+    mounted = mount(NewClassDialog, { target, props });
+    await selectNamespace();
+    field("Name").type("Breaker");
+    createButton().click();
+    await vi.waitFor(() => expect(createButton()).toBeUndefined());
+    classStore.getClasses.mockResolvedValue([
+        { uuid: "uuid-breaker", prefix: NAMESPACE, label: "Breaker" },
+    ]);
+    props.showDialog = true;
+    await selectNamespace();
+    field("Name").type("Breaker");
+
+    expect(document.body.textContent).toContain("must be unique");
+    expect(createButton().disabled).toBe(true);
 });
