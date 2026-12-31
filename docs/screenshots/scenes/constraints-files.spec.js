@@ -12,7 +12,10 @@ const SHAPE = 'eq:ACLineSegment.r-datatype';
 test.use({ viewport: { width: 1400, height: 800 } });
 
 test('constraints-files', async ({ page }) => {
-  await importSchemas(page.request, 'CGMES 3.0', { Equipment: CGMES.Equipment });
+  await importSchemas(page.request, 'CGMES 3.0', {
+    Equipment: CGMES.Equipment,
+    Topology: CGMES.Topology,
+  });
   for (const file of [CGMES_SHACL.EquipmentComplex, CGMES_SHACL.TopologySimple]) {
     await importConstraintsFile(page.request, 'CGMES 3.0', file);
   }
@@ -27,6 +30,12 @@ test('constraints-files', async ({ page }) => {
   await page.goto(`/shacl?${new URLSearchParams({ file: shown.id, line })}`);
   await page.getByRole('heading', { name: shown.name }).waitFor();
   await page.locator('.monaco-editor .view-lines').getByText(SHAPE).waitFor();
+  await page.getByRole('region', { name: 'Problems' }).getByText('No problems found.').waitFor();
+
+  // The list then shows the errors of the Equipment Complex file.
+  await page.getByRole('button', { name: 'Check all files' }).click();
+  await page.getByText('Checked all files').waitFor();
+  await page.getByText('Checked all files').waitFor({ state: 'hidden' });
 
   await savePageScreenshot(page, 'constraints-files');
 });

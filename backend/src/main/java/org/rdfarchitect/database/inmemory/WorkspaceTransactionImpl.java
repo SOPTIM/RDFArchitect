@@ -99,6 +99,16 @@ final class WorkspaceTransactionImpl implements WorkspaceTransaction {
     }
 
     @Override
+    public Graph parsedConstraintsGraph(ConstraintsFile file) {
+        return constraintsFiles.parsedGraph(file);
+    }
+
+    @Override
+    public void keepConstraintsGraph(ConstraintsFile file, Graph graph) {
+        constraintsFiles.keepGraph(file, graph);
+    }
+
+    @Override
     public DiagramLayoutDelta layout() {
         return diagramLayout;
     }

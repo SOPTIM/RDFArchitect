@@ -9,6 +9,7 @@ How to check schemas for errors and for inconsistencies between the schemas of a
 - **Schema validation** checks one schema on its own.
 - **Workspace validation** checks whether the schemas of a workspace fit together, for example whether a class has the same superclass everywhere.
 - Neither validates instance data, see [SHACL](/user-guide/shacl#validating-instance-data). How the checks work: [Validation internals](/developer-guide/internals/validation).
+- Constraints files are checked on the constraints page: [Problems](/user-guide/shacl#problems).
 
 Both are in the **View** menu and in the context menu of the schema or workspace. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 

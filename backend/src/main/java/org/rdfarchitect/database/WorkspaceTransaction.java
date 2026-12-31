@@ -81,6 +81,25 @@ public interface WorkspaceTransaction extends AutoCloseable {
     Graph constraintsGraph(ConstraintsFile file);
 
     /**
+     * Returns the graph of a constraints file if its text has been parsed already, without parsing
+     * it. Like {@link #constraintsGraph}, the graph is shared and must not be changed.
+     *
+     * @param file a constraints file of the workspace
+     * @return the graph, {@code null} if the text has not been parsed yet or does not parse
+     */
+    Graph parsedConstraintsGraph(ConstraintsFile file);
+
+    /**
+     * Keeps a graph that {@link ConstraintsFile#parseGraph} returned outside a transaction, so that
+     * later transactions find it parsed. Does nothing if the workspace no longer holds the file's
+     * revision or already has a graph for it.
+     *
+     * @param file a constraints file of the workspace
+     * @param graph the graph its text parses to, which must not be changed afterwards
+     */
+    void keepConstraintsGraph(ConstraintsFile file, Graph graph);
+
+    /**
      * Returns the layout of the workspace's own diagrams.
      *
      * @return the workspace diagram layout

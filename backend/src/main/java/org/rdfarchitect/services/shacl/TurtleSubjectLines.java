@@ -30,7 +30,9 @@ import org.apache.jena.riot.tokens.Tokenizer;
 import org.apache.jena.riot.tokens.TokenizerText;
 import org.rdfarchitect.database.ConstraintsFile;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -44,25 +46,59 @@ import java.util.Set;
  * resolved as {@link ConstraintsFile} resolves them.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class TurtleSubjectLines {
+public final class TurtleSubjectLines {
 
     private static final Set<String> DIRECTIVES = Set.of("prefix", "base", "version");
 
     private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     /**
+     * A statement of a Turtle document.
+     *
+     * @param subject the IRI of its subject, {@code null} if the subject has none
+     * @param line the 1-based line it starts on
+     */
+    public record Statement(String subject, int line) {}
+
+    /**
      * Returns the 1-based line each named subject's statement starts on.
      *
      * <p>The first statement wins where a subject is written more than once: it is where a reader
-     * would start looking. A lexical error ends the scan, as it ends the parse, so a subject after
-     * it has no line.
+     * would start looking.
      *
      * @param turtle the Turtle text
      * @return the lines by subject IRI
      */
-    static Map<String, Integer> linesBySubject(String turtle) {
+    public static Map<String, Integer> linesBySubject(String turtle) {
+        return linesBySubject(statements(turtle));
+    }
+
+    /**
+     * Returns the line the first statement of each named subject starts on.
+     *
+     * @param statements the statements of a text in their order
+     * @return the lines by subject IRI
+     */
+    public static Map<String, Integer> linesBySubject(List<Statement> statements) {
+        var lines = new HashMap<String, Integer>();
+        for (var statement : statements) {
+            if (statement.subject() != null) {
+                lines.putIfAbsent(statement.subject(), statement.line());
+            }
+        }
+        return Map.copyOf(lines);
+    }
+
+    /**
+     * Returns the statements of a text in their order, without directives. A lexical error ends the
+     * scan, as it ends the parse, so the statements after it are missing.
+     *
+     * @param turtle the Turtle text
+     * @return the statements
+     */
+    public static List<Statement> statements(String turtle) {
         if (turtle == null || turtle.isEmpty()) {
-            return Map.of();
+            return List.of();
         }
         var profile =
                 RiotLib.createParserProfile(
@@ -81,7 +117,7 @@ final class TurtleSubjectLines {
                         .fromString(text)
                         .errorHandler(ErrorHandlerFactory.errorHandlerNoLogging)
                         .build();
-        var lines = new HashMap<String, Integer>();
+        var statements = new ArrayList<Statement>();
         try {
             int depth = 0;
             boolean atSubject = true;
@@ -91,13 +127,9 @@ final class TurtleSubjectLines {
                     readDirective(token.getImage().toLowerCase(Locale.ROOT), tokens, profile);
                     continue;
                 }
-                if (atSubject
-                        && (token.hasType(TokenType.IRI)
-                                || token.hasType(TokenType.PREFIXED_NAME))) {
-                    var subject = profile.create(null, token);
-                    if (subject.isURI()) {
-                        lines.putIfAbsent(subject.getURI(), (int) token.getLine());
-                    }
+                // The full stop of a directive is read here too.
+                if (atSubject && !token.hasType(TokenType.DOT)) {
+                    statements.add(new Statement(iriOf(token, profile), (int) token.getLine()));
                 }
                 atSubject = false;
                 switch (token.getType()) {
@@ -112,7 +144,15 @@ final class TurtleSubjectLines {
         } catch (RiotException _) {
             // The parser stops at the same place, so the graph holds nothing after it either.
         }
-        return Map.copyOf(lines);
+        return List.copyOf(statements);
+    }
+
+    private static String iriOf(Token token, ParserProfile profile) {
+        if (!token.hasType(TokenType.IRI) && !token.hasType(TokenType.PREFIXED_NAME)) {
+            return null;
+        }
+        var node = profile.create(null, token);
+        return node.isURI() ? node.getURI() : null;
     }
 
     /** {@code @prefix}, {@code @base}, {@code @version}, or one of them in SPARQL's spelling. */
