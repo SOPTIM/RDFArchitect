@@ -93,7 +93,7 @@ function requestEdgeLayouts(target, edgeLayouts, keepalive) {
     });
 }
 
-function requestClassPositions(target, classes) {
+function requestClassPositions(target, classes, keepalive) {
     if (target.schemaName) {
         return updateClassPositions({
             path: {
@@ -102,6 +102,7 @@ function requestClassPositions(target, classes) {
                 diagramUUID: target.diagramUUID,
             },
             body: classes,
+            keepalive,
         });
     }
     return updateDatasetClassPositions({
@@ -110,6 +111,7 @@ function requestClassPositions(target, classes) {
             diagramUUID: target.diagramUUID,
         },
         body: classes,
+        keepalive,
     });
 }
 
@@ -314,22 +316,36 @@ export class EdgeLayoutPersistence {
     }
 
     /**
-     * Saves the given classes and labels together with the unsaved edges of the shown diagram, or
-     * with all of its edges, e.g. after the diagram was laid out anew. The backend then drops the
-     * points of the edges hidden by a filter, which do not fit the new layout. Classes that moved
-     * without any edge or label are saved on their own. Given `edgeIds`, only these of the unsaved
-     * edges are saved, e.g. the edges a partial layout routed, and the others wait for their own
-     * save. An automatic layout, which the editor made without the user, e.g. placing classes just
-     * added to the diagram, becomes part of the latest step in the history instead of a step of its
-     * own.
+     * Saves classes, labels and edges of the shown diagram in one request. Classes that moved
+     * without any edge or label are saved on their own.
+     *
+     * @param {object} layout
+     * @param {Array} [layout.classes] the positions of the classes to save
+     * @param {Array} [layout.labels] the positions of the labels to save
+     * @param {"changed" | "all" | Set<string>} [layout.edgesToSave] which edges to save: the
+     *     unsaved ones, all edges, e.g. after the diagram was laid out anew, or only the unsaved
+     *     ones with the given ids, while the others wait for their own save. With `"all"`, the
+     *     backend drops the points of the edges hidden by a filter, which do not fit the new layout
+     * @param {boolean} [layout.automatic] whether the editor made the layout without the user, e.g.
+     *     placed classes just added to the diagram. It then becomes part of the latest step in the
+     *     history instead of a step of its own
+     * @param {{name: string, classes?: Array<string>} | null} [layout.action] the layout action the
+     *     user started, e.g. `REROUTE_EDGE`, and the classes it was started on, which name the step
+     *     in the history, see `DiagramLayoutDTO.action` in the backend
+     * @param {boolean} [layout.keepalive] whether the request has to outlive the page; it is then
+     *     sent without waiting for earlier requests of the same edges
+     * @returns {Promise<boolean>} whether the layout is saved, also if there was nothing to save;
+     *     resolved once the request is answered
      */
     saveDiagramLayout({
         classes = [],
         labels = [],
-        allEdges = false,
+        edgesToSave = "changed",
         automatic = false,
-        edgeIds = null,
+        action = null,
+        keepalive = false,
     }) {
+        const allEdges = edgesToSave === "all";
         this.#nodeDragActive = false;
         const edges = this.#getEdges();
         let changedEdges;
@@ -351,7 +367,8 @@ export class EdgeLayoutPersistence {
                         .filter(
                             ([edgeId, unsaved]) =>
                                 unsaved.target === this.#target &&
-                                (!edgeIds || edgeIds.has(edgeId)),
+                                (edgesToSave === "changed" ||
+                                    edgesToSave.has(edgeId)),
                         )
                         .map(([edgeId]) => edgeId),
                 ).map(unsaved => unsaved.edge),
@@ -366,27 +383,40 @@ export class EdgeLayoutPersistence {
             !this.#target?.diagramUUID ||
             classes.length + labels.length + changedEdges.length === 0
         ) {
-            return;
+            return Promise.resolve(true);
         }
         const target = this.#target;
         if (
             !allEdges &&
             !automatic &&
+            !action &&
             labels.length + changedEdges.length === 0
         ) {
-            this.#enqueue([], () => requestClassPositions(target, classes));
-            return;
+            return this.#enqueue(
+                [],
+                () => requestClassPositions(target, classes, keepalive),
+                { waitForEarlier: !keepalive },
+            );
         }
-        this.#enqueue(
+        return this.#enqueue(
             changedEdges.map(edge => edge.id),
             () =>
-                requestDiagramLayout(target, {
-                    classes,
-                    labels,
-                    edges: changedEdges.map(toEdgeLayoutDTO),
-                    allEdges,
-                    automatic,
-                }),
+                requestDiagramLayout(
+                    target,
+                    {
+                        classes,
+                        labels,
+                        edges: changedEdges.map(toEdgeLayoutDTO),
+                        allEdges,
+                        automatic,
+                        ...(action && {
+                            action: action.name,
+                            actionClasses: action.classes ?? null,
+                        }),
+                    },
+                    keepalive,
+                ),
+            { waitForEarlier: !keepalive },
         );
     }
 
@@ -566,22 +596,27 @@ export class EdgeLayoutPersistence {
      * Sends a request once the earlier requests of the given edges are answered. If the request
      * fails, its edges no longer count as saved, so their next save sends them in any case.
      */
-    #enqueue(edgeIds, send) {
+    /** Sends a request after the earlier ones of the same edges; resolves to whether it succeeded. */
+    #enqueue(edgeIds, send, { waitForEarlier = true } = {}) {
         const earlierRequests = edgeIds
             .map(edgeId => this.#pendingRequests.get(edgeId))
             .filter(Boolean);
-        const request = Promise.all(earlierRequests)
-            .then(send)
+        const sent = waitForEarlier
+            ? Promise.all(earlierRequests).then(send)
+            : send();
+        const request = sent
             .then(({ error }) => {
                 if (error) {
                     throw error;
                 }
+                return true;
             })
             .catch(error => {
                 for (const edgeId of edgeIds) {
                     this.#persistedPoints.delete(edgeId);
                 }
                 console.error("Saving the edge layout failed:", error);
+                return false;
             })
             .finally(() => {
                 this.#requestsInFlight.delete(request);
@@ -595,5 +630,6 @@ export class EdgeLayoutPersistence {
         for (const edgeId of edgeIds) {
             this.#pendingRequests.set(edgeId, request);
         }
+        return request;
     }
 }

@@ -22,10 +22,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
 import { EdgeLayoutPersistence } from "$lib/rendering/svelteflow/interaction/edgeLayoutPersistence.js";
 import { layoutDiagram } from "$lib/rendering/svelteflow/layout/elkLayout.js";
-import { computePartialLayout } from "$lib/rendering/svelteflow/layout/partialLayout.js";
+import {
+    computePartialLayout,
+    RoutingTimeoutError,
+} from "$lib/rendering/svelteflow/layout/partialLayout.js";
 import SvelteFlowWrapper from "$lib/rendering/svelteflow/svelteFlowWrapper.svelte";
 import { forceReloadTrigger } from "$lib/sharedState.svelte.js";
 import { versionControlStore } from "$lib/stores/versionControlStore.ts";
+import { userSettings } from "$lib/userSettings.svelte.js";
 
 const flow = vi.hoisted(() => ({
     svelteFlow: {
@@ -36,6 +40,7 @@ const flow = vi.hoisted(() => ({
         setViewport: vi.fn(),
     },
     nodesInitialized: null,
+    props: null,
 }));
 
 function classNode(id, x, y, needsLayout = false) {
@@ -65,7 +70,9 @@ vi.mock("@xyflow/svelte", async importOriginal => {
     const nodesInitialized = fromStore(flow.nodesInitialized);
     return {
         ...(await importOriginal()),
-        SvelteFlow: () => {},
+        SvelteFlow: (_anchor, props) => {
+            flow.props = props;
+        },
         Background: () => {},
         useSvelteFlow: () => flow.svelteFlow,
         useNodes: () => ({ current: [] }),
@@ -81,6 +88,7 @@ vi.mock("$lib/rendering/svelteflow/layout/elkLayout.js", () => ({
 
 vi.mock("$lib/rendering/svelteflow/layout/partialLayout.js", () => ({
     computePartialLayout: vi.fn(),
+    RoutingTimeoutError: class RoutingTimeoutError extends Error {},
 }));
 
 vi.mock("$lib/stores/versionControlStore.ts", () => ({
@@ -355,7 +363,7 @@ describe("svelteFlowWrapper", () => {
             automatic: true,
             classes: [],
         });
-        expect([...save.mock.calls[0][0].edgeIds]).toEqual(["new"]);
+        expect([...save.mock.calls[0][0].edgesToSave]).toEqual(["new"]);
     });
 
     test("mount_noClassOrEdgeNeedingLayout_runsNoLayout", async () => {
@@ -447,7 +455,7 @@ describe("svelteFlowWrapper", () => {
 
         expect(showError).toHaveBeenCalledWith(
             "Layout failed",
-            "The classes or edges could not be laid out automatically.",
+            "The diagram elements could not be laid out.",
         );
         expect(computePartialLayout).toHaveBeenCalledTimes(2);
     });
@@ -495,5 +503,274 @@ describe("svelteFlowWrapper", () => {
         await running;
 
         expect(save).not.toHaveBeenCalled();
+    });
+
+    test("applyPartialLayout_failsAfterOtherDiagramLoaded_showsNoError", async () => {
+        const error = vi.spyOn(toastStore, "error");
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        let fail;
+        computePartialLayout.mockImplementation(
+            () => new Promise((_resolve, reject) => (fail = reject)),
+        );
+        await mountDiagram([classNode("a", 10, 20), classNode("b", 300, 40)]);
+
+        const running = component.applyPartialLayout({ classIds: ["b"] });
+        await reloadDiagram([classNode("c", 10, 20)]);
+        fail(new Error("worker failed"));
+        await running;
+
+        expect(error).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        [true, "success", "Laid out diagram"],
+        [false, "error", "Layout not saved"],
+    ])(
+        "resetLayout_saved%s_shows%sToastOnceAnswered",
+        async (saved, kind, title) => {
+            const toasts = {
+                success: vi.spyOn(toastStore, "success"),
+                error: vi.spyOn(toastStore, "error"),
+            };
+            let answer;
+            const save = vi
+                .spyOn(EdgeLayoutPersistence.prototype, "saveDiagramLayout")
+                .mockReturnValue(new Promise(resolve => (answer = resolve)));
+            layoutDiagram.mockImplementation(async classNodes => ({
+                nodes: classNodes,
+                layoutedEdges: [],
+            }));
+            try {
+                await mountDiagram([
+                    classNode("a", 10, 20),
+                    classNode("b", 300, 40),
+                ]);
+
+                await component.applyELKLayout({ reset: true });
+                expect(toasts.success).not.toHaveBeenCalled();
+                answer(saved);
+                await tick();
+
+                expect(toasts[kind]).toHaveBeenCalledWith(
+                    title,
+                    expect.any(String),
+                );
+                expect(
+                    toasts[saved ? "error" : "success"],
+                ).not.toHaveBeenCalled();
+            } finally {
+                save.mockRestore();
+            }
+        },
+    );
+
+    async function dropClassWithRerouting(computeResult) {
+        userSettings.set("rerouteEdgesOfMovedClasses", true);
+        computePartialLayout.mockImplementation(computeResult);
+        const moved = classNode("a", 10, 20);
+        await mountDiagram([moved, classNode("b", 300, 40)], {
+            edges: [associationEdge("ab", "a", "b")],
+        });
+        flow.props.onnodedragstart({ node: moved, nodes: [moved] });
+        flow.props.onnodedragstop({
+            node: moved,
+            nodes: [{ ...moved, position: { x: 50, y: 60 } }],
+        });
+        await new Promise(resolve => setTimeout(resolve));
+        flushSync();
+    }
+
+    test("dropClass_edgesRerouted_savesTheMoveWithAllItsEdgesInOneRequest", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        try {
+            await dropClassWithRerouting(async () => ({
+                positions: new Map(),
+                routes: new Map([
+                    [
+                        "ab",
+                        [
+                            { x: 100, y: 80, role: "source" },
+                            { x: 300, y: 80, role: "target" },
+                        ],
+                    ],
+                ]),
+            }));
+
+            expect(computePartialLayout).toHaveBeenCalledWith(
+                expect.objectContaining({ edgeIds: new Set(["ab"]) }),
+            );
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    classes: [expect.objectContaining({ classUUID: "a" })],
+                    edgesToSave: "changed",
+                }),
+            );
+            expect(loading.isLoading).toBe(false);
+        } finally {
+            userSettings.set("rerouteEdgesOfMovedClasses", false);
+        }
+    });
+
+    test("dropClass_reroutingTakesTooLong_savesTheMoveAndWarns", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        const warning = vi.spyOn(toastStore, "warning");
+        try {
+            await dropClassWithRerouting(async () => {
+                throw new RoutingTimeoutError();
+            });
+
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    classes: [expect.objectContaining({ classUUID: "a" })],
+                }),
+            );
+            expect(warning).toHaveBeenCalledWith(
+                "Edges not rerouted",
+                expect.stringContaining('"a"'),
+            );
+            expect(loading.isLoading).toBe(false);
+        } finally {
+            userSettings.set("rerouteEdgesOfMovedClasses", false);
+        }
+    });
+
+    test("dropClass_otherDiagramLoadedWhileItsEdgesAreRerouted_savesTheMove", async () => {
+        userSettings.set("rerouteEdgesOfMovedClasses", true);
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        computePartialLayout.mockImplementation(() => new Promise(() => {}));
+        const moved = classNode("a", 10, 20);
+        await mountDiagram([moved, classNode("b", 300, 40)], {
+            edges: [associationEdge("ab", "a", "b")],
+        });
+
+        try {
+            flow.props.onnodedragstart({ node: moved, nodes: [moved] });
+            flow.props.onnodedragstop({
+                node: moved,
+                nodes: [{ ...moved, position: { x: 50, y: 60 } }],
+            });
+            await tick();
+            expect(save).not.toHaveBeenCalled();
+            await reloadDiagram([classNode("c", 10, 20)]);
+
+            expect(save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    classes: [
+                        expect.objectContaining({
+                            classUUID: "a",
+                            xPosition: 50,
+                            yPosition: 60,
+                        }),
+                    ],
+                }),
+            );
+        } finally {
+            userSettings.set("rerouteEdgesOfMovedClasses", false);
+        }
+    });
+
+    test.each([
+        ["pageLeft", true, () => window.dispatchEvent(new Event("pagehide"))],
+        ["diagramClosed", false, () => unmount(component)],
+    ])(
+        "dropClass_%sWhileItsEdgesAreRerouted_savesTheMoveOnce",
+        async (_name, keepalive, leave) => {
+            const save = vi.spyOn(
+                EdgeLayoutPersistence.prototype,
+                "saveDiagramLayout",
+            );
+            let finish;
+            try {
+                await dropClassWithRerouting(
+                    () => new Promise(resolve => (finish = resolve)),
+                );
+                expect(save).not.toHaveBeenCalled();
+
+                leave();
+                finish({ positions: new Map(), routes: new Map() });
+                await new Promise(resolve => setTimeout(resolve));
+
+                expect(save).toHaveBeenCalledTimes(1);
+                expect(save.mock.calls[0][0]).toMatchObject({
+                    classes: [{ classUUID: "a", xPosition: 50, yPosition: 60 }],
+                    keepalive,
+                });
+            } finally {
+                userSettings.set("rerouteEdgesOfMovedClasses", false);
+            }
+        },
+    );
+
+    test.each([
+        [
+            "applyPartialLayout",
+            () => component.applyPartialLayout({ edgeIds: ["ab"] }),
+        ],
+        ["resetLayout", () => component.applyELKLayout({ reset: true })],
+    ])(
+        "%s_edgePointsNotSavedYet_savesThemBeforeTheLayout",
+        async (_name, layOut) => {
+            const calls = [];
+            vi.spyOn(
+                EdgeLayoutPersistence.prototype,
+                "saveAll",
+            ).mockImplementation(() => calls.push("edge points"));
+            vi.spyOn(
+                EdgeLayoutPersistence.prototype,
+                "saveDiagramLayout",
+            ).mockImplementation(async () => calls.push("layout"));
+            computePartialLayout.mockResolvedValue({
+                positions: new Map(),
+                routes: new Map(),
+            });
+            layoutDiagram.mockImplementation(async classNodes => ({
+                nodes: classNodes,
+                layoutedEdges: new Map(),
+            }));
+            try {
+                await mountDiagram(
+                    [classNode("a", 10, 20), classNode("b", 300, 40)],
+                    { edges: [associationEdge("ab", "a", "b")] },
+                );
+                calls.length = 0;
+
+                await layOut();
+
+                expect(calls).toEqual(["edge points", "layout"]);
+            } finally {
+                vi.restoreAllMocks();
+            }
+        },
+    );
+
+    test("applyELKLayout_onLoadAndOnReset_savesOnlyTheFirstAsAutomatic", async () => {
+        const save = vi.spyOn(
+            EdgeLayoutPersistence.prototype,
+            "saveDiagramLayout",
+        );
+        layoutDiagram.mockImplementation(async classNodes => ({
+            nodes: classNodes,
+            layoutedEdges: [],
+        }));
+        await mountDiagram([classNode("a", 0, 0, true)]);
+        await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+
+        await component.applyELKLayout({ reset: true });
+
+        expect(save.mock.calls.map(([layout]) => layout.automatic)).toEqual([
+            true,
+            false,
+        ]);
     });
 });

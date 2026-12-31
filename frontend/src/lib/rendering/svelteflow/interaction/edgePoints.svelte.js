@@ -25,7 +25,6 @@ import { EDGE_INTERACTION_CONFIG } from "./edgeInteractionConfig.js";
 import {
     canRemoveEdgePoint,
     createBendPoint,
-    createSelfLoopPoints,
     findEdgePointAtPosition,
     getBendPoints,
     getEdgePoints,
@@ -69,6 +68,11 @@ export class EdgePointController {
         this.#selectEdge = selectEdge;
         this.#contextMenus = contextMenus;
     }
+
+    /** Forgets the cursor once it leaves the diagram, so the hotkeys do nothing outside of it. */
+    handlePointerLeave = () => {
+        this.#lastCursorPosition = null;
+    };
 
     /**
      * Remembers the cursor for the hotkeys and, while the delete brush is active, deletes the edge
@@ -167,24 +171,6 @@ export class EdgePointController {
         this.#patchEdgePoints(edgeId, []);
     };
 
-    /** Gives a self-association its default shape again, see {@link createSelfLoopPoints}. */
-    handleEdgeResetSelfLoop = ({ edgeId }) => {
-        const edge = this.#findEdge(edgeId);
-        if (!isSelfLoop(edge)) return;
-        const classNode = this.#getSvelteFlow()?.getInternalNode?.(edge.source);
-        if (!classNode?.measured?.width) return;
-        this.#patchEdgePoints(
-            edgeId,
-            createSelfLoopPoints(
-                {
-                    ...classNode.internals.positionAbsolute,
-                    width: classNode.measured.width,
-                },
-                EDGE_INTERACTION_CONFIG.selfLoopHeightPx,
-            ),
-        );
-    };
-
     /**
      * Gives every self-association without a course of its own its default shape, see
      * {@link withDefaultSelfLoops}. The caller saves the points as an automatic layout, see
@@ -226,6 +212,33 @@ export class EdgePointController {
             flowPosition: context.flowPosition,
         });
     };
+
+    /**
+     * The id of the edge closest to the cursor, within the hit radius of an edge.
+     *
+     * @returns {string | null} the edge id, or null if no edge is close enough
+     */
+    edgeIdAtCursor() {
+        const context = this.#cursorFlowContext(
+            EDGE_INTERACTION_CONFIG.edgeHitRadiusPx,
+        );
+        if (!context) return null;
+        return (
+            this.#findEdgeAtFlowPosition(
+                context.flowPosition,
+                context.hitRadius,
+            )?.id ?? null
+        );
+    }
+
+    /**
+     * The cursor position in flow coordinates.
+     *
+     * @returns {{x: number, y: number} | null} the position, or null if it is unknown
+     */
+    cursorFlowPosition() {
+        return this.#cursorFlowContext(0)?.flowPosition ?? null;
+    }
 
     /**
      * Ctrl+Shift+Q: deletes the edge point under the cursor. While the keys are held it works like
