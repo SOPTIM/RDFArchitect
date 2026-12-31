@@ -176,23 +176,13 @@ async function routeEdgesInBackground(classNodes, edges, edgeIds) {
     }
 }
 
-/**
- * Places the given classes next to the classes they are connected with, see
- * {@link computePartialLayout}. A class never lands exactly at (0, 0), which marks a class without
- * a layout, so it would be placed again the next time the diagram is loaded.
- */
+/** Places the given classes next to the classes they are connected with, see {@link computePartialLayout}. */
 async function placeClasses(classNodes, edges, classIds) {
     const diagram = prepareDiagram(classNodes, edges, classIds);
     if (diagram.targets.some(({ id }) => !diagram.rects.get(id).width)) {
         throw new Error("Classes can only be placed once they are measured.");
     }
-    const positions = placeGroups(diagram, await proposePositions(diagram));
-    for (const [id, position] of positions) {
-        if (position.x === 0 && position.y === 0) {
-            positions.set(id, { x: 1, y: 0 });
-        }
-    }
-    return positions;
+    return placeGroups(diagram, await proposePositions(diagram));
 }
 
 /** Collects what the placement needs, sorted, so that the result never depends on the input order. */

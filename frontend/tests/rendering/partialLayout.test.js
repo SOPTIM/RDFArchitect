@@ -79,18 +79,6 @@ beforeEach(() => {
 });
 
 describe("computePartialLayout", () => {
-    test("computePartialLayout_onlyClassOfTheDiagram_neverPlacesItAtTheOrigin", async () => {
-        elkPlaces({ new: { x: 0, y: 0 } });
-
-        const { positions } = await computePartialLayout({
-            classNodes: [classNode("new", 0, 0)],
-            edges: [],
-            classIds: new Set(["new"]),
-        });
-
-        expect(positions.get("new")).not.toEqual({ x: 0, y: 0 });
-    });
-
     test("computePartialLayout_classWithOneNeighbor_placesOnlyItRightNextToTheNeighbor", async () => {
         const nodes = [
             classNode("a", 0, 0),

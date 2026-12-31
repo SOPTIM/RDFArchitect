@@ -151,7 +151,7 @@ public class UpdateClassService
             }
 
             RetargetedAssociations.forgetCourseOfRetargeted(
-                    transaction, graphIdentifier.schemaName(), oldRanges, newClassUri);
+                    transaction, graphIdentifier.schemaName(), oldRanges, oldClassUri, newClassUri);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(describeClassUpdate(oldClassUri, cimClass.getUri().getSuffix()));
         }
@@ -195,22 +195,25 @@ public class UpdateClassService
                 .forEach(
                         (diagramUUID, diagram) -> {
                             if (diagram.getClasses().stream()
-                                    .anyMatch(
-                                            shown -> classUri.equals(uriOf(transaction, shown)))) {
+                                    .anyMatch(shown -> hasUri(transaction, shown, classUri))) {
                                 diagrams.add(diagramUUID);
                             }
                         });
         return diagrams;
     }
 
-    private static String uriOf(WorkspaceTransaction transaction, ClassInDiagram shown) {
-        try {
-            return CIMResourceUtils.findResourceForUuid(
-                            transaction.graph(shown.getSchemaName()).getRdfGraph(), shown.getUuid())
-                    .getURI();
-        } catch (RuntimeException _) {
-            return null;
+    /**
+     * A diagram may still name a class or a schema that no longer exists; it then shows neither.
+     */
+    private static boolean hasUri(
+            WorkspaceTransaction transaction, ClassInDiagram shown, String classUri) {
+        if (!transaction.schemaNames().contains(shown.getSchemaName())) {
+            return false;
         }
+        var model =
+                ModelFactory.createModelForGraph(
+                        transaction.graph(shown.getSchemaName()).getRdfGraph());
+        return model.contains(model.getResource(classUri), RDFA.uuid, shown.getUuid().toString());
     }
 
     private static boolean definedInAnySchema(WorkspaceTransaction transaction, String classUri) {

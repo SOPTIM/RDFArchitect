@@ -298,7 +298,7 @@ class EdgeLayoutTest {
             model.removeAll(subToTarget, RDFS.range, null);
             subToTarget.addProperty(RDFS.range, model.getResource("http://example.com#OtherSuper"));
             RetargetedAssociations.forgetCourseOfRetargeted(
-                    transaction, graphOne.schemaName(), ranges, subUri);
+                    transaction, graphOne.schemaName(), ranges, subUri, subUri);
             transaction.commit("retarget");
         }
         syncDiagramLayoutService.syncDiagramLayout(graphOne);

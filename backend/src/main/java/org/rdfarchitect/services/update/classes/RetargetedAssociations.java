@@ -63,18 +63,21 @@ public class RetargetedAssociations {
 
     /**
      * Lets the edges of the associations whose range changed be routed anew, in the diagrams of the
-     * schema and in the workspace diagrams.
+     * schema and in the workspace diagrams. A self-association of a renamed class still has the
+     * same range, only under its new IRI, so its edge keeps its course.
      *
      * @param transaction the transaction of the change
      * @param schemaName the name of the changed schema
      * @param rangesBefore the ranges of the properties of the class before the change, see {@link
      *     #rangesOf}
+     * @param oldClassUri the IRI of the class before the change
      * @param classUri the IRI of the class after the change
      */
     public void forgetCourseOfRetargeted(
             WorkspaceTransaction transaction,
             String schemaName,
             Map<String, String> rangesBefore,
+            String oldClassUri,
             String classUri) {
         var graph = transaction.graph(schemaName).getRdfGraph();
         var model = ModelFactory.createModelForGraph(graph);
@@ -84,7 +87,8 @@ public class RetargetedAssociations {
                 .forEach(
                         (uuid, range) -> {
                             var before = rangesBefore.get(uuid);
-                            if (before == null || before.equals(range)) {
+                            var expected = oldClassUri.equals(before) ? classUri : before;
+                            if (expected == null || expected.equals(range)) {
                                 return;
                             }
                             ends.add(UUID.fromString(uuid));

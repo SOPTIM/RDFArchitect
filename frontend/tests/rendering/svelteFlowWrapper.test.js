@@ -297,6 +297,28 @@ describe("svelteFlowWrapper", () => {
         expect(loading.isLoading).toBe(false);
     });
 
+    test("mount_routingFailsWhileRedoIsPossible_warnsAboutTheStraightEdges", async () => {
+        versionControlStore.canRedo.mockResolvedValueOnce(true);
+        const showWarning = vi.spyOn(toastStore, "warning");
+        computePartialLayout.mockResolvedValue({
+            positions: new Map([["new", { x: 400, y: 60 }]]),
+            routes: new Map(),
+            routingFailed: true,
+        });
+
+        await mountDiagram([
+            classNode("a", 10, 20),
+            classNode("new", 0, 0, true),
+        ]);
+
+        await vi.waitFor(() =>
+            expect(showWarning).toHaveBeenCalledWith(
+                "Edges not routed",
+                expect.any(String),
+            ),
+        );
+    });
+
     test("mount_edgeNeedingLayoutBetweenLaidOutClasses_routesOnlyItAsAnAutomaticLayout", async () => {
         const save = vi.spyOn(
             EdgeLayoutPersistence.prototype,

@@ -863,23 +863,10 @@
             if (inputNodes !== laidOutInput) {
                 return false;
             }
-            if (redoPossible) {
-                const previousEdges = edges;
-                nodes = nodes.map(node =>
-                    positions.has(node.id)
-                        ? { ...laidOut(node), position: positions.get(node.id) }
-                        : node,
-                );
-                edges = applyLayoutedEdges(
-                    edges,
-                    routes,
-                    EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
-                ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
-                edgeLayouts.acceptWithoutSaving(previousEdges, edges);
-                labelLayout.sync(nodes, edges);
-                return true;
+            const previousEdges = edges;
+            if (!redoPossible) {
+                edgeLayouts.beginNodeDrag();
             }
-            edgeLayouts.beginNodeDrag();
             nodes = nodes.map(node =>
                 positions.has(node.id)
                     ? { ...laidOut(node), position: positions.get(node.id) }
@@ -890,21 +877,11 @@
                 routes,
                 EDGE_INTERACTION_CONFIG.collinearBendPointTolerancePx,
             ).map(edge => (routes.has(edge.id) ? laidOut(edge) : edge));
-            const placedClasses = classNodes.filter(node =>
-                positions.has(node.id),
-            );
-            const resetLabels = labelLayout.resetPositionsOfEdges(
-                new Set(routes.keys()),
-            );
-            edgeLayouts.saveDiagramLayout({
-                classes: toClassPositionDTOs(placedClasses),
-                labels: [
-                    ...resetLabels,
-                    ...labelLayout.manuallyPlacedLabelsOf(placedClasses),
-                ],
-                automatic,
-                edgeIds: new Set(routes.keys()),
-            });
+            if (redoPossible) {
+                edgeLayouts.acceptWithoutSaving(previousEdges, edges);
+            } else {
+                savePartialLayout({ positions, routes, automatic });
+            }
             labelLayout.sync(nodes, edges);
             if (routingFailed) {
                 toastStore.warning(
@@ -927,6 +904,22 @@
                 isLoading = false;
             }
         }
+    }
+
+    function savePartialLayout({ positions, routes, automatic }) {
+        const placedClasses = classNodes.filter(node => positions.has(node.id));
+        const resetLabels = labelLayout.resetPositionsOfEdges(
+            new Set(routes.keys()),
+        );
+        edgeLayouts.saveDiagramLayout({
+            classes: toClassPositionDTOs(placedClasses),
+            labels: [
+                ...resetLabels,
+                ...labelLayout.manuallyPlacedLabelsOf(placedClasses),
+            ],
+            automatic,
+            edgeIds: new Set(routes.keys()),
+        });
     }
 
     /**

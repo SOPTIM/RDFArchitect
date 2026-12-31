@@ -127,7 +127,11 @@ public class UpdateClassLayoutService
                     packageUUID,
                     className,
                     classUUID,
-                    classLayoutPosition != null ? classLayoutPosition.getXPosition() : 0,
+                    classLayoutPosition != null
+                            ? xBesideOrigin(
+                                    classLayoutPosition.getXPosition(),
+                                    classLayoutPosition.getYPosition())
+                            : 0,
                     classLayoutPosition != null ? classLayoutPosition.getYPosition() : 0);
             EdgeLayoutSync.syncEdges(
                     diagramLayoutModel,
@@ -229,7 +233,8 @@ public class UpdateClassLayoutService
                         diagramUUID,
                         "",
                         classPositionDTO.getClassUUID(),
-                        classPositionDTO.getXPosition(),
+                        xBesideOrigin(
+                                classPositionDTO.getXPosition(), classPositionDTO.getYPosition()),
                         classPositionDTO.getYPosition());
                 createdClassLayoutData = true;
                 continue;
@@ -338,6 +343,15 @@ public class UpdateClassLayoutService
     }
 
     /**
+     * The x position to store for a class that is placed at the given position. A point at (0, 0)
+     * marks a class without a layout, so a class placed exactly there is stored one pixel beside
+     * it.
+     */
+    private static double xBesideOrigin(double xPosition, double yPosition) {
+        return xPosition == 0 && yPosition == 0 ? 1 : xPosition;
+    }
+
+    /**
      * Moves the diagram object point of an existing class diagram object. If the diagram object has
      * no point yet, a new one is created. The glue point invariant is upheld: the (re)created point
      * always references the class' glue point, reusing an existing one or creating it if missing.
@@ -349,9 +363,10 @@ public class UpdateClassLayoutService
             Model diagramLayoutModel,
             DiagramObject diagramObject,
             UUID diagramUUID,
-            double xPosition,
+            double requestedXPosition,
             double yPosition,
             Integer zPosition) {
+        var xPosition = xBesideOrigin(requestedXPosition, yPosition);
         var diagramObjectPoint =
                 DiagramLayoutServiceUtils.classPointOf(diagramLayoutModel, diagramObject.getMRID());
 

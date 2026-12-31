@@ -74,7 +74,7 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
                     classUUID,
                     cimAssociationPair);
             RetargetedAssociations.forgetCourseOfRetargeted(
-                    transaction, graphIdentifier.schemaName(), oldRanges, classUri);
+                    transaction, graphIdentifier.schemaName(), oldRanges, classUri, classUri);
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(buildAssociationMessage(action, graph, classUri, associationPair));
         }
@@ -103,7 +103,11 @@ public class AssociationsService implements CreateAssociationUseCase, UpdateAsso
                     cimAssociationPairs);
 
             RetargetedAssociations.forgetCourseOfRetargeted(
-                    transaction, graphIdentifier.schemaName(), oldRanges, classResource.getURI());
+                    transaction,
+                    graphIdentifier.schemaName(),
+                    oldRanges,
+                    classResource.getURI(),
+                    classResource.getURI());
             syncDiagramLayoutUseCase.syncDiagramLayout(graphIdentifier);
             transaction.commit(
                     ChangeDescriptions.actionOn(
