@@ -15,13 +15,19 @@
   -
 -->
 <script>
-    import { Tooltip } from "bits-ui";
+    import { untrack } from "svelte";
 
-    import NamespacesWithoutPrefixHint from "../../src/routes/NamespacesWithoutPrefixHint.svelte";
+    import { GroupBy } from "$lib/components/validation/validationIssues.js";
+    import ValidationIssueTable from "$lib/components/validation/ValidationIssueTable.svelte";
 
-    let { workspaceName, schemaName } = $props();
+    let { initialIssues = [], initialGroupBy = GroupBy.SEVERITY } = $props();
+
+    let issues = $state(untrack(() => initialIssues));
+
+    /** Hands the table another set of findings, the way a reloaded report does. */
+    export function setIssues(next) {
+        issues = next;
+    }
 </script>
 
-<Tooltip.Provider>
-    <NamespacesWithoutPrefixHint {workspaceName} {schemaName} />
-</Tooltip.Provider>
+<ValidationIssueTable {issues} {initialGroupBy} />

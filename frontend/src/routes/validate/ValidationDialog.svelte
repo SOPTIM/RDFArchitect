@@ -22,7 +22,11 @@
     import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
-    import { CGMESVersion } from "$lib/models/cgmes-constants.js";
+    import {
+        CGMES_VERSION_OPTIONS,
+        CGMESVersion,
+        cgmesVersionLabel,
+    } from "$lib/models/cgmes-constants.js";
     import {
         editorState,
         validationState,
@@ -62,15 +66,6 @@
             disabled: !!lockedWorkspaceName || !!lockedSchemaName,
         },
     ]);
-
-    const cgmesVersionOptions = $derived([
-        { value: CGMESVersion.V3_0, label: "3.0" },
-        { value: CGMESVersion.V2_4_15, label: "2.4.15" },
-    ]);
-
-    const cgmesVersionLabel = $derived(
-        cgmesVersionOptions.find(o => o.value === cgmesVersion)?.label ?? "",
-    );
 
     const disableSubmit = $derived.by(() => {
         if (validationMode === ValidationMode.FILE) {
@@ -150,7 +145,7 @@
     primaryLabel="Validate"
     onPrimary={runValidation}
     disablePrimary={disableSubmit}
-    title={`Validate Schema (CGMES ${cgmesVersionLabel})`}
+    title={`Validate Schema (CGMES ${cgmesVersionLabel(cgmesVersion)})`}
 >
     <div class="mx-2 flex h-full flex-col font-[350]">
         <div class="mb-3">
@@ -166,7 +161,7 @@
                 </label>
                 <SelectEditControl
                     id="cgmesVersion"
-                    options={cgmesVersionOptions}
+                    options={CGMES_VERSION_OPTIONS}
                     bind:value={cgmesVersion}
                     getOptionValue={o => o.value}
                     getOptionLabel={o => o.label}

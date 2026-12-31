@@ -24,7 +24,10 @@
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
     import ValidationSection from "$lib/components/ValidationSection.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
-    import { CGMESVersion } from "$lib/models/cgmes-constants.js";
+    import {
+        CGMESVersion,
+        cgmesVersionLabel,
+    } from "$lib/models/cgmes-constants.js";
     import { migrationState } from "$lib/sharedState.svelte.js";
 
     let { disableNext = $bindable() } = $props();
@@ -36,24 +39,19 @@
         STORED_TO_FILE: 3,
     });
 
-    const CGMES_VERSION_LABELS = {
-        [CGMESVersion.V3_0]: "3.0",
-        [CGMESVersion.V2_4_15]: "2.4.15",
-    };
-
     let isLoading = $state(true);
 
     let resultA = $state(null);
     let resultB = $state(null);
-    let cgmesVersionLabelA = $state(CGMES_VERSION_LABELS[CGMESVersion.V3_0]);
-    let cgmesVersionLabelB = $state(CGMES_VERSION_LABELS[CGMESVersion.V3_0]);
+    let cgmesVersionLabelA = $state(cgmesVersionLabel(CGMESVersion.V3_0));
+    let cgmesVersionLabelB = $state(cgmesVersionLabel(CGMESVersion.V3_0));
 
     onMount(async () => {
         const s = get(migrationState);
         const cgmesVersionA = s.cgmesVersionA ?? CGMESVersion.V3_0;
         const cgmesVersionB = s.cgmesVersionB ?? CGMESVersion.V3_0;
-        cgmesVersionLabelA = CGMES_VERSION_LABELS[cgmesVersionA];
-        cgmesVersionLabelB = CGMES_VERSION_LABELS[cgmesVersionB];
+        cgmesVersionLabelA = cgmesVersionLabel(cgmesVersionA);
+        cgmesVersionLabelB = cgmesVersionLabel(cgmesVersionB);
 
         // Resolve which side is a file and which is stored, per compare mode.
         let sideA;

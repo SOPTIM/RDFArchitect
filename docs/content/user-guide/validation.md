@@ -17,6 +17,7 @@ Both are in the **View** menu and in the context menu of the schema or workspace
 - The dialog asks for the **CGMES Version** (3.0 or 2.4.15).
 - Besides a stored schema, it can check a file from your disk (**Uploaded schema**). This is only offered via **View > Validate Schema**.
 - Findings include missing labels, classes without a package and incomplete profile headers.
+- The same checks run in the export dialog, see [Exporting](/user-guide/exporting#schema-validation).
 
 ## Validate a workspace
 

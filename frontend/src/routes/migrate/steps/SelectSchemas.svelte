@@ -28,7 +28,10 @@
     import SelectEditControl from "$lib/components/SelectEditControl.svelte";
     import WorkspaceAndGraphSelection from "$lib/components/WorkspaceAndGraphSelection.svelte";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
-    import { CGMESVersion } from "$lib/models/cgmes-constants.js";
+    import {
+        CGMES_VERSION_OPTIONS,
+        CGMESVersion,
+    } from "$lib/models/cgmes-constants.js";
     import { migrationState } from "$lib/sharedState.svelte.js";
 
     let { disableNext = $bindable() } = $props();
@@ -75,11 +78,6 @@
             label: "Uploaded → Uploaded",
             disabled: false,
         },
-    ]);
-
-    const cgmesVersionOptions = $derived([
-        { value: CGMESVersion.V3_0, label: "3.0" },
-        { value: CGMESVersion.V2_4_15, label: "2.4.15" },
     ]);
 
     $effect(() => {
@@ -249,7 +247,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionA"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionA}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -286,7 +284,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionB"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionB}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -313,7 +311,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionA"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionA}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -350,7 +348,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionB"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionB}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -376,7 +374,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionA"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionA}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -414,7 +412,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionB"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionB}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -441,7 +439,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionA"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionA}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}
@@ -482,7 +480,7 @@
                     </label>
                     <SelectEditControl
                         id="cgmesVersionB"
-                        options={cgmesVersionOptions}
+                        options={CGMES_VERSION_OPTIONS}
                         bind:value={cgmesVersionB}
                         getOptionValue={o => o.value}
                         getOptionLabel={o => o.label}

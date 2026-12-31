@@ -85,7 +85,7 @@
                 selectedWorkspaceName,
                 schemaName,
             );
-            if (result == null || result === undefined) {
+            if (!result?.uuid) {
                 ontology = null;
                 return;
             }

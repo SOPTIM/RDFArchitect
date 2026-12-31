@@ -243,9 +243,18 @@ describe("ImportProgressPanel", () => {
         const panel = render(progress);
         openWarnings(panel);
 
-        const dialog = textOf(document.querySelector("[role='dialog']"));
-        expect(dialog).toContain("color");
-        expect(dialog).toContain("owner");
+        const dialog = document.querySelector("[role='dialog']");
+        expect(textOf(dialog)).toContain("color");
+        expect(textOf(dialog)).toContain("owner");
+        // Grouped by what the warnings say, so the one reason both give is stated once.
+        const groups = [...dialog.querySelectorAll("button[aria-expanded]")];
+        expect(groups.map(group => group.textContent.trim())).toEqual([
+            "no stereotype",
+        ]);
+        expect(
+            groups[0].closest("tr").querySelector("span.rounded-full")
+                .textContent,
+        ).toContain("2");
     });
 
     test("explains an import that ended unexpectedly", () => {

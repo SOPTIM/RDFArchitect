@@ -11049,6 +11049,58 @@
         ]
       }
     },
+    "/api/workspaces/{workspaceName}/schemas/{schemaName}/validate-namespace-prefixes" : {
+      "get" : {
+        "description" : "Reports the namespaces that an RDF/XML export of the schema would write with a generated prefix such as j.0. This is the namespace prefix rule of the workspace validation on its own.",
+        "operationId" : "validateNamespacePrefixes",
+        "parameters" : [
+          {
+            "description" : "The name/url of the inquirer.",
+            "in" : "header",
+            "name" : "Origin",
+            "required" : false,
+            "schema" : {
+              "default" : "unknown",
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the workspace.",
+            "in" : "path",
+            "name" : "workspaceName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          },
+          {
+            "description" : "The name of the schema.",
+            "in" : "path",
+            "name" : "schemaName",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ValidationReportDTO"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Validate the namespace prefixes of a schema",
+        "tags" : [
+          "graph"
+        ]
+      }
+    },
     "/api/workspaces/{workspaceName}/schemas/{schemaName}/validate-workspace" : {
       "get" : {
         "description" : "Validates a schema against the other schemas of its workspace and returns the issues that involve the schema.",
