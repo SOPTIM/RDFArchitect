@@ -41,7 +41,8 @@ export function makeGraphKey(
  * Standard load pattern used across all graph-scoped stores:
  * - Returns early on cache hit (unless force=true)
  * - Coalesces concurrent fetches via `pending`
- * - Updates the slot on success/error
+ * - Updates the slot on success/error, unless it was invalidated or reloaded
+ *   in the meantime
  *
  * @param store     The writable store
  * @param getSlot   Reads the current AsyncSlot from state
@@ -64,11 +65,16 @@ export async function loadSlot<TState, TData>(
 
     if (!force && slot.data !== null) return slot.data;
     if (slot.pending !== null && !force) {
-        await slot.pending;
-        return getSlot(get(store)).data;
+        return slot.pending;
     }
 
     console.log(`${logPrefix} Loading ${label}, force=${force}`);
+
+    const settle = (patch: Partial<AsyncSlot<TData>>) => {
+        if (getSlot(get(store)).pending === promise) {
+            store.update(s => setSlot(s, patch));
+        }
+    };
 
     const promise = (async () => {
         try {
@@ -79,18 +85,16 @@ export async function loadSlot<TState, TData>(
                     `${logPrefix} Failed to load ${label}:`,
                     await describeError(error),
                 );
-                store.update(s => setSlot(s, { pending: null, error }));
+                settle({ pending: null, error });
                 return null;
             }
 
-            store.update(s =>
-                setSlot(s, {
-                    data: data ?? null,
-                    fetchedAt: Date.now(),
-                    pending: null,
-                    error: null,
-                }),
-            );
+            settle({
+                data: data ?? null,
+                fetchedAt: Date.now(),
+                pending: null,
+                error: null,
+            });
 
             console.log(`${logPrefix} Loaded ${label}`);
             return data ?? null;
@@ -99,7 +103,7 @@ export async function loadSlot<TState, TData>(
                 `${logPrefix} Unexpected error loading ${label}:`,
                 err,
             );
-            store.update(s => setSlot(s, { pending: null, error: err }));
+            settle({ pending: null, error: err });
             return null;
         }
     })();

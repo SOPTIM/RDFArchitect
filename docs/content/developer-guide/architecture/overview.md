@@ -96,7 +96,7 @@ flowchart LR
 ## Request flow
 
 1. A page or store calls the generated API client, which sends the session cookie (`RDFA_SESSION_ID`).
-2. Servlet filters in `filters/` set up the request: `SessionContextFilter` puts session id and user settings into thread-locals (`context/`), `DatasetFilter` rejects workspaces the session does not have, `StaleTransactionFilter` closes a transaction a request left open and logs it as an error.
+2. Servlet filters in `filters/` set up the request: `SessionContextFilter` puts session id and user settings into thread-locals (`context/`), `DatasetFilter` rejects workspaces the session does not have with a 403, `StaleTransactionFilter` closes a transaction a request left open and logs it as an error.
 3. The controller calls a use case interface. The service opens a workspace transaction on `DatabasePort`.
 4. The controller returns a DTO.
 
@@ -111,7 +111,7 @@ sequenceDiagram
     C->>F: request with cookie RDFA_SESSION_ID
     Note over F: 1. StaleTransactionFilter<br/>2. SessionContextFilter: session id, user settings<br/>3. DatasetFilter: checks /api/workspaces/{name}
     alt workspace not in this session
-        F-->>C: rejected (DatasetAccessDeniedException)
+        F-->>C: 403 Forbidden
     else
         F->>Ctl: request
         Ctl->>S: use case method
