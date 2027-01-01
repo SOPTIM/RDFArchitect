@@ -26,8 +26,10 @@ public interface ImportConstraintsFileUseCase {
     /**
      * Imports an uploaded file as a constraints file. The extension tells the format: Turtle is
      * stored as written without a byte order mark; RDF/XML and N-Triples are stored as Turtle under
-     * the upload's base name with {@code .ttl}. With {@code replaceFileId}, the upload replaces the
-     * text of that file instead. Turtle that does not parse is stored with its parse error.
+     * the upload's base name with {@code .ttl}. A name that is not allowed is made valid, see
+     * {@link org.rdfarchitect.database.SchemaNames#fromFileName}. With {@code replaceFileId}, the
+     * upload replaces the text of that file instead. Turtle that does not parse is stored with its
+     * parse error.
      *
      * @param workspaceName the workspace
      * @param fileName the upload's file name; a path in it is dropped

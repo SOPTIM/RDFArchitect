@@ -61,6 +61,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - RDF/XML and N-Triples are converted to Turtle once and stored as `<name>.ttl`.
 - Turtle that does not parse, for example because it uses a prefix it does not declare, is imported anyway, also when it replaces a file. The constraints page opens it and shows the error, as after [saving](#saving) such a text.
 - RDF/XML and N-Triples that do not parse are not imported.
+- A file name that is not allowed is changed: characters such as `;` and `:` become `_`, a name Windows reserves gets a `_` (`CON.ttl` becomes `CON_.ttl`), and a long name is cut to 200 characters.
 - If the workspace already has a file with this name, RDFArchitect asks whether to replace it. Replacing changes its text; undo brings the old text back.
 
 The [RDFS import](/user-guide/importing#shacl-files) and the [Git import](/user-guide/importing#git-import) also store SHACL files as constraints files, several at once and from `.zip` archives.
@@ -73,9 +74,12 @@ Workspace files of earlier versions hold custom SHACL per schema. Opening such a
 
 - **Constraints Files** lists, per constraints file, the shapes that mention the class or property, in the class view also those of its inherited properties. A file only appears if it holds such a shape. A file mentioning a class does not mean its rules apply to the schema: profiles share class IRIs.
 - **Generated Constraints** shows the shapes generated from the schema.
+  - Compound classes without the stereotype `rdf`, such as `StreetAddress`, have generated constraints like concrete classes: a node shape and the property shapes of their attributes. They check the nested values of the compound class.
 - Until the shapes are loaded, both tabs show **Loading constraints…**; if they cannot be loaded, **The constraints could not be loaded.**
 - The file name opens the file on the constraints page. Unsaved changes of the class are asked about first. **line &lt;n&gt;** next to a shape opens the file at the line where the shape starts. Shapes without a name (blank nodes) are listed under the name of their `sh:path` and have no line link.
-- A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
+- A property shape is any subject of `sh:path`, also without `rdf:type sh:PropertyShape`. It belongs to every property its path names, also in a list, in `sh:alternativePath` or as `sh:inversePath` of the opposite association. Shapes that hold nothing but `sh:path`, as in the property lists of `sh:closed` shapes, are left out.
+- The class view lists the shapes of every attribute and association of the class and its superclasses, as their property views do, whatever their node shape targets, and the other property shapes of node shapes with `sh:targetClass` of the class.
+- The NodeShapes of the class view are those with `sh:targetClass` of the class or `sh:targetSubjectsOf` one of its attributes or associations.
 - In the class view, the PropertyShapes are grouped by property. The groups are sorted by the lowest `sh:order` of their shapes, then by name. Within a group, the shapes are sorted by `sh:order`.
 - The class view also lists the classes that refer to this class, and its superclasses, closest first.
 
@@ -96,10 +100,19 @@ Generated SHACL, fixed and default values, and migrations type an attribute with
 
 - Most primitives map to the XSD datatype of the same name, for example `Float` to `xsd:float`.
 - `MonthDay` maps to `xsd:gMonthDay`.
-- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`.
+- `URI`, `IRI`, `StringIRI` and `URL` map to `xsd:anyURI`. Generated SHACL accepts an IRI or an `xsd:anyURI` literal as their value.
 - `StringFixedLanguage`, `UUID` and `Version` map to `xsd:string`.
 - `LangString` maps to `rdf:langString`. Fixed and default values have no language tag, so on these attributes they are typed `xsd:string`.
 - Any other primitive, such as one a profile defines itself, maps to `xsd:string`.
+
+Generated SHACL checks attributes of other types as follows:
+
+- Enumeration: the value is one of its entries.
+- Compound, such as `StreetAddress`: the value is a blank node of that class, with an `rdf:type`. The attributes inside it are checked like those of any other class, by the node shape of the compound class.
+  - A value of a subclass is only accepted if the validated data contains the `rdfs:subClassOf` statement and the value has no attributes that only the subclass defines.
+  - An `rdf:XMLLiteral`, such as a value written with `rdf:parseType="Statements"`, is reported. This includes `forwardDifference` and `reverseDifference` in NC Dataset Metadata, whose class `dcatcim:Statements` does not have the stereotype `rdf`.
+- Compound with the stereotype `rdf`, such as `Statements` of a difference model header or `rdf:Statement` in NC Dataset Metadata: the value is either an `rdf:XMLLiteral` or a blank node of that class, with an `rdf:type`. The attributes inside the blank node are not checked.
+- Any other type, such as a class without one of these stereotypes or from another schema: the type of the value is not checked.
 
 ## Export
 

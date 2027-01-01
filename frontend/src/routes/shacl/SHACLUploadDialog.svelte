@@ -87,12 +87,8 @@
     <div class="mx-2 flex h-full flex-col space-y-4">
         <p>
             {#if workspaceName}
-                Adds a constraints file to the workspace <span
-                    class="font-semibold"
-                >
-                    {workspaceName}
-                </span>
-                . Turtle, RDF/XML and N-Triples are accepted. Turtle that does not
+                Adds a constraints file to the workspace "{workspaceName}".
+                Turtle, RDF/XML and N-Triples are accepted. Turtle that does not
                 parse is added with its error.
             {:else}
                 Select a workspace first.

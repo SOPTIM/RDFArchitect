@@ -36,6 +36,7 @@
     } from "$lib/sharedState.svelte.js";
     import { classStore } from "$lib/stores/classStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
+    import { leavesForAnotherPage } from "$lib/utils/navigation.js";
 
     import ShaclPropertySpecificDialog from "../../shacl/SHACLPropertySpecificDialog.svelte";
     import {
@@ -327,13 +328,13 @@
         propertyShaclRulesDialog.showDialog = true;
     }
 
-    // The constraints page replaces the editor, whichever way it is opened, such as with the menu,
-    // a link or the browser's Back.
+    // Another page replaces the editor, whichever way it is opened, such as with the menu, a link
+    // or the browser's Back.
     beforeNavigate(async navigation => {
-        const target = navigation.to?.url;
-        if (target?.pathname !== "/shacl" || !reactiveClass?.isModified) {
+        if (!reactiveClass?.isModified || !leavesForAnotherPage(navigation)) {
             return;
         }
+        const target = navigation.to.url;
         navigation.cancel();
         await tick();
         // The dialog of a property asks about its own edits first.
@@ -424,6 +425,7 @@
                                     <Package pack={reactiveClass.package} />
                                     <SuperClass
                                         superClass={reactiveClass.superClass}
+                                        furtherSuperClasses={reactiveClass.furtherSuperClasses}
                                     />
                                     <Stereotypes
                                         classStereotypes={reactiveClass.stereotypes}

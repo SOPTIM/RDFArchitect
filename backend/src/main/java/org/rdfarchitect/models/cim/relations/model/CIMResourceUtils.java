@@ -20,16 +20,19 @@ package org.rdfarchitect.models.cim.relations.model;
 import lombok.experimental.UtilityClass;
 
 import org.apache.jena.graph.Graph;
+import org.apache.jena.graph.Node;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
+import org.rdfarchitect.exception.database.ResourceConflictException;
 import org.rdfarchitect.models.cim.data.dto.relations.uri.URI;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @UtilityClass
@@ -41,6 +44,27 @@ public class CIMResourceUtils {
 
     public boolean containsPackage(Graph graph, URI uri) {
         return graph.contains(uri.toNode(), RDF.type.asNode(), CIMS.classCategory.asNode());
+    }
+
+    /**
+     * Finds the uuid of an external package: an IRI that classes reference with {@code
+     * cims:belongsToCategory} and that has no other properties than its uuid.
+     *
+     * @param graph The graph to search in.
+     * @param uri The IRI of the package.
+     * @return The uuid of the external package, or empty if the IRI is no external package.
+     */
+    public Optional<UUID> findExternalPackageUuid(Graph graph, URI uri) {
+        var node = uri.toNode();
+        if (!graph.contains(node, RDFA.uuid.asNode(), Node.ANY)
+                || !graph.contains(Node.ANY, CIMS.belongsToCategory.asNode(), node)) {
+            return Optional.empty();
+        }
+        var resource = ModelFactory.createModelForGraph(graph).wrapAsResource(node);
+        if (!isExternalResource(resource)) {
+            return Optional.empty();
+        }
+        return Optional.of(findUuidForResource(resource));
     }
 
     /**
@@ -92,6 +116,27 @@ public class CIMResourceUtils {
                     "Multiple resources with UUID " + uuid + " found in graph.");
         }
         return results.getFirst();
+    }
+
+    /**
+     * Finds a class that is about to be saved. A deleted class that is still referenced keeps its
+     * uuid, but not its type.
+     *
+     * @param graph The graph to search in.
+     * @param uuid The uuid of the class.
+     * @return The class.
+     * @throws ResourceConflictException if the graph does not define the class (any more).
+     */
+    public Resource findClassToSave(Graph graph, UUID uuid) {
+        return ModelFactory.createModelForGraph(graph)
+                .listSubjectsWithProperty(RDFA.uuid, uuid.toString())
+                .filterKeep(resource -> resource.hasProperty(RDF.type, RDFS.Class))
+                .nextOptional()
+                .orElseThrow(
+                        () ->
+                                new ResourceConflictException(
+                                        "The class no longer exists in the schema. It may have"
+                                                + " been deleted in the meantime."));
     }
 
     public Resource findResourceForUri(Graph graph, String uri) {

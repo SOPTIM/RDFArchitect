@@ -31,8 +31,10 @@ import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.relations.model.properties.DerivedDomainUtils;
 import org.rdfarchitect.rdf.RDFFileLanguages;
 import org.rdfarchitect.rdf.graph.source.builder.implementations.GraphFileSourceBuilderImpl;
 import org.rdfarchitect.services.ChangeDescriptions;
@@ -481,6 +483,8 @@ public class ImportGraphsService implements ImportGraphsUseCase {
                         reservedSchemaNames);
         var graph = parseGraph(file, schemaName);
         resolved.applyTo(graph.getPrefixMapping());
+        // Storing the graphs rejects invalid comments too, but fails every file of the upload.
+        CIMModifyingUtils.removeCommentLanguageTags(graph);
         return new ParsedGraph(schemaName, graph, findUndisplayableProperties(graph));
     }
 
@@ -662,15 +666,24 @@ public class ImportGraphsService implements ImportGraphsUseCase {
     private static final String NOT_DISPLAYABLE =
             "stored, but carries no CIM stereotype or association use";
 
+    private static final String NO_DERIVED_DOMAIN =
+            "stored, but not shown: schema:domainIncludes names no class of the schema, or the"
+                    + " property has no cims:dataType or rdfs:range";
+
+    private static final String SHOWN_IN_ONE_CLASS =
+            "schema:domainIncludes names several classes, shown only in <%s>";
+
     /**
      * Finds properties that are imported but will not be displayed in the editor. RDFArchitect only
      * renders an {@code rdf:Property} that has a domain as an attribute (when it carries the {@code
      * UML#attribute} stereotype) or as an association (when it carries {@code
      * cims:AssociationUsed}). A domain-bound property with neither marker is stored but stays
-     * invisible, so we surface it as a warning instead of dropping it silently.
+     * invisible, so we surface it as a warning instead of dropping it silently. Properties with
+     * {@code schema:domainIncludes} that are shown in no class or in only one of several are
+     * reported as well.
      *
      * @param graph the parsed graph to inspect
-     * @return one item per such property, each saying which it is and why it stays invisible
+     * @return one item per such property, each saying which it is and why it is reported
      */
     private List<UncarriedItem> findUndisplayableProperties(Graph graph) {
         var model = ModelFactory.createModelForGraph(graph);
@@ -678,15 +691,37 @@ public class ImportGraphsService implements ImportGraphsUseCase {
         model.listSubjectsWithProperty(RDF.type, RDF.Property)
                 .filterKeep(Resource::isURIResource)
                 .filterKeep(property -> property.hasProperty(RDFS.domain))
-                .filterDrop(
-                        property -> property.hasProperty(CIMS.stereotype, CIMStereotypes.attribute))
-                .filterDrop(property -> property.hasProperty(CIMS.associationUsed))
+                .filterDrop(ImportGraphsService::isDisplayable)
                 .forEachRemaining(
                         property ->
                                 undisplayableProperties.add(
                                         new UncarriedItem(
                                                 propertyName(property), NOT_DISPLAYABLE)));
+        for (var property : DerivedDomainUtils.listPropertiesWithDomainIncludes(model)) {
+            domainIncludesWarning(property)
+                    .map(reason -> new UncarriedItem(propertyName(property), reason))
+                    .ifPresent(undisplayableProperties::add);
+        }
         return undisplayableProperties;
+    }
+
+    private static boolean isDisplayable(Resource property) {
+        return property.hasProperty(CIMS.stereotype, CIMStereotypes.attribute)
+                || property.hasProperty(CIMS.associationUsed);
+    }
+
+    private Optional<String> domainIncludesWarning(Resource property) {
+        if (!property.hasProperty(RDFS.domain)) {
+            return Optional.of(NO_DERIVED_DOMAIN);
+        }
+        if (isDisplayable(property)
+                && DerivedDomainUtils.hasDerivedDomain(property)
+                && DerivedDomainUtils.listIncludedClasses(property).size() > 1) {
+            return Optional.of(
+                    SHOWN_IN_ONE_CLASS.formatted(
+                            property.getPropertyResourceValue(RDFS.domain).getURI()));
+        }
+        return Optional.empty();
     }
 
     private String propertyName(Resource property) {

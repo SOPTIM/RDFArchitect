@@ -36,9 +36,10 @@ Override any key at runtime, without rebuilding:
 | `fuseki.enabled` | `true` | Load every Fuseki dataset whose name does not start with `SNAPSHOT_` as a workspace into each new session. These workspaces open read-only; changes stay in the session. `false`: sessions start empty and Fuseki is not asked |
 | `database.defaultDataset` | `default` | Fuseki dataset for writes that name no dataset; no feature uses it |
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
-| `git.import.enabled` | `true` | Import of workspaces from Git and its endpoint ([Git import](#git-import)) |
+| `git.import.enabled` | `true` | Import of workspaces from Git and its endpoints ([Git import](#git-import)) |
 | `git.import.timeout` | `45s` | How long reading a repository may take, from the first request to the Git host on |
 | `git.import.max-size` | `500MB` | How much an import from Git may download |
+| `git.import.max-preview-storage` | `5GB` | Disk space for the previews of all sessions together. Values below `git.import.max-size` count as that size |
 | `git.import.allowed-hosts` | empty | Git hosts the import may connect to, also through redirects. Empty: every host |
 | `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
 | `frontend.accessRoute` | `/api` | Path prefix the CORS rule applies to |
@@ -56,7 +57,7 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 | --- | --- | --- |
 | `server.servlet.session.cookie.name` | `RDFA_SESSION_ID` | |
 | `server.servlet.session.cookie.secure` | `false` | `true` behind HTTPS |
-| `server.servlet.session.cookie.http-only` | `false` | `true`; the frontend does not read this cookie |
+| `server.servlet.session.cookie.http-only` | `true` | `true`; the frontend does not read this cookie |
 | `server.servlet.session.cookie.same-site` | `lax` | `lax` or `strict`; `none` only for [embedding](#embedding) |
 | `server.servlet.session.cookie.max-age` | `365d` | |
 | `server.servlet.session.timeout` | `365d` | How long an unused session is kept. After it expires, the browser starts a new session |
@@ -70,6 +71,25 @@ Workspaces belong to the backend session, which the browser keeps in a cookie.
 | `server.tomcat.max-swallow-size` | `256MB` |
 
 To allow larger files, raise all three and the limit of every proxy in front of the backend ([Installation](/admin-guide/installation#file-upload-size)).
+
+### Logging {#logging}
+
+The backend and the desktop app log at `INFO` and above. For more detail, set the level of a logger and restart:
+
+| Key | Environment variable | Meaning |
+| --- | --- | --- |
+| `logging.level.org.rdfarchitect` | `LOGGING_LEVEL_ORG_RDFARCHITECT` | Level of RDFArchitect's own classes, for example `DEBUG` |
+| `logging.level.<package>` | `LOGGING_LEVEL_<PACKAGE>` | Level of a library, for example `LOGGING_LEVEL_ORG_APACHE_JENA=DEBUG` |
+| `logging.level.root` | `LOGGING_LEVEL_ROOT` | Level of everything without a level of its own |
+| `logging.config` | `LOGGING_CONFIG` | Path of a Log4j 2 configuration file that replaces the built-in one |
+
+- Levels: `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`.
+- The additional messages go to the same places as all others: stdout and the log files ([Logs](/admin-guide/troubleshooting#logs)).
+- `DEBUG` and `TRACE` write a lot, including SPARQL queries and their results, and slow the backend down. Prefer single packages to `root`, and reset the level afterwards.
+- **Warning:** with `root` or the Tomcat packages (`org.apache.catalina`, `org.apache.coyote`, `org.apache.tomcat`) at `TRACE`, the log contains the session cookie of each request. Anyone who can read it can take over the session. Do not share such a log, and delete it afterwards.
+- With Docker Compose, add the variable to the `environment` of the backend.
+- An environment variable sets the level of packages only. For a single class, use `SPRING_APPLICATION_JSON`, for example `'{"logging":{"level":{"org.rdfarchitect.database.inmemory.TransactionCoordinator":"DEBUG"}}}'`.
+- Desktop app: `--logging.level.org.rdfarchitect=DEBUG` ([Command-line options](#desktop-options)). `logging.config` cannot be changed there.
 
 ## Frontend runtime config {#frontend}
 
@@ -138,11 +158,20 @@ The session id is the value of the session cookie. Whoever has it can read and c
 
 The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
 
-- **Limits:** an import fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Limits:** an import or a branch listing fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Preview storage:** the wizard keeps the fetched branch in the temporary directory of the server (`java.io.tmpdir`) until the selected files are read, the preview is cancelled or replaced, or ten minutes have passed.
+  - `git.import.max-preview-storage` (for example `GIT_IMPORT_MAXPREVIEWSTORAGE=10GB`) limits the disk space of all sessions together. A running fetch counts with `git.import.max-size` until its files are deleted, a finished preview with its real size. If there is no space left, the wizard asks the user to try again later.
+  - A session has at most one running fetch and one preview.
+  - Imports without a preview are not counted. This applies to direct API imports and to branches above the tree limits. Each running one takes up to `git.import.max-size`.
+  - The size is checked while objects arrive, so a single large object can exceed the limits for a short time.
+  - Leave room for `git.import.max-preview-storage` plus one `git.import.max-size` for each parallel import without a preview.
+  - If the server is killed, the next start deletes the directories left behind (`rdfa-git-import-*`).
+- **Reverse proxy:** preview requests wait for the fetch. Allow at least `git.import.timeout` plus a few seconds.
+- **Tree limits:** a preview accepts up to 100,000 tree entries and 4 MiB of combined path names. For a larger branch the wizard asks for the folder path and imports without a preview.
 - **Allowed hosts:** `git.import.allowed-hosts` limits the hosts the backend connects to, for example `GIT_IMPORT_ALLOWEDHOSTS=github.com,gitlab.example.com`. Host names are compared exactly, without subdomains. A redirect to another host fails as well. An import from another host fails with a message in the dialog.
 - **Proxy:** the backend uses the Java proxy settings, for example `JAVA_TOOL_OPTIONS="-Dhttps.proxyHost=proxy.example.com -Dhttps.proxyPort=3128"`.
 - **Switching it off:** on both sides, like Share Snapshot:
-  - backend: `GIT_IMPORT_ENABLED=false` removes the endpoint;
+  - backend: `GIT_IMPORT_ENABLED=false` removes the import and browse endpoints;
   - frontend: `PUBLIC_GIT_IMPORT_ENABLED=false` removes the entries from the dialogs and menus.
 
 In the desktop app, the import is on.

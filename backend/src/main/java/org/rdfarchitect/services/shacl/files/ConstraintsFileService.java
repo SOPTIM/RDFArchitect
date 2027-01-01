@@ -28,6 +28,7 @@ import org.apache.jena.riot.RDFWriter;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.database.ConstraintsFileNameTakenException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
@@ -59,6 +60,8 @@ public class ConstraintsFileService
             Set.of(Lang.TURTLE, Lang.RDFXML, Lang.NTRIPLES);
 
     private static final String BYTE_ORDER_MARK = "\uFEFF";
+
+    private static final String FALL_BACK_NAME = "constraints";
 
     private final DatabasePort databasePort;
 
@@ -102,13 +105,14 @@ public class ConstraintsFileService
                     HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                     "'" + baseName + "' is not a Turtle, RDF/XML or N-Triples file.");
         }
+        var isTurtle = lang.equals(Lang.TURTLE);
         var imported =
-                lang.equals(Lang.TURTLE)
-                        ? new ConstraintsFile(UUID.randomUUID(), baseName, turtleText(content))
-                        : new ConstraintsFile(
-                                UUID.randomUUID(),
-                                FilenameUtils.removeExtension(baseName) + ".ttl",
-                                asTurtle(content, lang));
+                new ConstraintsFile(
+                        UUID.randomUUID(),
+                        validName(
+                                FilenameUtils.removeExtension(baseName),
+                                isTurtle ? "." + FilenameUtils.getExtension(baseName) : ".ttl"),
+                        isTurtle ? turtleText(content) : asTurtle(content, lang));
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             if (replaceFileId == null) {
                 requireFreeName(transaction, imported);
@@ -205,6 +209,12 @@ public class ConstraintsFileService
                                             + holder.getName()
                                             + "' already exists.");
                         });
+    }
+
+    /** Returns the name an upload is stored under, made valid as the schema import does. */
+    private static String validName(String baseName, String extension) {
+        return SchemaNames.uniqueFileName(
+                SchemaNames.fromFileName(baseName, FALL_BACK_NAME), "", extension, Set.of());
     }
 
     private static String turtleText(byte[] content) {

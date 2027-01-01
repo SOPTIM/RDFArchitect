@@ -23,11 +23,13 @@ import org.apache.jena.datatypes.RDFDatatype;
 import org.apache.jena.datatypes.TypeMapper;
 import org.apache.jena.datatypes.xsd.XSDDatatype;
 import org.apache.jena.query.QueryExecutionFactory;
+import org.apache.jena.rdf.model.Literal;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.shacl.XSDDatatypeMapper;
 
 import java.util.List;
@@ -58,13 +60,7 @@ public class CIMAttributeUtils {
      * @return true if it's a primitive attribute, false if not
      */
     public boolean hasPrimitiveDatatype(Resource attribute) {
-        if (!CIMPropertyUtils.isAttribute(attribute) || !attribute.hasProperty(CIMS.datatype)) {
-            return false;
-        }
-        var datatype = attribute.getProperty(CIMS.datatype).getResource();
-        return datatype.hasProperty(
-                CIMS.stereotype,
-                attribute.getModel().createLiteral(CIMStereotypes.primitiveString));
+        return hasDatatypeWithStereotype(attribute, CIMStereotypes.primitive);
     }
 
     /**
@@ -74,13 +70,30 @@ public class CIMAttributeUtils {
      * @return true, if the datatype is a CIMDatatype, false if it's an enum
      */
     public boolean hasCIMDatatype(Resource attribute) {
+        return hasDatatypeWithStereotype(attribute, CIMStereotypes.cimDataType);
+    }
+
+    /**
+     * Checks whether the datatype of an attribute is a class with the stereotype {@code Compound}.
+     *
+     * @param attribute the attribute to check
+     * @return true if the datatype is a compound class, false if not
+     */
+    public boolean hasCompoundDatatype(Resource attribute) {
+        return CIMClassUtils.isCompoundClass(datatypeOf(attribute));
+    }
+
+    private boolean hasDatatypeWithStereotype(Resource attribute, Literal stereotype) {
+        var datatype = datatypeOf(attribute);
+        return datatype != null && datatype.hasProperty(CIMS.stereotype, stereotype);
+    }
+
+    /** Returns the {@code cims:dataType} of an attribute, or null for other properties. */
+    private Resource datatypeOf(Resource attribute) {
         if (!CIMPropertyUtils.isAttribute(attribute) || !attribute.hasProperty(CIMS.datatype)) {
-            return false;
+            return null;
         }
-        var datatype = attribute.getProperty(CIMS.datatype).getResource();
-        return datatype.hasProperty(
-                CIMS.stereotype,
-                attribute.getModel().createLiteral(CIMStereotypes.cimDatatypeString));
+        return attribute.getProperty(CIMS.datatype).getResource();
     }
 
     /**
@@ -112,12 +125,15 @@ public class CIMAttributeUtils {
         return datatype.hasProperty(CIMS.stereotype, CIMStereotypes.enumeration);
     }
 
+    /**
+     * Checks whether the datatype of an attribute is a class with the stereotype {@code rdf}, such
+     * as the {@code Statements} of a difference model header.
+     *
+     * @param attribute the attribute to check
+     * @return true if the datatype has the stereotype {@code rdf}, false if not
+     */
     public boolean isStatementAttribute(Resource attribute) {
-        if (!CIMPropertyUtils.isAttribute(attribute) || !attribute.hasProperty(CIMS.datatype)) {
-            return false;
-        }
-        var datatype = attribute.getProperty(CIMS.datatype).getResource();
-        return datatype.hasProperty(CIMS.stereotype, CIMStereotypes.rdf);
+        return CIMClassUtils.isStatementsClass(datatypeOf(attribute));
     }
 
     /**

@@ -14,7 +14,7 @@ A workspace holds schemas, a schema holds packages, and a package holds classes 
 - The create dialog has two tabs: **Empty Workspace** and **Workspace from Git**, which creates the workspace from the RDFS files in a folder of a Git repository ([Importing](/user-guide/importing#git-import)).
 - **From XMI...** in the **Empty Workspace** tab imports an Enterprise Architect model into the new workspace ([Importing](/user-guide/importing#xmi-import)).
 - A workspace name must be unique and must not contain `/`, `\`, `?` or `#`.
-- Deleting a workspace deletes all its schemas and cannot be undone.
+- Deleting a workspace deletes all its schemas and constraints files and cannot be undone.
 
 ### Read-only workspaces {#read-only}
 
@@ -49,6 +49,8 @@ A workspace starts read-only when it is:
 - **Paste** has four variants: with everything, without attributes and enum entries, without associations, or the class alone as an abstract class (**Paste Bare**). The package or diagram you paste into is the target.
 - If the target schema lacks data types, association targets or superclasses that the copied classes need, a dialog offers to copy them along.
 - A pasted class gets the suffix `-Copy` if its label is taken.
+- Spaces in the labels of attributes, associations and enum entries become `_` in the IRIs of the copy.
+- Attributes and associations of a pasted class are new properties with an `rdfs:domain`, also if the original names its class through [`schema:domainIncludes`](/user-guide/importing#domain-includes).
 - Copy and paste are not available in the merged view and in workspace diagrams.
 
 ## Delete dialog {#delete-classes-and-packages}
@@ -60,7 +62,7 @@ Deleting classes, a package or the [profile header](/user-guide/profile-header) 
 | Class in a deleted package | **Delete**, **Keep**, **Move to default** | Delete |
 | Association to a deleted class | **Delete**, **Keep** | Keep |
 | Attribute with a deleted class as data type | **Delete**, **Keep** | Keep |
-| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** | Keep |
+| Subclass of a deleted class | **Delete**, **Keep**, **Remove parent** (only the deleted one) | Keep |
 
 ![The delete dialog for the package OperationalLimits, listing contained classes, associations, subclasses and attributes with a choice for each](/img/screenshots/delete-dialog.png)
 
