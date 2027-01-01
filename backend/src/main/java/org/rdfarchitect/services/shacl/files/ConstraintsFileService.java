@@ -266,7 +266,8 @@ public class ConstraintsFileService
                     if (holder == null) {
                         stored.add(file);
                     } else if (unmatched.remove(
-                            new ReplacedRevisionDTO(holder.getId(), holder.getRevision()))) {
+                            new ReplacedRevisionDTO(
+                                    holder.getId(), holder.getName(), holder.getRevision()))) {
                         stored.add(
                                 new ConstraintsFile(
                                         holder.getId(), holder.getName(), file.parsedText()));

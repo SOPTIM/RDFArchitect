@@ -41,8 +41,8 @@ public interface ImportConstraintsFilesUseCase {
      *
      * @param workspaceName the workspace
      * @param uploads the files to import
-     * @param replaced the files whose text the upload of the same name replaces, each with the
-     *     revision it has to have
+     * @param replaced the files whose text the upload of the same name replaces, each with the name
+     *     and the revision it has to have
      * @return the created and replaced files, in the order of the uploads
      * @throws org.rdfarchitect.exception.database.ConstraintsFilesRefusedException if an upload has
      *     an extension other than {@code .ttl}, {@code .rdf}, {@code .xml}, {@code .owl} and {@code
@@ -51,7 +51,7 @@ public interface ImportConstraintsFilesUseCase {
      * @throws org.rdfarchitect.exception.database.ConstraintsFileNamesTakenException if files that
      *     are not in {@code replaced} hold names of uploads
      * @throws org.rdfarchitect.exception.database.RevisionMismatchException if a file to replace
-     *     has another revision, no longer holds the name of an upload or does not exist
+     *     has another name or revision, does not hold the name of an upload or does not exist
      */
     List<ConstraintsFile> importConstraintsFiles(
             String workspaceName, List<Upload> uploads, List<ReplacedRevisionDTO> replaced);

@@ -2357,6 +2357,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "name" : {
+            "type" : "string"
+          },
           "revision" : {
             "type" : "string"
           }
@@ -11379,7 +11382,7 @@
     },
     "/api/workspaces/{workspaceName}/shacl/files/import" : {
       "post" : {
-        "description" : "Imports Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) and N-Triples (.nt) files in one change, all of them or none. Turtle is stored as written without a byte order mark; the other formats are stored as Turtle under the base name with .ttl. In a name that is not allowed, invalid characters become _ and a reserved name gets a trailing _. An upload replaces the text of the file that holds its name if replace names that file with its current revision. Turtle that does not parse is stored; its parse error is part of the response.",
+        "description" : "Imports Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) and N-Triples (.nt) files in one change, all of them or none. Turtle is stored as written without a byte order mark; the other formats are stored as Turtle under the base name with .ttl. In a name that is not allowed, invalid characters become _ and a reserved name gets a trailing _. An upload replaces the text of the file that holds its name if replace lists that file with its current name and revision. Turtle that does not parse is stored; its parse error is part of the response.",
         "operationId" : "importConstraintsFiles",
         "parameters" : [
           {
@@ -11482,7 +11485,7 @@
                 }
               }
             },
-            "description" : "A file to replace has another revision, does not hold the name of an upload or does not exist."
+            "description" : "A file to replace has another name or revision, does not hold the name of an upload or does not exist."
           },
           "422" : {
             "content" : {

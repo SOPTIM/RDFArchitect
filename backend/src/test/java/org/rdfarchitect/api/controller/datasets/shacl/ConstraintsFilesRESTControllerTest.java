@@ -387,17 +387,23 @@ class ConstraintsFilesRESTControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"renamed and changed", "renamed", "deleted"})
-    void importFiles_nameToReplaceFreedMeanwhile_changesNothing(String change) throws Exception {
+    @CsvSource({
+        "renamed and changed, C.ttl, 200",
+        "renamed, C.ttl, 200",
+        "renamed to another upload, B.ttl, 409",
+        "deleted, , 200"
+    })
+    void importFiles_nameToReplaceFreedMeanwhile_changesNothing(
+            String change, String newName, int importedAgain) throws Exception {
         var a = body(create("A.ttl", ""));
         var file = FILES + "/" + a.get("id").asText();
-        if (change.equals("deleted")) {
+        if (newName == null) {
             mockMvc.perform(delete(file)).andExpect(status().isNoContent());
         } else {
             mockMvc.perform(
                             patch(file)
                                     .contentType(MediaType.APPLICATION_JSON)
-                                    .content("{\"name\": \"C.ttl\"}"))
+                                    .content("{\"name\": \"" + newName + "\"}"))
                     .andExpect(status().isOk());
         }
         if (change.equals("renamed and changed")) {
@@ -415,7 +421,7 @@ class ConstraintsFilesRESTControllerTest {
 
         assertThat(texts()).isEqualTo(before);
         assertThat(databasePort.listChanges("ws")).hasSize(changes);
-        importFiles("A.ttl", "B.ttl").andExpect(status().isOk());
+        importFiles("A.ttl", "B.ttl").andExpect(status().is(importedAgain));
     }
 
     @Test
@@ -489,9 +495,10 @@ class ConstraintsFilesRESTControllerTest {
                         Stream.of(files)
                                 .map(
                                         file ->
-                                                "{\"fileId\": %s, \"revision\": %s}"
+                                                "{\"fileId\": %s, \"name\": %s, \"revision\": %s}"
                                                         .formatted(
                                                                 file.get("id"),
+                                                                file.get("name"),
                                                                 file.get("revision")))
                                 .collect(Collectors.joining(",", "[", "]"))));
     }

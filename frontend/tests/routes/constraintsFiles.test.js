@@ -196,7 +196,7 @@ describe("constraintsFiles", () => {
         expect(api[sdk]).toHaveBeenCalledWith(expect.objectContaining(request));
     });
 
-    test("importFiles_replace_sendsIdsAndRevisionsAsOneJsonPart", async () => {
+    test("importFiles_replace_sendsIdsNamesAndRevisionsAsOneJsonPart", async () => {
         api.importConstraintsFiles.mockResolvedValue(answer(200, [STORED]));
 
         expect(await importFiles("ws", [UPLOAD], [HOLDER])).toEqual({
@@ -205,7 +205,7 @@ describe("constraintsFiles", () => {
         const { replace } = api.importConstraintsFiles.mock.calls[0][0].body;
         expect(replace.type).toBe("application/json");
         expect(JSON.parse(await replace.text())).toEqual([
-            { fileId: "f2", revision: "r2" },
+            { fileId: "f2", name: "EQ.ttl", revision: "r2" },
         ]);
     });
 });

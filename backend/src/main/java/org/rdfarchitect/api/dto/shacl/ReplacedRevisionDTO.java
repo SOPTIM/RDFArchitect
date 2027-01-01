@@ -22,6 +22,7 @@ import java.util.UUID;
 /**
  * A constraints file an import may replace.
  *
+ * @param name the name the file has to have
  * @param revision the revision the file has to have
  */
-public record ReplacedRevisionDTO(UUID fileId, String revision) {}
+public record ReplacedRevisionDTO(UUID fileId, String name, String revision) {}

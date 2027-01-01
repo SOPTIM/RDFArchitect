@@ -189,9 +189,9 @@ public class ConstraintsFilesRESTController {
                             + " under the base name with .ttl. In a name that is not allowed,"
                             + " invalid characters become _ and a reserved name gets a trailing _."
                             + " An upload replaces the text of the file that holds its name if"
-                            + " replace names that file with its current revision. Turtle that"
-                            + " does not parse is stored; its parse error is part of the"
-                            + " response.",
+                            + " replace lists that file with its current name and revision."
+                            + " Turtle that does not parse is stored; its parse error is part of"
+                            + " the response.",
             tags = {"shacl"},
             responses = {
                 @ApiResponse(
@@ -218,8 +218,8 @@ public class ConstraintsFilesRESTController {
                 @ApiResponse(
                         responseCode = "412",
                         description =
-                                "A file to replace has another revision, does not hold the name of"
-                                        + " an upload or does not exist."),
+                                "A file to replace has another name or revision, does not hold the"
+                                        + " name of an upload or does not exist."),
                 @ApiResponse(
                         responseCode = "422",
                         description =
