@@ -18,6 +18,8 @@
 package org.rdfarchitect.api.controller.datasets.shacl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -54,10 +56,8 @@ import org.rdfarchitect.services.shacl.files.ConstraintsFileService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.mock.web.MockPart;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -68,6 +68,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 class ConstraintsFilesRESTControllerTest {
 
@@ -245,53 +247,53 @@ class ConstraintsFilesRESTControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"EQ.ttl", "EQ.nt"})
-    void importFile_notUtf8_answersBadRequest(String uploadName) throws Exception {
-        mockMvc.perform(
-                        multipart(FILES + "/import")
-                                .file(new MockMultipartFile("file", uploadName, null, NOT_UTF8)))
-                .andExpect(status().isBadRequest());
-
-        assertThat(databasePort.listChanges("ws"))
-                .extracting(WorkspaceChangeLogEntry::message)
-                .noneMatch(message -> message.startsWith("Created"));
-    }
-
-    @ParameterizedTest
     @CsvSource(
             delimiter = '|',
             nullValues = "none",
             value = {
-                "upload/EQ.ttl | turtle   | 201 | EQ.ttl",
-                "EQ.RDF        | rdfxml   | 201 | EQ.ttl",
-                "EQ.nt         | ntriples | 201 | EQ.ttl",
-                "CON.ttl       | turtle   | 201 | CON_.ttl",
-                "a;b:c.TTL     | turtle   | 201 | a_b_c.TTL",
-                "con.rdf       | rdfxml   | 201 | con_.ttl",
-                "EQ.rdf        | turtle   | 400 | none",
-                "EQ.jsonld     | turtle   | 415 | none",
-                "EQ.trig       | turtle   | 415 | none",
-                "EQ.xyz        | turtle   | 415 | none",
-                "EQ            | turtle   | 415 | none",
-                "EQ.nt         | broken   | 400 | none",
-                "EQ.nt         | cut off  | 400 | none",
+                "upload/EQ.ttl | turtle   | 200 | EQ.ttl",
+                "EQ.RDF        | rdfxml   | 200 | EQ.ttl",
+                "EQ.nt         | ntriples | 200 | EQ.ttl",
+                "CON.ttl       | turtle   | 200 | CON_.ttl",
+                "a;b:c.TTL     | turtle   | 200 | a_b_c.TTL",
+                "con.rdf       | rdfxml   | 200 | con_.ttl",
+                "EQ.rdf        | turtle   | 422 | none",
+                "EQ.jsonld     | turtle   | 422 | none",
+                "EQ.trig       | turtle   | 422 | none",
+                "EQ.xyz        | turtle   | 422 | none",
+                "EQ            | turtle   | 422 | none",
+                "EQ.nt         | broken   | 422 | none",
+                "EQ.nt         | cut off  | 422 | none",
+                "EQ.ttl        | latin1   | 422 | none",
+                "EQ.nt         | latin1   | 422 | none",
             })
     void importFile_uploadInEachFormat_storesUnderTheNameOfItsFormat(
             String uploadName, String content, int expected, String storedName) throws Exception {
         var bytes =
                 switch (content) {
-                    case "rdfxml" -> RDF_XML;
+                    case "rdfxml" -> utf8(RDF_XML);
                     case "ntriples" ->
-                            "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n";
-                    case "broken" -> "<urn:s> <urn:p>";
-                    case "cut off" -> "<urn:s> <urn:p> \"o\"^^";
-                    default -> "\uFEFF" + TEXT;
+                            utf8(
+                                    "<urn:s> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:o> .\n");
+                    case "broken" -> utf8("<urn:s> <urn:p>");
+                    case "cut off" -> utf8("<urn:s> <urn:p> \"o\"^^");
+                    case "latin1" -> NOT_UTF8;
+                    default -> utf8("\uFEFF" + TEXT);
                 };
 
-        var result = importFile(uploadName, bytes).andExpect(status().is(expected));
+        var result =
+                mockMvc.perform(
+                                multipart(FILES + "/import")
+                                        .file(
+                                                new MockMultipartFile(
+                                                        "file", uploadName, null, bytes)))
+                        .andExpect(status().is(expected));
 
-        if (storedName != null) {
-            var file = file(UUID.fromString(body(result).get("id").asText()));
+        if (storedName == null) {
+            assertThat(body(result).get(0).get("fileName").asText()).isEqualTo(uploadName);
+            assertThat(body(result).get(0).get("reason").asText()).isNotBlank();
+        } else {
+            var file = file(UUID.fromString(body(result).get(0).get("id").asText()));
             assertThat(file.getName()).isEqualTo(storedName);
             assertThat(file.getParseError()).isNull();
             assertThat(file.text()).doesNotStartWith("\uFEFF").contains("urn:s");
@@ -300,18 +302,18 @@ class ConstraintsFilesRESTControllerTest {
 
     @Test
     void importFile_nameThatIsTooLong_cutsItAndKeepsTheExtension() throws Exception {
-        importFile("a".repeat(250) + ".ttl", TEXT)
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("a".repeat(196) + ".ttl"));
+        importFiles("a".repeat(250) + ".ttl")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("a".repeat(196) + ".ttl"));
     }
 
     @Test
     void importFile_nameTakenOnceMadeValid_answersConflictWithTheHolder() throws Exception {
         create("a_b.ttl", TEXT);
 
-        importFile("a;b.ttl", TEXT)
+        importFiles("a;b.ttl")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.name").value("a_b.ttl"));
+                .andExpect(jsonPath("$[0].holder.name").value("a_b.ttl"));
     }
 
     @ParameterizedTest
@@ -324,55 +326,146 @@ class ConstraintsFilesRESTControllerTest {
                         + "    dct:title \"Shape\" .\n";
         var request = multipart(FILES + "/import").file(upload("EQ.ttl", undeclaredPrefix));
         if (replacing) {
-            var existing = body(create("EQ.ttl", TEXT));
-            part(request, "replaceFileId", existing.get("id").asText());
-            part(request, "replaceRevision", existing.get("revision").asText());
+            request.file(replace(body(create("EQ.ttl", TEXT))));
         }
 
         var result =
                 mockMvc.perform(request)
-                        .andExpect(status().is(replacing ? 200 : 201))
-                        .andExpect(jsonPath("$.parseError.line").value(3));
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$[0].parseError.line").value(3));
 
-        var file = file(UUID.fromString(body(result).get("id").asText()));
+        var file = file(UUID.fromString(body(result).get(0).get("id").asText()));
         assertThat(file.text()).isEqualTo(undeclaredPrefix);
         assertThat(file.getParseError()).isNotNull();
     }
 
+    @Test
+    void importFiles_someNamesTaken_replacesAndCreatesInOneChange() throws Exception {
+        var eq = body(create("EQ.ttl", ""));
+        var tp = body(create("TP.ttl", ""));
+        create("SV.ttl", "");
+
+        var before = databasePort.listChanges("ws").size();
+        importFiles("EQ.ttl", "TP.nt", "SSH.ttl")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$[*].fileName", contains("EQ.ttl", "TP.nt")))
+                .andExpect(jsonPath("$[*].holder.name", contains("EQ.ttl", "TP.ttl")));
+        assertThat(texts()).containsOnlyKeys("EQ.ttl", "TP.ttl", "SV.ttl").containsValue("");
+        assertThat(databasePort.listChanges("ws")).hasSize(before);
+
+        importFiles(List.of(eq, tp), "EQ.ttl", "TP.nt", "SSH.ttl")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", contains("EQ.ttl", "TP.ttl", "SSH.ttl")))
+                .andExpect(jsonPath("$[0].id").value(eq.get("id").asText()));
+
+        assertThat(texts()).containsOnlyKeys("EQ.ttl", "TP.ttl", "SSH.ttl", "SV.ttl");
+        assertThat(texts()).containsEntry("EQ.ttl", TEXT).containsEntry("SV.ttl", "");
+        assertThat(databasePort.listChanges("ws"))
+                .hasSize(before + 1)
+                .first()
+                .extracting(WorkspaceChangeLogEntry::message)
+                .isEqualTo("Imported 3 constraints files");
+    }
+
+    @Test
+    void importFiles_fileToReplaceChangedMeanwhile_changesNothing() throws Exception {
+        var eq = body(create("EQ.ttl", ""));
+        var tp = body(create("TP.ttl", ""));
+        mockMvc.perform(
+                        put(FILES + "/" + eq.get("id").asText())
+                                .header(HttpHeaders.IF_MATCH, "*")
+                                .contentType("text/turtle")
+                                .content("# theirs\n"))
+                .andExpect(status().isOk());
+        var before = databasePort.listChanges("ws").size();
+
+        importFiles(List.of(eq, tp), "EQ.ttl", "TP.ttl", "SSH.ttl")
+                .andExpect(status().isPreconditionFailed());
+
+        assertThat(texts()).isEqualTo(Map.of("EQ.ttl", "# theirs\n", "TP.ttl", ""));
+        assertThat(databasePort.listChanges("ws")).hasSize(before);
+    }
+
     @ParameterizedTest
-    @CsvSource(
-            delimiter = '|',
-            nullValues = "none",
-            value = {
-                "known   | current | EQ.ttl    | 200",
-                "known   | stale   | EQ.ttl    | 412",
-                "known   | current | Other.ttl | 409",
-                "unknown | current | EQ.ttl    | 404",
-                "known   | none    | EQ.ttl    | 400",
-            })
-    void importFile_replacingAFile_checksIdNameAndRevision(
-            String fileId, String revision, String uploadName, int expected) throws Exception {
-        var existing = body(create("EQ.ttl", ""));
-        var request = multipart(FILES + "/import").file(upload(uploadName, TEXT));
-        part(
-                request,
-                "replaceFileId",
-                fileId.equals("known")
-                        ? existing.get("id").asText()
-                        : UUID.randomUUID().toString());
-        if (revision != null) {
-            part(
-                    request,
-                    "replaceRevision",
-                    revision.equals("current")
-                            ? existing.get("revision").asText()
-                            : revisionOf("older"));
+    @CsvSource({
+        "renamed and changed, C.ttl, 200",
+        "renamed, C.ttl, 200",
+        "renamed to another upload, B.ttl, 409",
+        "deleted, , 200"
+    })
+    void importFiles_nameToReplaceFreedMeanwhile_changesNothing(
+            String change, String newName, int importedAgain) throws Exception {
+        var a = body(create("A.ttl", ""));
+        var file = FILES + "/" + a.get("id").asText();
+        if (newName == null) {
+            mockMvc.perform(delete(file)).andExpect(status().isNoContent());
+        } else {
+            mockMvc.perform(
+                            patch(file)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"name\": \"" + newName + "\"}"))
+                    .andExpect(status().isOk());
         }
+        if (change.equals("renamed and changed")) {
+            mockMvc.perform(
+                            put(file)
+                                    .header(HttpHeaders.IF_MATCH, "*")
+                                    .contentType("text/turtle")
+                                    .content("# theirs\n"))
+                    .andExpect(status().isOk());
+        }
+        var before = texts();
+        var changes = databasePort.listChanges("ws").size();
 
-        mockMvc.perform(request).andExpect(status().is(expected));
+        importFiles(List.of(a), "A.ttl", "B.ttl").andExpect(status().isPreconditionFailed());
 
-        assertThat(file(UUID.fromString(existing.get("id").asText())).text())
-                .isEqualTo(expected == 200 ? TEXT : "");
+        assertThat(texts()).isEqualTo(before);
+        assertThat(databasePort.listChanges("ws")).hasSize(changes);
+        importFiles("A.ttl", "B.ttl").andExpect(status().is(importedAgain));
+    }
+
+    @Test
+    void importFiles_noFileOrInvalidReplaceList_answersBadRequest() throws Exception {
+        mockMvc.perform(multipart(FILES + "/import")).andExpect(status().isBadRequest());
+        mockMvc.perform(
+                        multipart(FILES + "/import")
+                                .file(upload("EQ.ttl", TEXT))
+                                .file(
+                                        new MockMultipartFile(
+                                                "replace",
+                                                "blob",
+                                                MediaType.APPLICATION_JSON_VALUE,
+                                                utf8("[{\"fileId\": \"no id\"}]"))))
+                .andExpect(status().isBadRequest());
+
+        assertThat(texts()).isEmpty();
+    }
+
+    @Test
+    void importFiles_someRefused_storesNothingAndNamesEach() throws Exception {
+        mockMvc.perform(
+                        multipart(FILES + "/import")
+                                .file(upload("EQ.ttl", TEXT))
+                                .file(upload("EQ-PROF.rdf", "<rdf:RDF"))
+                                .file(upload("readme.pdf", "%PDF"))
+                                .file(upload("EQ.nt", TEXT))
+                                .file(upload("cut-off.nt", "<urn:s> <urn:p> \"o\"^^"))
+                                .file(new MockMultipartFile("file", "latin1.nt", null, NOT_UTF8)))
+                .andExpect(status().is(422))
+                .andExpect(
+                        jsonPath(
+                                "$[*].fileName",
+                                contains(
+                                        "EQ-PROF.rdf",
+                                        "readme.pdf",
+                                        "EQ.nt",
+                                        "cut-off.nt",
+                                        "latin1.nt")))
+                .andExpect(jsonPath("$[2].reason", containsString("'EQ.ttl'")))
+                .andExpect(jsonPath("$[3].reason", containsString("middle of a term")))
+                .andExpect(jsonPath("$[4].reason", containsString("UTF-8")));
+
+        assertThat(texts()).isEmpty();
     }
 
     /** Applies the CORS rules of {@link WebConfig} for a frontend at {@link #FRONTEND_URL}. */
@@ -392,9 +485,22 @@ class ConstraintsFilesRESTControllerTest {
         return new CorsFilter(source);
     }
 
-    private static void part(
-            MockMultipartHttpServletRequestBuilder request, String name, String value) {
-        request.part(new MockPart(name, value.getBytes(StandardCharsets.UTF_8)));
+    /** The files an import may replace, as the browser sends them. */
+    private static MockMultipartFile replace(JsonNode... files) {
+        return new MockMultipartFile(
+                "replace",
+                "blob",
+                MediaType.APPLICATION_JSON_VALUE,
+                utf8(
+                        Stream.of(files)
+                                .map(
+                                        file ->
+                                                "{\"fileId\": %s, \"name\": %s, \"revision\": %s}"
+                                                        .formatted(
+                                                                file.get("id"),
+                                                                file.get("name"),
+                                                                file.get("revision")))
+                                .collect(Collectors.joining(",", "[", "]"))));
     }
 
     private ResultActions create(String name, String text) throws Exception {
@@ -408,13 +514,37 @@ class ConstraintsFilesRESTControllerTest {
                                                 .put("text", text))));
     }
 
-    private ResultActions importFile(String uploadName, String content) throws Exception {
-        return mockMvc.perform(multipart(FILES + "/import").file(upload(uploadName, content)));
+    /** Imports a file with {@link #TEXT} under each name. */
+    private ResultActions importFiles(String... uploadNames) throws Exception {
+        return importFiles(List.of(), uploadNames);
+    }
+
+    private ResultActions importFiles(List<JsonNode> replaced, String... uploadNames)
+            throws Exception {
+        var request = multipart(FILES + "/import");
+        for (var uploadName : uploadNames) {
+            request.file(upload(uploadName, TEXT));
+        }
+        if (!replaced.isEmpty()) {
+            request.file(replace(replaced.toArray(JsonNode[]::new)));
+        }
+        return mockMvc.perform(request);
     }
 
     private static MockMultipartFile upload(String uploadName, String content) {
-        return new MockMultipartFile(
-                "file", uploadName, null, content.getBytes(StandardCharsets.UTF_8));
+        return new MockMultipartFile("file", uploadName, null, utf8(content));
+    }
+
+    private static byte[] utf8(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** The stored texts by file name. */
+    private Map<String, String> texts() {
+        try (var transaction = databasePort.beginTransaction("ws", ReadWrite.READ)) {
+            return transaction.constraintsFiles().values().stream()
+                    .collect(Collectors.toMap(ConstraintsFile::getName, ConstraintsFile::text));
+        }
     }
 
     private JsonNode body(ResultActions result) throws Exception {

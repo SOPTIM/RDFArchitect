@@ -265,7 +265,7 @@
                     faIcon={faUpload}
                     altText="Ctrl+Shift+I"
                 >
-                    Constraints File (SHACL)
+                    Constraints Files (SHACL)
                 </Menubar.Item.Button>
                 {#if !PUBLIC_DESKTOP}
                     <Menubar.Item.Button

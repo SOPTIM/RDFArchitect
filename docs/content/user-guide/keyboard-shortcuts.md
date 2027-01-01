@@ -24,7 +24,7 @@ All keyboard shortcuts and mouse controls of the editor. In the app, **?** or **
 | Save Workspace As (desktop app) | Ctrl+Shift+S |
 | Import Schema (RDFS) | Ctrl+I |
 | Export Schema (RDFS) | Ctrl+E |
-| Import Constraints File | Ctrl+Shift+I |
+| Import Constraints Files | Ctrl+Shift+I |
 | Export Generated Constraints (SHACL) | Ctrl+Shift+E |
 | Export Documentation | Ctrl+Alt+H |
 | Share Snapshot (server, if enabled) | Ctrl+Shift+S |

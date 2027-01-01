@@ -49,7 +49,7 @@
                 { description: "Import Schema (RDFS)", keys: ["Ctrl", "I"] },
                 { description: "Export Schema (RDFS)", keys: ["Ctrl", "E"] },
                 {
-                    description: "Import Constraints File",
+                    description: "Import Constraints Files",
                     keys: ["Ctrl", "Shift", "I"],
                 },
                 {

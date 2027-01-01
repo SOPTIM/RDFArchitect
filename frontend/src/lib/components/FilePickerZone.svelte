@@ -35,8 +35,6 @@
     } = $props();
 
     const fileInputId = `file-input-${uuidv4()}`;
-
-    let fileInputValue = $state("");
 </script>
 
 <input
@@ -49,7 +47,6 @@
         onFiles(event.target.files);
         event.target.value = "";
     }}
-    bind:value={fileInputValue}
 />
 <FileDropZone
     class="hover:border-blue flex w-full flex-col px-4 py-6"
