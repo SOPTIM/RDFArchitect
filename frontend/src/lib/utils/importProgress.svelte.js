@@ -39,6 +39,7 @@ export const FileState = {
 export const JobState = {
     RUNNING: "RUNNING",
     READING_SOURCE: "READING_SOURCE",
+    CHECKING_SCHEMAS: "CHECKING_SCHEMAS",
     SCANNING_PREFIXES: "SCANNING_PREFIXES",
     AWAITING_PREFIX_RESOLUTION: "AWAITING_PREFIX_RESOLUTION",
     COMPLETED: "COMPLETED",
@@ -60,6 +61,7 @@ export const OutcomeKind = {
 const PHASE_BY_JOB_STATE = {
     [JobState.RUNNING]: ImportPhase.IMPORTING,
     [JobState.READING_SOURCE]: ImportPhase.IMPORTING,
+    [JobState.CHECKING_SCHEMAS]: ImportPhase.IMPORTING,
     [JobState.SCANNING_PREFIXES]: ImportPhase.IMPORTING,
     [JobState.AWAITING_PREFIX_RESOLUTION]: ImportPhase.RESOLVING,
 };
@@ -133,6 +135,7 @@ export class ImportProgress {
     /** @type {{index: number, fileName: string, sizeBytes: number, state: string, schemaName: string|null, done: number, total: number, reason: string|null}[]} */
     files = $state([]);
     jobState = $state(JobState.RUNNING);
+    outcomeKind = $state(null);
     importedSchemaNames = $state([]);
     failedImports = $state([]);
     /**
@@ -193,6 +196,7 @@ export class ImportProgress {
     errorMessage = $state(null);
     problems = $state([]);
     notices = $state([]);
+    info = $state([]);
     cancelling = $state(false);
 
     #controller = new AbortController();
@@ -225,6 +229,10 @@ export class ImportProgress {
         return this.jobState === JobState.AWAITING_PREFIX_RESOLUTION;
     }
 
+    get checkingSchemas() {
+        return this.jobState === JobState.CHECKING_SCHEMAS;
+    }
+
     get failed() {
         return this.files.filter(file => file.state === FileState.FAILED);
     }
@@ -245,6 +253,9 @@ export class ImportProgress {
     }
 
     get statusText() {
+        if (this.checkingSchemas) {
+            return "Workspace imported. Checking RDFS files...";
+        }
         if (this.cancelling && !this.finished) {
             return "Cancelling the import…";
         }
@@ -313,6 +324,7 @@ export class ImportProgress {
      * @param {{kind: string}|null|undefined} outcome what the job reported
      */
     #applyOutcome(outcome) {
+        this.outcomeKind = outcome?.kind ?? null;
         this.importedSchemaNames =
             outcome?.kind === OutcomeKind.GRAPHS_IMPORTED ||
             outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED
@@ -333,10 +345,9 @@ export class ImportProgress {
         this.supplierGroups = read ? (outcome.supplierGroups ?? []) : [];
         this.classNames = read ? (outcome.classNames ?? []) : [];
         this.prefixes = read ? (outcome.prefixes ?? []) : [];
-        this.notices =
-            outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED
-                ? (outcome.notices ?? [])
-                : [];
+        const workspace = outcome?.kind === OutcomeKind.WORKSPACE_IMPORTED;
+        this.notices = workspace ? (outcome.notices ?? []) : [];
+        this.info = workspace ? (outcome.info ?? []) : [];
     }
 
     uploadProgress(percent) {

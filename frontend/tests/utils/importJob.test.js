@@ -95,9 +95,30 @@ describe("ImportJobRunner", () => {
         expect(await runner.dismiss()).toEqual({
             workspaceName: "ws",
             state: JobState.COMPLETED,
+            outcomeKind: OutcomeKind.WORKSPACE_IMPORTED,
             importedSchemaNames: ["http://example.org/core"],
         });
         expect(runner.progress).toBeNull();
+    });
+
+    test("cancel_requestFails_canBeSentAgain", async () => {
+        vi.mocked(graphStore.getImportStatus).mockResolvedValue({
+            data: { state: JobState.AWAITING_PREFIX_RESOLUTION, files: [] },
+        });
+        vi.mocked(graphStore.cancelImport)
+            .mockResolvedValueOnce({ error: new Error("offline") })
+            .mockResolvedValue({ error: null });
+        const runner = new ImportJobRunner();
+        await runner.start("ws", async () => ({ data: { jobId: "job" } }));
+
+        runner.cancel();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(runner.progress.cancelling).toBe(false);
+
+        runner.cancel();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(runner.progress.cancelling).toBe(true);
+        expect(graphStore.cancelImport).toHaveBeenCalledTimes(2);
     });
 
     test("reports what a job dismissed while running still finished", async () => {
@@ -121,6 +142,7 @@ describe("ImportJobRunner", () => {
         expect(result).toEqual({
             workspaceName: "ws",
             state: JobState.COMPLETED,
+            outcomeKind: OutcomeKind.WORKSPACE_IMPORTED,
             importedSchemaNames: ["http://example.org/core"],
         });
     });

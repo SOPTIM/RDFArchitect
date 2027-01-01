@@ -294,6 +294,7 @@ describe("ImportProgressPanel", () => {
                 kind: OutcomeKind.WORKSPACE_IMPORTED,
                 schemaNames: ["core"],
                 notices: ["The workspace file was written in format 1.4."],
+                info: ["Only the Package_ prefix differs."],
                 cancelled: false,
             },
         });
@@ -302,6 +303,9 @@ describe("ImportProgressPanel", () => {
 
         expect(panel.textContent).toContain(
             "The workspace file was written in format 1.4.",
+        );
+        expect(textOf(panel.querySelector('[role="note"]'))).toBe(
+            "Only the Package_ prefix differs.",
         );
     });
 });

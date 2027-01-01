@@ -15,9 +15,10 @@
  *
  */
 
-import { mount, unmount } from "svelte";
+import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { editorState } from "$lib/sharedState.svelte.js";
 import { classStore } from "$lib/stores/classStore.ts";
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { packageStore } from "$lib/stores/packageStore.ts";
@@ -25,6 +26,7 @@ import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
 import NewPackageDialog from "../../src/routes/NewPackageDialog.svelte";
 import { comboBoxDriver } from "../components/comboBoxDriver.js";
+import { reactiveProps } from "../monaco/reactiveProps.svelte.js";
 
 const NAMESPACE = "http://iec.ch/TC57/CIM100#";
 const DUPLICATE_MESSAGE = "IRI already exists as a class or package";
@@ -32,17 +34,16 @@ const DUPLICATE_MESSAGE = "IRI already exists as a class or package";
 let mounted = null;
 let target = null;
 
-async function open() {
+async function open(
+    props = {
+        showDialog: true,
+        lockedWorkspaceName: "cgmes",
+        lockedSchemaName: "Equipment",
+    },
+) {
     target = document.createElement("div");
     document.body.appendChild(target);
-    mounted = mount(NewPackageDialog, {
-        target,
-        props: {
-            showDialog: true,
-            lockedWorkspaceName: "cgmes",
-            lockedSchemaName: "Equipment",
-        },
-    });
+    mounted = mount(NewPackageDialog, { target, props });
     await vi.waitFor(() => expect(namespaceInput().disabled).toBe(false));
     await vi.waitFor(() =>
         expect(workspaceStore.getSelectableNamespaces).toHaveBeenCalled(),
@@ -103,6 +104,7 @@ vi.mock("$lib/stores/workspaceStore.ts", () => ({
 beforeEach(() => {
     workspaceStore.getWorkspaces.mockResolvedValue([
         { label: "cgmes", readOnly: false },
+        { label: "cgmes-2.4.15", readOnly: false },
     ]);
     workspaceStore.getSelectableNamespaces.mockResolvedValue([
         { prefix: "cim", uri: NAMESPACE },
@@ -128,6 +130,7 @@ afterEach(() => {
     target?.remove();
     mounted = null;
     target = null;
+    editorState.reset();
     vi.clearAllMocks();
 });
 
@@ -153,5 +156,69 @@ describe("NewPackageDialog", () => {
             "An external package has this IRI",
         );
         expect(createButton().disabled).toBe(false);
+    });
+
+    test("newPackage_switchedWorkspaceStillLoading_disablesNamespace", async () => {
+        const otherNamespace = "http://iec.ch/TC57/2013/CIM-schema-cim16#";
+        let answer;
+        editorState.selectGraph("cgmes", "Equipment");
+        await open({ showDialog: true });
+        workspaceStore.getSelectableNamespaces.mockReturnValue(
+            new Promise(resolve => (answer = resolve)),
+        );
+        const workspaceSelect = document.querySelector("select");
+        await vi.waitFor(() =>
+            expect(workspaceSelect.options[2]).toBeDefined(),
+        );
+        workspaceSelect.selectedIndex = 2;
+        workspaceSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        await vi.waitFor(() => expect(answer).toBeDefined());
+        await tick();
+        expect(namespaceInput().disabled).toBe(true);
+
+        answer([{ prefix: "cim", uri: otherNamespace }]);
+        await vi.waitFor(() => expect(namespaceInput().disabled).toBe(false));
+        await selectNamespace();
+
+        expect(namespaceInput().title).toBe(otherNamespace);
+    });
+
+    test("onOpen_lockedSchema_loadsOnce", async () => {
+        await open();
+        await selectNamespace();
+
+        expect(workspaceStore.getSelectableNamespaces).toHaveBeenCalledOnce();
+        expect(packageStore.getPackages).toHaveBeenCalledOnce();
+        expect(classStore.getClasses).toHaveBeenCalledOnce();
+    });
+
+    test("onOpen_sameSchemaAfterCreatingPackage_rejectsLabelOfThatPackage", async () => {
+        const props = reactiveProps({
+            showDialog: true,
+            lockedWorkspaceName: "cgmes",
+            lockedSchemaName: "Equipment",
+        });
+        await open(props);
+        await selectNamespace();
+        await typeLabel("Topology");
+        createButton().click();
+        await vi.waitFor(() => expect(createButton()).toBeUndefined());
+        packageStore.getPackages.mockResolvedValue({
+            internal: [
+                {
+                    uuid: "uuid-topology",
+                    prefix: NAMESPACE,
+                    label: "Package_Topology",
+                },
+            ],
+            external: [],
+        });
+        props.showDialog = true;
+        await vi.waitFor(() => expect(namespaceInput()?.disabled).toBe(false));
+        await selectNamespace();
+        await typeLabel("Topology");
+
+        expect(document.body.textContent).toContain(DUPLICATE_MESSAGE);
+        expect(createButton().disabled).toBe(true);
     });
 });

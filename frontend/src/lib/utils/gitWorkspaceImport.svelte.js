@@ -18,15 +18,15 @@
 import { v4 as uuidv4 } from "uuid";
 
 import { isInvalidGitRepositoryUrl } from "$lib/models/reactive/validity-rules/validityFunctions.js";
-import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 
+import { workspaceArchiveMediaType } from "./fileUtils";
 import {
     ImportJobRunner,
     newWorkspaceNameError,
     openImportedWorkspace,
 } from "./importJob.svelte.js";
-import { JobState } from "./importProgress.svelte.js";
+import { JobState, OutcomeKind } from "./importProgress.svelte.js";
 import { workspaceNameFromGit } from "./workspaceName.js";
 
 /** The problem the backend reports for a branch with too many paths to list. */
@@ -37,6 +37,17 @@ const PREVIEW_TOO_LARGE = "PREVIEW_TOO_LARGE";
  * and is shared by all dialogs, so that no dialog can start a second import while one is pending.
  */
 const pendingRequest = $state({ active: false });
+
+/**
+ * Lists saved workspaces in a Git folder. Plain ZIP archives hold schema files.
+ * @param {{files: string[]}} folder the folder in the branch preview
+ * @returns {string[]} the workspace filenames
+ */
+export function workspaceFilesIn(folder) {
+    return folder.files.filter(name =>
+        name.toLowerCase().endsWith(workspaceArchiveMediaType.fileExtension),
+    );
+}
 
 /**
  * Lists branches, previews the selected revision and starts an import of one folder.
@@ -116,7 +127,7 @@ export class GitWorkspaceImport {
         return this.path.trim().replace(/^\/+|\/+$/g, "");
     }
 
-    get selectedFolder() {
+    selectedFolder = $derived.by(() => {
         const folders = this.preview?.folders;
         if (!folders) return undefined;
         // A selected Git folder can have leading or trailing spaces.
@@ -127,7 +138,16 @@ export class GitWorkspaceImport {
             folders.find(folder => folder.path === normalized) ??
             this.#onlyFolderIgnoringCase(folders, normalized)
         );
-    }
+    });
+
+    workspaceFiles = $derived(
+        this.selectedFolder ? workspaceFilesIn(this.selectedFolder) : [],
+    );
+    folderError = $derived(
+        this.workspaceFiles.length > 1
+            ? "This folder contains multiple .rdfa files. Choose a folder with at most one workspace file."
+            : "",
+    );
 
     #onlyFolderIgnoringCase(folders, path) {
         const matches = folders.filter(
@@ -142,7 +162,10 @@ export class GitWorkspaceImport {
             return !!this.repositoryUrl.trim() && !this.repositoryUrlError;
         if (this.step === "branch") return this.validBranch;
         if (this.step === "folder")
-            return this.withoutPreview || !!this.selectedFolder?.files.length;
+            return (
+                this.withoutPreview ||
+                (!!this.selectedFolder?.files.length && !this.folderError)
+            );
         return this.canStart;
     }
 
@@ -249,6 +272,7 @@ export class GitWorkspaceImport {
 
     get canStart() {
         return (
+            !this.folderError &&
             !this.nameError &&
             isInvalidGitRepositoryUrl(this.repositoryUrl).length === 0 &&
             !this.starting &&
@@ -273,46 +297,34 @@ export class GitWorkspaceImport {
         this.existingNames = existingNames;
     }
 
-    /**
-     * Starts the import job, which reads the repository, and follows it. A job that starts after
-     * the dialog was closed or reset is cancelled, since nobody follows it any more.
-     */
+    /** Follows the import from the start request so cancellation can wait for the job ID. */
     async start() {
         if (!this.canStart) {
             return;
         }
-        const { signal } = this.#beginRequest();
+        this.error = "";
         const workspaceName = this.name.trim();
         pendingRequest.active = true;
-        let result;
         try {
-            result = await workspaceStore.startGitImport(workspaceName, {
+            const request = {
                 repositoryUrl: this.repositoryUrl.trim(),
                 branch: this.branchRef,
                 path: this.path,
                 previewId: this.#previewId ?? undefined,
                 token: this.withoutPreview ? this.token.trim() : undefined,
+            };
+            await this.job.start(workspaceName, () => {
+                // Git files are already on the server. There is no upload to abort.
+                this.job.progress.uploaded();
+                return workspaceStore.startGitImport(workspaceName, request);
             });
-            if (signal.aborted) {
-                if (result.data) {
-                    await graphStore.cancelImport(
-                        workspaceName,
-                        result.data.jobId,
-                    );
-                }
-                return;
-            }
         } finally {
-            if (!signal.aborted) this.#pending = null;
             pendingRequest.active = false;
         }
-        if (result.error || !result.data) {
-            this.error =
-                result.error?.message ??
-                "The workspace could not be imported from Git.";
-            return;
+        if (this.job.progress?.jobState === JobState.FAILED) {
+            this.error = this.job.progress.errorMessage;
+            await this.job.dismiss();
         }
-        await this.job.start(workspaceName, async () => result);
     }
 
     /**
@@ -321,7 +333,11 @@ export class GitWorkspaceImport {
      * @param {import("./importProgress.svelte.js").ImportProgress} progress the polled status
      */
     #handleStatus(progress) {
-        if (progress.files.length || progress.jobState === JobState.COMPLETED) {
+        if (
+            progress.files.length ||
+            progress.problems.length ||
+            progress.jobState === JobState.COMPLETED
+        ) {
             this.#previewId = null;
             return;
         }
@@ -335,14 +351,15 @@ export class GitWorkspaceImport {
     }
 
     /**
-     * Ends the dialog's part in the import and opens the workspace if the import completed with at
-     * least one schema. Otherwise the backend has deleted it.
+     * Opens a completed import. A saved workspace can be empty, while a schema import
+     * keeps the workspace only if it imported at least one schema.
      */
     async dismiss() {
         const result = await this.job.dismiss();
         if (
             result?.state === JobState.COMPLETED &&
-            result.importedSchemaNames.length > 0
+            (result.outcomeKind === OutcomeKind.WORKSPACE_IMPORTED ||
+                result.importedSchemaNames.length > 0)
         ) {
             await workspaceStore.getWorkspaces(true);
             openImportedWorkspace(

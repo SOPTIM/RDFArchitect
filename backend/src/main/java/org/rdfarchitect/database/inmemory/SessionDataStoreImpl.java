@@ -29,6 +29,7 @@ import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.sparql.graph.GraphFactory;
 import org.apache.jena.sparql.graph.PrefixMappingReadOnly;
+import org.rdfarchitect.context.SessionContext;
 import org.rdfarchitect.database.DatabaseConnection;
 import org.rdfarchitect.database.GraphIdentifier;
 import org.rdfarchitect.database.SchemaIri;
@@ -71,6 +72,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
     public boolean createDatasetIfAbsent(String workspaceName) {
         lock.lock();
         try {
+            SessionContext.requireWorkspaceAvailable(workspaceName);
             return workspaces.putIfAbsent(workspaceName, new Workspace(workspaceName)) == null;
         } finally {
             lock.unlock();
@@ -81,6 +83,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
     public void deleteDataset(String workspaceName) {
         lock.lock();
         try {
+            SessionContext.requireWorkspaceAvailable(workspaceName);
             workspaces.remove(workspaceName);
         } finally {
             lock.unlock();
@@ -94,6 +97,8 @@ public class SessionDataStoreImpl implements SessionDataStore {
             if (oldWorkspaceName.equals(newWorkspaceName)) {
                 return;
             }
+            SessionContext.requireWorkspaceAvailable(oldWorkspaceName);
+            SessionContext.requireWorkspaceAvailable(newWorkspaceName);
             assertThatDatasetExists(oldWorkspaceName);
             if (workspaces.containsKey(newWorkspaceName)) {
                 throw new ResourceConflictException(
@@ -245,6 +250,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
     private void clearGraphCollections() {
         lock.lock();
         try {
+            workspaces.keySet().forEach(SessionContext::requireWorkspaceAvailable);
             workspaces.clear();
         } finally {
             lock.unlock();
@@ -274,6 +280,7 @@ public class SessionDataStoreImpl implements SessionDataStore {
         try {
             var matchingDataset = findSnapshotName(databaseConnection.listDatasets(), base64Token);
             if (matchingDataset != null) {
+                SessionContext.requireWorkspaceAvailable(matchingDataset);
                 var dataset = fetchDataset(databaseConnection, matchingDataset);
                 workspaces.put(matchingDataset, new Workspace(matchingDataset, dataset));
             }

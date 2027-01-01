@@ -27,7 +27,10 @@
 
     import { asyncValue } from "$lib/asyncValue.svelte.js";
     import { ContextMenu } from "$lib/components/bitsui/contextmenu";
-    import { desktopSession } from "$lib/desktop/desktopSession.svelte.js";
+    import {
+        desktopSession,
+        holdsUnappliedEdits,
+    } from "$lib/desktop/desktopSession.svelte.js";
     import { toastStore } from "$lib/eventhandling/toastStore.svelte.js";
     import { dragHasFiles, fileDragState } from "$lib/fileDragState.svelte.js";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -101,7 +104,8 @@
             return;
         }
         draggedOver = true;
-        if (active || switchTimeout !== null) {
+        // Switching would ask about the edits, which cannot be answered while dragging.
+        if (active || switchTimeout !== null || holdsUnappliedEdits()) {
             return;
         }
         switchTimeout = setTimeout(() => {

@@ -101,7 +101,6 @@
                 ? {
                       repository: "Loading branches…",
                       branch: "Reading repository…",
-                      name: "Starting…",
                   }[gitImport.step]
                 : gitImport.step === "name"
                   ? "Create Workspace"
@@ -126,6 +125,10 @@
     }
 
     function onClose() {
+        if (gitProgress && !gitProgress.finished) {
+            if (!gitProgress.cancelling) gitImport.job.cancel();
+            return false;
+        }
         workspaceNameUserInput = "";
         void gitImport.dismiss();
         gitImport.reset();
