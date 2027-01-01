@@ -18,6 +18,7 @@
 package org.rdfarchitect.services.archive.importing;
 
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.services.archive.parts.GraphScope;
 import org.rdfarchitect.services.archive.parts.ReadPart;
 
@@ -26,6 +27,7 @@ import java.util.List;
 /** A workspace file that was read and found valid as a whole, ready to be applied. */
 public record WorkspaceArchive(
         boolean readOnly,
+        GitLink gitLink,
         List<ArchivedGraph> graphs,
         List<ReadPart<WorkspaceTransaction, ?>> workspaceParts,
         List<String> notices) {

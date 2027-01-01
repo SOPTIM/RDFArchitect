@@ -20,24 +20,39 @@ package org.rdfarchitect.services.select;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.rdfarchitect.services.archive.ArchiveFiles.turtle;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import org.apache.jena.graph.NodeFactory;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
+import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
 import org.apache.jena.sparql.graph.GraphFactory;
+import org.apache.jena.vocabulary.RDFS;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rdfarchitect.api.dto.GraphDTO;
 import org.rdfarchitect.api.dto.NamespaceDTO;
 import org.rdfarchitect.config.SchemaConfig;
 import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.context.UserSettings;
+import org.rdfarchitect.context.UserSettingsContext;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.GraphIdentifier;
+import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
 import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.models.cim.rdf.resources.RDFA;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -172,6 +187,84 @@ class QueryDatasetServiceTest {
         SessionContext.setSessionId(UUID.randomUUID().toString());
         databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
         service = new QueryDatasetService(databasePort);
+    }
+
+    @AfterEach
+    void tearDown() {
+        UserSettingsContext.clear();
+        SessionContext.clear();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void getDatasetSchema_typedComments_normalizesOnlyExports(boolean normalize) {
+        var schema =
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                <https://example.org/Grid> rdfs:label "Grid"@en ; rdfs:comment %s .
+                """;
+        UserSettingsContext.set(new UserSettings(true, normalize));
+        createGraph(
+                "Grid",
+                schema.formatted("'Grid'^^rdf:XMLLiteral, 'Bus'@de, 'Bus'@en, 'Network'@en"));
+        var stored = turtle(schema.formatted("'Grid'^^rdf:XMLLiteral, 'Bus', 'Network'"));
+        var expected = normalize ? turtle(schema.formatted("'Grid', 'Bus', 'Network'")) : stored;
+
+        var graphs = new QueryGraphService(databasePort, null, null, null);
+        var ttl = graphs.getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.TURTLE);
+        assertThat(turtle(ttl.toString(UTF_8)).isIsomorphicWith(expected)).isTrue();
+
+        var trig = service.getDatasetSchema(DATASET, RDFFormat.TRIG);
+        var dataset = RDFParser.fromString(trig.toString(UTF_8), Lang.TRIG).toDataset();
+        var exported = dataset.getNamedModel(SchemaIri.of("Grid")).getGraph();
+        assertThat(exported.isIsomorphicWith(expected)).isTrue();
+        try (var tx = databasePort.beginTransaction(DATASET, ReadWrite.READ)) {
+            assertThat(tx.graph("Grid").getRdfGraph().isIsomorphicWith(stored)).isTrue();
+        }
+    }
+
+    @Test
+    void getSchema_malformedXmlCommentAsRdfXml_writesOnlyThatCommentAsString() {
+        var schema =
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                <https://example.org/Grid> rdfs:comment "a < b & c"%s .
+                <https://example.org/Bus> rdfs:comment "<b>Bus</b>"^^rdf:XMLLiteral .
+                """;
+        UserSettingsContext.set(new UserSettings(true, false));
+        createGraph("Grid", schema.formatted("^^rdf:XMLLiteral"));
+
+        var rdfXml =
+                new QueryGraphService(databasePort, null, null, null)
+                        .getSchema(new GraphIdentifier(DATASET, "Grid"), RDFFormat.RDFXML);
+
+        var exported = RDFParser.fromString(rdfXml.toString(UTF_8), Lang.RDFXML).toGraph();
+        assertThat(exported.isIsomorphicWith(turtle(schema.formatted("")))).isTrue();
+    }
+
+    @Test
+    void getDatasetSchema_classWithSeveralTypedComments_normalizesAllOfThem() {
+        UserSettingsContext.set(new UserSettings(true, true));
+        createGraph(
+                "Grid",
+                """
+                PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                <https://example.org/Grid> a rdfs:Class ;
+                    rdfs:comment "Bus"^^rdf:XMLLiteral, "Grid"^^rdf:XMLLiteral .
+                """);
+
+        var trig = service.getDatasetSchema(DATASET, RDFFormat.TRIG);
+
+        var dataset = RDFParser.fromString(trig.toString(UTF_8), Lang.TRIG).toDataset();
+        var grid =
+                dataset.getNamedModel(SchemaIri.of("Grid")).getResource("https://example.org/Grid");
+        assertThat(grid.listProperties(RDFS.comment).mapWith(c -> c.getObject().asNode()).toList())
+                .containsExactlyInAnyOrder(
+                        NodeFactory.createLiteralString("Bus"),
+                        NodeFactory.createLiteralString("Grid"));
     }
 
     @Test
@@ -382,4 +475,28 @@ class QueryDatasetServiceTest {
             transaction.commit("import");
         }
     }
+
+    @Test
+    void getDatasetSchema_propertyWithDerivedDomain_omitsDomainAndMarker() {
+        createGraph("derived", DERIVED_DOMAIN);
+
+        var exported =
+                service.getDatasetSchema(DATASET, RDFFormat.NQUADS)
+                        .toString(StandardCharsets.UTF_8);
+
+        assertThat(exported)
+                .contains("<https://schema.org/domainIncludes>")
+                .doesNotContain(RDFS.domain.getURI(), RDFA.derivedDomain.getURI());
+    }
+
+    /** A property as an import stores it that names its class with schema:domainIncludes. */
+    private static final String DERIVED_DOMAIN =
+            """
+            @prefix ex: <http://example.org/derived#> .
+
+            ex:size a <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> ;
+                <https://schema.org/domainIncludes> ex:Box ;
+                <http://www.w3.org/2000/01/rdf-schema#domain> ex:Box ;
+                <https://rdf-architect.soptim.de#derivedDomain> ex:Box .
+            """;
 }

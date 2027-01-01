@@ -22,7 +22,6 @@ import org.apache.jena.query.Dataset;
 import org.apache.jena.query.Query;
 import org.apache.jena.query.QueryExecution;
 import org.apache.jena.query.QueryExecutionFactory;
-import org.apache.jena.query.QuerySolution;
 import org.apache.jena.query.ResultSet;
 import org.apache.jena.shared.PrefixMapping;
 import org.rdfarchitect.database.inmemory.SessionDataStore;
@@ -74,26 +73,6 @@ public class CIMObjectFetcher {
     }
 
     /**
-     * Executes a SPARQL query and processes only the first result. This method is used when a
-     * single object is expected from the query.
-     *
-     * @param query The SPARQL query to execute.
-     * @param resultProcessor Function to process a single query solution.
-     * @param <T> The type of object to return.
-     * @return The processed single result, or null if no results found.
-     */
-    private <T> T executeQueryForSingleObject(
-            Query query, Function<QuerySolution, T> resultProcessor) {
-        try (QueryExecution exec = QueryExecutionFactory.create(query, dataset)) {
-            ResultSet resultSet = exec.execSelect();
-            if (resultSet.hasNext()) {
-                return resultProcessor.apply(resultSet.next());
-            }
-            return null;
-        }
-    }
-
-    /**
      * Fetches a {@link CIMClass} from a given class UUID
      *
      * @param classUUID The UUID of the class.
@@ -103,7 +82,7 @@ public class CIMObjectFetcher {
         // fetch class
         var classQuery = CIMQueries.getClassQuery(prefixMapping, schemaName, classUUID).build();
         CIMClass classObject =
-                executeQueryForSingleObject(classQuery, CIMObjectFactory::createCIMClass);
+                executeQueryForList(classQuery, CIMObjectFactory::createSingleCIMClass);
         // fetch stereotypes
         if (classObject != null) {
             classObject.setSchemaName(schemaName);

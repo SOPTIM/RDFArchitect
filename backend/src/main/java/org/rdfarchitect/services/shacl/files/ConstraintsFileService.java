@@ -30,6 +30,7 @@ import org.rdfarchitect.api.dto.shacl.RefusedUploadDTO;
 import org.rdfarchitect.api.dto.shacl.ReplacedRevisionDTO;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.database.ConstraintsFileNameTakenException;
 import org.rdfarchitect.exception.database.ConstraintsFileNamesTakenException;
@@ -69,6 +70,8 @@ public class ConstraintsFileService
             Set.of(Lang.TURTLE, Lang.RDFXML, Lang.NTRIPLES);
 
     private static final String BYTE_ORDER_MARK = "\uFEFF";
+
+    private static final String FALL_BACK_NAME = "constraints";
 
     private final DatabasePort databasePort;
 
@@ -230,12 +233,19 @@ public class ConstraintsFileService
             throw new ResponseStatusException(
                     HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Not a Turtle, RDF/XML or N-Triples file.");
         }
-        return lang.equals(Lang.TURTLE)
-                ? new ConstraintsFile(UUID.randomUUID(), baseName, turtleText(upload.content()))
-                : new ConstraintsFile(
-                        UUID.randomUUID(),
-                        FilenameUtils.removeExtension(baseName) + ".ttl",
-                        asTurtle(upload.content(), lang));
+        var isTurtle = lang.equals(Lang.TURTLE);
+        return new ConstraintsFile(
+                UUID.randomUUID(),
+                validName(
+                        FilenameUtils.removeExtension(baseName),
+                        isTurtle ? "." + FilenameUtils.getExtension(baseName) : ".ttl"),
+                isTurtle ? turtleText(upload.content()) : asTurtle(upload.content(), lang));
+    }
+
+    /** Returns the name an upload is stored under, made valid as the schema import does. */
+    private static String validName(String baseName, String extension) {
+        return SchemaNames.uniqueFileName(
+                SchemaNames.fromFileName(baseName, FALL_BACK_NAME), "", extension, Set.of());
     }
 
     /** Returns the files to store, those that replace another file under its id. */

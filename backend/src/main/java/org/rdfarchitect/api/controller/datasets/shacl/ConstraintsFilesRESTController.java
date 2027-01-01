@@ -186,10 +186,12 @@ public class ConstraintsFilesRESTController {
                     "Imports Turtle (.ttl), RDF/XML (.rdf, .xml, .owl) and N-Triples (.nt) files in"
                             + " one change, all of them or none. Turtle is stored as written"
                             + " without a byte order mark; the other formats are stored as Turtle"
-                            + " under the base name with .ttl. An upload replaces the text of the"
-                            + " file that holds its name if replace names that file with its"
-                            + " current revision. Turtle that does not parse is stored; its parse"
-                            + " error is part of the response.",
+                            + " under the base name with .ttl. In a name that is not allowed,"
+                            + " invalid characters become _ and a reserved name gets a trailing _."
+                            + " An upload replaces the text of the file that holds its name if"
+                            + " replace names that file with its current revision. Turtle that"
+                            + " does not parse is stored; its parse error is part of the"
+                            + " response.",
             tags = {"shacl"},
             responses = {
                 @ApiResponse(
@@ -220,9 +222,9 @@ public class ConstraintsFilesRESTController {
                         responseCode = "422",
                         description =
                                 "Uploads cannot be imported: the extension is not supported, the"
-                                        + " name is invalid or that of another upload, RDF/XML or"
-                                        + " N-Triples does not parse, or Turtle or N-Triples is"
-                                        + " not UTF-8. The body lists all of them.",
+                                        + " name is that of another upload, RDF/XML or N-Triples"
+                                        + " does not parse, or Turtle or N-Triples is not UTF-8."
+                                        + " The body lists all of them.",
                         content =
                                 @Content(
                                         array =

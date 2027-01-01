@@ -53,6 +53,12 @@ public class ClassUMLAdaptedDTO {
 
     private ClassUMLAdaptedDTO superClass;
 
+    /**
+     * The direct superclasses besides {@link #superClass}. A client that saves a class without this
+     * list does not know about them, so they are kept. An empty list removes them.
+     */
+    private List<SuperClassDTO> furtherSuperClasses;
+
     private String comment;
 
     private List<String> stereotypes;

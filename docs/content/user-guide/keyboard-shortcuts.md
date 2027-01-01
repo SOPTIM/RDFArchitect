@@ -95,4 +95,4 @@ Arranging classes and edges: [Arrange a diagram](/user-guide/diagrams#arrange-a-
 | Confirm a dialog | Enter |
 | Close a dialog | Esc |
 
-In **Unsaved changes** and **File changed elsewhere**, Enter activates the focused button. Right after opening, it saves in the first, if saving is offered, and closes the second without a decision.
+In **Unsaved changes** and **File changed elsewhere**, Enter activates the focused button. Right after opening, it saves in the first, if saving is offered, and does nothing in the second.

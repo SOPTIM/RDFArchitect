@@ -18,6 +18,7 @@
 
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import DiscardCancelConfirmDialog from "$lib/dialog/DiscardCancelConfirmDialog.svelte";
+    import { leavesForAnotherPage } from "$lib/utils/navigation.js";
 
     import { beforeNavigate } from "$app/navigation";
 
@@ -65,13 +66,9 @@
         onClose();
     }
 
-    // Opening the constraints page would take the dialog with it, so it asks as closing does.
+    // Another page would take the dialog with it, so it asks as closing does.
     beforeNavigate(navigation => {
-        if (
-            showDialog &&
-            hasChanges &&
-            navigation.to?.url.pathname === "/shacl"
-        ) {
+        if (showDialog && hasChanges && leavesForAnotherPage(navigation)) {
             navigation.cancel();
             closeDialog(true);
         }

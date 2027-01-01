@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * The SHACL shapes that mention a class.
  *
- * @param custom the shapes of each constraints file that mentions the class, ordered by file name
+ * @param files the shapes of each constraints file that mentions the class, ordered by file name
  * @param generated the shapes generated from the schema
  */
-public record ClassSHACLDTO(List<FileClassRelationsDTO> custom, SHACLToClassRelations generated) {}
+public record ClassSHACLDTO(List<FileClassRelationsDTO> files, SHACLToClassRelations generated) {}

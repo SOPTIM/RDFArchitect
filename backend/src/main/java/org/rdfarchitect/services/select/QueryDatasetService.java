@@ -26,7 +26,6 @@ import org.apache.jena.graph.Node;
 import org.apache.jena.graph.Triple;
 import org.apache.jena.query.DatasetFactory;
 import org.apache.jena.query.ReadWrite;
-import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
@@ -35,12 +34,15 @@ import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.vocabulary.RDFS;
 import org.rdfarchitect.api.dto.GraphDTO;
 import org.rdfarchitect.api.dto.NamespaceDTO;
+import org.rdfarchitect.api.dto.git.GitLinkDTO;
 import org.rdfarchitect.api.dto.workspace.WorkspaceDTO;
 import org.rdfarchitect.database.DatabasePort;
 import org.rdfarchitect.database.SchemaIri;
 import org.rdfarchitect.database.WorkspaceTransaction;
+import org.rdfarchitect.models.cim.CIMModifyingUtils;
 import org.rdfarchitect.models.cim.data.dto.CIMPrefixPair;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.git.GitLink;
 import org.rdfarchitect.rdf.graph.GraphUtils;
 import org.springframework.stereotype.Service;
 
@@ -67,11 +69,12 @@ public class QueryDatasetService
     public ByteArrayOutputStream getDatasetSchema(String workspaceName, RDFFormat format) {
         var resultDataset = DatasetFactory.create();
 
-        // fetch graphs and insert into resultDataset
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
             for (String schemaName : transaction.schemaNames()) {
+                var schema = transaction.graph(schemaName).getRdfGraph();
+                var copy = CIMModifyingUtils.copyForExport(schema, format.getLang());
                 resultDataset.addNamedModel(
-                        SchemaIri.of(schemaName), getGraphAsModel(workspaceName, schemaName));
+                        SchemaIri.of(schemaName), ModelFactory.createModelForGraph(copy));
             }
         }
 
@@ -85,13 +88,6 @@ public class QueryDatasetService
         RDFDataMgr.write(outStream, resultDataset, format);
 
         return outStream;
-    }
-
-    private Model getGraphAsModel(String workspaceName, String schemaName) {
-        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
-            var ctx = transaction.graph(schemaName);
-            return ModelFactory.createModelForGraph(GraphUtils.deepCopy(ctx.getRdfGraph()));
-        }
     }
 
     @Override
@@ -239,9 +235,23 @@ public class QueryDatasetService
             var namespaces = toNamespaces(databasePort.getPrefixMapping(workspaceName));
             result.add(
                     new WorkspaceDTO(
-                            workspaceName, readonly, toPrefixPairs(namespaces), namespaces));
+                            workspaceName,
+                            readonly,
+                            toPrefixPairs(namespaces),
+                            namespaces,
+                            toGitLinkDTO(databasePort.getGitLink(workspaceName))));
         }
         return result;
+    }
+
+    private static GitLinkDTO toGitLinkDTO(GitLink gitLink) {
+        return gitLink == null
+                ? null
+                : new GitLinkDTO(
+                        gitLink.repositoryUrl(),
+                        gitLink.branch(),
+                        gitLink.path(),
+                        gitLink.commitId());
     }
 
     private static List<NamespaceDTO> toNamespaces(PrefixMapping prefixMapping) {

@@ -32,15 +32,21 @@ afterEach(() => {
 
 test.each([
     {
-        name: "openConstraintsPage_unsavedChanges_staysAndAsks",
+        name: "openAnotherPage_unsavedChanges_staysAndAsks",
         hasChanges: true,
-        path: "/shacl",
+        path: "/changelog",
         asks: true,
     },
     {
-        name: "openConstraintsPage_noChanges_leaves",
+        name: "openAnotherPage_noChanges_leaves",
         hasChanges: false,
-        path: "/shacl",
+        path: "/changelog",
+        asks: false,
+    },
+    {
+        name: "openLinkWithinThePage_unsavedChanges_doesNotAsk",
+        hasChanges: true,
+        path: "/mainpage?class=c1",
         asks: false,
     },
 ])("$name", ({ hasChanges, path, asks }) => {
@@ -52,6 +58,7 @@ test.each([
     const cancel = vi.fn();
 
     vi.mocked(beforeNavigate).mock.calls[0][0]({
+        from: { url: new URL("/mainpage", "http://localhost") },
         to: { url: new URL(path, "http://localhost") },
         cancel,
     });

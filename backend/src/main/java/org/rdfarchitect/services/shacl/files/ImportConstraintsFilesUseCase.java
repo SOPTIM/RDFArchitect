@@ -35,8 +35,9 @@ public interface ImportConstraintsFilesUseCase {
     /**
      * Imports uploaded files as constraints files in one change, all of them or none. The extension
      * tells the format: Turtle is stored as written without a byte order mark; RDF/XML and
-     * N-Triples are stored as Turtle under the upload's base name with {@code .ttl}. Turtle that
-     * does not parse is stored with its parse error.
+     * N-Triples are stored as Turtle under the upload's base name with {@code .ttl}. A name that is
+     * not allowed is made valid, see {@link org.rdfarchitect.database.SchemaNames#fromFileName}.
+     * Turtle that does not parse is stored with its parse error.
      *
      * @param workspaceName the workspace
      * @param uploads the files to import
@@ -45,8 +46,8 @@ public interface ImportConstraintsFilesUseCase {
      * @return the created and replaced files, in the order of the uploads
      * @throws org.rdfarchitect.exception.database.ConstraintsFilesRefusedException if an upload has
      *     an extension other than {@code .ttl}, {@code .rdf}, {@code .xml}, {@code .owl} and {@code
-     *     .nt} or an invalid name, is RDF/XML or N-Triples that does not parse, is Turtle or
-     *     N-Triples that is not UTF-8, or would be stored under the same name as another upload
+     *     .nt}, is RDF/XML or N-Triples that does not parse, is Turtle or N-Triples that is not
+     *     UTF-8, or would be stored under the same name as another upload
      * @throws org.rdfarchitect.exception.database.ConstraintsFileNamesTakenException if files that
      *     are not in {@code replaced} hold names of uploads
      * @throws org.rdfarchitect.exception.database.RevisionMismatchException if a file to replace
