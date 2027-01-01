@@ -24,6 +24,7 @@
     import { Fa } from "svelte-fa";
 
     import ImportWarningsDialog from "$lib/components/ImportWarningsDialog.svelte";
+    import InfoBox from "$lib/components/InfoBox.svelte";
     import LoadingSpinner from "$lib/components/LoadingSpinner.svelte";
     import ProgressBar from "$lib/components/ProgressBar.svelte";
     import { FileState } from "$lib/utils/importProgress.svelte.js";
@@ -80,11 +81,18 @@
 </script>
 
 <div class="mx-2 mt-2 flex min-h-0 flex-col">
-    <ProgressBar
-        label={progress.statusText}
-        percent={progress.percent}
-        ariaLabel="Import progress"
-    />
+    {#if progress.checkingSchemas}
+        <div class="flex items-center gap-2 text-sm" role="status">
+            <LoadingSpinner size={16} stroke={2} />
+            {progress.statusText}
+        </div>
+    {:else}
+        <ProgressBar
+            label={progress.statusText}
+            percent={progress.percent}
+            ariaLabel="Import progress"
+        />
+    {/if}
 
     <!-- Beside the count of files rather than in a box of its own: what could not be carried
          over belongs to the result, and is read once the import is done. -->
@@ -179,14 +187,27 @@
 
     {#if progress.notices.length > 0}
         <div
-            class="border-orange bg-background-subtle text-default-text mt-3 rounded border px-3 py-2 text-xs"
+            class="border-orange bg-background-subtle text-default-text mt-3 max-h-40 overflow-y-auto rounded border px-3 py-2 text-xs wrap-anywhere"
         >
             {#each progress.notices as notice}
                 <p class="flex items-center gap-2">
-                    <Fa class="text-orange" icon={faTriangleExclamation} />
+                    <Fa
+                        class="text-orange shrink-0"
+                        icon={faTriangleExclamation}
+                    />
                     {notice}
                 </p>
             {/each}
+        </div>
+    {/if}
+
+    {#if progress.info.length > 0}
+        <div class="mt-3 max-h-32 overflow-y-auto wrap-anywhere" role="note">
+            <InfoBox dense>
+                {#each progress.info as message}
+                    <p>{message}</p>
+                {/each}
+            </InfoBox>
         </div>
     {/if}
 

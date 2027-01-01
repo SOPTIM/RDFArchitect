@@ -51,6 +51,7 @@
     let packageURINamespace = $state(null);
 
     let namespaces = $state([]);
+    let loadingNamespaces = $state(false);
     let internalPackages = $state([]);
     let externalPackages = $state([]);
     let classes = $state([]);
@@ -86,41 +87,25 @@
             resourceIriAlreadyExists,
     );
 
+    // Both load on every opening, even if the workspace and schema are unchanged.
     $effect(async () => {
-        namespaces = await workspaceStore.getSelectableNamespaces(
-            selectedWorkspaceName,
-        );
-        packageURINamespace = null;
+        if (!showDialog) return;
+        await loadNamespaces(selectedWorkspaceName);
     });
 
     $effect(async () => {
+        if (!showDialog) return;
         await getResources(selectedWorkspaceName, selectedSchemaName);
     });
 
-    async function onOpen() {
+    function onOpen() {
         selectedWorkspaceName =
             lockedWorkspaceName ?? editorState.selectedWorkspace.getValue();
         selectedSchemaName =
             lockedSchemaName ?? editorState.selectedGraph.getValue();
 
-        packageURINamespace = null;
         packageLabel = null;
         packageComment = null;
-
-        if (!selectedWorkspaceName) {
-            return;
-        }
-        namespaces = await workspaceStore.getSelectableNamespaces(
-            selectedWorkspaceName,
-        );
-
-        if (selectedSchemaName) {
-            await getResources(selectedWorkspaceName, selectedSchemaName);
-        } else {
-            internalPackages = [];
-            externalPackages = [];
-            classes = [];
-        }
     }
 
     function onClose() {
@@ -133,6 +118,18 @@
         classes = [];
         packageLabel = null;
         packageComment = null;
+    }
+
+    /** Resets the namespace and loads those to offer, unless the workspace changes meanwhile. */
+    async function loadNamespaces(workspaceName) {
+        packageURINamespace = null;
+        loadingNamespaces = true;
+        const loadedNamespaces =
+            await workspaceStore.getSelectableNamespaces(workspaceName);
+        if (workspaceName === selectedWorkspaceName) {
+            namespaces = loadedNamespaces;
+            loadingNamespaces = false;
+        }
     }
 
     async function getResources(workspaceName, schemaName) {
@@ -211,7 +208,7 @@
             {namespaces}
             callOnChange={namespace => (packageURINamespace = namespace)}
             warn={namespaceViolations.length > 0}
-            disabled={!selectedWorkspaceName}
+            disabled={!selectedWorkspaceName || loadingNamespaces}
             placeholder={selectedWorkspaceName
                 ? "Select or enter a namespace"
                 : "Select a workspace first"}

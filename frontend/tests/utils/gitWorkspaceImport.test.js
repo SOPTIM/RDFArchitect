@@ -18,6 +18,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { shortcutStore } from "$lib/eventhandling/shortcutStore.svelte.js";
+import { editorState } from "$lib/sharedState.svelte.js";
 import { graphStore } from "$lib/stores/graphStore.ts";
 import { workspaceStore } from "$lib/stores/workspaceStore.ts";
 import { GitWorkspaceImport } from "$lib/utils/gitWorkspaceImport.svelte.js";
@@ -26,9 +28,11 @@ import {
     JobState,
     OutcomeKind,
 } from "$lib/utils/importProgress.svelte.js";
-import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import GitWorkspaceFields from "../../src/routes/GitWorkspaceFields.svelte";
+import NewWorkspaceDialog, {
+    Tab,
+} from "../../src/routes/NewWorkspaceDialog.svelte";
 import { comboBoxDriver } from "../components/comboBoxDriver.js";
 
 const URL = "https://github.com/entsoe/CGMES-AP.git";
@@ -74,13 +78,36 @@ describe("GitWorkspaceImport", () => {
     beforeEach(() => {
         vi.useFakeTimers();
         vi.resetAllMocks();
+        editorState.reset();
         gitImport = new GitWorkspaceImport();
     });
 
-    function render() {
+    function render(component = GitWorkspaceFields, props = { gitImport }) {
         target = document.body.appendChild(document.createElement("div"));
-        app = mount(GitWorkspaceFields, { target, props: { gitImport } });
+        app = mount(component, { target, props });
         flushSync();
+    }
+
+    function button(label) {
+        return [...document.querySelectorAll("button")].find(
+            candidate => candidate.textContent.trim() === label,
+        );
+    }
+
+    async function startFromDialog() {
+        workspaceStore.getGitBranches.mockResolvedValue({
+            data: { branches: ["main"], defaultBranch: "main" },
+        });
+        workspaceStore.getGitPreview.mockResolvedValue({
+            data: preview(folder("", ["Saved.rdfa"])),
+        });
+        render(NewWorkspaceDialog, { showDialog: true, initialTab: Tab.GIT });
+        await vi.advanceTimersByTimeAsync(0);
+        comboBoxDriver(() => document.body).type(URL);
+        for (const label of ["Next", "Next", "Next", "Create Workspace"]) {
+            button(label).click();
+            await vi.advanceTimersByTimeAsync(0);
+        }
     }
 
     afterEach(async () => {
@@ -116,7 +143,7 @@ describe("GitWorkspaceImport", () => {
                 folder(""),
                 folder("docs"),
                 folder("profiles"),
-                folder("profiles/EQ", ["one.ttl", "two.zip"], 1),
+                folder("profiles/EQ", ["one.ttl", "two.zip", "Grid.RDFA"], 1),
                 folder("profiles/TP", ["other.zip"], 1),
             ),
         });
@@ -166,7 +193,7 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.path).toBe("profiles/EQ");
         expect(gitImport.name).toBe("EQ");
         expect(gitImport.canContinue).toBe(true);
-        expect(target.textContent).toContain("1 RDFS · 1 ZIP");
+        expect(target.textContent).toContain("1 workspace · 1 RDFS · 1 ZIP");
         expect(target.textContent).not.toContain("one.ttl");
         doubleClick(eq);
         expect(target.textContent).toContain("one.ttl");
@@ -183,6 +210,8 @@ describe("GitWorkspaceImport", () => {
         flushSync();
         expect(gitImport.step).toBe("name");
         expect(target.textContent).toContain("profiles/EQ");
+        expect(target.textContent).toContain("Grid.RDFA");
+        expect(target.textContent).toContain("Changes in those files");
         expect(gitImport.canContinue).toBe(false);
         gitImport.name = "Custom";
         expect(gitImport.canContinue).toBe(true);
@@ -200,6 +229,7 @@ describe("GitWorkspaceImport", () => {
         await gitImport.next();
         flushSync();
         expect(gitImport.path).toBe("profiles/TP");
+        expect(target.textContent).not.toContain("Changes in those files");
         expect(gitImport.name).toBe("Custom");
         flushSync(() => find('[aria-label="Edit Branch"]').click());
         expect(gitImport.step).toBe("branch");
@@ -231,24 +261,33 @@ describe("GitWorkspaceImport", () => {
     });
 
     test("start_backendRefuses_focusesTheNameAgain", async () => {
-        workspaceStore.startGitImport.mockResolvedValue({
-            error: new Error("The workspace exists."),
-        });
-        gitImport.repositoryUrl = URL;
-        gitImport.preview = preview(folder("", ["one.ttl"]));
-        await gitImport.next();
-        expect(gitImport.step).toBe("name");
-        render();
-        const started = gitImport.start();
-        flushSync();
-        const input = target.querySelector("input");
-        expect(input.disabled).toBe(true);
-        // jsdom keeps the focus on a disabled field, browsers do not.
-        input.blur();
-        await started;
+        const pending = Promise.withResolvers();
+        workspaceStore.startGitImport.mockReturnValueOnce(pending.promise);
+        await startFromDialog();
+        expect(document.querySelector('[role="dialog"] input')).toBeNull();
+
+        pending.resolve({ error: new Error("The workspace exists.") });
+        await vi.advanceTimersByTimeAsync(0);
         flushSync();
 
-        expect(document.activeElement).toBe(input);
+        expect(document.body.textContent).toContain("The workspace exists.");
+        expect(document.activeElement.labels[0].textContent).toContain(
+            "Workspace name",
+        );
+    });
+
+    test("next_multipleWorkspaceFiles_blocksOnlyThatFolder", () => {
+        gitImport.preview = preview(
+            folder("", ["Grid.rdfa", "Old.RDFA", "EQ.rdf"]),
+            folder("model", ["Model.rdfa"]),
+        );
+        render();
+        expect(gitImport.canContinue).toBe(false);
+        expect(target.textContent).toContain("multiple .rdfa files");
+
+        flushSync(() => target.querySelector('[title="model"]').click());
+        expect(gitImport.canContinue).toBe(true);
+        expect(target.querySelector('[role="alert"]')).toBeNull();
     });
 
     test("folder_manyFiles_pagesFilesBeforeNestedFolders", () => {
@@ -532,11 +571,11 @@ describe("GitWorkspaceImport", () => {
     });
 
     test("dismiss_onlyConstraintsFilesImported_opensWorkspace", async () => {
-        vi.mocked(workspaceStore.startGitImport).mockResolvedValue({
+        workspaceStore.startGitImport.mockResolvedValue({
             error: null,
             data: { jobId: "job-1" },
         });
-        vi.mocked(graphStore.getImportStatus).mockResolvedValue({
+        graphStore.getImportStatus.mockResolvedValue({
             data: {
                 state: JobState.COMPLETED,
                 files: [
@@ -551,10 +590,6 @@ describe("GitWorkspaceImport", () => {
                 },
             },
         });
-        const activate = vi
-            .spyOn(workspaceState, "activate")
-            .mockReturnValue(undefined);
-        const gitImport = new GitWorkspaceImport();
         gitImport.repositoryUrl = URL;
         gitImport.name = "CGMES-AP";
         await gitImport.start();
@@ -563,7 +598,63 @@ describe("GitWorkspaceImport", () => {
         await gitImport.dismiss();
 
         expect(workspaceStore.getWorkspaces).toHaveBeenCalledWith(true);
-        expect(activate).toHaveBeenCalledWith("CGMES-AP");
+        expect(editorState.selectedWorkspace.getValue()).toBe("CGMES-AP");
+    });
+
+    test("start_invalidWorkspace_keepsArchiveProblemsVisible", async () => {
+        const problems = ["manifest.json is missing."];
+        graphStore.getImportStatus.mockResolvedValue({
+            data: { state: JobState.FAILED, problems },
+        });
+        await gitImport.job.start("Saved", async () => ({
+            data: { jobId: "job" },
+        }));
+        await vi.runAllTimersAsync();
+
+        expect(gitImport.job.progress.problems).toEqual(problems);
+    });
+
+    test("close_pendingStart_waitsForResult", async ({ onTestFinished }) => {
+        const pending = Promise.withResolvers();
+        workspaceStore.startGitImport.mockReturnValueOnce(pending.promise);
+        const outcome = {
+            kind: OutcomeKind.WORKSPACE_IMPORTED,
+            schemaNames: [],
+        };
+        graphStore.getImportStatus
+            .mockResolvedValueOnce({
+                data: { state: JobState.CHECKING_SCHEMAS },
+            })
+            .mockResolvedValue({
+                data: { state: JobState.COMPLETED, outcome },
+            });
+
+        await startFromDialog();
+
+        const open = vi.fn();
+        const keys = ["ctrl", "i"];
+        const options = { closeDialogs: true };
+        onTestFinished(shortcutStore.register("import", keys, open, options));
+        const ctrlI = { key: "i", code: "KeyI", ctrlKey: true };
+        flushSync(() =>
+            shortcutStore.handleEvent(new KeyboardEvent("keydown", ctrlI)),
+        );
+        expect(open).not.toHaveBeenCalled();
+        expect(button("Cancel").disabled).toBe(true);
+        pending.resolve({ data: { jobId: "job" } });
+        await vi.waitFor(() =>
+            expect(document.body.textContent).toContain("Checking RDFS files"),
+        );
+        expect(document.body.textContent).not.toContain("100%");
+        expect(button("Cancel")).toBeUndefined();
+        flushSync(() => button("").click());
+        expect(graphStore.cancelImport).toHaveBeenCalledTimes(1);
+        await vi.runAllTimersAsync();
+        button("Close").click();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(editorState.selectedWorkspace.getValue()).toBe("CGMES-AP");
+        expect(editorState.selectedGraph.getValue()).toBeNull();
     });
 
     test("dismiss_cancelledWhileRunning_doesNotOpenWorkspace", async () => {

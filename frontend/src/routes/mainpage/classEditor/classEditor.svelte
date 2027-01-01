@@ -225,6 +225,8 @@
         loadingClass = false;
         if (!showDiscardSaveConfirmDialog && reactiveClass?.isModified) {
             showDiscardSaveConfirmDialog = true;
+            // Still set if the last question was closed with Escape.
+            pendingAction = null;
             workspaceOfClassToOpenNext = workspaceName;
             graphOfClassToOpenNext = schemaName;
             classToOpenNext = classUuid;
