@@ -337,6 +337,26 @@ class ImportWorkspaceFromGitServiceTest {
                 .isInstanceOf(ResourceConflictException.class);
     }
 
+    @Test
+    void importWorkspaceFromGit_onlyShaclFiles_keepsAndLinksTheWorkspaceWithTheConstraintsFiles() {
+        var shacl =
+                "@prefix sh: <http://www.w3.org/ns/shacl#> . <http://example.com/a> a sh:NodeShape .";
+
+        var jobId =
+                service(folderWith("Rules.ttl", shacl)).importWorkspaceFromGit(WORKSPACE, REQUEST);
+
+        var status = awaitFinished(jobId);
+        assertThat(status.state()).isEqualTo(JobState.COMPLETED);
+        assertThat(status.files().getFirst().constraintsFileName()).isEqualTo("Rules.ttl");
+        assertThat(database.listSchemaNames(WORKSPACE)).isEmpty();
+        assertThat(database.getGitLink(WORKSPACE).commitId()).isEqualTo("0".repeat(40));
+        try (var transaction = database.beginTransaction(WORKSPACE, ReadWrite.READ)) {
+            assertThat(transaction.constraintsFiles().values())
+                    .singleElement()
+                    .satisfies(file -> assertThat(file.text()).isEqualTo(shacl));
+        }
+    }
+
     private ImportWorkspaceFromGitService service(GitRepositoryPort gitRepositoryPort) {
         return new ImportWorkspaceFromGitService(
                 previews,

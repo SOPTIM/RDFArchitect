@@ -352,14 +352,15 @@ export class GitWorkspaceImport {
 
     /**
      * Opens a completed import. A saved workspace can be empty, while a schema import
-     * keeps the workspace only if it imported at least one schema.
+     * keeps the workspace only if it imported at least one schema or constraints file.
      */
     async dismiss() {
         const result = await this.job.dismiss();
         if (
             result?.state === JobState.COMPLETED &&
             (result.outcomeKind === OutcomeKind.WORKSPACE_IMPORTED ||
-                result.importedSchemaNames.length > 0)
+                result.importedSchemaNames.length > 0 ||
+                result.importedConstraintsFileNames.length > 0)
         ) {
             await workspaceStore.getWorkspaces(true);
             openImportedWorkspace(

@@ -141,11 +141,15 @@
 
     /**
      * Ends the dialog's part in the current import and opens what it imported either way: a
-     * cancelled import keeps the graphs it already wrote.
+     * cancelled import keeps the files it already stored.
      */
     async function dismissImport() {
         const result = await job.dismiss();
-        if (result && result.importedSchemaNames.length > 0) {
+        if (
+            result &&
+            (result.importedSchemaNames.length > 0 ||
+                result.importedConstraintsFileNames.length > 0)
+        ) {
             openImportedWorkspace(
                 result.workspaceName,
                 result.importedSchemaNames,

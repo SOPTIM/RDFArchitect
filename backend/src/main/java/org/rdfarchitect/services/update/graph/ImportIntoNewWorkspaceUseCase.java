@@ -39,9 +39,9 @@ public interface ImportIntoNewWorkspaceUseCase {
      * The files read from a source.
      *
      * @param files the graph files to import
-     * @param onWorkspaceKept called with the workspace name once the import stored a schema and was
-     *     not cancelled, before the job reports its end. Not called if the workspace existed before
-     *     the job wrote to it
+     * @param onWorkspaceKept called with the workspace name once the import stored a schema or a
+     *     constraints file and was not cancelled, before the job reports its end. Not called if the
+     *     workspace existed before the job wrote to it
      */
     record SourceFiles(List<MultipartFile> files, Consumer<String> onWorkspaceKept)
             implements ImportSource {}
@@ -67,7 +67,7 @@ public interface ImportIntoNewWorkspaceUseCase {
     /**
      * Starts a job to import a saved workspace or individual graph files into a new workspace. A
      * saved workspace is imported atomically. Individual graph files are kept only if the import
-     * stores at least one schema and completes without cancellation.
+     * stores at least one schema or constraints file and completes without cancellation.
      *
      * @param workspaceName the name of the new workspace, which must not exist yet
      * @param source reads the files while the job is in the state {@code READING_SOURCE}

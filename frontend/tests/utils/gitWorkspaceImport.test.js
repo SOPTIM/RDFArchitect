@@ -570,6 +570,37 @@ describe("GitWorkspaceImport", () => {
         expect(gitImport.branch).toBe("release");
     });
 
+    test("dismiss_onlyConstraintsFilesImported_opensWorkspace", async () => {
+        workspaceStore.startGitImport.mockResolvedValue({
+            error: null,
+            data: { jobId: "job-1" },
+        });
+        graphStore.getImportStatus.mockResolvedValue({
+            data: {
+                state: JobState.COMPLETED,
+                files: [
+                    {
+                        state: FileState.IMPORTED,
+                        constraintsFileName: "EQ-SHACL.ttl",
+                    },
+                ],
+                outcome: {
+                    kind: OutcomeKind.GRAPHS_IMPORTED,
+                    constraintsFileNames: ["EQ-SHACL.ttl"],
+                },
+            },
+        });
+        gitImport.repositoryUrl = URL;
+        gitImport.name = "CGMES-AP";
+        await gitImport.start();
+        await vi.runAllTimersAsync();
+
+        await gitImport.dismiss();
+
+        expect(workspaceStore.getWorkspaces).toHaveBeenCalledWith(true);
+        expect(editorState.selectedWorkspace.getValue()).toBe("CGMES-AP");
+    });
+
     test("start_invalidWorkspace_keepsArchiveProblemsVisible", async () => {
         const problems = ["manifest.json is missing."];
         graphStore.getImportStatus.mockResolvedValue({

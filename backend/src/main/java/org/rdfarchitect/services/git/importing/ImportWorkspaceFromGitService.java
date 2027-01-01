@@ -77,7 +77,7 @@ public class ImportWorkspaceFromGitService implements ImportWorkspaceFromGitUseC
         if (folder.files().isEmpty()) {
             throw new GitImportException(
                     Problem.NO_IMPORTABLE_FILES,
-                    "The folder \"%s\" holds no RDFS files, zip archives or .rdfa workspace files. Subfolders are not searched."
+                    "The folder \"%s\" holds no RDFS files, SHACL files, zip archives or .rdfa workspace files. Subfolders are not searched."
                             .formatted(folder.path().isEmpty() ? "/" : folder.path()));
         }
         var archives =

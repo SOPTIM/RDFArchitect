@@ -4,7 +4,7 @@ title: Importing
 
 # Importing
 
-Bring schemas into a workspace: from RDFS files, from a Git repository, or from an Enterprise Architect model.
+Bring schemas and constraints files into a workspace: from RDFS and SHACL files, from a Git repository, or from an Enterprise Architect model.
 
 Each imported profile becomes one [schema](/concepts#schema). How CGMES releases and Network Code Profiles are usually split into workspaces and schemas: [Typical setup](/concepts#typical-setup). The RDFS and XMI imports are in **File > Import**. Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 
@@ -18,6 +18,8 @@ Other imports have their own pages: constraints files in [SHACL](/user-guide/sha
 
 - RDF/XML (`.rdf`), Turtle (`.ttl`), N-Triples (`.nt`). CGMES and ENTSO-E releases ship as RDF/XML and import as they are.
 - Several files at once, or a `.zip` archive. Every schema file in the archive, also in subfolders, becomes a schema of its own.
+- SHACL files, on their own or among the others. They become constraints files ([below](#shacl-files)).
+- Turtle and N-Triples files must be UTF-8. Others are listed as failed.
 - Folders cannot be imported; pack them into a `.zip`.
 
 **Behavior:**
@@ -46,7 +48,7 @@ Some vocabularies, such as DatasetMetadata, name the class of a property through
 
 ## Import a workspace from Git {#git-import}
 
-Create a new workspace from a saved workspace file or the schemas in a Git folder. Open the wizard from any of these locations.
+Create a new workspace from a saved workspace file or the RDFS and SHACL files in a Git folder. Open the wizard from any of these locations.
 
 - **Workspace from Git** in the **New Workspace** dialog (**+** next to the workspace tabs)
 - **File > Import > Workspace from Git...**
@@ -80,7 +82,7 @@ A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape*
 - Matching graphs need no message. An `rdf:XMLLiteral` comment matches an `xsd:string` comment if their text, including any XML markup, is identical. Differences in whitespace and language tags still count.
 - If only the `Package_` prefix differs in package names or labels, the summary shows an information note. Other differences and missing, unreadable, ambiguous or not comparable files produce warnings. The saved schema is kept in every case.
 - If the folder contains several workspace files, choose another folder or move each workspace into its own folder in Git.
-- If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
+- If the folder has no workspace file, RDFArchitect imports the [RDFS files and ZIP archives](#rdfs-import) directly in that folder and asks about any [prefix conflicts](/user-guide/namespaces#prefix-conflicts). SHACL files become [constraints files](#shacl-files).
 
 **Access and import**
 
@@ -90,7 +92,7 @@ A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape*
 - Closing the dialog requests cancellation, even while the import is starting. The dialog stays open until the result is available. Shortcuts cannot open a second dialog during this time.
 - When **Checking RDFS files** appears, the workspace is already imported. You can no longer cancel. Review the results and choose **Close** to open the workspace.
 - You can rename or delete a workspace imported from a `.rdfa` file once the comparison finishes.
-- A saved workspace can be empty. An import of individual schemas must complete with at least one schema.
+- A saved workspace can be empty. An import of individual files must complete with at least one schema or constraints file.
 - All supported files in the selected folder count toward the [Git import size limit](/admin-guide/configuration#git-import), including files skipped during comparison.
 
 **Errors** that prevent workspace creation appear in the dialog.
@@ -106,6 +108,26 @@ A click outside the dialog does not close it. Use **Cancel**, **X** or **Escape*
 - the repository is too large, or fetching it takes too long. The limits are set by the server administrator ([Git import](/admin-guide/configuration#git-import)).
 
 Git submodules are not followed. For a repository whose profiles are in submodules, such as `entsoe/application-profiles-library`, enter the URL of the submodule repository instead.
+
+## SHACL files among the imported files {#shacl-files}
+
+The RDFS import and the [Git import](#git-import) of a folder without a workspace file decide by the content of a file, not by its name, what it becomes:
+
+| Content | Becomes |
+| --- | --- |
+| Classes, properties, packages or anything else with an RDFS or OWL type, except the `owl:Ontology` header | a schema |
+| SHACL | a [constraints file](/user-guide/shacl) of the workspace |
+| Both | a schema and a constraints file, each with the whole content |
+| Neither, but a profile description (`prof:Profile`), such as `CGMES-EQ-PROF.rdf` | a constraints file |
+| Neither, but the SHACL prefix is declared, for example a file that only imports other SHACL files | a constraints file |
+| Neither | a schema |
+
+- A constraints file is named after its file, with the extension `.ttl`. A name entered for the schema does not apply to it. A name already taken gets a number appended; no constraints file is replaced.
+- Turtle is stored as written, other formats are converted to Turtle.
+- Turtle with SHACL or a profile description that does not parse is stored as a constraints file and reported as a warning with the line of the error. If schema content was found before the error, or in any other format, the file is not imported.
+- Constraints files keep their own prefixes and are not part of [prefix conflicts](/user-guide/namespaces#prefix-conflicts).
+- The result names the number of schemas and constraints files and says for each file what it became.
+- One import is one undo step.
 
 ## Drop files onto the editor {#drop-files}
 

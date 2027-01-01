@@ -153,6 +153,11 @@ class ImportJob implements GraphImportListener {
     }
 
     @Override
+    public synchronized void storedAsConstraintsFile(int index, String constraintsFileName) {
+        fileAt(index).constraintsFileName = constraintsFileName;
+    }
+
+    @Override
     public synchronized void failed(int index, String reason) {
         finished(index, Outcome.FAILED, null);
         fileAt(index).reason = reason;
@@ -302,6 +307,9 @@ class ImportJob implements GraphImportListener {
                                                             && file.schemaName != null,
                                             file -> file.schemaName),
                                     fileNamesWhere(
+                                            file -> file.constraintsFileName != null,
+                                            file -> file.constraintsFileName),
+                                    fileNamesWhere(
                                             file -> file.state == FileState.FAILED,
                                             file -> file.plannedImport.fileName()),
                                     List.of());
@@ -358,6 +366,7 @@ class ImportJob implements GraphImportListener {
         private final PlannedImport plannedImport;
         private FileState state = FileState.PENDING;
         private String schemaName;
+        private String constraintsFileName;
         private String reason;
         private long done;
         private long total;
@@ -375,7 +384,8 @@ class ImportJob implements GraphImportListener {
                     schemaName,
                     done,
                     total,
-                    reason);
+                    reason,
+                    constraintsFileName);
         }
     }
 }

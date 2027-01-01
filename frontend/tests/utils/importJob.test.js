@@ -97,6 +97,7 @@ describe("ImportJobRunner", () => {
             state: JobState.COMPLETED,
             outcomeKind: OutcomeKind.WORKSPACE_IMPORTED,
             importedSchemaNames: ["http://example.org/core"],
+            importedConstraintsFileNames: [],
         });
         expect(runner.progress).toBeNull();
     });
@@ -144,6 +145,7 @@ describe("ImportJobRunner", () => {
             state: JobState.COMPLETED,
             outcomeKind: OutcomeKind.WORKSPACE_IMPORTED,
             importedSchemaNames: ["http://example.org/core"],
+            importedConstraintsFileNames: [],
         });
     });
 

@@ -25,9 +25,10 @@ import java.util.UUID;
 public interface ImportWorkspaceFromGitUseCase {
 
     /**
-     * Starts a job to open a folder's single workspace file or import its schemas if there is no
-     * workspace file. The job links the workspace to the imported revision and reports any
-     * differences between the saved schemas and their RDFS exports. The token is not stored.
+     * Starts a job to open a folder's single workspace file or import its schemas and SHACL files
+     * if there is no workspace file. The job links the workspace to the imported revision and
+     * reports any differences between the saved schemas and their RDFS exports. The token is not
+     * stored.
      *
      * @param workspaceName the name of the new workspace
      * @param request the repository, branch, folder and preview ID or token to read the files with

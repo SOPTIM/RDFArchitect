@@ -22,6 +22,7 @@ import { workspaceState } from "$lib/workspaceState.svelte.js";
 
 import {
     ImportProgress,
+    importedConstraintsFileNamesOf,
     importedSchemaNamesOf,
 } from "./importProgress.svelte.js";
 import { ImportStatusPoller } from "./importStatusPoller.js";
@@ -221,7 +222,8 @@ export class ImportJobRunner {
      * Ends the dialog's part in the current import: cancels it while it still runs and forgets
      * it. Cancelling only stops the job where it is, so what it already wrote is still reported.
      *
-     * @returns {Promise<{workspaceName: string, state: string, outcomeKind: string|null, importedSchemaNames: string[]}|null>}
+     * @returns {Promise<{workspaceName: string, state: string, outcomeKind: string|null,
+     *     importedSchemaNames: string[], importedConstraintsFileNames: string[]}|null>}
      *     how the import ended, `null` if there was none
      */
     async dismiss() {
@@ -244,6 +246,9 @@ export class ImportJobRunner {
         let importedSchemaNames = progress.finished
             ? progress.importedSchemaNames
             : importedSchemaNamesOf({ files: progress.files });
+        let importedConstraintsFileNames = progress.finished
+            ? progress.importedConstraintsFileNames
+            : importedConstraintsFileNamesOf({ files: progress.files });
         if (!progress.finished) {
             progress.cancel();
             if (workspaceName && jobId) {
@@ -258,10 +263,18 @@ export class ImportJobRunner {
                     state = data.state;
                     outcomeKind = data.outcome?.kind ?? null;
                     importedSchemaNames = importedSchemaNamesOf(data);
+                    importedConstraintsFileNames =
+                        importedConstraintsFileNamesOf(data);
                 }
             }
         }
-        return { workspaceName, state, outcomeKind, importedSchemaNames };
+        return {
+            workspaceName,
+            state,
+            outcomeKind,
+            importedSchemaNames,
+            importedConstraintsFileNames,
+        };
     }
 
     /**

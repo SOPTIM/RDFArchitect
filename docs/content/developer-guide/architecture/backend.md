@@ -120,7 +120,7 @@ Schema files (`GraphBulkContentRESTController`), Enterprise Architect XMI (`XmiI
 - The frontend polls `GET api/workspaces/{workspaceName}/imports/{jobId}` (`lib/utils/importJob.svelte.js`).
 - `PUT .../{jobId}/prefix-resolutions` answers contested namespace prefixes, `DELETE .../{jobId}` cancels.
 - A cancelled file import keeps the schemas stored so far; a cancelled package import stores nothing.
-- Git import (`ImportIntoNewWorkspaceUseCase`) selects the import type after reading the folder. A workspace file is imported atomically and can hold zero schemas. A schema import keeps the new workspace only if it completes and stores at least one schema.
+- Git import (`ImportIntoNewWorkspaceUseCase`) selects the import type after reading the folder. A workspace file is imported atomically and can hold zero schemas. A schema import keeps the new workspace only if it completes and stores at least one schema or constraints file.
 
 ```mermaid
 stateDiagram-v2
