@@ -102,6 +102,31 @@ class PrefixScannerTest {
     }
 
     @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "rdfs:Datatype",
+                "owl:AnnotationProperty",
+                "owl:FunctionalProperty",
+                "owl:DeprecatedClass"
+            })
+    void scan_schemaTypeNextToAShape_holdsBoth(String type) {
+        var turtle =
+                """
+                @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+                @prefix owl:  <http://www.w3.org/2002/07/owl#> .
+                @prefix sh:   <http://www.w3.org/ns/shacl#> .
+                @prefix ex:   <http://example.com/> .
+                ex:o a owl:Ontology .
+                ex:S a sh:NodeShape .
+                ex:x a %s .
+                """
+                        .formatted(type);
+
+        assertThat(PrefixScanner.scan("file.ttl", file("file.ttl", turtle)).content())
+                .isEqualTo(Content.SCHEMA_AND_CONSTRAINTS);
+    }
+
+    @ParameterizedTest
     @CsvSource({
         "ex:A a rdfs:Class ., SCHEMA",
         "{ ex:A a rdfs:Class . }, SCHEMA",

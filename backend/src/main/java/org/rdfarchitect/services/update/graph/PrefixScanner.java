@@ -36,7 +36,6 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Reads the namespace prefixes a file declares, and whether it holds a schema or constraints,
@@ -102,15 +101,6 @@ final class PrefixScanner {
 
     private static final class Collector extends StreamRDFBase {
 
-        private static final Set<String> SCHEMA_TYPES =
-                Set.of(
-                        RDFS.Class.getURI(),
-                        RDF.Property.getURI(),
-                        OWL2.Class.getURI(),
-                        OWL2.ObjectProperty.getURI(),
-                        OWL2.DatatypeProperty.getURI(),
-                        CIMS.classCategory.getURI());
-
         /** The type of a profile in a PROF file, which lists the SHACL files of the profile. */
         private static final String PROFILE_TYPE = "http://www.w3.org/ns/dx/prof/Profile";
 
@@ -130,10 +120,18 @@ final class PrefixScanner {
             constraints |= triple.getPredicate().getURI().startsWith(SHACL.getURI());
             if (triple.getPredicate().equals(RDF.type.asNode()) && triple.getObject().isURI()) {
                 var type = triple.getObject().getURI();
-                schema |= SCHEMA_TYPES.contains(type);
+                schema |= isSchemaType(type);
                 constraints |= type.startsWith(SHACL.getURI());
                 profile |= type.equals(PROFILE_TYPE);
             }
+        }
+
+        /** Leaves out the type of an ontology header, which SHACL files have too. */
+        private static boolean isSchemaType(String type) {
+            return type.equals(RDF.Property.getURI())
+                    || type.equals(CIMS.classCategory.getURI())
+                    || type.startsWith(RDFS.getURI())
+                    || (type.startsWith(OWL2.getURI()) && !type.equals(OWL2.Ontology.getURI()));
         }
 
         /**

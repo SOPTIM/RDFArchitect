@@ -115,7 +115,7 @@ The RDFS import and the [Git import](#git-import) of a folder without a workspac
 
 | Content | Becomes |
 | --- | --- |
-| Classes, properties or packages | a schema |
+| Classes, properties, packages or anything else with an RDFS or OWL type, except the `owl:Ontology` header | a schema |
 | SHACL | a [constraints file](/user-guide/shacl) of the workspace |
 | Both | a schema and a constraints file, each with the whole content |
 | Neither, but a profile description (`prof:Profile`), such as `CGMES-EQ-PROF.rdf` | a constraints file |
