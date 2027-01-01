@@ -104,6 +104,7 @@ On the [constraints page](#page), the editor knows the terms of all schemas of t
   - Elsewhere, for example in a comment or after a prefix the file does not declare, it offers the words of the file.
 - **Hover** over a prefixed name or an IRI in `<…>` shows the label, the comment, the kind and the schemas that declare the term.
 - Terms of `rdf:`, `rdfs:` and `owl:` have neither completion nor hover, unless a schema declares them.
+- Names with a prefix that the file declares with different namespaces, also in the SPARQL of a constraint, have neither completion nor hover.
 - Labels and comments are shown as plain text, without HTML markup or links.
 - Both follow changes to the schemas and namespaces, also through undo, redo and restore. Unsaved edits of the class editor count once they are saved.
 - Read-only workspaces have hover, but no completion.

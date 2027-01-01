@@ -73,6 +73,19 @@ const IRI_OR_NAME =
 /** A local name that needs no escaping after a prefix. */
 const PLAIN_LOCAL_NAME = /^[\p{L}\p{N}_](?:[\p{L}\p{N}_.-]*[\p{L}\p{N}_-])?$/u;
 
+/** An IRI or a string, which may hold a `#`, or a `#` that starts a comment. */
+const IRI_STRING_OR_HASH = /<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#/g;
+/** An HTML tag with its name, such as `br` or `/p`. */
+const HTML_TAG = /<(\/?[a-z][a-z\d]*)(?:\s[^<>]*)?\/?>/gi;
+/** What a tag becomes in plain text; the others become nothing. */
+const TEXT_OF_TAG = new Map([
+    ["li", "\n• "],
+    ["br", "\n"],
+    ["/p", "\n"],
+    ["/ul", "\n"],
+    ["/ol", "\n"],
+]);
+
 const NOTHING = { suggestions: [] };
 
 /** @type {WeakMap<object, LanguageContext>} */
@@ -232,9 +245,7 @@ export function registerTurtleLanguageFeatures(monaco, languageId) {
 
 /** Whether a line that ends here ends in a comment, not counting `#` in IRIs and strings. */
 function endsInComment(before) {
-    return before
-        .replace(/<[^<>\s]*>|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "")
-        .includes("#");
+    return before.match(IRI_STRING_OR_HASH)?.includes("#") ?? false;
 }
 
 /**
@@ -244,7 +255,8 @@ function endsInComment(before) {
  * or removes lines, or changes a line that is or was a declaration.
  *
  * @param {object} model the Monaco text model
- * @returns {Map<string, string>} the namespaces by prefix without colon
+ * @returns {Map<string, string | null>} the namespaces by prefix without colon, null for a prefix
+ *     declared with different namespaces
  */
 function declaredPrefixes(model) {
     const known = knownPrefixes.get(model);
@@ -259,9 +271,13 @@ function declaredPrefixes(model) {
         null,
         true,
     );
-    const prefixes = new Map(
-        found.map(({ matches: [, prefix, namespace] }) => [prefix, namespace]),
-    );
+    const prefixes = new Map();
+    for (const { matches } of found) {
+        const [, prefix, namespace] = matches;
+        const agrees =
+            !prefixes.has(prefix) || prefixes.get(prefix) === namespace;
+        prefixes.set(prefix, agrees ? namespace : null);
+    }
     const lines = new Set(found.map(({ range }) => range.startLineNumber));
     knownPrefixes.set(model, prefixes);
     const listener = model.onDidChangeContent(({ changes, isFlush }) => {
@@ -324,11 +340,15 @@ function plainText(comment) {
     if (!comment) {
         return "";
     }
+    // The split puts the name of each tag between the texts around it.
     const withoutTags = comment
-        .replace(/<li(?:\s[^<>]*)?>/gi, "\n• ")
-        .replace(/<(?:br|\/p|\/ul|\/ol)(?:\s[^<>]*)?\/?>/gi, "\n")
-        .replace(/<\/?[a-z][a-z\d]*(?:\s[^<>]*)?\/?>/gi, "")
-        .replaceAll("<", "&lt;");
+        .split(HTML_TAG)
+        .map((part, index) =>
+            index % 2 === 0
+                ? part.replaceAll("<", "&lt;")
+                : (TEXT_OF_TAG.get(part.toLowerCase()) ?? ""),
+        )
+        .join("");
     // A parsed document runs no scripts and loads nothing. Only the entities are left to decode.
     return new DOMParser()
         .parseFromString(withoutTags, "text/html")

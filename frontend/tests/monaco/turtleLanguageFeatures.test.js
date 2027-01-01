@@ -91,7 +91,7 @@ function modelOf(text) {
 /** Completes at the `|` in the last line of a text. */
 function complete(text, languageContext = context) {
     const line = text.split("\n").at(-1);
-    const model = modelOf(text.replace("|", ""));
+    const model = modelOf(text.replaceAll("|", ""));
     setLanguageContext(model, languageContext);
     return completion.provideCompletionItems(model, {
         lineNumber: text.split("\n").length,
@@ -105,7 +105,7 @@ function completedNames(line) {
 
 /** Hovers the character after the `|` in a line. */
 function hoverAt(line, languageContext = context) {
-    const model = modelOf(`${HEADER}${line.replace("|", "")}`);
+    const model = modelOf(`${HEADER}${line.replaceAll("|", "")}`);
     setLanguageContext(model, languageContext);
     return hover.provideHover(model, {
         lineNumber: HEADER.split("\n").length,
@@ -210,9 +210,42 @@ test.each(["cim:Unknown|Term", "wo|rd", "unknown:Bre|aker", "cim:Breaker |"])(
     },
 );
 
+test.each([
+    {
+        name: "anotherNamespace",
+        namespaces: [SH],
+        hovers: false,
+        completed: [],
+    },
+    {
+        name: "anotherNamespaceAndTheFirstAgain",
+        namespaces: [SH, CIM],
+        hovers: false,
+        completed: [],
+    },
+    {
+        name: "theSameNamespace",
+        namespaces: [CIM],
+        hovers: true,
+        completed: ["c:Breaker", "c:Switch.open"],
+    },
+])(
+    "provideHoverAndCompletionItems_prefixDeclaredAgainWith_$name",
+    ({ namespaces, hovers, completed }) => {
+        const again = namespaces.map(iri => `@prefix c: <${iri}> .`).join("\n");
+        const names = ["ex:S sh:path |c:Breaker .", "ex:S sh:path |c:path ."];
+
+        const shown = names.map(line => hoverAt(`${line}\n${again}`));
+
+        expect(shown.map(Boolean)).toEqual([hovers, false]);
+        expect(completedNames(`${again}\nex:S sh:path c:|`)).toEqual(completed);
+    },
+);
+
 test("provideHover_commentWithMarkup_escapesIt", () => {
     const comment =
         '<img src=x onerror="alert(1)"><script>alert(2)</script>' +
+        "<scr<script>ipt>alert(3)</scr</script>ipt>" +
         "[run](command:x) ![](https://example.org/x.png) &lt;b&gt; p<max";
     const unsafe = {
         ...context,
@@ -225,6 +258,6 @@ test("provideHover_commentWithMarkup_escapesIt", () => {
 
     expect(title.value).toBe(String.raw`**cim\:X** \(\[l\]\(command\:y\)\)`);
     expect(body).toEqual({
-        value: String.raw`alert\(2\)\[run\]\(command\:x\) \!\[\]\(https\:\/\/example\.org\/x\.png\) \<b\> p\<max`,
+        value: String.raw`alert\(2\)\<script\>alert\(3\)\<\/script\>\[run\]\(command\:x\) \!\[\]\(https\:\/\/example\.org\/x\.png\) \<b\> p\<max`,
     });
 });
