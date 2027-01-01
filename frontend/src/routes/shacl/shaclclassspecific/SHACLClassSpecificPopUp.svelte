@@ -17,6 +17,7 @@
 
 <script>
     import { getShaclRelatedToClass } from "$lib/api/generated/index.ts";
+    import { asyncValue } from "$lib/asyncValue.svelte.js";
     import ButtonControl from "$lib/components/ButtonControl.svelte";
     import ActionDialog from "$lib/dialog/ActionDialog.svelte";
     import { ClassType, editorState } from "$lib/sharedState.svelte.js";
@@ -34,65 +35,22 @@
         showDialog = $bindable(),
     } = $props();
 
-    let defaultShacl = () => ({
-        namespaces: "",
-        nodeShapes: [],
-        propertyShapes: [],
-        derivedPropertyShapes: [],
-    });
+    /** The SHACL shapes of the class, loaded each time the dialog opens. */
+    const shacl = asyncValue(
+        () => (showDialog ? reactiveClass.uuid.value : null),
+        fetchShacl,
+    );
 
-    /** One entry per constraints file that mentions the class. */
-    let fileGroups = $state([]);
-    let generatedShacl = $state(defaultShacl());
     let showGeneratedShacl = $state(false);
-    let fetchKey = $state(0);
-    /** "loading", "loaded" or "failed". */
-    let loadStatus = $state("loading");
-    /** Counts the fetches, so that only the latest one changes what is shown. */
-    let latestFetch = 0;
 
-    function onOpen() {
-        fetchShacl();
-    }
-
-    function onClose() {
-        latestFetch++;
-        fileGroups = [];
-        generatedShacl = defaultShacl();
-        fetchKey = 0;
-        loadStatus = "loading";
-    }
-
-    /**
-     * fetches the SHACL rules for the selected class.
-     */
-    async function fetchShacl() {
-        const request = ++latestFetch;
-        loadStatus = "loading";
-        let result;
-        try {
-            result = await getShaclRelatedToClass({
-                path: {
-                    workspaceName: workspaceName,
-                    schemaName: schemaName,
-                    classUUID: reactiveClass.uuid.value,
-                },
-            });
-        } catch (error) {
-            result = { error };
+    async function fetchShacl(classUUID) {
+        const { data, error } = await getShaclRelatedToClass({
+            path: { workspaceName, schemaName, classUUID },
+        });
+        if (error) {
+            throw error;
         }
-        if (request !== latestFetch) {
-            return;
-        }
-        if (result.error) {
-            console.warn("Failed to fetch SHACL:", result.error);
-            loadStatus = "failed";
-            return;
-        }
-        fileGroups = result.data.custom;
-        generatedShacl = result.data.generated;
-        fetchKey++;
-        loadStatus = "loaded";
+        return data;
     }
 
     function goToClass(classUUID) {
@@ -108,8 +66,6 @@
 
 <ActionDialog
     bind:showDialog
-    {onOpen}
-    {onClose}
     size="w-3/5 h-4/5"
     title={`Constraints (SHACL) for: "${reactiveClass.label.value}"`}
     primaryLabel={null}
@@ -150,21 +106,22 @@
                             () => (showDialog = false),
                         )}
                 >
-                    {#key fetchKey}
-                        {#if loadStatus !== "loaded"}
-                            <ConstraintsLoadStatus status={loadStatus} />
+                    {#key shacl.current}
+                        {#if !shacl.current}
+                            <ConstraintsLoadStatus failed={shacl.failed} />
                         {:else if showGeneratedShacl}
+                            {@const generated = shacl.current.generated}
                             <SHACLShapeTtlRenderer
-                                namespaces={generatedShacl.namespaces}
-                                nodeShapesList={generatedShacl.nodeShapes}
-                                propertyShapesWrapperList={generatedShacl.propertyShapes}
-                                derivedPropertyShapesWrapperList={generatedShacl.derivedPropertyShapes}
+                                namespaces={generated.namespaces}
+                                nodeShapesList={generated.nodeShapes}
+                                propertyShapesWrapperList={generated.propertyShapes}
+                                derivedPropertyShapesWrapperList={generated.derivedPropertyShapes}
                             />
                         {:else}
                             <p class="font-semibold">
                                 Files that mention "{reactiveClass.label.value}"
                             </p>
-                            {#each fileGroups as group (group.fileId)}
+                            {#each shacl.current.files as group (group.fileId)}
                                 <div class="mt-2">
                                     <FileLineLink
                                         fileId={group.fileId}

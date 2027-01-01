@@ -1,0 +1,107 @@
+/*
+ *    Copyright (c) 2024-2026 SOPTIM AG
+ *
+ *    Licensed under the Apache License, Version 2.0 (the "License");
+ *    you may not use this file except in compliance with the License.
+ *    You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *    Unless required by applicable law or agreed to in writing, software
+ *    distributed under the License is distributed on an "AS IS" BASIS,
+ *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *    See the License for the specific language governing permissions and
+ *    limitations under the License.
+ *
+ */
+
+package org.rdfarchitect.services.archive;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.rdfarchitect.services.archive.ArchiveFiles.assertContainsEverythingOf;
+import static org.rdfarchitect.services.archive.ArchiveFiles.unzip;
+
+import org.apache.jena.query.ReadWrite;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.rdfarchitect.config.AppVersionResolver;
+import org.rdfarchitect.config.SchemaConfig;
+import org.rdfarchitect.context.SessionContext;
+import org.rdfarchitect.database.ConstraintsFile;
+import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.inmemory.InMemoryDatabaseAdapter;
+import org.rdfarchitect.database.inmemory.InMemoryDatabaseImpl;
+import org.rdfarchitect.models.git.GitLink;
+import org.rdfarchitect.services.archive.exporting.ExportWorkspaceService;
+import org.rdfarchitect.services.archive.importing.ImportWorkspaceService;
+import org.rdfarchitect.services.archive.importing.ImportWorkspaceUseCase;
+import org.rdfarchitect.services.update.graph.ImportProgressListener;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.UUID;
+
+/** Every release has to import this archive: never regenerate it. Deleting this test drops 1.2. */
+class WorkspaceArchiveFormat12CompatibilityTest {
+
+    private static final String ARCHIVE = "workspace-format-1.2.rdfa";
+    private static final String HEADER = "61970-600-2_Header-AP-Voc-RDFS2020";
+    private static final GitLink GIT_LINK =
+            new GitLink(
+                    "https://git.example.com/profiles.git",
+                    "main",
+                    "rdfs",
+                    "0123456789abcdef0123456789abcdef01234567");
+
+    private DatabasePort databasePort;
+    private byte[] archive;
+
+    @BeforeEach
+    void setUp() {
+        SessionContext.setSessionId(UUID.randomUUID().toString());
+        databasePort = new InMemoryDatabaseAdapter(new InMemoryDatabaseImpl(new SchemaConfig()));
+        try (var in = getClass().getResourceAsStream(ARCHIVE)) {
+            archive = in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @AfterEach
+    void tearDown() {
+        SessionContext.clear();
+    }
+
+    @Test
+    void importWorkspace_formatOneTwoArchive_keepsEverythingWithoutNotices() {
+        var result = importArchive();
+        var reexported =
+                new ExportWorkspaceService(databasePort, new AppVersionResolver("test"))
+                        .exportWorkspace("imported");
+
+        assertThat(result.notices()).isEmpty();
+        assertThat(result.importedSchemaNames()).containsExactly(HEADER);
+        assertThat(databasePort.getGitLink("imported")).isEqualTo(GIT_LINK);
+        assertThat(constraintsFiles("imported"))
+                .extracting(ConstraintsFile::getName, file -> file.getParseError() == null)
+                .containsExactlyInAnyOrder(
+                        tuple(HEADER + "-shacl.ttl", true), tuple("draft.ttl", false));
+        assertContainsEverythingOf(unzip(archive), unzip(reexported));
+    }
+
+    private List<ConstraintsFile> constraintsFiles(String workspaceName) {
+        try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.READ)) {
+            return List.copyOf(transaction.constraintsFiles().values());
+        }
+    }
+
+    private ImportWorkspaceUseCase.WorkspaceImportResult importArchive() {
+        return new ImportWorkspaceService(databasePort)
+                .importWorkspace(
+                        "imported", new ByteArrayInputStream(archive), ImportProgressListener.NOOP);
+    }
+}

@@ -17,6 +17,7 @@
 
 package org.rdfarchitect.services.archive;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 
@@ -28,4 +29,6 @@ public record WorkspaceArchiveManifest(
         @JsonSetter(nulls = Nulls.SET) String exportedAt,
         @JsonSetter(nulls = Nulls.SET) String name,
         boolean readOnly,
-        List<String> schemas) {}
+        List<String> schemas,
+        @JsonSetter(nulls = Nulls.SET) @JsonInclude(JsonInclude.Include.NON_NULL)
+                ArchivedGitLink git) {}

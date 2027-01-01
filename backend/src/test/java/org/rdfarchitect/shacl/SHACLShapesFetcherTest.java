@@ -28,6 +28,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Set;
+
 class SHACLShapesFetcherTest {
 
     private static final String SHAPE_URI = "http://ex.org/shapes#Line.length-datatype";
@@ -65,6 +67,41 @@ class SHACLShapesFetcherTest {
                 new SHACLShapesFetcher(shapes).getPropertyShape(shapes.getResource("urn:Shape"));
 
         assertThat(shape.getTriples()).contains("rdf:rest").contains("\"a\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "ex:A.b                                                            | true",
+                "[ sh:inversePath ex:B.a ]                                         | true",
+                "( ex:A.b rdf:type )                                               | true",
+                "[ sh:alternativePath ( ex:A.c ex:A.b ) ]                          | true",
+                "[ sh:alternativePath ( [ sh:inversePath ex:B.c ] [ sh:inversePath ex:B.a ] ) ]"
+                        + " | true",
+                "[ sh:alternativePath ( ex:A.c [ sh:inversePath ex:B.c ] ) ]       | false",
+                "[ sh:inversePath ex:A.b ]                                         | false",
+            })
+    void getPropertyShapesOfProperty_pathForm_findsTheShapeIfThePathReachesTheProperty(
+            String path, boolean found) {
+        var shapes =
+                RDFParser.fromString(
+                                """
+                                PREFIX sh:  <http://www.w3.org/ns/shacl#>
+                                PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+                                PREFIX ex:  <http://ex.org/cim#>
+                                <urn:Shape> sh:path %s ; sh:minCount 1 .
+                                """
+                                        .formatted(path),
+                                Lang.TURTLE)
+                        .toModel();
+
+        var propertyShapes =
+                new SHACLShapesFetcher(shapes)
+                        .getPropertyShapesOfProperty(
+                                "http://ex.org/cim#A.b", Set.of("http://ex.org/cim#B.a"));
+
+        assertThat(propertyShapes).hasSize(found ? 1 : 0);
     }
 
     @ParameterizedTest

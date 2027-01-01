@@ -17,10 +17,22 @@
 
 <script>
     import InfoTooltip from "$lib/components/InfoTooltip.svelte";
-    import PackageTreeSelect from "$lib/components/PackageTreeSelect.svelte";
+    import TreeChevron from "$lib/components/TreeChevron.svelte";
+    import TreeSelect from "$lib/components/TreeSelect.svelte";
     import XmiDiagramRow from "$lib/components/XmiDiagramRow.svelte";
     import XmiSchemaSummary from "$lib/components/XmiSchemaSummary.svelte";
-    import { withoutWrapper } from "$lib/utils/packageTree.js";
+    import {
+        describeSize,
+        groupState,
+        hasOwnRow,
+        isSchema,
+        ownRowId,
+        PackageScope,
+        toggledGroup,
+        toggledSchema,
+        withoutWrapper,
+    } from "$lib/utils/packageTree.js";
+    import { counted } from "$lib/utils/plural.js";
 
     let {
         /** The progress of the read, which is what there is to choose from. */
@@ -49,11 +61,64 @@
         "with the same content and layout.";
     /** The tree as it is shown: the export's outermost package becomes its title. */
     const tree = $derived(withoutWrapper(read?.packages ?? []));
-    /** The diagrams of the package that became the title, which has no row to show them under. */
-    const wrapperDiagrams = $derived(
-        choice.diagramsByOwner.get(tree.wrapperId) ?? [],
-    );
+
+    function diagramsOf(id) {
+        return choice.diagramsByOwner.get(id) ?? [];
+    }
 </script>
+
+{#snippet diagrams(items, depth = 0)}
+    {#each items as diagram (diagram.id)}
+        <XmiDiagramRow {diagram} {choice} bind:deselectedDiagramIds {depth} />
+    {/each}
+{/snippet}
+
+{#snippet packageRow(node, own = false)}
+    {@const id = own ? ownRowId(node.id) : node.id}
+    {@const group = !own && !isSchema(node)}
+    {@const state = group ? groupState(node, selectedIds) : null}
+    {@const count = own ? 0 : diagramsOf(id).length}
+    {@const scope = own
+        ? PackageScope.PACKAGE_ONLY
+        : PackageScope.WITH_SUB_PACKAGES}
+    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+        <input
+            type="checkbox"
+            class="shrink-0"
+            checked={group ? state === "all" : selectedIds.has(id)}
+            indeterminate={state === "some"}
+            onchange={() =>
+                (selectedIds = group
+                    ? toggledGroup(node, selectedIds)
+                    : toggledSchema(id, selectedIds))}
+        />
+        <span
+            class="truncate text-sm"
+            class:italic={own}
+            class:text-text-subtle={own}
+        >
+            {own ? `only ${node.name} itself` : node.name}
+        </span>
+        {#if node.profile}
+            <span
+                class="border-border text-text-subtle shrink-0 rounded border px-1 text-[10px]"
+                title={node.namespaceCandidates?.join("\n")}
+            >
+                profile
+            </span>
+        {/if}
+        {#if count || !group}
+            <span class="text-text-subtle shrink-0 text-xs">
+                {#if count}
+                    {counted(count, "diagram")}{group ? "" : " · "}
+                {/if}
+                {#if !group}
+                    {describeSize(node, scope)}
+                {/if}
+            </span>
+        {/if}
+    </label>
+{/snippet}
 
 <div class="mx-2 flex h-full min-h-0 flex-col">
     <div class="flex min-h-0 flex-1 gap-3">
@@ -67,24 +132,29 @@
                 <InfoTooltip text={TERMS_EXPLAINED} side="bottom" />
             </p>
             <div class="min-h-0 flex-1 overflow-y-auto p-2">
-                {#each wrapperDiagrams as diagram (diagram.id)}
-                    <XmiDiagramRow
-                        {diagram}
-                        diagramGroups={choice.groups}
-                        orderedRowIds={choice.orderedRowIds}
-                        bind:deselectedDiagramIds
-                    />
-                {/each}
-                <PackageTreeSelect
-                    packages={read.packages}
+                {@render diagrams(diagramsOf(tree.wrapperId))}
+                <TreeSelect
                     nodes={tree.nodes}
-                    bind:selectedIds
-                    diagramsByPackage={choice.diagramsByOwner}
-                    diagramGroups={choice.groups}
-                    orderedRowIds={choice.orderedRowIds}
-                    bind:deselectedDiagramIds
                     bind:expanded={expandedPackages}
-                />
+                    childrenOf={node => (isSchema(node) ? [] : node.children)}
+                    itemsOf={node => diagramsOf(node.id)}
+                >
+                    {#snippet row(node)}
+                        {@render packageRow(node)}
+                    {/snippet}
+                    {#snippet contents(items, depth, node)}
+                        {#if hasOwnRow(node)}
+                            <div
+                                class="hover:bg-background-subtle flex items-center gap-1 rounded py-0.5 select-none"
+                                style:padding-left={depth * 14 + "px"}
+                            >
+                                <TreeChevron placeholder />
+                                {@render packageRow(node, true)}
+                            </div>
+                        {/if}
+                        {@render diagrams(items, depth)}
+                    {/snippet}
+                </TreeSelect>
             </div>
         </div>
 

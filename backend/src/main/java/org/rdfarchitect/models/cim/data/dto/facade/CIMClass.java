@@ -18,7 +18,6 @@
 package org.rdfarchitect.models.cim.data.dto.facade;
 
 import org.apache.jena.rdf.model.Model;
-import org.apache.jena.rdf.model.ResIterator;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.vocabulary.RDF;
 import org.apache.jena.vocabulary.RDFS;
@@ -27,11 +26,11 @@ import org.rdfarchitect.models.cim.data.dto.relations.RDFSLabel;
 import org.rdfarchitect.models.cim.rdf.resources.CIMS;
 import org.rdfarchitect.models.cim.rdf.resources.CIMStereotypes;
 import org.rdfarchitect.models.cim.rdf.resources.RDFA;
+import org.rdfarchitect.models.cim.relations.model.CIMClassUtils;
 import org.rdfarchitect.models.cim.relations.model.CIMResourceUtils;
 import org.rdfarchitect.models.cim.relations.model.properties.CIMPropertyUtils;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -68,7 +67,7 @@ public class CIMClass extends CIMResource implements ICIMClass {
 
     @Override
     public List<ICIMClass> getSuperClasses() {
-        var resources = this.getJenaProperties(RDFS.subClassOf);
+        var resources = CIMClassUtils.findDirectSuperClasses(getJenaResource());
         var superClasses = new ArrayList<ICIMClass>();
         for (var res : resources) {
             superClasses.add(fromResource(this.getSchemaName(), this.getModel(), res));
@@ -83,7 +82,9 @@ public class CIMClass extends CIMResource implements ICIMClass {
 
     static List<ICIMClass> subClassesOf(String schemaName, Model model, Resource resource) {
         var subClasses = new ArrayList<ICIMClass>();
-        for (var res : byUri(model.listSubjectsWithProperty(RDFS.subClassOf, resource))) {
+        for (var res :
+                CIMResourceUtils.sortByUri(
+                        model.listSubjectsWithProperty(RDFS.subClassOf, resource).toList())) {
             subClasses.add(fromResource(schemaName, model, res));
         }
         return subClasses;
@@ -132,21 +133,21 @@ public class CIMClass extends CIMResource implements ICIMClass {
             return List.of();
         }
         var entries = new ArrayList<ICIMEnumEntry>();
-        for (var entry : byUri(getModel().listSubjectsWithProperty(RDF.type, jenaResource))) {
+        for (var entry :
+                CIMResourceUtils.sortByUri(
+                        getModel().listSubjectsWithProperty(RDF.type, jenaResource).toList())) {
             entries.add(new CIMEnumEntry(getSchemaName(), getModel(), entry));
         }
         return entries;
     }
 
     private List<Resource> listDirectProperties() {
-        return byUri(getModel().listSubjectsWithProperty(RDFS.domain, getJenaResource())).stream()
+        return CIMResourceUtils.sortByUri(
+                        getModel()
+                                .listSubjectsWithProperty(RDFS.domain, getJenaResource())
+                                .toList())
+                .stream()
                 .filter(property -> getModel().contains(property, RDFA.uuid))
-                .toList();
-    }
-
-    private static List<Resource> byUri(ResIterator resources) {
-        return resources.toList().stream()
-                .sorted(Comparator.comparing(resource -> String.valueOf(resource.getURI())))
                 .toList();
     }
 }

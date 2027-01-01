@@ -52,7 +52,7 @@ beforeEach(() => {
     scroller.style.overflowY = "auto";
     dialog.appendChild(scroller);
     document.body.appendChild(dialog);
-    inputRect = { left: 0, top: 10, bottom: 40, width: 200 };
+    inputRect = { left: 0, top: 10, bottom: 40, height: 30, width: 200 };
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
         function () {
             if (this === document.body) {
@@ -85,6 +85,20 @@ test("focus_insideDialogWithHiddenOverflow_showsList", () => {
     expect(list()).not.toBeNull();
 });
 
+test("focus_littleSpaceBelow_opensAboveWithinTheViewport", () => {
+    inputRect = { ...inputRect, top: 60, bottom: 90 };
+    vi.stubGlobal("innerHeight", 100);
+    try {
+        openList();
+        expect(list().style.bottom).toBe("44px");
+        expect(list().style.getPropertyValue("--available-height")).toBe(
+            "52px",
+        );
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
+
 test("scroll_inputBelowScrollContainer_hidesList", () => {
     openList();
     expect(list()).not.toBeNull();
@@ -111,4 +125,47 @@ test("scroll_inputAboveScrollContainer_clipsListAtTopEdge", () => {
 
     expect(list()).not.toBeNull();
     expect(list().style.clipPath).toMatch(/^inset\(26px /);
+});
+
+test("click_validSelection_selectsTheTextForReplacing", async () => {
+    unmount(mounted);
+    mounted = mount(ComboBoxEditControl, {
+        target: scroller,
+        props: {
+            value: "main",
+            optionValues: ["main", "release"],
+            showAllForSelection: true,
+        },
+    });
+    const input = scroller.querySelector("input");
+    input.setSelectionRange(4, 4);
+
+    input.click();
+    flushSync();
+
+    expect(list().querySelectorAll('[role="option"]')).toHaveLength(2);
+    await vi.waitFor(() =>
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]),
+    );
+});
+
+test("open_moreMatchesThanVisible_showsTheFirstOnesAndAHint", () => {
+    unmount(mounted);
+    mounted = mount(ComboBoxEditControl, {
+        target: scroller,
+        props: {
+            value: "",
+            optionValues: ["release/1", "release/2", "release/3"],
+            maxVisibleOptions: 2,
+        },
+    });
+
+    openList();
+
+    const options = [...list().querySelectorAll('[role="option"]')];
+    expect(options.map(option => option.title)).toEqual([
+        "release/1",
+        "release/2",
+    ]);
+    expect(list().textContent).toContain("2 of 3 shown");
 });

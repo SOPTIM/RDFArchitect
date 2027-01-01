@@ -20,16 +20,15 @@ package org.rdfarchitect.services.shacl.files;
 import lombok.RequiredArgsConstructor;
 
 import org.apache.commons.io.FilenameUtils;
-import org.apache.jena.irix.IRIException;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFFormat;
 import org.apache.jena.riot.RDFParser;
 import org.apache.jena.riot.RDFWriter;
-import org.apache.jena.riot.RiotException;
 import org.apache.jena.riot.system.ErrorHandlerFactory;
 import org.rdfarchitect.database.ConstraintsFile;
 import org.rdfarchitect.database.DatabasePort;
+import org.rdfarchitect.database.SchemaNames;
 import org.rdfarchitect.database.WorkspaceTransaction;
 import org.rdfarchitect.exception.database.ConstraintsFileNameTakenException;
 import org.rdfarchitect.exception.database.ResourceNotFoundException;
@@ -61,6 +60,8 @@ public class ConstraintsFileService
             Set.of(Lang.TURTLE, Lang.RDFXML, Lang.NTRIPLES);
 
     private static final String BYTE_ORDER_MARK = "\uFEFF";
+
+    private static final String FALL_BACK_NAME = "constraints";
 
     private final DatabasePort databasePort;
 
@@ -104,13 +105,14 @@ public class ConstraintsFileService
                     HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                     "'" + baseName + "' is not a Turtle, RDF/XML or N-Triples file.");
         }
+        var isTurtle = lang.equals(Lang.TURTLE);
         var imported =
-                lang.equals(Lang.TURTLE)
-                        ? new ConstraintsFile(UUID.randomUUID(), baseName, turtleText(content))
-                        : new ConstraintsFile(
-                                UUID.randomUUID(),
-                                FilenameUtils.removeExtension(baseName) + ".ttl",
-                                asTurtle(content, lang));
+                new ConstraintsFile(
+                        UUID.randomUUID(),
+                        validName(
+                                FilenameUtils.removeExtension(baseName),
+                                isTurtle ? "." + FilenameUtils.getExtension(baseName) : ".ttl"),
+                        isTurtle ? turtleText(content) : asTurtle(content, lang));
         try (var transaction = databasePort.beginTransaction(workspaceName, ReadWrite.WRITE)) {
             if (replaceFileId == null) {
                 requireFreeName(transaction, imported);
@@ -209,6 +211,12 @@ public class ConstraintsFileService
                         });
     }
 
+    /** Returns the name an upload is stored under, made valid as the schema import does. */
+    private static String validName(String baseName, String extension) {
+        return SchemaNames.uniqueFileName(
+                SchemaNames.fromFileName(baseName, FALL_BACK_NAME), "", extension, Set.of());
+    }
+
     private static String turtleText(byte[] content) {
         var text = ConstraintsFile.decodeUtf8(content);
         if (text == null) {
@@ -219,6 +227,10 @@ public class ConstraintsFileService
     }
 
     private static String asTurtle(byte[] content, Lang lang) {
+        if (lang.equals(Lang.NTRIPLES) && ConstraintsFile.decodeUtf8(content) == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "An N-Triples file has to be UTF-8.");
+        }
         try {
             var graph =
                     RDFParser.source(new ByteArrayInputStream(content))
@@ -227,8 +239,9 @@ public class ConstraintsFileService
                             .errorHandler(ErrorHandlerFactory.errorHandlerExceptionOnError())
                             .toGraph();
             return RDFWriter.source(graph).format(RDFFormat.TURTLE).asString();
-        } catch (RiotException | IRIException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (RuntimeException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, ConstraintsFile.parseFailure(e));
         }
     }
 }
