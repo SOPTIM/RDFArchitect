@@ -26,6 +26,7 @@ import { writable } from "svelte/store";
 
 import { MultiSelectState } from "./multiSelectState.svelte.js";
 import {
+    ReloadTrigger,
     SimpleTrigger,
     StateObjectPair,
     StateValuePair,
@@ -304,7 +305,10 @@ export const editorState = {
     },
 };
 
-export const forceReloadTrigger = new SimpleTrigger();
+/** Fires with every `forceReloadTrigger` that may follow a change to schemas or namespaces. */
+export const schemaReloadTrigger = new SimpleTrigger();
+
+export const forceReloadTrigger = new ReloadTrigger(schemaReloadTrigger);
 
 /**
  * Stores compare results to display on /compare.

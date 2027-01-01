@@ -1,0 +1,25 @@
+# Lists the classes, properties and enum entries of the schema in the default graph, each with one
+# of its labels and comments. A term of several kinds spans several rows.
+# No parameters.
+PREFIX rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX cims: <http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#>
+
+SELECT ?term ?kind (MIN(STR(?anyLabel)) AS ?label) (MIN(STR(?anyComment)) AS ?comment)
+WHERE {
+  {
+    ?term a rdfs:Class .
+    BIND("CLASS" AS ?kind)
+  } UNION {
+    ?term a rdf:Property .
+    BIND("PROPERTY" AS ?kind)
+  } UNION {
+    ?term a ?enumeration .
+    ?enumeration cims:stereotype <http://iec.ch/TC57/NonStandard/UML#enumeration> .
+    BIND("ENUM_ENTRY" AS ?kind)
+  }
+  FILTER isIRI(?term)
+  OPTIONAL { ?term rdfs:label ?anyLabel }
+  OPTIONAL { ?term rdfs:comment ?anyComment }
+}
+GROUP BY ?term ?kind

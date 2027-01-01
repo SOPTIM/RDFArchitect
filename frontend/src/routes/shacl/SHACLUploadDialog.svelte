@@ -57,14 +57,14 @@
     async function report(outcome) {
         if (outcome.file?.parseError) {
             // Stored like a saved text that does not parse: the page shows its error.
-            forceReloadTrigger.trigger();
+            forceReloadTrigger.trigger({ schemasUnchanged: true });
             await showFileOnPage(workspaceName, outcome.file.id);
         } else if (outcome.file) {
             toastStore.success(
                 "Constraints imported",
                 `"${outcome.file.name}" is in the workspace "${workspaceName}".`,
             );
-            forceReloadTrigger.trigger();
+            forceReloadTrigger.trigger({ schemasUnchanged: true });
         } else if (outcome.stale || outcome.conflict) {
             toastStore.error(
                 "Import failed",

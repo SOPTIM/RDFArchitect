@@ -31,6 +31,7 @@
  */
 
 import { THEME, THEME_NAME } from "./theme.js";
+import { registerTurtleLanguageFeatures } from "./turtleLanguageFeatures.js";
 
 export const TURTLE_LANGUAGE_ID = "turtle";
 
@@ -96,6 +97,7 @@ async function initialise() {
         TURTLE_LANGUAGE_ID,
         await createTurtleTokensProvider(),
     );
+    registerTurtleLanguageFeatures(monaco, TURTLE_LANGUAGE_ID);
 
     // Monaco's theme is global, so it is set once here for every editor.
     monaco.editor.defineTheme(THEME_NAME, THEME);
@@ -113,6 +115,7 @@ function importContributions() {
         import("monaco-editor/editor/contrib/cursorUndo/browser/cursorUndo.js"),
         import("monaco-editor/editor/contrib/find/browser/findController.js"),
         import("monaco-editor/editor/contrib/folding/browser/folding.js"),
+        import("monaco-editor/editor/contrib/hover/browser/hoverContribution.js"),
         import("monaco-editor/editor/contrib/indentation/browser/indentation.js"),
         import("monaco-editor/editor/contrib/lineSelection/browser/lineSelection.js"),
         import("monaco-editor/editor/contrib/linesOperations/browser/linesOperations.js"),

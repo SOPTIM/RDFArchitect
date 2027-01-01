@@ -28,6 +28,7 @@
     import { onMount, tick, untrack } from "svelte";
     import { Pane, Splitpanes } from "svelte-splitpanes";
 
+    import { asyncValue } from "$lib/asyncValue.svelte.js";
     import FaIconButton from "$lib/components/FaIconButton.svelte";
     import { PUBLIC_DESKTOP } from "$lib/config/runtime";
     import { registerUnappliedEdits } from "$lib/desktop/desktopSession.svelte.js";
@@ -40,6 +41,7 @@
     import {
         editorState,
         forceReloadTrigger,
+        schemaReloadTrigger,
     } from "$lib/sharedState.svelte.js";
     import { versionControlStore } from "$lib/stores/versionControlStore.ts";
     import { workspaceStore } from "$lib/stores/workspaceStore.ts";
@@ -55,10 +57,17 @@
         renameFile,
         saveText,
     } from "./constraintsFiles.js";
+    import { loadLanguageContext } from "./languageContext.js";
     import SHACLUploadDialog from "./SHACLUploadDialog.svelte";
 
     import { beforeNavigate, goto } from "$app/navigation";
     import { page } from "$app/state";
+
+    const languageContext = asyncValue(
+        () => workspace,
+        loadLanguageContext,
+        schemaReloadTrigger,
+    );
 
     /** The workspace whose files are listed. */
     let workspace = $state(null);
@@ -409,7 +418,7 @@
             replaceInList(outcome.file);
         }
         if (refresh) {
-            forceReloadTrigger.trigger();
+            forceReloadTrigger.trigger({ schemasUnchanged: true });
         }
         if (!outcome.file.parseError) {
             toastStore.success("Saved", `"${outcome.file.name}" was saved.`);
@@ -466,7 +475,7 @@
             if (!renamed) {
                 whenSaved(() => open(outcome.file.id));
             }
-            forceReloadTrigger.trigger();
+            forceReloadTrigger.trigger({ schemasUnchanged: true });
         }
     }
 
@@ -483,7 +492,7 @@
                 close();
             }
         }
-        forceReloadTrigger.trigger();
+        forceReloadTrigger.trigger({ schemasUnchanged: true });
     }
 
     async function download(file) {
@@ -649,6 +658,7 @@
                         bind:value={text}
                         documentKey={openFile.id}
                         {readOnly}
+                        languageContext={languageContext.current}
                     />
                 </div>
             </div>
