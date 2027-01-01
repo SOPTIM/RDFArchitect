@@ -56,6 +56,7 @@ The Core package:
 
 ![The class IdentifiedObject in the merged view, with its properties grouped and colored by the schemas EQ, SSH and TP](/img/screenshots/merged-view.png)
 
+- The arrow in front of **Merged View** lists its classes in the navigation tree.
 - Each class is one node, however many schemas define it. Its properties are grouped by schema, and it shows the stereotypes of all schemas.
 - Clicking a class opens it in the class editor with the [schema picker](#edit-a-class-in-another-schema).
 - The diagram can be [arranged](/user-guide/diagrams#arrange-a-diagram) like any other. Copy, paste and delete are not available here.
