@@ -215,7 +215,7 @@ export async function renameFile(workspaceName, fileId, name) {
  * @returns {Promise<{files?: object[], taken?: object[], refused?: object[], stale?: boolean, error?: string}>}
  *     exactly one field: the stored files' `ConstraintsFileDTO`s; the `TakenNameDTO`s of the names
  *     other files hold; the `RefusedUploadDTO`s of the files that cannot be imported; `stale` if a
- *     file to replace has another revision; or a message for the user
+ *     file to replace was changed, renamed or deleted; or a message for the user
  */
 export async function importFiles(workspaceName, files, replaced = []) {
     const replace = replaced.map(({ id, revision }) => ({

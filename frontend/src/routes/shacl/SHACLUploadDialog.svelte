@@ -98,7 +98,7 @@
         } else if (outcome.stale) {
             toastStore.error(
                 "Nothing imported",
-                "A file to replace was changed meanwhile. Import again to decide about its new version.",
+                "A file to replace was changed, renamed or deleted meanwhile. Import again to use the files as they are now.",
             );
         } else if (outcome.error) {
             toastStore.error("Import failed", outcome.error);

@@ -217,7 +217,9 @@ public class ConstraintsFilesRESTController {
                                                                                         .class)))),
                 @ApiResponse(
                         responseCode = "412",
-                        description = "A file to replace has another revision."),
+                        description =
+                                "A file to replace has another revision, does not hold the name of"
+                                        + " an upload or does not exist."),
                 @ApiResponse(
                         responseCode = "422",
                         description =

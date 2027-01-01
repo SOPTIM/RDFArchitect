@@ -11482,7 +11482,7 @@
                 }
               }
             },
-            "description" : "A file to replace has another revision."
+            "description" : "A file to replace has another revision, does not hold the name of an upload or does not exist."
           },
           "422" : {
             "content" : {

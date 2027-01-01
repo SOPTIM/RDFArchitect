@@ -343,7 +343,7 @@ class ConstraintsFilesRESTControllerTest {
     void importFiles_someNamesTaken_replacesAndCreatesInOneChange() throws Exception {
         var eq = body(create("EQ.ttl", ""));
         var tp = body(create("TP.ttl", ""));
-        var untouched = body(create("SV.ttl", ""));
+        create("SV.ttl", "");
 
         var before = databasePort.listChanges("ws").size();
         importFiles("EQ.ttl", "TP.nt", "SSH.ttl")
@@ -353,7 +353,7 @@ class ConstraintsFilesRESTControllerTest {
         assertThat(texts()).containsOnlyKeys("EQ.ttl", "TP.ttl", "SV.ttl").containsValue("");
         assertThat(databasePort.listChanges("ws")).hasSize(before);
 
-        importFiles(List.of(eq, tp, untouched), "EQ.ttl", "TP.nt", "SSH.ttl")
+        importFiles(List.of(eq, tp), "EQ.ttl", "TP.nt", "SSH.ttl")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains("EQ.ttl", "TP.ttl", "SSH.ttl")))
                 .andExpect(jsonPath("$[0].id").value(eq.get("id").asText()));
@@ -384,6 +384,38 @@ class ConstraintsFilesRESTControllerTest {
 
         assertThat(texts()).isEqualTo(Map.of("EQ.ttl", "# theirs\n", "TP.ttl", ""));
         assertThat(databasePort.listChanges("ws")).hasSize(before);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"renamed and changed", "renamed", "deleted"})
+    void importFiles_nameToReplaceFreedMeanwhile_changesNothing(String change) throws Exception {
+        var a = body(create("A.ttl", ""));
+        var file = FILES + "/" + a.get("id").asText();
+        if (change.equals("deleted")) {
+            mockMvc.perform(delete(file)).andExpect(status().isNoContent());
+        } else {
+            mockMvc.perform(
+                            patch(file)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"name\": \"C.ttl\"}"))
+                    .andExpect(status().isOk());
+        }
+        if (change.equals("renamed and changed")) {
+            mockMvc.perform(
+                            put(file)
+                                    .header(HttpHeaders.IF_MATCH, "*")
+                                    .contentType("text/turtle")
+                                    .content("# theirs\n"))
+                    .andExpect(status().isOk());
+        }
+        var before = texts();
+        var changes = databasePort.listChanges("ws").size();
+
+        importFiles(List.of(a), "A.ttl", "B.ttl").andExpect(status().isPreconditionFailed());
+
+        assertThat(texts()).isEqualTo(before);
+        assertThat(databasePort.listChanges("ws")).hasSize(changes);
+        importFiles("A.ttl", "B.ttl").andExpect(status().isOk());
     }
 
     @Test

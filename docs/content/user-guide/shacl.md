@@ -66,7 +66,7 @@ Shortcuts: [Keyboard Shortcuts](/user-guide/keyboard-shortcuts).
 - RDF/XML and N-Triples that do not parse cannot be imported.
 - A file name that is not allowed is changed: characters such as `;` and `:` become `_`, a name Windows reserves gets a `_` (`CON.ttl` becomes `CON_.ttl`), and a long name is cut to 200 characters.
 - Two files that would be stored under the same name, such as `EQ.rdf` and `EQ.ttl`, cannot be imported together.
-- If the workspace already has files with these names, RDFArchitect asks once for all of them. If one of them is changed elsewhere before the answer, nothing is imported.
+- If the workspace already has files with these names, RDFArchitect asks once for all of them. If one of them is changed, renamed or deleted elsewhere before the answer, nothing is imported. **Import** then starts over with the files as they are now.
   - **Replace** changes their text; undo brings the old text back.
   - **Skip** imports the other files only.
   - **Cancel** goes back to the list of files.

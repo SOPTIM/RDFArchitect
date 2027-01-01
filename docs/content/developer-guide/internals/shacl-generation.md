@@ -99,6 +99,6 @@ Hand-written SHACL lives in the workspace's constraints files, not in a schema.
 - `POST /import`, parts `file` (one or more) and optionally `replace` (JSON list of `{fileId, revision}`): stores all files in one commit or none. It reads every file before it locks the workspace.
   - `422` lists every refused file with its reason.
   - `409` lists every upload whose name is held by a file that `replace` does not name. A client repeats the request with those files in `replace`, or without the uploads.
-  - `412`: a file in `replace` has another revision.
+  - `412`: a file in `replace` has another revision, does not hold the name of an upload or does not exist.
 - `services/shacl/SHACLRelationsService`: runs `SHACLShapesFetcher` and `PropertyShapeToClassAssigner` on each file that parses, never on a merged graph, and adds each shape's line from `TurtleSubjectLines`.
   - It reads the schema once per request: `ClassShapeTargets` holds the class, its superclasses and their attributes and associations, and the inverse properties of a property. The work per file reads only the file's graph.

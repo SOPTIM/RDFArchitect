@@ -46,6 +46,7 @@ import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -257,33 +258,30 @@ public class ConstraintsFileService
                 transaction.constraintsFiles().values().stream()
                         .collect(Collectors.toMap(ConstraintsFile::getName, Function.identity()));
         var taken = new LinkedHashMap<String, ConstraintsFile>();
-        var changed = new ArrayList<String>();
+        var unmatched = new HashSet<>(replaced);
         var stored = new ArrayList<ConstraintsFile>();
         files.forEach(
                 (uploadName, file) -> {
                     var holder = holders.get(file.getName());
                     if (holder == null) {
                         stored.add(file);
-                    } else if (replaced.contains(
+                    } else if (unmatched.remove(
                             new ReplacedRevisionDTO(holder.getId(), holder.getRevision()))) {
                         stored.add(
                                 new ConstraintsFile(
                                         holder.getId(), holder.getName(), file.parsedText()));
-                    } else if (replaced.stream()
-                            .anyMatch(other -> holder.getId().equals(other.fileId()))) {
-                        changed.add(holder.getName());
                     } else {
                         taken.put(uploadName, holder);
                     }
                 });
-        if (!changed.isEmpty() || !taken.isEmpty()) {
+        if (!unmatched.isEmpty() || !taken.isEmpty()) {
             // Nothing is changed yet, but a write transaction that has handed out the files logs a
             // warning if it is closed without a commit or an abort.
             transaction.abort();
         }
-        if (!changed.isEmpty()) {
+        if (!unmatched.isEmpty()) {
             throw new RevisionMismatchException(
-                    "Changed since the given revision: " + String.join(", ", changed));
+                    "Files to replace that were changed, renamed or deleted: " + unmatched);
         }
         if (!taken.isEmpty()) {
             throw new ConstraintsFileNamesTakenException(taken);
