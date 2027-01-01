@@ -38,7 +38,7 @@ Override any key at runtime, without rebuilding:
 | `snapshots.enabled` | `true` | Share Snapshot and its endpoints ([Switching off Share Snapshot](#switching-off-share-snapshot)) |
 | `git.import.enabled` | `true` | Import of workspaces from Git and its endpoints ([Git import](#git-import)) |
 | `git.import.timeout` | `45s` | How long reading a repository may take, from the first request to the Git host on |
-| `git.import.max-size` | `500MB` | How much an import from Git may download |
+| `git.import.max-size` | `500MB` | Maximum size of the fetched repository and, separately, of the files read from the selected folder |
 | `git.import.max-preview-storage` | `5GB` | Disk space for the previews of all sessions together. Values below `git.import.max-size` count as that size |
 | `git.import.allowed-hosts` | empty | Git hosts the import may connect to, also through redirects. Empty: every host |
 | `frontend.url` | `http://localhost:1407` | Origin allowed to call the API cross-origin (CORS). Set it to the address users open |
@@ -161,7 +161,7 @@ The session id is the value of the session cookie. Whoever has it can read and c
 
 The [import from Git](/user-guide/importing#git-import) lets the backend fetch from Git hosts that users enter ([Security](/admin-guide/security#git-import)).
 
-- **Limits:** an import or a branch listing fails when reading the repository takes longer than `git.import.timeout` (for example `GIT_IMPORT_TIMEOUT=120s`) or downloads more than `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`).
+- **Limits:** the time limit covers reading the repository or listing its branches (`git.import.timeout`, for example `GIT_IMPORT_TIMEOUT=120s`). The size limit is `git.import.max-size` (for example `GIT_IMPORT_MAXSIZE=1GB`). It applies separately to the temporary Git repository and to the combined size of supported files read from the selected folder. This includes RDF files and ZIP archives skipped when opening a `.rdfa` workspace.
 - **Preview storage:** the wizard keeps the fetched branch in the temporary directory of the server (`java.io.tmpdir`) until the selected files are read, the preview is cancelled or replaced, or ten minutes have passed.
   - `git.import.max-preview-storage` (for example `GIT_IMPORT_MAXPREVIEWSTORAGE=10GB`) limits the disk space of all sessions together. A running fetch counts with `git.import.max-size` until its files are deleted, a finished preview with its real size. If there is no space left, the wizard asks the user to try again later.
   - A session has at most one running fetch and one preview.

@@ -63,7 +63,7 @@ export function newWorkspaceNameError(name, existingNames) {
 /**
  * The buttons of a dialog while its import job runs or until its result is dismissed: "Continue
  * import" while the job waits for prefix decisions, "Close" once it is done, otherwise the
- * dialog's own primary button, disabled. "Cancel" until the job is done.
+ * dialog's own primary button, disabled. The RDFS check runs after commit and cannot be cancelled.
  *
  * @param {ImportJobRunner} job
  * @param {{busyLabel: string, onClose: () => void}} options the label of the disabled primary
@@ -77,7 +77,10 @@ export function importJobButtons(job, { busyLabel, onClose }) {
     }
     const common = {
         closeOnPrimary: false,
-        secondaryLabel: progress.finished ? undefined : "Cancel",
+        secondaryLabel:
+            progress.finished || progress.checkingSchemas
+                ? undefined
+                : "Cancel",
         onSecondary: () => job.cancel(),
         disableSecondary: progress.cancelling,
     };
@@ -172,7 +175,7 @@ export class ImportJobRunner {
         this.jobId = data.jobId;
         if (progress.cancelling) {
             // Cancelled while the files were still going up, so the job needs to hear about it.
-            await graphStore.cancelImport(workspaceName, data.jobId);
+            await this.#requestCancel(progress);
         }
         this.#follow(progress);
     }
@@ -198,17 +201,27 @@ export class ImportJobRunner {
     }
 
     cancel() {
+        if (this.progress?.checkingSchemas) return;
         this.progress?.cancel();
         if (this.workspaceName && this.jobId) {
-            void graphStore.cancelImport(this.workspaceName, this.jobId);
+            void this.#requestCancel(this.progress);
         }
+    }
+
+    /** Lets the user cancel again if the request did not get through. */
+    async #requestCancel(progress) {
+        const result = await graphStore.cancelImport(
+            this.workspaceName,
+            this.jobId,
+        );
+        if (result?.error && progress) progress.cancelling = false;
     }
 
     /**
      * Ends the dialog's part in the current import: cancels it while it still runs and forgets
      * it. Cancelling only stops the job where it is, so what it already wrote is still reported.
      *
-     * @returns {Promise<{workspaceName: string, state: string, importedSchemaNames: string[]}|null>}
+     * @returns {Promise<{workspaceName: string, state: string, outcomeKind: string|null, importedSchemaNames: string[]}|null>}
      *     how the import ended, `null` if there was none
      */
     async dismiss() {
@@ -227,6 +240,7 @@ export class ImportJobRunner {
             return null;
         }
         let state = progress.jobState;
+        let outcomeKind = progress.outcomeKind;
         let importedSchemaNames = progress.finished
             ? progress.importedSchemaNames
             : importedSchemaNamesOf({ files: progress.files });
@@ -242,11 +256,12 @@ export class ImportJobRunner {
                 );
                 if (data) {
                     state = data.state;
+                    outcomeKind = data.outcome?.kind ?? null;
                     importedSchemaNames = importedSchemaNamesOf(data);
                 }
             }
         }
-        return { workspaceName, state, importedSchemaNames };
+        return { workspaceName, state, outcomeKind, importedSchemaNames };
     }
 
     /**
