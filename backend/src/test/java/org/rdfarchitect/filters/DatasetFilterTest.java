@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.rdfarchitect.database.DatabasePort;
-import org.rdfarchitect.exception.security.DatasetAccessDeniedException;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -68,12 +68,12 @@ class DatasetFilterTest {
     }
 
     @Test
-    void doFilter_workspaceOfAnotherSession_isRejected() {
+    void doFilter_workspaceOfAnotherSession_isRejected() throws Exception {
         var request = request("GET", "/api/workspaces/" + FOREIGN + "/graphs");
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, chain))
-                .isInstanceOf(DatasetAccessDeniedException.class)
-                .hasMessageContaining(FOREIGN);
+        filter.doFilter(request, response, chain);
+
+        assertRejected();
     }
 
     @Test
@@ -86,12 +86,12 @@ class DatasetFilterTest {
     }
 
     @Test
-    void doFilter_workspaceNameWithoutTrailingPath_isStillExtracted() {
+    void doFilter_workspaceNameWithoutTrailingPath_isStillExtracted() throws Exception {
         var request = request("GET", "/api/workspaces/" + FOREIGN);
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, chain))
-                .isInstanceOf(DatasetAccessDeniedException.class)
-                .hasMessageContaining(FOREIGN);
+        filter.doFilter(request, response, chain);
+
+        assertRejected();
     }
 
     @Test
@@ -186,31 +186,38 @@ class DatasetFilterTest {
     }
 
     @Test
-    void doFilter_exportOfAWorkspaceThatDoesNotExist_isRejected() {
+    void doFilter_exportOfAWorkspaceThatDoesNotExist_isRejected() throws Exception {
         // Only the import may name a workspace it is about to create.
         var request = request("GET", "/api/workspaces/brandNew/export");
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, chain))
-                .isInstanceOf(DatasetAccessDeniedException.class);
+        filter.doFilter(request, response, chain);
+
+        assertRejected();
     }
 
     @Test
-    void doFilter_getOnAWorkspaceThatDoesNotExist_isRejected() {
+    void doFilter_getOnAWorkspaceThatDoesNotExist_isRejected() throws Exception {
         // Only PUT is whitelisted; a GET must not be able to address an unknown workspace.
         var request = request("GET", "/api/workspaces/brandNew");
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, chain))
-                .isInstanceOf(DatasetAccessDeniedException.class);
+        filter.doFilter(request, response, chain);
+
+        assertRejected();
     }
 
     @Test
-    void doFilter_putOnAGraphOfAForeignWorkspace_isRejected() {
+    void doFilter_putOnAGraphOfAForeignWorkspace_isRejected() throws Exception {
         // The whitelist covers the content upload, not every PUT below a workspace.
         var request = request("PUT", "/api/workspaces/" + FOREIGN + "/schemas/g/keyword");
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, chain))
-                .isInstanceOf(DatasetAccessDeniedException.class)
-                .hasMessageContaining(FOREIGN);
+        filter.doFilter(request, response, chain);
+
+        assertRejected();
+    }
+
+    private void assertRejected() {
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+        assertThat(chain.getRequest()).isNull();
     }
 
     private static MockHttpServletRequest request(String method, String uri) {
