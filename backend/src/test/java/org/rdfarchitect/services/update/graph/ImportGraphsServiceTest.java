@@ -34,6 +34,7 @@ import org.apache.jena.graph.Graph;
 import org.apache.jena.query.ReadWrite;
 import org.apache.jena.shared.PrefixMapping;
 import org.apache.jena.shared.impl.PrefixMappingImpl;
+import org.apache.jena.vocabulary.RDFS;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -862,6 +863,38 @@ class ImportGraphsServiceTest {
         assertThat(result.importedSchemaNames()).containsExactly("both");
         assertThat(result.importedConstraintsFileNames()).containsExactly("both.ttl");
         assertThat(fileNamed(files, "both.ttl").text()).isEqualTo(both);
+    }
+
+    @Test
+    void importGraphs_commentsWithLanguage_keepThemInConstraintsFilesOnly() {
+        var files = constraintsFiles();
+        var rdfXml =
+                SHACL_RDF_XML.replace(
+                        "/>",
+                        """
+                        >
+                            <rdfs:comment xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+                                          xml:lang="de">Form</rdfs:comment>
+                          </sh:NodeShape>""");
+        var both =
+                SHACL
+                        + "cim:Gadget a <http://www.w3.org/2000/01/rdf-schema#Class> ;\n"
+                        + "    <http://www.w3.org/2000/01/rdf-schema#comment> \"Form\"@de .\n";
+
+        importGraphsUseCase.importGraphs(
+                "ds",
+                List.of(file("rules.rdf", rdfXml), file("both.ttl", both)),
+                null,
+                GraphImportListener.NOOP);
+
+        assertThat(fileNamed(files, "rules.ttl").text()).contains("\"Form\"@de");
+        assertThat(fileNamed(files, "both.ttl").text()).contains("\"Form\"@de");
+        var schema = ArgumentCaptor.forClass(Graph.class);
+        verify(transaction).createGraph(anyString(), schema.capture());
+        assertThat(schema.getValue().find(null, RDFS.comment.asNode(), null).toList())
+                .singleElement()
+                .satisfies(
+                        comment -> assertThat(comment.getObject().getLiteralLanguage()).isEmpty());
     }
 
     @Test
