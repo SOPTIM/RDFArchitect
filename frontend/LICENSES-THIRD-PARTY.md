@@ -149,7 +149,7 @@
 
 ### html-to-image
 - **Package:** html-to-image
-- **Version:** 1.11.13
+- **Version:** 2.3.9
 - **License:** MIT
 - **URL:** [https://github.com/bubkoo/html-to-image#readme](https://github.com/bubkoo/html-to-image#readme)
 
